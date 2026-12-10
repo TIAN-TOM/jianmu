@@ -10,7 +10,7 @@
     "npm": ">=11.10.0"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.sw.json && tsc -p tsconfig.pages.json && tsc -p tsconfig.node.json",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.pages.json && tsc -p tsconfig.node.json",
     "test": "node --import ./tests/helpers/build-flags.ts --test --test-timeout=60000 \"tests/unit/**/*.test.ts\" tests/structure.test.ts",
     "build": "node scripts/build.mjs",
     "test:build": "node --import ./tests/helpers/build-flags.ts --test tests/build-output.test.ts",

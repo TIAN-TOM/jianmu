@@ -1,10 +1,10 @@
 // 错误码汇总：每个领域的码都有原因、影响、下一步三段文案，领域之间不重名，结果的形状统一。
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { describe, errorCopy, fail, isErrorCode, ok, type ErrorCode, type ErrorCopy } from "../../../src/core/errors.ts";
+import { describe, errorCopy, fail, isErrorCode, ok, trimFailure, type ErrorCode, type ErrorCopy, type Failure } from "../../../src/core/errors.ts";
 import { AI_ERROR_TEXT } from "../../../src/core/errors/ai.ts";
 import { BACKUP_ERROR_TEXT } from "../../../src/core/errors/backup.ts";
 import { BATCH_ERROR_TEXT } from "../../../src/core/errors/batch.ts";
@@ -20,6 +20,7 @@ import { TASK_ERROR_TEXT } from "../../../src/core/errors/tasks.ts";
 import { TRANSCRIPT_DETAIL_TEXT, TRANSCRIPT_ERROR_TEXT } from "../../../src/core/errors/transcript.ts";
 import { TRANSLATE_ERROR_TEXT } from "../../../src/core/errors/translate.ts";
 import { parseSubtitleFile } from "../../../src/core/transcript/import-file.ts";
+import { listSourceFiles } from "../../helpers/source-scan.ts";
 
 const DOMAINS = {
   site: SITE_ERROR_TEXT,
@@ -59,7 +60,7 @@ test("每个码都有原因，各领域之间不重名", () => {
       assert.equal(seen.has(code), false, `${code} 在 ${seen.get(code)} 和 ${domain} 里都有`);
       seen.set(code, domain);
       assert.ok(isErrorCode(code), code);
-      assert.equal(errorCopy(code as ErrorCode), copy);
+      assert.equal(errorCopy(code as ErrorCode, undefined, "zh"), copy);
     }
   }
 });
@@ -73,9 +74,9 @@ test("每一段都是以句号结尾的整句，没有空段", () => {
 
 test("一段话的说法是三段按原因、影响、下一步连起来", () => {
   for (const code of Object.values(DOMAINS).flatMap((table) => Object.keys(table)) as ErrorCode[]) {
-    assert.equal(describe(code), partsOf(errorCopy(code)).join(""), code);
+    assert.equal(describe(code, undefined, "zh"), partsOf(errorCopy(code, undefined, "zh")).join(""), code);
   }
-  assert.equal(describe("UNPLAYABLE", "paid"), partsOf(SITE_DETAIL_TEXT.UNPLAYABLE?.paid as ErrorCopy).join(""));
+  assert.equal(describe("UNPLAYABLE", "paid", "zh"), partsOf(SITE_DETAIL_TEXT.UNPLAYABLE?.paid as ErrorCopy).join(""));
 });
 
 test("费用只说可能计费或没发请求，不承诺免费或不计费", () => {
@@ -86,15 +87,7 @@ test("费用只说可能计费或没发请求，不承诺免费或不计费", ()
 
 /** 页面和共用代码的源码，去掉「」引起来的说明文字，只留真正的标签和标题。 */
 function pageSources(): string {
-  const files: string[] = [];
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) walk(path);
-      else if (/\.tsx?$/.test(entry.name)) files.push(path);
-    }
-  };
-  for (const dir of ["src/pages", "src/content", "src/shared"]) walk(join(ROOT, dir));
+  const files = ["src/pages", "src/content", "src/shared"].flatMap((dir) => listSourceFiles(join(ROOT, dir)));
   return files.map((file) => readFileSync(file, "utf8").replace(/「[^」]*」/g, "")).join("\n");
 }
 
@@ -128,11 +121,11 @@ test("不提已经没有的页签：侧边栏现在分速读和精读两种模�
 
 test("按说明换说法的只有认得的那几个，说明对不上时用码本身的说法", () => {
   for (const [detail, copy] of Object.entries(SITE_DETAIL_TEXT.UNPLAYABLE ?? {})) {
-    assert.equal(errorCopy("UNPLAYABLE", detail), copy);
+    assert.equal(errorCopy("UNPLAYABLE", detail, "zh"), copy);
     assert.notEqual(copy.cause, SITE_ERROR_TEXT.UNPLAYABLE.cause);
   }
-  assert.equal(errorCopy("UNPLAYABLE", "toString"), SITE_ERROR_TEXT.UNPLAYABLE, "原型上的名字不算");
-  assert.equal(errorCopy("UNPLAYABLE", ""), SITE_ERROR_TEXT.UNPLAYABLE);
+  assert.equal(errorCopy("UNPLAYABLE", "toString", "zh"), SITE_ERROR_TEXT.UNPLAYABLE, "原型上的名字不算");
+  assert.equal(errorCopy("UNPLAYABLE", "", "zh"), SITE_ERROR_TEXT.UNPLAYABLE);
 });
 
 test("字幕文件读不了时按原因换说法，原因一段和解析时给的说法一致", () => {
@@ -149,9 +142,9 @@ test("字幕文件读不了时按原因换说法，原因一段和解析时给�
     assert.equal(parsed.ok, false, detail);
     if (parsed.ok) continue;
     assert.equal(parsed.error, detail);
-    assert.equal(errorCopy("UNSUPPORTED_FILE", detail).cause, parsed.message, detail);
+    assert.equal(errorCopy("UNSUPPORTED_FILE", detail, "zh").cause, parsed.message, detail);
   }
-  assert.equal(errorCopy("UNSUPPORTED_FILE"), TRANSCRIPT_ERROR_TEXT.UNSUPPORTED_FILE);
+  assert.equal(errorCopy("UNSUPPORTED_FILE", undefined, "zh"), TRANSCRIPT_ERROR_TEXT.UNSUPPORTED_FILE);
 });
 
 test("认不出的码不算，原型上的名字也不算", () => {
@@ -166,6 +159,12 @@ test("成功和失败的结果形状", () => {
   assert.deepEqual(ok({ a: 1 }), { ok: true, value: { a: 1 } });
   assert.deepEqual(fail("FORBIDDEN"), { ok: false, code: "FORBIDDEN" });
   assert.deepEqual(fail("UNPLAYABLE", "detail"), { ok: false, code: "UNPLAYABLE", detail: "detail" });
+});
+
+test("裁失败：只留码、detail 和重试秒数，附带的视频信息、退避标记和服务说的话都去掉；没有的不补", () => {
+  const loaded = { ok: false, code: "RATE_LIMITED", detail: "busy", retryAfterSec: 30, rejected: true, said: "slow down", info: { title: "样例" } } as Failure;
+  assert.deepEqual(trimFailure(loaded), { ok: false, code: "RATE_LIMITED", detail: "busy", retryAfterSec: 30 });
+  assert.deepEqual(trimFailure({ ok: false, code: "NO_CAPTIONS" }), { ok: false, code: "NO_CAPTIONS" });
 });
 
 test("连不上模型服务时提一句可能被学校、公司的网络拦了，只提醒、不下结论", () => {

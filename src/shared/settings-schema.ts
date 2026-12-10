@@ -13,10 +13,10 @@ import {
   type KnownEndpointPreset,
   type PresetId,
 } from "../core/ai/provider/endpoint.ts";
-import { EFFORT_BUDGETS, EFFORTS, isEffort } from "../core/ai/provider/effort.ts";
+import { isEffort, type Effort } from "../core/ai/effort-level.ts";
+import { EFFORT_BUDGETS } from "../core/ai/provider/effort.ts";
 import type { AiSettings } from "../core/ai/provider/index.ts";
 import type { TransportSettingsRules } from "../core/ai/transport/index.ts";
-import type { Effort } from "../core/notes/records.ts";
 import {
   ACTIVATION_FINGERPRINT,
   ACTIVATION_TABLE,
@@ -33,6 +33,7 @@ import {
 import { carryActivation } from "../core/consent-carry.ts";
 import { isLanguageSetting, type LanguageSetting, type OutputLang } from "../core/output-lang.ts";
 import { FRAME_SLOT } from "./frame-slot.ts";
+import { stringOrEmpty } from "./guards.ts";
 import { settingsCheckText } from "./settings-text.ts";
 
 export { CUSTOM_PRESET_ID };
@@ -130,8 +131,6 @@ export type FeatureSlotId = (typeof FEATURE_MODEL_SLOTS)[number]["id"];
 
 /** 每项功能用户选的推理强度。和按功能选的模型不同，换服务商或地址时保留，按新的服务重新解析实际档位；读的地方一律经 effortForFeature。 */
 export type FeatureEfforts = Readonly<Record<FeatureSlotId, Effort>>;
-
-export { EFFORTS };
 
 /** 来自存储或表单，形状不可信，规整时逐项核对。 */
 export interface SettingsInput {
@@ -242,8 +241,6 @@ const isThemeMode = (value: unknown): value is ThemeMode =>
 const positiveInteger = (value: unknown): number =>
   typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
 
-const stringOrEmpty = (value: unknown): string => (typeof value === "string" ? value : "");
-
 export function normalizeAccentTheme(value: unknown): AccentTheme {
   return isKeyOf(ACCENT_THEMES, value) ? value : DEFAULTS.accentTheme;
 }
@@ -265,7 +262,7 @@ export function normalizeUiFontScale(value: unknown): UiFontScale {
 
 /** 申请主机权限时用的来源，地址不合法时为 null。 */
 export function originOf(baseUrl: unknown): string | null {
-  const result = validateBaseUrl(baseUrl);
+  const result = validateBaseUrl(baseUrl, undefined, "zh");
   return result.ok ? result.origin : null;
 }
 
@@ -334,7 +331,7 @@ export function normalize(input: unknown = {}): NormalizedSettings {
   const preset = presetById(source.presetId) ?? DEFAULT_PRESET;
   const { protocol, aiBaseUrl } = resolveEndpoint(source);
   const model = stringOrEmpty(source.aiModel).trim() || preset.model;
-  const checked = validateBaseUrl(aiBaseUrl, protocol);
+  const checked = validateBaseUrl(aiBaseUrl, protocol, "zh");
   const apiKey = bindApiKey(source, checked);
   const featureModels = bindFeatureModels(source, preset.id, checked);
   return {
@@ -373,7 +370,7 @@ export function normalize(input: unknown = {}): NormalizedSettings {
 /** 设置页用：表单当前的服务商和地址对应的归属，地址不合法时为空串。 */
 export function featureModelsOwnerOf(settings: unknown): string {
   const normalized = normalize(settings);
-  return featureModelsOwner(normalized.presetId, validateBaseUrl(normalized.aiBaseUrl, normalized.protocol));
+  return featureModelsOwner(normalized.presetId, validateBaseUrl(normalized.aiBaseUrl, normalized.protocol, "zh"));
 }
 
 /** 某项功能实际要用的模型：设置了就用它，没设置或功能名认不出时用默认模型。 */
@@ -422,8 +419,8 @@ export interface SettingsCheck {
   readonly settings: NormalizedSettings;
 }
 
-/** 配置能不能保存。保存要按地址申请主机权限，所以地址必须合法；密钥和模型可以先空着，清空密钥再保存就是删除密钥。errors 按 lang 写，不传时是中文。 */
-export function validateForSave(settings: unknown, lang: OutputLang = "zh"): SettingsCheck {
+/** 配置能不能保存。保存要按地址申请主机权限，所以地址必须合法；密钥和模型可以先空着，清空密钥再保存就是删除密钥。errors 按 lang 写。 */
+export function validateForSave(settings: unknown, lang: OutputLang): SettingsCheck {
   const normalized = normalize(settings);
   const base = validateBaseUrl(normalized.aiBaseUrl, normalized.protocol, lang);
   return { ok: base.ok, errors: base.ok ? [] : [base.error], settings: normalized };
@@ -431,9 +428,9 @@ export function validateForSave(settings: unknown, lang: OutputLang = "zh"): Set
 
 /**
  * 配置是否足以发起一次 AI 请求。设置页和后台共用同一套判断。本机地址的服务通常不要密钥，可以不填。
- * errors 按 lang 写，不传时是中文；后台按中文的 DATA_CONSENT_ERROR 认出是同意的问题，要认的地方别传语言。
+ * errors 按 lang 写，只给用户看；要知道是不是没同意，看 dataConsentGiven，不认这里的文字。
  */
-export function validate(settings: unknown, lang: OutputLang = "zh"): SettingsCheck {
+export function validate(settings: unknown, lang: OutputLang): SettingsCheck {
   const normalized = normalize(settings);
   const say = settingsCheckText(lang);
   const errors: string[] = [];

@@ -14,6 +14,7 @@ import { aiErrorResponse } from "../../../src/core/ai/transport/errors.ts";
 import type { CompletionRequest, TransportError } from "../../../src/core/ai/transport/index.ts";
 import { createClearGuard } from "../../../src/core/clear-guard.ts";
 import * as CONSENT from "../../../src/core/consent.ts";
+import * as FRAME from "../../../src/background/services/frame-explain.ts";
 import { DATA_CONSENT_ERROR } from "../../../src/core/consent.ts";
 import type { FrozenGen } from "../../../src/core/tasks.ts";
 import { createLocks } from "../../../src/platform/locks.ts";
@@ -45,7 +46,8 @@ const GATEWAY = { presetId: "custom", protocol: PROTOCOLS.OPENAI, aiBaseUrl: "ht
 const GATEWAY_ORIGIN = "https://api.example.com/";
 const GRANTED = [DEEPSEEK_ORIGIN, ANTHROPIC_ORIGIN, GATEWAY_ORIGIN, "https://gateway.example.com/", "https://api.openai.com/"];
 
-const EXPLAIN: CompletionRequest = {
+// 不带语言的那份给任务入口用：任务入口按冻结的语言补。
+const EXPLAIN_UNLABELLED = {
   feature: "explain",
   messages: [
     { role: "system", content: "解释选中的词" },
@@ -54,6 +56,7 @@ const EXPLAIN: CompletionRequest = {
   maxTokens: 512,
   temperature: 0.3,
 };
+const EXPLAIN: CompletionRequest = { ...EXPLAIN_UNLABELLED, lang: "zh" };
 
 interface Setup {
   readonly local?: Record<string, unknown>;
@@ -67,7 +70,9 @@ interface Setup {
 function setup({ local = {}, session = {}, granted = GRANTED, handler, wiring = {} }: Setup = {}) {
   const service: ModelService = modelService(handler);
   const fake: FakeChrome = createFakeChrome({ local, session, grantedOrigins: granted, fetch: service.fetch });
-  const app = createApp(fake.deps({ warn() {}, error() {} }));
+  const deps = fake.deps({ warn() {}, error() {} });
+  const uiLanguage = wiring.uiLanguage ?? deps.uiLanguage;
+  const app = createApp({ ...deps, uiLanguage });
   const storage = { local: fake.local, session: fake.session };
   const clearGuard = createClearGuard();
   const ai = createAiWiring({
@@ -77,6 +82,7 @@ function setup({ local = {}, session = {}, granted = GRANTED, handler, wiring = 
     fetch: service.fetch,
     clearGuard,
     prompts: {},
+    uiLanguage,
     ...wiring,
   });
   const ask = (type: string, sender = senders.panel(), req: unknown = {}) => app.dispatch({ type, req }, sender);
@@ -218,7 +224,7 @@ test("后台：有密钥但没确认数据说明时，配置检查回没设置�
   const stored = keyedStorage({ ...DEEPSEEK, dataConsentVersion: 0, dataConsentFingerprint: "" }, DEEPSEEK_ORIGIN);
   const { ai, ask, service } = setup({ ...stored, handler: () => chatReply("不该发出") });
 
-  assert.deepEqual(await ask("config.check"), { ok: true, value: { ready: false, errors: [DATA_CONSENT_ERROR], missing: "consent" } });
+  assert.deepEqual(await ask("config.check"), { ok: true, value: { ready: false, errors: [DATA_CONSENT_ERROR], missing: "consent", needsConsent: true } });
   await rejectsWith(ai.requestAiCompletion(EXPLAIN), "NO_AI_CONFIG");
   assert.equal(((await ask("models.list", senders.options())) as { code?: string }).code, "NO_DATA_CONSENT");
   assert.equal(((await ask("ai.testConnection", senders.options())) as { code?: string }).code, "NO_AI_CONFIG");
@@ -421,10 +427,10 @@ const frozenFor = (model: string, baseUrl = "https://api.example.com/v1"): Froze
 test("任务按创建时取定的模型发：跑到一半改了按功能选的模型，这个任务照旧", async () => {
   const { ai, service, fake } = featureSetup({ qa: "m-qa" });
   const task = ai.forTask(frozenFor("m-qa"));
-  await task.requestAiCompletion(EXPLAIN);
+  await task.requestAiCompletion(EXPLAIN_UNLABELLED);
 
   (fake.local.data[SETTINGS_STORAGE_KEY] as Record<string, unknown>)["featureModels"] = { qa: "m-qa-new" };
-  await task.requestAiCompletion(EXPLAIN);
+  await task.requestAiCompletion(EXPLAIN_UNLABELLED);
   await ai.requestAiCompletion({ ...EXPLAIN, feature: "qa" });
   assert.deepEqual(modelsOf(service), ["m-qa", "m-qa", "m-qa-new"], "新的请求才用新选的模型");
 });
@@ -432,13 +438,13 @@ test("任务按创建时取定的模型发：跑到一半改了按功能选的�
 test("任务创建后换了服务地址：按密钥错误收尾，不把密钥发到新地址", async () => {
   const { ai, service, fake } = setup({ ...keyedStorage(DEEPSEEK, DEEPSEEK_ORIGIN), handler: () => chatReply("好") });
   const task = ai.forTask(frozenFor("deepseek-v4-flash", "https://api.deepseek.com"));
-  await task.requestAiCompletion(EXPLAIN);
+  await task.requestAiCompletion(EXPLAIN_UNLABELLED);
   assert.equal(service.sent.length, 1);
 
   // 换成自定义地址，密钥也换成新地址的那把。
   fake.local.data[SETTINGS_STORAGE_KEY] = { ...(fake.local.data[SETTINGS_STORAGE_KEY] as object), ...GATEWAY };
   fake.session.data[API_KEY_SESSION_KEY] = { key: "sk-gateway", origin: GATEWAY_ORIGIN };
-  await rejectsWith(task.requestAiCompletion(EXPLAIN), "NO_AI_CONFIG");
+  await rejectsWith(task.requestAiCompletion(EXPLAIN_UNLABELLED), "NO_AI_CONFIG");
   assert.equal(service.sent.length, 1, "一个请求都没发到新地址");
 });
 
@@ -450,7 +456,7 @@ test("任务创建后换成了不要密钥的本机地址：照样按配置错�
     handler: () => chatReply("不该发出"),
   });
   const task = ai.forTask(frozenFor("deepseek-v4-flash", "https://api.deepseek.com"));
-  await rejectsWith(task.requestAiCompletion(EXPLAIN), "NO_AI_CONFIG");
+  await rejectsWith(task.requestAiCompletion(EXPLAIN_UNLABELLED), "NO_AI_CONFIG");
   assert.deepEqual(service.sent, []);
 });
 
@@ -514,7 +520,7 @@ test("建任务时的档位和请求实际用的一致：缓存没有时和发�
   });
   const frozen = await ai.freeze("qa");
   assert.deepEqual([frozen.effort, frozen.requestedEffort], ["low", "medium"], "按拉到的能力：没有中档，退到低档");
-  await ai.forTask(frozen).requestAiCompletion(EXPLAIN);
+  await ai.forTask(frozen).requestAiCompletion(EXPLAIN_UNLABELLED);
   assert.equal(service.sent.filter((request) => isModelList(request.url)).length, 1, "能力只拉一次，请求直接用缓存");
   assert.deepEqual(service.posts()[0]?.body?.output_config, { effort: "low" }, "请求按记下的档位发");
 });
@@ -528,12 +534,12 @@ test("建任务时没有这个地址的主机权限：不去拉模型能力，�
 test("任务按冻结的档位发：请求带上档位和给思考留的余量；跑到一半把档位改成关，这个任务照旧", async () => {
   const { ai, service, fake } = setup({ ...keyedStorage(withEfforts(DEEPSEEK, { qa: "high" }), DEEPSEEK_ORIGIN), handler: () => chatReply("好"), ...ALL_PROMPTS });
   const task = ai.forTask(await ai.freeze("qa"));
-  await task.requestAiCompletion(EXPLAIN);
+  await task.requestAiCompletion(EXPLAIN_UNLABELLED);
 
   (fake.local.data[SETTINGS_STORAGE_KEY] as Record<string, unknown>)["featureEfforts"] = { qa: "off" };
-  await task.requestAiCompletion(EXPLAIN);
+  await task.requestAiCompletion(EXPLAIN_UNLABELLED);
   const fresh = ai.forTask(await ai.freeze("qa"));
-  await fresh.requestAiCompletion(EXPLAIN);
+  await fresh.requestAiCompletion(EXPLAIN_UNLABELLED);
 
   const bodies = service.posts().map((request) => request.body);
   assert.deepEqual(
@@ -550,14 +556,14 @@ test("关不掉思考时任务按用户选的关发：按最低档发，按低�
     handler: ({ url }) => (isModelList(url) ? reply({ data: [] }) : anthropicReply("好")),
     ...ALL_PROMPTS,
   });
-  await opus.ai.forTask(await opus.ai.freeze("qa")).requestAiCompletion(EXPLAIN);
+  await opus.ai.forTask(await opus.ai.freeze("qa")).requestAiCompletion(EXPLAIN_UNLABELLED);
   const body = opus.service.posts()[0]?.body;
   assert.equal(body?.max_tokens, 512 + 2048, "关不掉思考，选关也按低档留余量");
   assert.equal(body && "thinking" in body, false);
   assert.deepEqual(body?.output_config, { effort: "low" });
 
   const deepseek = setup({ ...keyedStorage(withEfforts(DEEPSEEK, { qa: "medium" }), DEEPSEEK_ORIGIN), handler: () => chatReply("好"), ...ALL_PROMPTS });
-  await deepseek.ai.forTask(await deepseek.ai.freeze("qa")).requestAiCompletion(EXPLAIN);
+  await deepseek.ai.forTask(await deepseek.ai.freeze("qa")).requestAiCompletion(EXPLAIN_UNLABELLED);
   const fallback = deepseek.service.posts()[0]?.body;
   assert.deepEqual([fallback?.reasoning_effort, fallback?.max_tokens], ["low", 512 + 2048]);
 });
@@ -576,7 +582,7 @@ test("任务的硬超时跟着冻结的档位：中档 180 秒、高档 300 秒�
     const { ai, service } = setup({ ...keyedStorage(DEEPSEEK, DEEPSEEK_ORIGIN), handler: hangUntilAborted });
     const task = ai.forTask({ ...frozenFor("deepseek-flash", "https://api.deepseek.com"), ...efforts });
     let settled: TransportError | "resolved" | undefined;
-    void task.requestAiCompletion(EXPLAIN).then(
+    void task.requestAiCompletion(EXPLAIN_UNLABELLED).then(
       () => (settled = "resolved"),
       (error: TransportError) => (settled = error),
     );
@@ -644,7 +650,7 @@ test("后台：配置检查分得清缺什么：只是密钥没了回 missing �
 
   // 有密钥，只差勾选当前的数据说明。
   const consent = setup(keyedStorage({ ...DEEPSEEK, dataConsentVersion: 0, dataConsentFingerprint: "" }, DEEPSEEK_ORIGIN));
-  assert.deepEqual(await consent.ask("config.check"), { ok: true, value: { ready: false, errors: [DATA_CONSENT_ERROR], missing: "consent" } });
+  assert.deepEqual(await consent.ask("config.check"), { ok: true, value: { ready: false, errors: [DATA_CONSENT_ERROR], missing: "consent", needsConsent: true } });
 
   // 从没配过：没同意、没密钥，不说成密钥没了。
   const fresh = await setup({ local: { [SETTINGS_STORAGE_KEY]: { ...SETTINGS.ACTIVATION_CONFIRMED } } }).ask("config.check");
@@ -658,6 +664,73 @@ test("后台：配置检查分得清缺什么：只是密钥没了回 missing �
   const noModel = await setup(keyedStorage({ ...LOCAL, aiModel: "" }, "http://127.0.0.1:1234/", "")).ask("config.check");
   assert.ok(noModel.ok);
   assert.equal(Object.hasOwn(noModel.value as object, "missing"), false);
+});
+
+test("后台：配置检查的提示按界面语言写，缺什么、报哪种失败在三种语言下都一样", async () => {
+  const LOCAL = { presetId: "custom", protocol: PROTOCOLS.OPENAI, aiBaseUrl: "http://127.0.0.1:1234/v1", aiModel: "" };
+  const cases = {
+    // 以前配好过，会话里的密钥没了。
+    key: { local: keyedStorage(DEEPSEEK, DEEPSEEK_ORIGIN).local },
+    // 有密钥，只差勾选当前的数据说明。
+    consent: keyedStorage({ ...DEEPSEEK, dataConsentVersion: 0, dataConsentFingerprint: "" }, DEEPSEEK_ORIGIN),
+    // 从没配过：没同意、没密钥。
+    fresh: { local: { [SETTINGS_STORAGE_KEY]: { ...SETTINGS.ACTIVATION_CONFIRMED } } },
+    // 同意过的本机服务，只是没填模型。
+    model: keyedStorage(LOCAL, "http://127.0.0.1:1234/", ""),
+  };
+  const expected = {
+    key: { missing: "key", needsConsent: false, code: "NO_AI_CONFIG" },
+    consent: { missing: "consent", needsConsent: true, code: "NO_DATA_CONSENT" },
+    fresh: { missing: undefined, needsConsent: true, code: "NO_DATA_CONSENT" },
+    model: { missing: undefined, needsConsent: false, code: "NO_AI_CONFIG" },
+  };
+  for (const lang of ["zh", "en", "zh-Hant"] as const) {
+    for (const [name, stored] of Object.entries(cases) as [keyof typeof cases, (typeof cases)[keyof typeof cases]][]) {
+      const settings = { ...(stored.local[SETTINGS_STORAGE_KEY] as object), language: lang };
+      const { ai } = setup({ ...stored, local: { ...stored.local, [SETTINGS_STORAGE_KEY]: settings } });
+      const view = await ai.configCheck();
+      const label = `${lang} ${name}`;
+      assert.equal(view.ready, false, label);
+      const key = "session" in stored ? (stored.session[API_KEY_SESSION_KEY] as { key: string }).key : "";
+      assert.deepEqual(view.errors, SETTINGS.validate({ ...settings, aiApiKey: key }, lang).errors, label);
+      assert.equal(view.missing, expected[name].missing, label);
+      assert.equal(view.needsConsent ?? false, expected[name].needsConsent, label);
+      const failure = FRAME.configFailure(view);
+      assert.equal(failure.code, expected[name].code, label);
+      if (failure.code === "NO_AI_CONFIG") assert.equal(failure.detail, view.errors.join(" "), label);
+      if (lang === "en") assert.doesNotMatch(view.errors.join(" "), /[\u4e00-\u9fff]/, label);
+    }
+  }
+  // 跟着界面：设置是「自动」时按浏览器的语言。
+  const auto = setup({ ...cases.consent, wiring: { uiLanguage: () => "en-AU" } });
+  assert.deepEqual(await auto.ask("config.check"), {
+    ok: true,
+    value: { ready: false, errors: [CONSENT.dataConsentErrorText("en")], missing: "consent", needsConsent: true },
+  });
+  assert.deepEqual(await auto.ask("ai.probeImage", senders.options()), { ok: false, code: "NO_DATA_CONSENT" });
+  assert.equal(auto.service.sent.length, 0);
+});
+
+test("两种配置错误即使显示同一句话，也按存储里的同意状态分类", async () => {
+  const changedCopy: typeof SETTINGS.settingsRules = {
+    ...SETTINGS.settingsRules,
+    validate(settings, lang) {
+      const check = SETTINGS.validate(settings, lang);
+      return { ...check, errors: check.errors.map(() => "同一条提示") };
+    },
+  };
+  const local = { presetId: "custom", protocol: PROTOCOLS.OPENAI, aiBaseUrl: "http://127.0.0.1:1234/v1", aiModel: "" };
+  const cases = [
+    [keyedStorage({ ...DEEPSEEK, dataConsentVersion: 0, dataConsentFingerprint: "" }, DEEPSEEK_ORIGIN), "consent", "NO_DATA_CONSENT"],
+    [keyedStorage(local, "http://127.0.0.1:1234/", ""), undefined, "NO_AI_CONFIG"],
+  ] as const;
+  for (const [stored, missing, code] of cases) {
+    const { ai } = setup({ ...stored, wiring: { settingsRules: changedCopy } });
+    const view = await ai.configCheck();
+    assert.deepEqual(view.errors, ["同一条提示"]);
+    assert.equal(view.missing, missing);
+    assert.equal(FRAME.configFailure(view).code, code);
+  }
 });
 
 test("模型服务的失败带上服务的原话；鉴权失败、取消不带", () => {
@@ -739,7 +812,7 @@ test("任务里的请求没写语言时按冻结的语言写：英文任务被�
   const { ai } = setup({ ...keyedStorage(DEEPSEEK, DEEPSEEK_ORIGIN), handler: () => (++sends === 1 ? limited : chatReply("done")) });
   const notices: string[] = [];
   const frozen: FrozenGen = { ...frozenFor("deepseek-v4-flash", "https://api.deepseek.com"), outputLang: "en" };
-  const { text } = await ai.forTask(frozen).requestAiCompletion({ ...EXPLAIN, onRetry: ({ message }) => notices.push(message) });
+  const { text } = await ai.forTask(frozen).requestAiCompletion({ ...EXPLAIN_UNLABELLED, onRetry: ({ message }) => notices.push(message) });
   assert.equal(text, "done");
   assert.equal(notices.length, 1);
   const [notice = ""] = notices;

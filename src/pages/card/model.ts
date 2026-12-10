@@ -5,11 +5,11 @@
 import { computed, signal, type ReadonlySignal } from "@preact/signals";
 import { describe, type ErrorCode } from "../../core/errors.ts";
 import { fixedInSettings } from "../../core/errors/settings-codes.ts";
-import type { LearningAnalysis } from "../../core/notes/markdown.ts";
-import type { OverviewTranscriptBasis } from "../../core/notes/records.ts";
-import type { TaskView } from "../../core/tasks.ts";
-import { videoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
+import type { LearningAnalysis, OverviewTranscriptBasis } from "../../core/notes/records.ts";
+import type { TaskKind, TaskView } from "../../core/tasks.ts";
+import { parseVideoKey, videoKeyOrNull, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
 import type { GuidesFailure } from "../../shared/messages/transcript.ts";
+import { captionsInPage } from "../../sites/rules.ts";
 import type { PageApi } from "../shared/api.ts";
 import type { ConfigState } from "../shared/config.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
@@ -44,8 +44,8 @@ export interface CardDeps {
   readonly page?: { visible(): boolean; onVisible(run: () => void): () => void };
   /** 本标签页的播放器播到第几秒；问不到（没连上、在播广告、视频换了）时是 null。不给就不写当前章节。 */
   readonly position?: (tabId: number, video: VideoKey) => Promise<number | null>;
-  /** 界面语言：状态按写出来那一刻的语言写。不给时是中文。 */
-  readonly lang?: () => UiLang;
+  /** 界面语言：状态按写出来那一刻的语言写。 */
+  readonly lang: () => UiLang;
 }
 
 export { CARD_ROWS, cardRows, chaptersInOrder, hasOverview } from "./rows.ts";
@@ -56,7 +56,7 @@ const LOAD_TIMEOUT_MS = 30_000;
 /** 「重新生成」的确认摆出来多久以后才认。 */
 export const CONFIRM_ARM_MS = 700;
 /** 卡片跟着看进度的任务种类：生成概览和用官方总结写结论。 */
-const FOLLOWED: ReadonlySet<string> = new Set(["overview", "verdict"]);
+const FOLLOWED: ReadonlySet<TaskKind> = new Set<TaskKind>(["overview", "verdict"]);
 const EXTERNAL_CHECK_MS = 15_000;
 const HIDDEN_CODES: ReadonlySet<ErrorCode> = new Set(["NOT_ENABLED", "CARD_DISABLED"]);
 // 中文的这几句，测试拿来对照。
@@ -64,16 +64,14 @@ export const NO_CAPTIONS_TEXT = CARD_ZH.noCaptions;
 export const NEED_LOGIN_TEXT = CARD_ZH.needLogin;
 export const NOT_READ_TEXT = CARD_ZH.notRead;
 
-const keyOf = (ref: VideoRef | null): VideoKey | null => {
-  try {
-    return ref ? videoKey(ref) : null;
-  } catch {
-    return null;
-  }
+/** 这个视频的字幕后台会自己去读（登录着时）；要用户点了才经页面读的站和认不出的视频键都不算。 */
+const serviceReads = (video: VideoKey): boolean => {
+  const ref = parseVideoKey(video);
+  return ref !== null && !captionsInPage(ref.platform);
 };
 
 export function createCardModel(deps: CardDeps) {
-  const { api, timers = realTimers, position, lang = (): UiLang => "zh" } = deps;
+  const { api, timers = realTimers, position, lang } = deps;
   const view = signal<CardView>(INITIAL);
   const t = () => cardTextOf(lang());
   const ask = createCardAsk({ api, video: () => video, lang });
@@ -113,7 +111,7 @@ export function createCardModel(deps: CardDeps) {
     set: (next) => patch(next),
   });
   const notice = (text: string, tone: Tone = "", said?: string): Pick<CardView, "notice"> => ({ notice: text ? { text, tone, ...(said ? { said } : {}) } : null });
-  const actionRow = createActionHold(timers.after, (held) => patch({ holdActions: held }));
+  const actionHold = createActionHold(timers.after, (held) => patch({ holdActions: held }));
   const fold = createFold({
     api,
     after: timers.after,
@@ -121,7 +119,7 @@ export function createCardModel(deps: CardDeps) {
     windowId: () => tab?.windowId ?? null,
     collapsed: () => view.peek().collapsed,
     place(collapsed) {
-      patch({ collapsed, ...(collapsed ? { confirmRegenerate: false } : {}) });
+      patch({ collapsed, more: collapsed ? "closed" : view.peek().more });
       // 重新摆过，收起那一行上之前说的那句话就不留了。
       glance.say("");
       if (!collapsed) void load();
@@ -145,14 +143,14 @@ export function createCardModel(deps: CardDeps) {
     saved = null;
     savedBasis = null;
     savedFailures = 0;
-    actionRow.reset();
+    actionHold.reset();
     glance.say("");
     ask.reset();
-    patch({ phase, title: "", official: null, analysis: null, transcriptBasis: null, failedParts: 0, confirmRegenerate: false, transcriptFingerprint: null, verdictPending: false, noCaptions: false, notRead: false, canAsk: false, task: null, settingsError: false, notice: null, showAll: false, officialOpen: false, commentsOpen: false, holdActions: false });
+    patch({ phase, title: "", official: null, analysis: null, transcriptBasis: null, failedParts: 0, more: "closed", transcriptFingerprint: null, verdictPending: false, noCaptions: false, notRead: false, canAsk: false, task: null, settingsError: false, notice: null, showAll: false, officialOpen: false, commentsOpen: false, holdActions: false });
   }
 
   function syncVideo(url: string): void {
-    const next = keyOf(deps.parseVideo(url));
+    const next = videoKeyOrNull(deps.parseVideo(url));
     if (next === video && view.peek().phase !== "waiting") return;
     const changed = next !== video;
     video = next;
@@ -171,7 +169,7 @@ export function createCardModel(deps: CardDeps) {
     const current = video;
     loadedTicket = asked;
     if (!quiet) {
-      actionRow.hold();
+      actionHold.hold();
       patch({ phase: "loading", ...notice(t().loading) });
     }
     const reply = await timers.timeout(api.send("transcript.get", { video: current, mode: "light" }), LOAD_TIMEOUT_MS);
@@ -200,7 +198,7 @@ export function createCardModel(deps: CardDeps) {
       needLogin,
       notRead,
       // 问答要整份字幕：B 站登录着时后台自己去读，YouTube 只用本机已有的。
-      canAsk: !noCaptions && !needLogin && (value.hasTranscript || current.startsWith("bilibili:")),
+      canAsk: !noCaptions && !needLogin && (value.hasTranscript || serviceReads(current)),
       transcriptFingerprint: value.transcriptFingerprint ?? null,
       ...(following && !quiet ? {} : { ...shownSaved(), verdictPending: false }),
       // 安静重读不动提示，只有原来挡着的「没有字幕」这次不成立了（比如刚导入了字幕文件）才撤下。
@@ -208,15 +206,15 @@ export function createCardModel(deps: CardDeps) {
     });
     // 没登录、本机还没有字幕：登录或在侧边栏读过以后，重试、收起再展开都要能重读，不当成已经读过。
     if (needLogin || notRead) loadedTicket = -1;
-    // 官方总结还在读：按钮行接着等，再轻读一次，后台会等这次问询回来再答。
-    if (value.official?.status !== "pending") actionRow.show();
-    else if (!quiet && actionRow.holding()) void load(true);
+    // 官方总结还在读：生成等操作接着等，再轻读一次，后台会等这次问询回来再答。
+    if (value.official?.status !== "pending") actionHold.show();
+    else if (!quiet && actionHold.holding()) void load(true);
     if (!quiet) await followRunning(asked);
   }
 
   function failLoad(text: string, said?: string): void {
     loadedTicket = -1;
-    actionRow.show();
+    actionHold.show();
     patch({ phase: "failed", ...shownSaved(), ...notice(text, "error", said) });
   }
 
@@ -235,7 +233,7 @@ export function createCardModel(deps: CardDeps) {
 
   function follow(task: TaskView): void {
     if (settled.has(task.id) || view.peek().task) return;
-    patch({ task: progressOf(task, true), confirmRegenerate: false, ...notice("") });
+    patch({ task: progressOf(task, true), more: "closed", ...notice("") });
   }
 
   // 跟着的任务结束了：概览已经落进本机，重读一次就能摆出来；临时概览不留。
@@ -261,10 +259,10 @@ export function createCardModel(deps: CardDeps) {
     // 花的是用户的额度：卡片嵌在别人的页面里，只认真实点击。
     if (!trusted || !visible.peek() || !video || aiReady.peek() === false) return;
     const v = view.peek();
-    if (v.task || v.phase !== "loaded" || v.noCaptions || v.notRead || hasOverview(saved) !== (how !== "new") || (how === "retry" && savedFailures === 0) || (how === "fresh" && !(v.confirmRegenerate && confirmArmed))) return;
+    if (v.task || v.phase !== "loaded" || v.noCaptions || v.notRead || hasOverview(saved) !== (how !== "new") || (how === "retry" && savedFailures === 0) || (how === "fresh" && !(v.more === "confirm" && confirmArmed))) return;
     const asked = ticket;
     const current = video;
-    patch({ task: { id: "", external: false, auto: false, canceling: false, done: 0, total: 0, message: "" }, confirmRegenerate: false, settingsError: false, ...notice("") });
+    patch({ task: { id: "", external: false, auto: false, canceling: false, done: 0, total: 0, message: "" }, more: "closed", settingsError: false, ...notice("") });
     const started = await api.send("task.start", { kind: "overview", video: current });
     if (asked !== ticket) return;
     if (!started.ok) return finishOwn(null, started.code, describe(started.code, started.detail, lang()), started.said);
@@ -312,7 +310,7 @@ export function createCardModel(deps: CardDeps) {
     // 花的是用户的额度：和「生成概览」一样只认真实点击。
     if (!trusted || !visible.peek() || !video || !canWriteFromOfficial(view.peek(), aiReady.peek())) return;
     const asked = ticket;
-    patch({ task: { id: "", external: false, auto: false, verdict: true, canceling: false, done: 0, total: 0, message: "" }, settingsError: false, ...notice("") });
+    patch({ task: { id: "", external: false, auto: false, verdict: true, canceling: false, done: 0, total: 0, message: "" }, more: "closed", settingsError: false, ...notice("") });
     const outcome = await writeFromOfficial(api, video, (task) => {
       const canceling = asked === ticket && (view.peek().task?.canceling ?? false);
       if (asked === ticket) patch({ task: progressOf(task, false, canceling) });
@@ -413,7 +411,7 @@ export function createCardModel(deps: CardDeps) {
     /** 配置检查有了新结果：卡片从隐藏变成显示时接着读。 */
     configChanged(): void {
       const shown = visible.peek();
-      patch({ visible: shown });
+      patch(shown ? { visible: true } : { visible: false, more: "closed" });
       if (!shown) {
         ticket += 1;
         loadedTicket = -1;
@@ -429,16 +427,17 @@ export function createCardModel(deps: CardDeps) {
     retry: () => void load(),
     generate,
     retryFailed: (trusted: boolean) => generate(trusted, "retry"),
+    toggleMore: () => patch({ more: view.peek().more === "closed" ? "actions" : "closed" }),
     /** 「重新生成」先问一句：点了才摆确认，确认那一下才花额度。 */
     askRegenerate(): void {
-      const open = !view.peek().confirmRegenerate;
+      const open = view.peek().more !== "confirm";
       // 确认摆出来一会儿以后才认：连点两下，第二下落在确认上也不算。
       // 上一次的计时先撤掉：取消以后马上再点开，不能借上一次的计时提前生效。
       disarm?.();
       disarm = null;
       confirmArmed = false;
       if (open) disarm = timers.after(CONFIRM_ARM_MS, () => void (confirmArmed = true));
-      patch({ confirmRegenerate: open });
+      patch({ more: open ? "confirm" : "actions" });
     },
     regenerate: (trusted: boolean) => generate(trusted, "fresh"),
     fromOfficial,
@@ -451,7 +450,7 @@ export function createCardModel(deps: CardDeps) {
       if (view.peek().collapsed) glance.say(t().panelRefusedNote);
     },
     toggleShowAll: (): void => patch({ showAll: !view.peek().showAll }),
-    toggleOfficial: (): void => patch({ officialOpen: !view.peek().officialOpen }),
+    toggleOfficial: (): void => patch({ officialOpen: !view.peek().officialOpen, more: "closed" }),
     toggleComments: (): void => patch({ commentsOpen: !view.peek().commentsOpen }),
     seek(atSec: number): void {
       if (tab && video) deps.seek(tab.id, video, Math.floor(atSec));
@@ -461,7 +460,7 @@ export function createCardModel(deps: CardDeps) {
       stopTimer?.();
       fold.stop();
       glance.stop();
-      actionRow.stop();
+      actionHold.stop();
       stopWatching?.();
       for (const off of subscriptions) off();
     },

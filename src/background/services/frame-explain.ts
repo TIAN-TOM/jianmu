@@ -22,17 +22,20 @@ import { formatTimestamp } from "../../core/transcript/segment.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
 import type { Broadcast } from "../../shared/messages.ts";
 import type { FrameCapture, FrameRefusal } from "../../shared/messages/content.ts";
+import type { ConfigCheckView } from "../../shared/messages/ai.ts";
 import type { FrameEntryView } from "../../shared/messages/frame.ts";
 import type { CueView, TranscriptView } from "../../shared/messages/transcript.ts";
-import { DATA_CONSENT_ERROR } from "../../core/consent.ts";
 import { FRAME_PROMPT_FILE } from "../../shared/frame-slot.ts";
 import { aiFailure, type AiWiring } from "../ai.ts";
 import { FRAME_RESULTS_KEY } from "../../shared/names.ts";
 import { createImageSupport, isImageRejection, requireImage, type ImageSupport } from "../image-support.ts";
 import { createRateLimit } from "../limits.ts";
 import { errorLabel, type Log } from "../log.ts";
+import { createWriteGate } from "../stores/write-gate.ts";
 import type { TaskRunner } from "../tasks.ts";
 import type { TranscriptService } from "./transcript/index.ts";
+import { captionsInPage } from "../../sites/rules.ts";
+import { isObjectLike } from "../../shared/guards.ts";
 
 /** 截图长边，和内容脚本的初值一致。 */
 export const FRAME_MAX_EDGE = 1456;
@@ -73,17 +76,17 @@ const REFUSAL_CODES: Readonly<Record<FrameRefusal, ErrorCode>> = {
   NOT_FOREGROUND: "FRAME_NOT_FOREGROUND",
 };
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null;
+// 这里数组也算对象（isObjectLike，不用 isRecord）：内容脚本回个数组时要按截图不对（FRAME_BAD_CAPTURE）报，不按连不上报。
 const isSide = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= FRAME_MAX_SIDE;
 
 /** 内容脚本回的截图：形状、前缀、大小、尺寸和视频身份都对上才用，不对就不发给模型。 */
 export function checkCapture(reply: unknown, video: VideoKey): Result<FrameCapture> {
-  if (!isRecord(reply)) return fail("FRAME_UNREACHABLE");
+  if (!isObjectLike(reply)) return fail("FRAME_UNREACHABLE");
   if (reply.ok === false) {
     const code = typeof reply.code === "string" && Object.hasOwn(REFUSAL_CODES, reply.code) ? REFUSAL_CODES[reply.code as FrameRefusal] : "FRAME_BAD_CAPTURE";
     return fail(code);
   }
-  const value = reply.ok === true && isRecord(reply.value) ? reply.value : null;
+  const value = reply.ok === true && isObjectLike(reply.value) ? reply.value : null;
   if (!value) return fail("FRAME_BAD_CAPTURE");
   const { dataUrl, width, height, atSec } = value;
   if (typeof dataUrl !== "string" || !dataUrl.startsWith(FRAME_PREFIX) || dataUrl.length <= FRAME_PREFIX.length || dataUrl.length > FRAME_MAX_CHARS) {
@@ -107,8 +110,8 @@ export function frameContext(cues: readonly Pick<CueView, "start" | "text">[], a
 }
 
 // 配置没好的两种：没同意数据说明、别的设置没填好。在截帧之前就拦下。
-export function configFailure(errors: readonly string[]): Failure {
-  return errors.includes(DATA_CONSENT_ERROR) ? fail("NO_DATA_CONSENT") : fail("NO_AI_CONFIG", errors.join(" ") || undefined);
+export function configFailure({ errors, needsConsent }: Pick<ConfigCheckView, "errors" | "needsConsent">): Failure {
+  return needsConsent ? fail("NO_DATA_CONSENT") : fail("NO_AI_CONFIG", errors.join(" ") || undefined);
 }
 
 interface Material {
@@ -148,13 +151,13 @@ export interface FrameExplainService {
 }
 
 const isEntry = (value: unknown): value is FrameEntryView =>
-  isRecord(value) && typeof value.id === "string" && Number.isInteger(value.tabId) && typeof value.video === "string" && typeof value.createdAt === "number";
+  isObjectLike(value) && typeof value.id === "string" && Number.isInteger(value.tabId) && typeof value.video === "string" && typeof value.createdAt === "number";
 
 export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainService {
   let entries = new Map<string, FrameEntryView>();
   let loaded: Promise<void> | null = null;
   let loadedAt = deps.clearGuard.epoch();
-  let writing: Promise<void> = Promise.resolve();
+  const write = createWriteGate(deps.clearGuard, "cache");
   const running = new Map<string, Promise<void>>();
   const limits = new Map<number, () => boolean>();
   // 同一帧连点接上同一个任务时，等那一次的结果，不另跑。
@@ -205,14 +208,7 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
   function persist(): void {
     const since = loadedAt;
     const snapshot = [...entries.values()];
-    writing = writing
-      .then(() =>
-        deps.clearGuard.track(async () => {
-          if (deps.clearGuard.clearedSince(since, "cache")) return;
-          await deps.session.set({ [FRAME_RESULTS_KEY]: snapshot });
-        }),
-      )
-      .catch((error: unknown) => deps.log.warn("记下画面解释失败", errorLabel(error)));
+    void write(since, () => deps.session.set({ [FRAME_RESULTS_KEY]: snapshot })).catch((error: unknown) => deps.log.warn("记下画面解释失败", errorLabel(error)));
   }
 
   function update(id: string, patch: Partial<FrameEntryView>): void {
@@ -232,7 +228,7 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
   async function material(video: VideoKey, tabId: number): Promise<Result<Material>> {
     const ref = parseVideoKey(video);
     if (!ref) return fail("FRAME_VIDEO_CHANGED");
-    if (ref.platform === "youtube") return localMaterial(ref, tabId);
+    if (captionsInPage(ref.platform)) return localMaterial(ref, tabId);
     const verified = await deps.transcript.verify(ref);
     if (!verified.ok) return verified;
     let reply: Awaited<ReturnType<FrameExplainDeps["transcript"]["get"]>>;
@@ -321,7 +317,7 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
     const since = deps.clearGuard.epoch();
     const canceled = (): boolean => deps.clearGuard.clearedSince(since, "cache");
     const config = await deps.ai.configCheck();
-    if (!config.ready) return failed(id, configFailure(config.errors));
+    if (!config.ready) return failed(id, configFailure(config));
     const gen = await deps.ai.freeze("frame");
     // 不能看图就不截、不发。说不准时发一张 8×8 的图探一次，结果记在本机。
     const image = requireImage(await deps.images.ensure(gen));

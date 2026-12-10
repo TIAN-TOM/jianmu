@@ -1,6 +1,6 @@
-// 粗筛的展示文字和 Markdown 清单导出。视频地址的前缀由调用方传入。固定文字按语言出，缺省中文；
+// 粗筛的展示文字和 Markdown 清单导出。视频地址的前缀由调用方传入。固定文字按语言出；
 // 标题、UP 主名、官方总结和模型写的结论原样写。
-import { inLang, type OutputLang } from "../output-lang.ts";
+import { inLang, plural, type OutputLang } from "../output-lang.ts";
 import { EXPORT_HANT } from "./export-hant.ts";
 import { parseVideoKey } from "../video-ref.ts";
 import { hasOfficialContent } from "./batch.ts";
@@ -44,8 +44,6 @@ const EXPORT_ZH = {
 
 export type ExportText = typeof EXPORT_ZH;
 
-const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
-
 const EXPORT_EN: ExportText = {
   status: {
     ok: "Has an official summary",
@@ -76,13 +74,10 @@ const EXPORT_EN: ExportText = {
 
 const textOf = (lang: OutputLang): ExportText => inLang(lang, EXPORT_ZH, EXPORT_EN, EXPORT_HANT);
 
-/** 官方总结各种结果的说法，中文这份。 */
-export const OFFICIAL_STATUS_TEXT = Object.freeze(EXPORT_ZH.status);
-
 export function officialStatusText(
   record: OfficialRecord | null | undefined,
   item: TriageItem | null = null,
-  lang: OutputLang = "zh",
+  lang: OutputLang,
 ): string {
   const t = textOf(lang);
   if (item && item.available === false) return t.unavailable;
@@ -114,7 +109,7 @@ export function formatDateTime(timestamp: number): string {
 }
 
 // 分 P 视频的进度只是当前那一 P 的位置，总时长却是全部分 P 的，不算百分比。
-export function progressText(item: TriageItem | null | undefined, lang: OutputLang = "zh"): string {
+export function progressText(item: TriageItem | null | undefined, lang: OutputLang): string {
   const t = textOf(lang);
   if (item?.finished) return t.finished;
   const progress = Math.floor(Number(item?.progress) || 0);
@@ -136,12 +131,12 @@ function escapeMarkdown(text: string | undefined): string {
   return oneLine(text).replace(/([\\`*_[\]<>])/g, "\\$1");
 }
 
-export function verdictSourceText(verdict: TriageVerdict | null | undefined, lang: OutputLang = "zh"): string {
+export function verdictSourceText(verdict: TriageVerdict | null | undefined, lang: OutputLang): string {
   return verdict?.source === "official" ? textOf(lang).fromOfficial : textOf(lang).fromOverview;
 }
 
 /** 导出的文件名：按导出时刻（本机时区）编号。 */
-export function exportFileName(exportedAt: number, lang: OutputLang = "zh"): string {
+export function exportFileName(exportedAt: number, lang: OutputLang): string {
   return textOf(lang).fileName(formatDateTime(exportedAt).replace(/[-: ]/g, ""));
 }
 
@@ -154,15 +149,15 @@ function videoIdOf(item: TriageItem): string {
 export function toMarkdown(
   { items = [], official = {}, verdicts = {}, exportedAt = Date.now() }: MarkdownInput = {},
   videoBaseUrl: string,
-  lang: OutputLang = "zh",
+  lang: OutputLang,
 ): string {
   const t = textOf(lang);
   const groups = groupItems(items, verdicts);
   const lines = [t.heading, "", t.exported(formatDateTime(exportedAt), items.length), ""];
-  for (const group of GROUPS) {
-    const members = groups[group.key];
+  for (const key of GROUPS) {
+    const members = groups[key];
     if (!members.length) continue;
-    lines.push(t.group(groupName(group.key, lang), members.length), "");
+    lines.push(t.group(groupName(key, lang), members.length), "");
     for (const item of members) {
       const meta = [item.ownerName, item.duration ? formatDuration(item.duration) : ""]
         .filter(Boolean)

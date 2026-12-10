@@ -7,15 +7,15 @@ import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { SETTINGS_STORAGE_KEY } from "../../../../src/shared/names.ts";
 import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, tubeUrl, type FakeChromeOptions } from "../../../helpers/chrome.ts";
-import { failed, fakeSiteService, SAMPLE_ID, type SiteScript } from "../../../helpers/fake-site-service.ts";
+import { failed, fakeSiteService, type SiteScript } from "../../../helpers/fake-site-service.ts";
+import { SAMPLE_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
-const VIDEO = videoKey({ platform: "bilibili", videoId: SAMPLE_ID });
 const SRT = "1\n00:00:01,000 --> 00:00:04,000\n导入的第一句\n";
 const ADD = { video: VIDEO, fileName: "课程.srt", text: SRT };
 
 function appOn(script: Partial<SiteScript> = {}, options: FakeChromeOptions = {}, platform: "bilibili" | "youtube" = "bilibili") {
   const fakeSite = fakeSiteService(script);
-  const site = platform === "bilibili" ? fakeSite : { ...fakeSite, service: { ...fakeSite.service, rules: { ...fakeSite.service.rules, platform } } };
+  const site = platform === "bilibili" ? fakeSite : { ...fakeSite, service: { ...fakeSite.service, rules: { ...fakeSite.service.rules, platform, captions: "page" as const } } };
   const fake = createFakeChrome({ local: { [SETTINGS_STORAGE_KEY]: CONFIRMED }, site: site.service, ...options });
   const app = createApp(fake.deps({ warn() {}, error() {} }));
   const send = (type: string, req: unknown, sender: MessageSender = senders.panel()) => app.dispatch({ type, req }, sender);

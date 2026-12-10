@@ -1,4 +1,4 @@
-// 章节列表和时间轨共用的规则：哪几章是重点、章节小标题怎么写。
+// 章节列表的规则：哪几章是重点、章节小标题怎么写。
 // 重点按整秒匹配现有章节（章节起点不足一秒的部分舍去，和结论里记的一样），对不上的直接忽略，不猜最近的一章。
 import { sharedTextOf } from "../text.ts";
 import type { UiLang } from "../ui-lang.ts";
@@ -54,11 +54,11 @@ export function lengthShares(lengths: readonly (number | null)[]): number[] {
 export const knownLength = validLength;
 
 /** 「全长 56:00」。 */
-export function totalLengthText(time: string, lang: UiLang = "zh"): string {
+export function totalLengthText(time: string, lang: UiLang): string {
   return sharedTextOf(lang).chapters.total(time);
 }
 
 /** 「章节 6，重点 2」，没有重点时只写「章节 6」。 */
-export function chapterHeading(count: number, keyCount: number, lang: UiLang = "zh"): string {
+export function chapterHeading(count: number, keyCount: number, lang: UiLang): string {
   return sharedTextOf(lang).chapters.heading(count, keyCount);
 }

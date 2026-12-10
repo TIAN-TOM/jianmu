@@ -1,21 +1,18 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve, sep } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { bundlesFor } from "../scripts/lib/bundles.mjs";
+import { FEATURE_NAMES, type FeatureSet } from "../src/shared/features.ts";
 import { AV_XOR_CODE, BV_ALPHABET } from "../src/sites/bilibili/url.ts";
-import { findStructureViolations, type SourceFile, type Violation } from "./helpers/structure-rules.ts";
+import { listSourceFiles } from "./helpers/source-scan.ts";
+import { DUPLICATE_ALLOWED, findStructureViolations, SCRIPT_ONLY, UNIMPORTED_ALLOWED, type SourceFile, type Violation } from "./helpers/structure-rules.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 function sourceFiles(dir: string): SourceFile[] {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    if (!/\.tsx?$/.test(name)) return [];
-    return [{ path: relative(ROOT, path).split(sep).join("/"), text: readFileSync(path, "utf8") }];
-  });
+  return listSourceFiles(dir, { relativeTo: ROOT, allowMissing: true }).map((path) => ({ path, text: readFileSync(join(ROOT, path), "utf8") }));
 }
 
 function rulesHit(path: string, text: string): Violation["rule"][] {
@@ -28,8 +25,18 @@ function filesHit(files: Readonly<Record<string, string>>): string[] {
   return findStructureViolations(list).map(({ rule, file }) => `${rule} ${file}`);
 }
 
+// 第 9 条认的入口：开关全开时要打的全部包的入口。
+const ALL_ON = Object.fromEntries(FEATURE_NAMES.map((name) => [name, true])) as FeatureSet;
+const ENTRIES: ReadonlySet<string> = new Set(bundlesFor(ALL_ON).flatMap((bundle) => bundle.entryPoints));
+
 test("src/ 没有违反结构规则", () => {
-  assert.deepEqual(findStructureViolations(sourceFiles(join(ROOT, "src"))), []);
+  assert.deepEqual(findStructureViolations(sourceFiles(join(ROOT, "src")), { entries: ENTRIES }), []);
+});
+
+test("第 9、10 条：只给脚本读的文件和放行表里的文件都还在", () => {
+  const duplicates = Object.keys(DUPLICATE_ALLOWED).map((key) => key.slice(0, key.indexOf(" ")));
+  const gone = [...Object.keys(SCRIPT_ONLY), ...Object.keys(UNIMPORTED_ALLOWED), ...duplicates].filter((path) => !existsSync(join(ROOT, path)));
+  assert.deepEqual(gone, [], "文件删掉了，表里那一条也要删");
 });
 
 test("内容脚本、卡片、侧边栏都用共用模块，自己不再留一份换算", () => {
@@ -48,6 +55,12 @@ describe("规则能拦下造好的违规", () => {
     assert.deepEqual(rulesHit("src/content/bilibili.ts", 'import { x } from "../sites/youtube/page.ts";\n'), [1]);
     assert.deepEqual(rulesHit("src/pages/a.ts", 'import { x } from "../sites/bilibili/url.ts";\n'), [1]);
     assert.deepEqual(rulesHit("src/background/a.ts", 'export { x } from "../pages/shared/api.ts";\n'), [1]);
+  });
+
+  test("相对导入和重导出都要写出源文件的扩展名", () => {
+    for (const source of ['import "./b";', 'export { b } from "./b.js";', 'import("./b.mjs");']) {
+      assert.deepEqual(rulesHit("src/core/a.ts", source), [1]);
+    }
   });
 
   test("第 1 条：放行合法的导入", () => {
@@ -280,6 +293,137 @@ describe("规则能拦下造好的违规", () => {
       "src/sites/bilibili/captions.ts": 'import { get } from "./http.ts";\n',
     };
     assert.deepEqual(filesHit(viaExit), ["6 src/sites/bilibili/http.ts", "6 src/sites/bilibili/captions.ts"]);
+  });
+
+  test("第 7 条：值的导入不成环，只导入类型的边不算", () => {
+    const pair = {
+      "src/core/a.ts": 'import { b } from "./b.ts";\nexport const a = 1;\n',
+      "src/core/b.ts": 'import { a } from "./a.ts";\nexport const b = 2;\n',
+    };
+    assert.deepEqual(filesHit(pair), ["7 src/core/a.ts"]);
+    const ring = {
+      "src/background/x.ts": 'import { y } from "./y.ts";\n',
+      "src/background/y.ts": 'export { z as y } from "./z.ts";\n',
+      "src/background/z.ts": 'import "./x.ts";\n',
+    };
+    assert.deepEqual(filesHit(ring), ["7 src/background/x.ts"]);
+    assert.deepEqual(rulesHit("src/core/a.ts", 'import { a } from "./a.ts";\n'), [7]);
+    const inlineType = {
+      "src/core/a.ts": 'import { type B } from "./b.ts";\nexport const a = 1;\n',
+      "src/core/b.ts": 'import { a } from "./a.ts";\nexport type B = number;\n',
+    };
+    assert.deepEqual(filesHit(inlineType), ["7 src/core/a.ts"], "只在花括号里写 type 的导入照样加载模块，算值的边");
+    const typeOnly = {
+      "src/core/a.ts": 'import type { B } from "./b.ts";\nexport const a = 1;\n',
+      "src/core/b.ts": 'import { a } from "./a.ts";\nexport type B = number;\n',
+    };
+    assert.deepEqual(filesHit(typeOnly), []);
+    const chain = {
+      "src/core/a.ts": 'import { b } from "./b.ts";\n',
+      "src/core/b.ts": 'import { c } from "./c.ts";\n',
+      "src/core/c.ts": "export const c = 1;\n",
+    };
+    assert.deepEqual(filesHit(chain), []);
+  });
+
+  test("第 8 条：core 不导入 shared/messages", () => {
+    assert.deepEqual(rulesHit("src/core/notes/a.ts", 'import type { TextTarget } from "../../shared/messages/translate.ts";\n'), [8]);
+    assert.deepEqual(rulesHit("src/core/a.ts", 'import type { Msg } from "../shared/messages.ts";\n'), [8]);
+    assert.deepEqual(rulesHit("src/core/a.ts", 'export type { Msg } from "../shared/messages/../messages/ai.ts";\n'), [8]);
+    assert.deepEqual(rulesHit("src/core/a.ts", 'import { NAMES } from "../shared/names.ts";\n'), []);
+    assert.deepEqual(rulesHit("src/core/a.ts", 'import { list } from "../shared/messages-list.ts";\n'), []);
+    assert.deepEqual(rulesHit("src/shared/messages/a.ts", 'import type { TranscriptRef } from "../../core/notes/records.ts";\n'), []);
+    assert.deepEqual(rulesHit("src/background/a.ts", 'import type { TranslateOut } from "../shared/messages/translate.ts";\n'), []);
+  });
+
+  test("第 9 条：src/ 下每个模块都有 src/ 里的导入方", () => {
+    const entries: ReadonlySet<string> = new Set(["src/background/main.ts"]);
+    const wholeHit = (files: Readonly<Record<string, string>>, given = entries): string[] =>
+      findStructureViolations(Object.entries(files).map(([path, text]) => ({ path, text })), { entries: given }).map(({ rule, file }) => `${rule} ${file}`);
+    const orphan = {
+      "src/background/main.ts": 'import { a } from "../core/a.ts";\n',
+      "src/core/a.ts": "export const a = 1;\n",
+      "src/core/unused.ts": "export const u = 1;\n",
+    };
+    assert.deepEqual(wholeHit(orphan), ["9 src/core/unused.ts"]);
+    assert.deepEqual(wholeHit(orphan, new Set()), ["9 src/background/main.ts", "9 src/core/unused.ts"], "不在入口集合里的入口文件也要有导入方");
+    assert.deepEqual(filesHit(orphan), [], "不给入口集合时不查第 9 条");
+    const used = {
+      "src/background/main.ts": 'import type { A } from "../core/a.ts";\nimport "../core/side.ts";\n',
+      "src/core/a.ts": "export type A = number;\n",
+      "src/core/side.ts": "globalThis.x = 1;\n",
+      "src/shared/build-flags.d.ts": "declare const FLAG: boolean;\n",
+      "src/shared/features.ts": "export const RELEASE_FEATURES = {};\n",
+      "src/core/notes/filter.ts": "export const filter = 1;\n",
+    };
+    assert.deepEqual(wholeHit(used), [], "只导入类型、只为副作用导入都算有导入方；入口、.d.ts 和放行表里的不查");
+    const selfOnly = {
+      "src/background/main.ts": "export const main = 1;\n",
+      "src/core/lonely.ts": 'import type { L } from "./lonely.ts";\nexport type L = number;\n',
+    };
+    assert.deepEqual(wholeHit(selfOnly), ["9 src/core/lonely.ts"], "只有自己导入自己不算");
+    const wired = {
+      "src/background/main.ts": 'import { filter } from "../core/notes/filter.ts";\n',
+      "src/core/notes/filter.ts": "export const filter = 1;\n",
+    };
+    assert.deepEqual(wholeHit(wired), ["9 src/core/notes/filter.ts"], "放行表里的模块接进产品以后，这一条要从放行表删掉");
+  });
+
+  test("第 10 条：逐字相同的顶层函数定义只留一份", () => {
+    const arrow = 'const clean = (value: unknown): string => (typeof value === "string" ? value.trim() : "");\n';
+    assert.deepEqual(filesHit({ "src/core/a.ts": `export ${arrow}`, "src/pages/b.ts": arrow }), ["10 src/core/a.ts", "10 src/pages/b.ts"], "去掉 export 再比");
+    const fn = 'function pick(list: readonly string[], index: number): string {\n  return list[index] ?? "";\n}\n';
+    const reflowed = 'export function pick(list: readonly string[],   index: number): string {\n    // 注释不算\n    return list[index] ?? "";\n}\n';
+    assert.deepEqual(filesHit({ "src/core/a.ts": fn, "src/background/b.ts": reflowed, "src/content/c.ts": `${fn}const x = 1;\n` }), ["10 src/core/a.ts", "10 src/background/b.ts", "10 src/content/c.ts"]);
+  });
+
+  test("第 10 条：太短的、只在一个文件里的、名字不同的和放行表里的不拦，放行表里用不上的条目要删", () => {
+    const short = "const one = (value: number): number => value + 1;\n";
+    assert.deepEqual(filesHit({ "src/core/a.ts": short, "src/pages/b.ts": short }), []);
+    const arrow = '(value: unknown): string => (typeof value === "string" ? value.trim() : "");\n';
+    assert.deepEqual(filesHit({ "src/core/a.ts": `const clean = ${arrow}` }), []);
+    assert.deepEqual(filesHit({ "src/core/a.ts": `const clean = ${arrow}`, "src/pages/b.ts": `const tidy = ${arrow}` }), []);
+    assert.deepEqual(filesHit({ "src/core/a.ts": `const clean = ${arrow}`, "src/pages/b.ts": `const clean = { size: 1 };\n` }), []);
+    const table = 'export const frameText = (lang: UiLang): FrameText => inLang(lang, FRAME_ZH, FRAME_EN, FRAME_HANT);\n';
+    assert.deepEqual(filesHit({ "src/pages/options/frame-text.ts": table, "src/pages/sidepanel/frame-text.ts": table }), []);
+    assert.deepEqual(filesHit({ "src/pages/options/frame-text.ts": table, "src/pages/card/frame-text.ts": table }), ["10 src/pages/card/frame-text.ts"], "放行只按文件加名字");
+    assert.deepEqual(filesHit({ "src/pages/options/frame-text.ts": table }), ["10 src/pages/options/frame-text.ts"], "不再和别处重复的放行条目要删");
+  });
+
+  test("第 11 条：语言参数不写缺省值", () => {
+    const defaults = [
+      'export const textOf = (lang: UiLang = "zh"): Text => inLang(lang, A, B, C);',
+      'export function describe(code: ErrorCode, detail?: string, lang: OutputLang = "zh"): string {}',
+      'function notes(list: Notes, { grouped = false, lang = "zh" }: Options = {}) {}',
+      'function looks(text: string, targetLang = "en"): boolean {}',
+      'function target(lang: string, outputLang: OutputLang = "zh-Hant"): OutputLang {}',
+      'export function createStore({ api, lang = () => "zh" }: Deps): Store {}',
+      'const { api, lang = (): UiLang => "zh" } = deps;',
+      'export function createAiStatus(lang: () => UiLang = () => "zh"): AiStatus {}',
+      'export function createMenu({ settings, uiLanguage = () => "zh", ...deps }: Deps): Menu {}',
+      'const lang = deps.outputLang ?? "zh";',
+      'const lang = (): UiLang => deps.lang?.() ?? "zh";',
+      'const uiLanguage = deps.uiLanguage ?? ((): string => "zh");',
+    ];
+    for (const line of defaults) assert.deepEqual(rulesHit("src/core/a.ts", `${line}\n`), [11], line);
+    assert.deepEqual(rulesHit("src/pages/b.tsx", 'export function A({ lang = "en" }: Props) {}\n'), [11], ".tsx 也查");
+  });
+
+  test("第 11 条：明确传的语言、比较、局部变量、别的设置值和注释不拦", () => {
+    const fine = [
+      "export const textOf = (lang: UiLang): Text => inLang(lang, A, B, C);",
+      'const text = textOf("zh");',
+      'if (lang === "zh") run();',
+      'const same = lang !== "en";',
+      'const lang = "zh";',
+      'export type OutputLang = "zh" | "zh-Hant" | "en";',
+      'let targetLang = "en";',
+      'const setting = saved?.language ?? "auto";',
+      'const ok = validateBaseUrl(url, protocol, "zh");',
+      'return isOutputLang(lang) ? lang : "zh";',
+      '// 以前写成 lang = "zh"',
+    ];
+    for (const line of fine) assert.deepEqual(rulesHit("src/core/a.ts", `${line}\n`), [], line);
   });
 
   test("第 6 条：经 http.ts 发请求、只导入类型，都不算绕过请求出口", () => {

@@ -1,11 +1,12 @@
 // 站点适配层的契约，后台和内容脚本共用，不带 DOM 类型。
 import type { SiteErrorCode, SiteFailureReach } from "../core/errors/site.ts";
 import type { OutputLang } from "../core/output-lang.ts";
+import type { OutlineSection } from "../core/transcript/outline.ts";
 import type { CaptionKind } from "../core/transcript/sources.ts";
 import type { TriageItem } from "../core/triage/state.ts";
 import type { ChannelRef, Platform, VideoRef } from "../core/video-ref.ts";
 
-export type { CaptionKind, SiteErrorCode, SiteFailureReach };
+export type { CaptionKind, OutlineSection, SiteErrorCode, SiteFailureReach };
 
 export interface CaptionTrack {
   trackId: string;
@@ -39,13 +40,6 @@ export interface Chapter {
   title: string;
   start: number;
   end: number | null;
-}
-
-// 字段和 core 已读的、用户备份里已有的形状一致。
-export interface OutlineSection {
-  title: string;
-  timestamp: number | null;
-  points: { timestamp: number | null; content: string }[];
 }
 
 export interface OfficialSummary {
@@ -84,10 +78,14 @@ export type SiteResult<T> = { ok: true; value: T } | SiteFailure;
 
 type R<T> = Promise<SiteResult<T>>;
 
+// 这个站的字幕由谁读：service 是后台自己向平台读；page 是用户点了读取才经视频页读，后台不为它自己去读。
+export type CaptionAccess = "service" | "page";
+
 // 地址规则是纯函数，后台、页面和内容脚本共用。
 export interface SiteRules {
   platform: Platform;
   optionalPermission: boolean; // 这个站的主机权限要不要用户另外授予
+  captions: CaptionAccess;
   parseWatchUrl(url: string): VideoRef | null; // 只认首发支持的页面
   canonicalUrl(ref: VideoRef, atSec?: number): string;
   permissionOrigins: readonly string[]; // 启用这个站时请用户授权的来源；安装时就有授权的站是空的

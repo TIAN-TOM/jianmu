@@ -10,7 +10,7 @@ import { aiErrorResponse, throwIfTaskCanceled, type RetryNotice, type TransportE
 import { chunkFromModel, validateAnalysis, type Analysis } from "../../../core/ai/validate.ts";
 import { mapWithConcurrency, type Limiter } from "../../../core/concurrency.ts";
 import { errorCopy } from "../../../core/errors.ts";
-import type { LearningAnalysis } from "../../../core/notes/markdown.ts";
+import type { LearningAnalysis } from "../../../core/notes/records.ts";
 import { formatTimestamp, type TranscriptSegment } from "../../../core/transcript/segment.ts";
 import { outputLangOf, type OutputLang } from "../../../core/output-lang.ts";
 import { errorLabel, type Log } from "../../log.ts";
@@ -142,8 +142,8 @@ async function analyzeChunk(deps: ChunkDeps, chunk: Chunk, chunkCount: number, c
 }
 
 export interface PlannedRun {
-  /** gen 定进度那句话的语言，不给时是中文。 */
-  readonly run: Pick<TaskRun, "signal" | "progress"> & Partial<Pick<TaskRun, "gen">>;
+  /** gen 定进度那句话的语言。 */
+  readonly run: Pick<TaskRun, "signal" | "progress" | "gen">;
   /** 进度条上的说法。 */
   readonly label: (done: number, total: number) => string;
   readonly phase: string;

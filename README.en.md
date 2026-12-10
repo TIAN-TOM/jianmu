@@ -24,13 +24,13 @@ Jianmu is a Chrome extension (Manifest V3). Open a long video and it tells you f
 ## Features
 
 - **Verdict on open**: once you switch it on, any video longer than a set length (10 minutes by default) gets an overview and a one-line verdict as soon as you open it, shown on the card beside the player with no clicking.
-- **Skim**: a one-line verdict with a recommendation (Worth watching, Watch the key parts, Skip, Not enough info), plus timestamped chapters with the key ones marked. Expand a chapter to read its subtitles.
+- **Skim**: a one-line verdict comes with a rating from 1 star (Skip) to 5 stars (Must watch). A 3-star verdict marks the key chapters and their timestamps. If there’s too little material to judge, you’ll see “Not enough info”. Expand a chapter to read its subtitles.
 - **Study**: subtitles follow playback, and you can ask questions, get selected text explained and take timestamped notes at any time. Long videos switch here automatically after a minute of continuous playback.
 - **Q&A with citations**: answers come with timestamps and the subtitle lines they quote. Click one to jump back to the video and check. Citations are verified, and when the evidence is thin the answer says so.
 - **Explain this frame**: click the icon on the player and Jianmu sends that frame, with a few subtitle lines either side, to a model that can read images, so it can explain the slide, formula, code or chart on screen. The screenshot is used once and never stored.
 - **Translation**: subtitles are translated with your own model and shown beside the original.
 - **Tidy up subtitles**: speech-recognised subtitles have no punctuation. One click has your own model add punctuation and fix obvious sound-alike mistakes, and nothing else. Any line it rewrites is shown as the original.
-- **Batch decisions**: Generate all in this window writes overviews for every video open in the current window in one go, and Watch Later triage runs a quick first pass over your Bilibili Watch Later list.
+- **Batch decisions**: Generate all in this window writes overviews for every video open in the current window in one go, and Watch Later triage shows videos in the same order as your Bilibili Watch Later list. You can filter by star rating or export the list grouped by rating, highest first.
 - **Your own model**: use as strong a model as you like, and set the reasoning effort for each feature separately. New installs start on the cheap settings.
 - **Two sites, one tool**: Bilibili and YouTube share one side panel for verdicts, chapters and subtitles.
 - **Three languages**: the interface and what the model writes (overviews, verdicts, answers and explanations) can be in Simplified Chinese, Traditional Chinese or English.
@@ -40,11 +40,11 @@ Jianmu is a Chrome extension (Manifest V3). Open a long video and it tells you f
 The video, channel and subtitles in the animation and screenshots were made up for the demo. The made-up lecture is in Chinese, so its title, subtitles and quoted lines stay in Chinese in the animation above, which otherwise shows the English interface. The screenshots below show the Chinese interface.
 
 <p>
-  <img src=".github/assets/skim.png" width="49%" alt="Skim view: a one-line verdict with a recommendation, timestamped chapters with the key ones marked, and an expanded chapter showing its summary and subtitles">
+  <img src=".github/assets/skim.png" width="49%" alt="Skim view: a one-line verdict with a star rating, timestamped chapters with the key ones marked, and an expanded chapter showing its summary and subtitles">
   <img src=".github/assets/study-qa.png" width="49%" alt="Close reading: subtitles highlighted as the video plays, and an answer with timestamps and the subtitle lines it cites">
 </p>
 <p>
-  <img src=".github/assets/card.png" width="49%" alt="The card beside the player: verdict, chapters and a button that opens the side panel">
+  <img src=".github/assets/card.png" width="49%" alt="The card beside the player: a star rating in the header, then the reason and summary, chapters and a question box">
   <img src=".github/assets/settings-ai.png" width="49%" alt="Settings: choose the AI service and model, and set the reasoning effort for each feature">
 </p>
 
@@ -96,13 +96,11 @@ There is no developer server. Notes, overviews, Q&A, settings and caches are all
 - **Anything that costs money has a known source and a limit.** A signal from a web page can't trigger a paid request on its own, and nothing is resent automatically after a cancel or a background interruption.
 - **A lean toolchain.** TypeScript plus a hand-written esbuild build script. Unit tests run `.ts` files directly in Node, and the core logic doesn't depend on the browser.
 
-For how the code is organised and why, see the [architecture design](notes/architecture.md) (in Chinese).
-
 ## Contributing
 
 - [PRD](notes/product-prd.md) (in Chinese): what is being built, for whom, the release plan and what counts as done at each step.
-- [Architecture design](notes/architecture.md) (in Chinese): code structure, data, testing and build order.
-- [Contributing guide](.github/CONTRIBUTING.md#contributing-to-jianmu): how to report a problem and how to send a pull request. Development conventions are in [AGENTS.md](AGENTS.md) (in Chinese), and how to report a security issue is in [SECURITY.md](SECURITY.md) (in Chinese).
+- [Architecture design](notes/architecture.md) (in Chinese): design decisions, checks on live pages and future data migrations.
+- [Contributing guide](.github/CONTRIBUTING.md#contributing-to-jianmu): how to report a problem and how to send a pull request. Report security issues as described in [SECURITY.md](SECURITY.md).
 
 Requires Node 24.12 or later and npm 11.10 or later.
 

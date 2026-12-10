@@ -70,7 +70,7 @@ test("导入备份时笔记链接重新拼：备份里存的任意网址不进�
     assert.equal(Object.hasOwn(note ?? {}, field), false, field);
   }
   assert.equal(JSON.stringify(imported).includes("login.example"), false);
-  const markdown = notesAsMarkdown(imported.contents.notes, LINK);
+  const markdown = notesAsMarkdown(imported.contents.notes, LINK, { lang: "zh" });
   assert.match(markdown, /- \[1:05\]\(https:\/\/video\.example\/BV1Sample000\?p=2&t=65\) 看这里/);
 });
 
@@ -156,7 +156,7 @@ test("备份的报错用简幕的名字；旧格式的备份照常认", () => {
     assert.equal(result.ok, false, JSON.stringify(payload));
     if (!result.ok) {
       assert.equal(result.code, "BACKUP_UNRECOGNIZED");
-      assert.equal(errorCopy(result.code).cause, "这不是简幕的备份文件。");
+      assert.equal(errorCopy(result.code, undefined, "zh").cause, "这不是简幕的备份文件。");
     }
   }
   assert.equal(read(legacyBackup()).format, "legacy", "Digest for Bilibili 和以前的版本导出的备份照常导入");
@@ -261,17 +261,17 @@ test("Digest for Bilibili 风格的旧备份：笔记、概览各留 2 条，跳
   assert.deepEqual(imported.contents.overviews[1]?.analysisFailures, [{ index: 2, startSeconds: 300, endSeconds: 420 }]);
 });
 
-test("旧结论：「看概览就够」连同理由原样保留，改了名的两档按新名字读，依据官方总结的照旧标明，缺块的照旧标出不完整", () => {
+test("旧结论：「看概览就够」读成二星并保留理由，原来的推荐判断读成五星，依据官方总结的照旧标明，缺块的照旧标出不完整", () => {
   const { overviews } = read(fixture("existing-version.json")).contents;
   const [tomato, official, partial] = overviews;
   assert.deepEqual(tomato?.analysis.verdict, {
     summary: "讲清了番茄搭架子的三个要点。",
     value: "间距和绑法",
-    verdict: "看概览就够",
+    verdict: 2,
     reason: "要点都在章节里",
   });
   assert.equal(official?.analysis.verdict?.source, "official");
-  assert.equal(official?.analysis.verdict?.verdict, "推荐看", "值得看完整视频按推荐看读");
+  assert.equal(official?.analysis.verdict?.verdict, 5, "值得看完整视频按五星读");
   assert.equal(partial?.analysis.verdict?.incomplete, true);
   assert.deepEqual(partial?.analysisFailures, [{ index: 1, startSeconds: 600, endSeconds: 1170, reason: "服务限流了" }]);
   assert.deepEqual(

@@ -32,8 +32,6 @@ const SETTLE_MS = 5000;
 const NEW_BUILD = "0e2e0e2e0e2e0e2e";
 const [VIDEO_ID = "", BACKGROUND_VIDEO_ID = ""] = Object.keys(VIDEOS);
 const VIDEO = videoKey({ platform: "bilibili", videoId: VIDEO_ID });
-// 登录了的样例视频都有官方总结；模型服务没配，卡片上的按钮是「打开设置」。
-const CARD_LOADED = ["自造的样例总结", "打开设置"];
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -155,21 +153,34 @@ const extensionState = (manager, extensionId) =>
     })`,
   );
 
-/** 这个视频页里的卡片框架：卡片按所在标签页的地址认，skip 里的不算，接不上的跳过。 */
+/** 按扩展身份和所在的标签页找卡片，兼容带外观片段和动态主机名的资源地址。 */
 async function cardOf(videoId, extensionId, skip = new Set()) {
-  const frames = [...targets.values()].filter((info) => info.type === "iframe" && info.url === `chrome-extension://${extensionId}/${PAGE_PATHS.card}` && !skip.has(info.targetId));
-  for (const info of frames.reverse()) {
+  const { targetInfos } = await cdp.send("Target.getTargets");
+  for (const info of targetInfos) {
+    if (info.type !== "iframe" || !info.url.startsWith("chrome-extension://") || new URL(info.url).pathname !== `/${PAGE_PATHS.card}` || skip.has(info.targetId)) continue;
+    const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: info.targetId, flatten: true });
     try {
-      const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: info.targetId, flatten: true });
-      const url = await evaluate(sessionId, `chrome.tabs.getCurrent().then((tab) => tab?.url ?? "")`);
-      if (url === watchPage(videoId)) return { sessionId, targetId: info.targetId };
+      const owner = await evaluate(sessionId, `chrome.tabs.getCurrent().then((tab) => ({ id: chrome.runtime.id, url: tab?.url }))`);
+      if (owner.id === extensionId && owner.url === watchPage(videoId)) return { sessionId, targetId: info.targetId };
     } catch {}
+    await cdp.send("Target.detachFromTarget", { sessionId }).catch(() => {});
   }
   return null;
 }
 
-const cardText = (card) => evaluate(card.sessionId, `document.getElementById("card")?.textContent ?? ""`);
-const loaded = (text) => CARD_LOADED.every((part) => text.includes(part));
+/** 卡片确实摆出了样例总结和设置按钮；超时时报出这张卡片实际显示的文字。 */
+async function untilLoaded(label, card) {
+  let lastText = "";
+  await until(label, async () => {
+    const state = await evaluate(card.sessionId, `({
+      official: document.querySelector("#card-official")?.textContent ?? "",
+      settings: Boolean(document.querySelector("button#card-settings")),
+      text: document.getElementById("card")?.textContent ?? ""
+    })`);
+    lastText = state.text;
+    return state.official.includes("自造的样例总结") && state.settings;
+  }).catch((error) => { throw new Error(`${error.message}；卡片上是「${lastText}」`); });
+}
 
 try {
   await cdp.send("Target.setDiscoverTargets", { discover: true });
@@ -177,10 +188,11 @@ try {
   await until("后台起来", () => workers(id).length === 1);
 
   const login = await open(PROBE.login);
-  await until("模拟登录页打开", () => evaluate(login.sessionId, `document.readyState === "complete"`));
+  await until("模拟登录页打开", () => evaluate(login.sessionId, `document.readyState === "complete" && document.title === "login"`));
   await cdp.send("Target.closeTarget", { targetId: login.targetId });
 
   const panel = await openPanel(id);
+  await until("模拟站点已经确认登录", () => evaluate(panel.sessionId, `fetch(${JSON.stringify(PROBE.account)}, { credentials: "include", cache: "no-store" }).then((response) => response.json()).then(${PROBE.loginOf})`));
   const confirmed = await ask(panel, "activation.confirm");
   if (!confirmed?.ok) throw new Error(`确认启用失败：${JSON.stringify(confirmed)}`);
   const saved = await ask(panel, "notes.save", { video: VIDEO, atSec: 12, text: "更新前记的笔记" });
@@ -196,16 +208,15 @@ try {
   const pages = [];
   for (const videoId of [BACKGROUND_VIDEO_ID, VIDEO_ID]) {
     const page = await open(watchPage(videoId));
+    await cdp.send("Page.bringToFront", {}, page.sessionId);
     await until("视频页上挂上图标", () => evaluate(page.sessionId, `document.getElementById(${JSON.stringify(INJECTED.overlay)}) !== null`));
     // 给旧的图标浮层做个记号：补注入的新脚本挂的是新节点，没有这个记号。
     await evaluate(page.sessionId, `(document.getElementById(${JSON.stringify(INJECTED.overlay)}).dataset.e2eOld = "1", true)`);
     pages.push(page);
   }
   const [background, video] = pages;
-  const oldCard = await until("前台那页的卡片读出官方总结", async () => {
-    const card = await cardOf(VIDEO_ID, id);
-    return card && loaded(await cardText(card)) ? card : null;
-  });
+  const oldCard = await until("前台那页的卡片框架", () => cardOf(VIDEO_ID, id));
+  await untilLoaded("前台那页的卡片读出官方总结", oldCard);
   const oldCards = new Set([oldCard.targetId, (await until("后台那页的卡片框架", () => cardOf(BACKGROUND_VIDEO_ID, id))).targetId]);
 
   // 接上 worker，它就不会因为空闲停掉：测试里导入的长连接一分钟不发消息，真实的导入一直在发。
@@ -263,12 +274,6 @@ try {
       throw new Error(`${error.message}；页面上是 ${await mounted().catch(() => "读不到")}`);
     });
   };
-  /** 卡片上的字等到摆全；等不到时把卡片上的字带进报错。 */
-  const untilLoaded = (label, card) =>
-    until(label, async () => loaded(await cardText(card))).catch(async (error) => {
-      throw new Error(`${error.message}；卡片上是「${await cardText(card).catch(() => "读不到")}」`);
-    });
-
   await untilReplaced("前台那页补注入了新的内容脚本，旧的那份整套撤下", video);
   const card = await until("前台那页有了新的卡片框架", () => cardOf(VIDEO_ID, id, oldCards));
   const build = await evaluate(card.sessionId, `chrome.runtime.sendMessage({ type: "build.id", req: {} })`);

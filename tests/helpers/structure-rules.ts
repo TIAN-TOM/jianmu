@@ -1,6 +1,6 @@
 // 结构规则：只看源码文本，输入是文件表，测试既能扫真实的 src/，也能喂造好的违规样例。
 import { posix } from "node:path";
-import { splitSource, type SourceParts } from "./source-scan.ts";
+import { splitSource, topLevelDefinitions, type Definition, type SourceParts } from "./source-scan.ts";
 
 export interface SourceFile {
   readonly path: string; // 仓库相对路径，正斜杠
@@ -8,7 +8,7 @@ export interface SourceFile {
 }
 
 export interface Violation {
-  readonly rule: 1 | 2 | 3 | 4 | 5 | 6;
+  readonly rule: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
   readonly file: string;
   readonly detail: string;
 }
@@ -23,6 +23,7 @@ interface Module extends SourceFile, SourceParts {
   readonly edges: readonly Edge[]; // 只含相对导入，含只导入类型的和重导出
   readonly sends: boolean; // 去掉放行的写法以后还有网络调用
   readonly calls: boolean; // 不管放行表，代码里有网络调用；YouTube 一侧按这个查
+  readonly definitions: readonly Definition[];
 }
 
 const LAYER: Readonly<Record<string, number>> = {
@@ -76,8 +77,9 @@ const PAGE_ADDRESS = /^https:\/\/www\.(?:bilibili|youtube)\.com\/(?:video|watch)
 const BILIBILI_READ = /^src\/sites\/bilibili\/(?!(?:url|page|page\/[^/]+)\.ts$)/;
 // 前台模块在内容脚本和扩展页面里跑，传递带入的只能是纯逻辑、契约、地址规则和各站的 url.ts。
 // 各站 url.ts 旁边的繁体文字模块（url-hant.ts）和 url.ts 同样算地址规则，守同样的规矩。
-const FRONT_MODULE = /^src\/sites\/(?:[^/]+\/(?:url|url-hant|page|page\/[^/]+)|rules|types|page-types)\.ts$/;
-const FRONT_SHARED: ReadonlySet<string> = new Set(["src/sites/types.ts", "src/sites/page-types.ts", "src/sites/rules.ts"]);
+// 两站页面模块共用的小工具（page-util.ts）也算前台模块，守同样的规矩。
+const FRONT_MODULE = /^src\/sites\/(?:[^/]+\/(?:url|url-hant|page|page\/[^/]+)|rules|types|page-types|page-util)\.ts$/;
+const FRONT_SHARED: ReadonlySet<string> = new Set(["src/sites/types.ts", "src/sites/page-types.ts", "src/sites/rules.ts", "src/sites/page-util.ts"]);
 const SITE_FRONT_FILE = /^src\/sites\/([^/]+)\/(?:url|url-hant|page|page\/[^/]+)\.ts$/;
 const SITE_PAGE = /^src\/sites\/([^/]+)\/(?:page|page\/[^/]+)\.ts$/;
 const SITE_URL = /^src\/sites\/([^/]+)\/url(?:-hant)?\.ts$/;
@@ -103,6 +105,34 @@ const PAGE_READER = /^src\/sites\/[^/]+\/page\/read-[^/]+\.ts$/;
 const PAGE_COMMANDS = /^src\/sites\/[^/]+\/page\/commands\.ts$/;
 // 第 6 条：YouTube 读取不发任何请求，放行表也不给它开出口。
 const YOUTUBE_FILE = /^src\/sites\/youtube\//;
+// 第 8 条：消息的形状依赖领域类型，core 不反过来导入消息模块。
+const MESSAGES = /^src\/shared\/messages(?:\.ts$|\/)/;
+// 第 9 条：不经打包、只给脚本读的文件没有 src/ 里的导入方，加一条要写原因。包的入口由调用方从包清单算好传进来。
+export const SCRIPT_ONLY: Readonly<Record<string, string>> = {
+  "src/shared/features.ts": "构建脚本和测试从这里读各种构建的开关取值，产品代码只认构建时换进来的常量",
+};
+// 第 9 条：暂时没有导入方也放行的模块，加一条要写原因。
+export const UNIMPORTED_ALLOWED: Readonly<Record<string, string>> = {
+  "src/core/notes/filter.ts": "笔记过滤还没接进产品，去留待定",
+};
+// 第 10 条：同一个顶层函数定义在两个以上的文件里各写一份。压完空白不到这么长的撞上了不说明问题，不算。
+const MIN_DEFINITION_CHARS = 70;
+// 第 10 条：逐字相同、却不是同一份实现的定义，按「文件 名字」列，加一条要写原因。
+export const DUPLICATE_ALLOWED: Readonly<Record<string, string>> = {
+  "src/pages/options/frame-text.ts frameText": "设置页这张画面解释文案表的取表函数，取的是本文件的三份表，和侧边栏那张只是写法一样",
+  "src/pages/sidepanel/frame-text.ts frameText": "侧边栏这张画面解释文案表的取表函数，取的是本文件的三份表，和设置页那张只是写法一样",
+  "src/pages/options/youtube-text.ts youtubeText": "设置页 YouTube 一节文案表的取表函数，取的是本文件的三份表，和侧边栏那张只是写法一样",
+  "src/pages/sidepanel/youtube-text.ts youtubeText": "侧边栏 YouTube 文案表的取表函数，取的是本文件的三份表，和设置页那张只是写法一样",
+};
+
+// 第 11 条：语言参数不写缺省值，调用方漏传时类型检查才报得出来。认参数和解构的缺省值（含返回语言的函数）和 ?? 兜底两种写法；
+// 名字带 lang 或 Language 的局部变量（const、let、var）和类型别名不算参数。
+const LANG_NAME = String.raw`\b\w*(?:[lL]ang|Language)\w*`;
+const LANG_VALUE = String.raw`(?:\([^()]*\)\s*(?::\s*\w+\s*)?=>\s*)?["'](?:zh|zh-Hant|en)["']`;
+const LANG_DEFAULTS: readonly RegExp[] = [
+  new RegExp(String.raw`(?<!\b(?:const|let|var|type)\s+)${LANG_NAME}\??\s*(?::\s*[^,;{}=]*(?:=>[^,;{}=]*)?)?(?<![=!<>])=(?![=>])\s*${LANG_VALUE}`, "g"),
+  new RegExp(String.raw`${LANG_NAME}(?:\?\.\(\))?\s*\?\?\s*\(?\s*${LANG_VALUE}`, "g"),
+];
 
 // 只有协议头不算地址：把 http 换成 https 时要写这个字符串。
 const isAddress = (value: string): boolean =>
@@ -145,10 +175,11 @@ function toModule(file: SourceFile): Module {
   const hook = PAGE_REQUEST_HOOK[file.path];
   const code = hook ? parts.code.replace(hook, "") : parts.code;
   const sends = NETWORK_CALL.test(allowed ? code.replace(allowed, "") : code);
-  return { ...file, ...parts, edges: edgesOf(file.path, parts.code), sends, calls: NETWORK_CALL.test(code) };
+  return { ...file, ...parts, edges: edgesOf(file.path, parts.code), sends, calls: NETWORK_CALL.test(code), definitions: topLevelDefinitions(parts.code) };
 }
 
 function checkImport(file: string, { specifier, target, typeOnly }: Edge): string | null {
+  if (!/\.tsx?$/.test(specifier)) return `相对导入须写出源文件扩展名：${specifier}`;
   if (file.endsWith(".ts") && target.endsWith(".tsx")) return `.ts 不能导入 .tsx：${specifier}`;
   const from = topDir(file);
   const to = topDir(target);
@@ -204,6 +235,7 @@ function checkFile(file: Module): Violation[] {
   for (const edge of edges) {
     const problem = checkImport(path, edge);
     if (problem) report(1, problem);
+    if (path.startsWith("src/core/") && MESSAGES.test(edge.target)) report(8, `core 不导入 shared/messages，消息的形状依赖领域类型：${edge.specifier}`);
   }
   if (path.startsWith("src/core/") && /\bchrome\./.test(code.replace(/"[^"\n]*"|'[^'\n]*'/g, ""))) {
     report(1, "core 里不能出现 chrome.");
@@ -244,6 +276,10 @@ function checkFile(file: Module): Violation[] {
     for (const value of splitSource(block).strings) {
       if (!/^(?:--)?jianmu-/.test(value)) report(5, `注入页面的标识要以 jianmu- 开头：${value}`);
     }
+  }
+
+  for (const pattern of LANG_DEFAULTS) {
+    for (const [hit] of code.matchAll(pattern)) report(11, `语言参数不写缺省值，调用方明确传：${hit.trim()}`);
   }
 
   if (COOKIE_ACCESS.test(code)) report(6, "代码不读 Cookie，登录状态只由浏览器随请求带上");
@@ -371,8 +407,98 @@ function checkReach(file: Module, modules: ReadonlyMap<string, Module>): Violati
   return found;
 }
 
-export function findStructureViolations(files: readonly SourceFile[]): Violation[] {
+// 第 7 条：值的导入不成环，只导入类型的边运行时不加载，不算。每个环报一次，记在路径最小的文件上。
+function valueCycles(modules: ReadonlyMap<string, Module>): Violation[] {
+  const order = new Map<string, number>();
+  const low = new Map<string, number>();
+  const stack: string[] = [];
+  const onStack = new Set<string>();
+  const found: Violation[] = [];
+  const visit = (path: string): void => {
+    order.set(path, order.size);
+    low.set(path, order.size - 1);
+    stack.push(path);
+    onStack.add(path);
+    for (const { target, typeOnly } of modules.get(path)?.edges ?? []) {
+      if (typeOnly || !modules.has(target)) continue;
+      if (!order.has(target)) visit(target);
+      if (onStack.has(target)) low.set(path, Math.min(low.get(path) ?? 0, low.get(target) ?? 0));
+    }
+    if (low.get(path) !== order.get(path)) return;
+    const members: string[] = [];
+    let member: string | undefined;
+    do {
+      member = stack.pop();
+      if (member === undefined) break;
+      onStack.delete(member);
+      members.push(member);
+    } while (member !== path);
+    const selfLoop = modules.get(path)?.edges.some((edge) => !edge.typeOnly && edge.target === path) ?? false;
+    if (members.length > 1 || selfLoop) {
+      const [first = path, ...rest] = members.sort();
+      found.push({ rule: 7, file: first, detail: `值的导入成环：${[first, ...rest].map((step) => step.replace(/^src\//, "")).join("、")}` });
+    }
+  };
+  for (const path of modules.keys()) if (!order.has(path)) visit(path);
+  return found;
+}
+
+// 第 9 条：每个模块都有 src/ 里的导入方，只导入类型的也算。包的入口、只给脚本读的文件、.d.ts 和放行表里的不查。
+function unimported(modules: ReadonlyMap<string, Module>, entries: ReadonlySet<string>): Violation[] {
+  const imported = new Set<string>();
+  for (const { path, edges } of modules.values()) {
+    for (const { target } of edges) if (target !== path) imported.add(target);
+  }
+  const orphans = [...modules.keys()]
+    .filter((path) => !imported.has(path) && !entries.has(path) && !(path in SCRIPT_ONLY) && !path.endsWith(".d.ts") && !(path in UNIMPORTED_ALLOWED))
+    .map((path): Violation => ({ rule: 9, file: path, detail: "src/ 里没有模块导入它：删掉，或者接进产品" }));
+  // 放行表里的模块接进了产品，这一条也要跟着删；文件删掉了的，结构测试另外查。
+  const stale = Object.keys(UNIMPORTED_ALLOWED)
+    .filter((path) => modules.has(path) && imported.has(path))
+    .map((path): Violation => ({ rule: 9, file: path, detail: "放行表里的这一条已经用不上，从放行表删掉" }));
+  return [...orphans, ...stale];
+}
+
+// 第 10 条：逐字相同的顶层函数定义只留一份。放行表里的条目所在文件还在、却不再和别处重复时，提醒从放行表删掉。
+function duplicateDefinitions(modules: ReadonlyMap<string, Module>): Violation[] {
+  const owners = new Map<string, { readonly file: string; readonly name: string }[]>();
+  for (const { path, definitions } of modules.values()) {
+    for (const { name, text } of definitions) {
+      if (text.length >= MIN_DEFINITION_CHARS) owners.set(text, [...(owners.get(text) ?? []), { file: path, name }]);
+    }
+  }
+  const found: Violation[] = [];
+  const duplicated = new Set<string>();
+  for (const list of owners.values()) {
+    const files = [...new Set(list.map(({ file }) => file))];
+    if (files.length < 2) continue;
+    for (const { file, name } of list) {
+      duplicated.add(`${file} ${name}`);
+      if (`${file} ${name}` in DUPLICATE_ALLOWED) continue;
+      const others = files.filter((other) => other !== file).map((other) => other.replace(/^src\//, ""));
+      found.push({ rule: 10, file, detail: `${name} 和 ${others.join("、")} 里的定义逐字相同：只留一份，别处导入` });
+    }
+  }
+  const stale = Object.keys(DUPLICATE_ALLOWED)
+    .filter((key) => modules.has(key.slice(0, key.indexOf(" "))) && !duplicated.has(key))
+    .map((key): Violation => ({ rule: 10, file: key.slice(0, key.indexOf(" ")), detail: `放行表里的 ${key.slice(key.indexOf(" ") + 1)} 已经不和别处重复，从放行表删掉` }));
+  return [...found, ...stale];
+}
+
+export interface StructureOptions {
+  /**
+   * 包的入口，从包清单算出来。给了才查第 9 条：要拿整棵 src/ 才查得了，样例只给几个文件时不给。
+   */
+  readonly entries?: ReadonlySet<string>;
+}
+
+export function findStructureViolations(files: readonly SourceFile[], options: StructureOptions = {}): Violation[] {
   const list = files.map(toModule);
   const modules = new Map(list.map((file) => [file.path, file]));
-  return list.flatMap((file) => [...checkFile(file), ...checkReach(file, modules)]);
+  return [
+    ...list.flatMap((file) => [...checkFile(file), ...checkReach(file, modules)]),
+    ...valueCycles(modules),
+    ...duplicateDefinitions(modules),
+    ...(options.entries ? unimported(modules, options.entries) : []),
+  ];
 }

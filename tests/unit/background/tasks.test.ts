@@ -11,14 +11,14 @@ import { videoKey } from "../../../src/core/video-ref.ts";
 import { createKeepAlive, type KeepAlive } from "../../../src/platform/keepalive.ts";
 import type { Broadcast } from "../../../src/shared/messages.ts";
 import { SETTINGS_STORAGE_KEY } from "../../../src/shared/names.ts";
-import { CONFIRMED, createFakeChrome, SAMPLE_VIDEO_ID, senders } from "../../helpers/chrome.ts";
+import { CONFIRMED, createFakeChrome, senders } from "../../helpers/chrome.ts";
 import { deferred } from "../../helpers/deferred.ts";
 import { createFakeAi } from "../../helpers/fake-ai.ts";
 import { manualTimers } from "../../helpers/manual-timers.ts";
+import { SAMPLE_VIDEO_KEY as VIDEO } from "../../helpers/sample-videos.ts";
 import { until } from "../../helpers/wait-until.ts";
 
 const INTERVAL = 20 * 1000;
-const VIDEO = videoKey({ platform: "bilibili", videoId: SAMPLE_VIDEO_ID });
 const OTHER_VIDEO = videoKey({ platform: "youtube", videoId: "tube-sample" });
 const GEN: FrozenGen = { feature: "analysis", baseUrl: "https://ai.example.test/v1", model: "fake-model", effort: "off", promptVersion: "p1" };
 const MESSAGES = [{ role: "user" as const, content: "概览" }];
@@ -176,13 +176,13 @@ test("互斥键被占着：用户发起的交回在跑的任务；自动生成�
   assert.equal(h.tasks.list().length, 2);
 });
 
-test("粗筛写结论、批次、来源是自动生成的任务，取消后已经开始的那次收尾前仍占键；用户发起的概览取消后马上让出", async () => {
+test("粗筛写结论、来源是自动生成的任务，取消后已经开始的那次收尾前仍占键；用户和本窗口全部生成发起的概览取消后马上让出", async () => {
   const cases = [
     { value: spec({ kind: "triage-verdict" }), holds: true },
-    { value: spec({ kind: "batch" }), holds: true },
     { value: spec({ origin: "auto" }), holds: true },
     { value: spec(), holds: false },
     { value: spec({ origin: "card" }), holds: false },
+    { value: spec({ origin: "batch" }), holds: false },
   ];
   for (const { value, holds } of cases) {
     const h = harness();

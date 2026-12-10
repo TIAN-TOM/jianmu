@@ -5,28 +5,26 @@
 import { parseLooseJson } from "../../core/ai/parse.ts";
 import { NOTE_QUOTE } from "../../core/ai/schemas.ts";
 import type { ClearEpoch, ClearGuard } from "../../core/clear-guard.ts";
-import { fail, ok, type Failure, type Result } from "../../core/errors.ts";
-import type { Derived, NoteRecord } from "../../core/notes/records.ts";
-import { budgetEffort, genInfo, type FrozenGen } from "../../core/tasks.ts";
+import { fail, ok, trimFailure, type Failure, type Result } from "../../core/errors.ts";
+import { AUTHOR_MAX, TITLE_MAX, type Derived, type NoteRecord } from "../../core/notes/records.ts";
+import { genInfo, type FrozenGen } from "../../core/tasks.ts";
 import { noteContextAt, type NoteContext } from "../../core/transcript/note-context.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
-import { keepAliveBudget, type KeepAlive } from "../../platform/keepalive.ts";
+import type { KeepAlive } from "../../platform/keepalive.ts";
 import { isQuotaError } from "../../platform/storage.ts";
 import type { Broadcast } from "../../shared/messages.ts";
 import type { EmptyRequest } from "../../shared/messages/core.ts";
 import type { NoteItemView, NoteListView, NoteSaveView, NoteUpdateView } from "../../shared/messages/notes.ts";
 import type { TranscriptReply, TranscriptView } from "../../shared/messages/transcript.ts";
-import { EFFORT_TIMEOUT_SECONDS } from "../../shared/settings-schema.ts";
-import type { AiWiring } from "../ai.ts";
+import { taskKeepAliveMs, type AiWiring } from "../ai.ts";
 import { errorLabel, type Log } from "../log.ts";
 import type { NoteStore, NoteView } from "../stores/notes.ts";
 import { promptMessages } from "./overview/chunks.ts";
 import type { TranscriptService } from "./transcript/index.ts";
+import { captionsInPage } from "../../sites/rules.ts";
 
 export const NOTE_PROMPT = "study/note-polish.md";
 export const NOTE_TEXT_MAX = 3000;
-const TITLE_MAX = 500;
-const AUTHOR_MAX = 300;
 const POLISH_MAX_TOKENS = 512;
 
 export interface NoteInput {
@@ -75,16 +73,6 @@ interface Polish {
   readonly view: TranscriptView;
 }
 
-const bare = ({ code, detail, retryAfterSec }: Failure): Failure => ({
-  ok: false,
-  code,
-  ...(detail === undefined ? {} : { detail }),
-  ...(retryAfterSec === undefined ? {} : { retryAfterSec }),
-});
-
-
-const budgetOf = (gen: FrozenGen): number => keepAliveBudget(EFFORT_TIMEOUT_SECONDS[budgetEffort(gen)] * 1000);
-
 export function createNotesService(deps: NotesServiceDeps): NotesService {
   // 润色还在跑的笔记，只在内存里：后台被回收后不会留下一直「润色中」的笔记。
   const polishing = new Map<string, ClearEpoch | undefined>();
@@ -108,9 +96,9 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
   }
 
   async function sourceOf(ref: VideoRef): Promise<Result<Source>> {
-    if (ref.platform === "youtube") return localSource(ref);
+    if (captionsInPage(ref.platform)) return localSource(ref);
     const snapshot = await deps.transcript.ensure(ref);
-    return snapshot.ok ? ok({ view: snapshot.value.view }) : bare(snapshot);
+    return snapshot.ok ? ok({ view: snapshot.value.view }) : trimFailure(snapshot);
   }
 
   async function polishText({ context, title }: Polish, gen: FrozenGen): Promise<string | null> {
@@ -154,7 +142,7 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
   // 回复之前就撑着 worker：润色排在回复之后，中间不能被回收。润色写完（或没写成）通知页面刷新。
   function startPolish(job: Polish, gen: FrozenGen, since: ClearEpoch | undefined): void {
     polishing.set(job.note.id, since);
-    const release = deps.keepAlive.hold(budgetOf(gen));
+    const release = deps.keepAlive.hold(taskKeepAliveMs(gen));
     deps.defer(() => {
       polish(job, gen, since)
         .catch((error: unknown) => deps.log.warn("笔记润色没写回", errorLabel(error)))

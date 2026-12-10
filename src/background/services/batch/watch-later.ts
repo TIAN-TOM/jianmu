@@ -1,16 +1,19 @@
 // 稍后再看这个来源：读列表、逐个取官方总结（不花额度）、给有官方总结的写一句话结论（花额度）。每个条目一次读取、一个读取环境，
 // 读不成只看错误码和读取实现标的影响范围。写结论的材料：字幕缓存里有就用缓存的视频信息，官方总结和视频信息缺的从粗筛存的那份补，
 // 不为写结论向平台读字幕；观看进度只存在本机，不进写结论的材料。
+import { verdictLabelOf } from "../../../core/ai/verdict.ts";
 import type { ClearEpoch, ClearGuard } from "../../../core/clear-guard.ts";
 import { fail, ok, type ErrorCode, type Result } from "../../../core/errors.ts";
+import type { LearningVerdict } from "../../../core/notes/records.ts";
 import type { FrozenGen } from "../../../core/tasks.ts";
 import { officialFingerprint } from "../../../core/transcript/fingerprint.ts";
+import { isOutlineSection } from "../../../core/transcript/outline.ts";
 import { hasOfficialContent, isOfficialDone, needsVideoInfo, type PacedOutcome, type ReadFailure, type VerdictRequest } from "../../../core/triage/batch.ts";
 import type { TriageVerdict } from "../../../core/triage/groups.ts";
 import { findItem, triageRef, withList, withOfficial, withUnavailable, type OfficialRecord, type TriageItem, type TriageState } from "../../../core/triage/state.ts";
 import { videoKey, type VideoKey, type VideoRef } from "../../../core/video-ref.ts";
 import type { BatchFailure } from "../../../shared/messages/batch.ts";
-import type { OfficialSummaryView, OutlineSectionView, TranscriptReply, VideoInfoView } from "../../../shared/messages/transcript.ts";
+import type { OfficialSummaryView, TranscriptReply, VideoInfoView } from "../../../shared/messages/transcript.ts";
 import type { OfficialSummary, SiteFailure, VideoInfo } from "../../../sites/types.ts";
 import type { TriageStore } from "../../stores/triage.ts";
 import type { TaskRunner } from "../../tasks.ts";
@@ -154,12 +157,12 @@ export async function fetchOfficial(deps: WatchLaterDeps, key: VideoKey, since: 
   return save(deps, key, await recordOf(summary.value, deps.now()), since, true);
 }
 
-/** 粗筛存的官方总结，有内容、记着指纹时才拿来写结论。 */
+/** 粗筛存的官方总结，有内容、记着指纹时才拿来写结论。提纲是从存储读回来的，形状不对的段丢掉，丢完没有内容就不用。 */
 function storedOfficial(record: OfficialRecord | undefined): OfficialSummaryView | null {
-  if (record?.status !== "ok" || !hasOfficialContent(record) || typeof record.fingerprint !== "string") return null;
-  // 这份是从平台读到时原样存下的提纲，写结论只拿它拼提示词。
-  const outline = (record.outline ?? []) as readonly OutlineSectionView[];
-  return { status: "ok", summary: record.summary ?? "", outline, fingerprint: record.fingerprint };
+  if (record?.status !== "ok" || typeof record.fingerprint !== "string") return null;
+  const outline = Array.isArray(record.outline) ? record.outline.filter(isOutlineSection) : [];
+  const official = { status: "ok" as const, summary: record.summary ?? "", outline, fingerprint: record.fingerprint };
+  return hasOfficialContent(official) ? official : null;
 }
 
 const usable = (official: OfficialSummaryView | undefined): boolean =>
@@ -222,12 +225,12 @@ export async function writeVerdict(deps: WatchLaterDeps, { item, ref }: VerdictR
 }
 
 /** 概览里的结论换成粗筛要显示的那几项。 */
-export function verdictView(verdict: { readonly summary?: unknown; readonly value?: unknown; readonly verdict?: unknown; readonly reason?: unknown; readonly source?: unknown }): TriageVerdict {
-  const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+export function verdictView(verdict: LearningVerdict): TriageVerdict {
   const view: Record<string, string> = {};
-  for (const field of ["summary", "value", "verdict", "reason", "source"] as const) {
-    const value = text(verdict[field]);
-    if (value !== undefined) view[field] = value;
+  for (const field of ["summary", "value", "reason", "source"] as const) {
+    const value = verdict[field];
+    if (typeof value === "string") view[field] = value;
   }
-  return view;
+  const rating = verdictLabelOf(verdict.verdict);
+  return rating ? { ...view, verdict: rating } : view;
 }

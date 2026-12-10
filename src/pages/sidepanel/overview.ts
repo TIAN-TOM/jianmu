@@ -2,7 +2,7 @@
 // 生成先登记任务再开始；重开面板时从任务表接上还在跑的，跟着任务广播收尾。换了视频，旧视频的回复和广播都不再进来。
 import { signal, type ReadonlySignal } from "@preact/signals";
 import { describe, type ErrorCode, type Failure } from "../../core/errors.ts";
-import type { LearningAnalysis } from "../../core/notes/markdown.ts";
+import type { LearningAnalysis } from "../../core/notes/records.ts";
 import type { TaskView } from "../../core/tasks.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
 import type { OverviewResultView } from "../../shared/messages/overview.ts";
@@ -59,8 +59,8 @@ function failureFields(failure: Failure, lang: UiLang): Pick<OverviewState, "err
 
 const NO_ERROR: Pick<OverviewState, "error" | "errorCode" | "errorSaid"> = { error: "", errorCode: null, errorSaid: "" };
 
-/** lang：说明用哪种语言写，缺省中文。页面传当前的界面语言。 */
-export function createOverviewStore({ api, lang = () => "zh" }: { readonly api: Pick<PageApi, "send" | "on">; readonly lang?: () => UiLang }): OverviewStore {
+/** lang：说明用哪种语言写，页面传当前的界面语言。 */
+export function createOverviewStore({ api, lang }: { readonly api: Pick<PageApi, "send" | "on">; readonly lang: () => UiLang }): OverviewStore {
   const state = signal<OverviewState>(EMPTY);
   let generation = 0;
   let offs: (() => void)[] = [];

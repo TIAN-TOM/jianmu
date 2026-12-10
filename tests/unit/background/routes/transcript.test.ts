@@ -7,9 +7,9 @@ import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY } from "../../../../src/shared/names.ts";
 import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, type FakeChromeOptions } from "../../../helpers/chrome.ts";
-import { failed, fakeSiteService, SAMPLE_ID, type SiteScript } from "../../../helpers/fake-site-service.ts";
+import { failed, fakeSiteService, type SiteScript } from "../../../helpers/fake-site-service.ts";
+import { SAMPLE_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
-const VIDEO = videoKey({ platform: "bilibili", videoId: SAMPLE_ID });
 const TAB = 41;
 
 function appOn(script: Partial<SiteScript> = {}, options: FakeChromeOptions = {}) {
@@ -91,7 +91,7 @@ test("卡片只能用轻量读取：问视频信息和官方总结、列一次�
 
 test("YouTube 卡片的轻量读取本机没有字幕时只问卡片自己所在的标签页；侧边栏和扩展页面的轻量读取不问页面", async () => {
   const fakeSite = fakeSiteService({ noCaptions: () => true });
-  const tube = { ...fakeSite.service, rules: { ...fakeSite.service.rules, platform: "youtube" as const } };
+  const tube = { ...fakeSite.service, rules: { ...fakeSite.service.rules, platform: "youtube" as const, captions: "page" as const } };
   const fake = createFakeChrome({ local: { [SETTINGS_STORAGE_KEY]: CONFIRMED }, site: tube });
   const app = createApp(fake.deps({ warn() {}, error() {} }));
   const video = videoKey({ platform: "youtube", videoId: "tube-sample" });

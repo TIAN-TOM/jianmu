@@ -1,23 +1,25 @@
 // 笔记和学习稿的 Markdown 导出。视频链接由调用方给的函数按视频身份现生成。
-// 标题、小标题、来源说明这些固定文字按语言出，缺省中文；模型写的内容、平台来的内容和用户自己的笔记原样写。
+// 标题、小标题、来源说明这些固定文字按语言出；模型写的内容、平台来的内容和用户自己的笔记原样写。
 import { groupQuotesIntoChapters, type ChapterPart, type QuotePart } from "../ai/chunking.ts";
-import { keyChapterStarts, verdictLabelOf, verdictName, type OfficialSummary } from "../ai/verdict.ts";
+import { keyChapterStarts, verdictText, type OfficialSummary } from "../ai/verdict.ts";
 import { inLang, type OutputLang } from "../output-lang.ts";
 import { MARKDOWN_HANT } from "./markdown-hant.ts";
 import { formatTimestamp } from "../transcript/segment.ts";
+import { secondsOrNull } from "../transcript/seconds.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../video-ref.ts";
 import {
   normalizeAnalysisFailures,
   noteList,
   videoIdOf,
+  type LearningAnalysis,
   type NoteFields,
   type NoteList,
 } from "./records.ts";
 
 export interface NotesExportOptions {
   readonly grouped?: boolean;
-  /** 固定文字用哪种语言，缺省中文。 */
-  readonly lang?: OutputLang;
+  /** 固定文字用哪种语言。 */
+  readonly lang: OutputLang;
 }
 
 const MARKDOWN_ZH = {
@@ -76,32 +78,11 @@ const MARKDOWN_EN: MarkdownText = {
   fileLearning: "study notes",
 };
 
-const textOf = (lang: OutputLang | undefined): MarkdownText => inLang(lang ?? "zh", MARKDOWN_ZH, MARKDOWN_EN, MARKDOWN_HANT);
+const textOf = (lang: OutputLang): MarkdownText => inLang(lang, MARKDOWN_ZH, MARKDOWN_EN, MARKDOWN_HANT);
 
 /** 导出文件在视频没有标题时用的名字：笔记导出（notes）和学习稿（learning）各一个。 */
-export function markdownFallbackName(kind: "notes" | "learning", lang: OutputLang = "zh"): string {
+export function markdownFallbackName(kind: "notes" | "learning", lang: OutputLang): string {
   return kind === "notes" ? textOf(lang).fileNotes : textOf(lang).fileLearning;
-}
-
-export interface LearningVerdict {
-  readonly summary?: unknown;
-  readonly value?: unknown;
-  readonly verdict?: unknown;
-  readonly reason?: unknown;
-  readonly source?: unknown;
-  readonly incomplete?: unknown;
-  /** 重点章节的起始秒，只认和现有章节对得上的。 */
-  readonly keyStarts?: unknown;
-  /** 模型的正文被截断，靠补齐读出来：摘要或理由可能只有半句。 */
-  readonly truncated?: unknown;
-  /** 视频标题译成结论语言的样子，只有侧边栏顶上的标题用；导出照旧用原标题。 */
-  readonly translatedTitle?: unknown;
-}
-
-export interface LearningAnalysis {
-  readonly chapters?: readonly ChapterPart[] | null;
-  readonly keyQuotes?: readonly QuotePart[] | null;
-  readonly verdict?: LearningVerdict | null;
 }
 
 /** UP 主给视频划的一段。 */
@@ -219,7 +200,7 @@ function formatGroup(notes: readonly NoteFields[], linkOf: VideoLinkOf, t: Markd
 export function notesAsMarkdown(
   notes: NoteList,
   linkOf: VideoLinkOf,
-  { grouped = false, lang = "zh" }: NotesExportOptions = {},
+  { grouped = false, lang }: NotesExportOptions,
 ): string {
   const t = textOf(lang);
   const list = noteList(notes);
@@ -273,12 +254,6 @@ function localDate(value: string | number | Date | undefined): string {
   if (Number.isNaN(date.getTime())) return "";
   const pad = (part: number): string => String(part).padStart(2, "0");
   return `${String(date.getFullYear()).padStart(4, "0")}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function secondsOrNull(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const seconds = Number(value);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
 // 时间戳缺失时只写文字，不编一个 0:00 出来。text 是调用方已经转义、续行过的正文。
@@ -355,7 +330,7 @@ export function learningAsMarkdown(
     notes,
   }: LearningInput = {},
   linkOf: VideoLinkOf,
-  lang: OutputLang = "zh",
+  lang: OutputLang,
 ): string {
   const t = textOf(lang);
   const chapters: readonly ChapterPart[] = Array.isArray(analysis?.chapters) ? analysis.chapters : [];
@@ -409,8 +384,7 @@ export function learningAsMarkdown(
 
   // 一句话结论放在最前面，和侧边栏一样先回答「讲了什么、要不要看」。
   if (verdictSummary) {
-    // 旧版改了名的档位按新名字写，「看概览就够」照旧；英文时写档位的英文名。
-    const verdictLabel = escapeMarkdown(verdictName(verdictLabelOf(verdict?.verdict), lang));
+    const verdictLabel = verdictText(verdict?.verdict, lang);
     const verdictValue = escapeMarkdown(String(verdict?.value || "").trim());
     const verdictReason = escapeMarkdown(String(verdict?.reason || "").trim());
     lines.push(t.verdictHeading, "");

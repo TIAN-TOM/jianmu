@@ -1,4 +1,4 @@
-/* 粉蓝（pinkblue）的版面：判断是浅粉胶囊里的播放器记号加粉字；重点章节整行铺浅粉底；时间戳和链接是蓝色；
+/* 粉蓝（pinkblue）的版面：判断是浅粉胶囊里的星级加粉字；重点章节整行铺浅粉底；时间戳和链接是蓝色；
  * 当前句铺浅蓝底、左边一道蓝竖线；模式切换选中项下面一条居中的蓝色短横线；按钮是无边框的浅灰小块。 */
 
 :root[data-accent-theme="pinkblue"] {
@@ -65,20 +65,10 @@
   display: none;
 }
 
-:root[data-accent-theme="pinkblue"] .mark-set[data-set="player"] {
-  display: block;
-  height: 1.11em;
-}
-
 :root[data-accent-theme="pinkblue"] .verdict-text {
   font-size: 1rem;
   font-weight: var(--fw-medium);
   line-height: 1.625rem;
-}
-
-:root[data-accent-theme="pinkblue"] .card .verdict-text {
-  font-size: var(--fs-body);
-  line-height: 1.5rem;
 }
 
 /* ---------- 章节：重点整行铺浅粉 ---------- */
@@ -100,7 +90,7 @@
 }
 
 :root[data-accent-theme="pinkblue"] .chapter-time {
-  min-width: max(2.75rem, calc(var(--time-ch, 4) * 0.62em));
+  --chapter-time-min: 2.75rem;
   padding: 0;
 }
 

@@ -7,7 +7,7 @@ import * as P from "../../../../src/core/ai/provider/index.ts";
 import type { AiSettings, ChatRequestBody, ClaudeCapabilities, EffortPlan, RelaxState } from "../../../../src/core/ai/provider/index.ts";
 import * as TRANSPORT from "../../../../src/core/ai/transport/index.ts";
 import type { AiFetch, TransportResponse } from "../../../../src/core/ai/transport/index.ts";
-import type { Effort } from "../../../../src/core/notes/records.ts";
+import { EFFORTS, type Effort } from "../../../../src/core/ai/effort-level.ts";
 import * as SETTINGS from "../../../../src/shared/settings-schema.ts";
 import { memoryStorage } from "../../../helpers/memory-storage.ts";
 
@@ -222,7 +222,7 @@ test("照样会思考的模型按低档留输出余量：关不掉思考又选�
     assert.deepEqual([plan.outputHeadroom, plan.timeoutSec], [low, 120], settings.aiModel);
   }
   // 设不了档位：不管选的哪档都按低档留，不按选的高档留。
-  for (const requested of P.EFFORTS) {
+  for (const requested of EFFORTS) {
     const plan = planFor(GATEWAY, requested);
     assert.equal(plan.note, "unknown", requested);
     assert.deepEqual([plan.outputHeadroom, plan.timeoutSec], [low, 120], requested);
@@ -357,10 +357,10 @@ test("传输层按档位加输出余量、并进补丁；选关时预算和请�
     settingsRules: SETTINGS.settingsRules,
     fetch,
   });
-  await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 1000 });
-  await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 1000, effort: "off" });
-  await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 1000, effort: "high" });
-  await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 30000, effort: "high" });
+  await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 1000, lang: "zh" });
+  await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 1000, effort: "off", lang: "zh" });
+  await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 1000, effort: "high", lang: "zh" });
+  await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 30000, effort: "high", lang: "zh" });
 
   assert.deepEqual(sent.map((body) => body.max_tokens), [1000, 1000, 1000 + 16384, TRANSPORT.OUTPUT_TOKENS_CEILING]);
   assert.equal(JSON.stringify(sent[1]), JSON.stringify(sent[0]));
@@ -385,7 +385,7 @@ test("Google 兼容端点回数组形状的额度报错：读出原因，按额�
     sleep: async () => {},
     fetch,
   });
-  const error = await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 100 }).then(
+  const error = await transport.requestAiCompletion({ messages: MESSAGES, maxTokens: 100, lang: "zh" }).then(
     () => assert.fail("应当报错"),
     (failure: TRANSPORT.TransportError) => failure,
   );

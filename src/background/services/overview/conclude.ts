@@ -7,9 +7,10 @@ import { VERDICT } from "../../../core/ai/schemas.ts";
 import { taskCanceledError, throwIfTaskCanceled } from "../../../core/ai/transport/index.ts";
 import { validateVerdict, verdictInputs, type CoverageGap, type Verdict, type VerdictAnalysis } from "../../../core/ai/verdict.ts";
 import type { Limiter } from "../../../core/concurrency.ts";
-import type { LearningAnalysis } from "../../../core/notes/markdown.ts";
+import type { LearningAnalysis } from "../../../core/notes/records.ts";
 import type { OutputLang } from "../../../core/output-lang.ts";
 import { formatTimestamp } from "../../../core/transcript/segment.ts";
+import { stringOrEmpty } from "../../../shared/guards.ts";
 import { errorLabel, type Log } from "../../log.ts";
 import { progressText } from "../../progress-text.ts";
 import type { TaskAi } from "../../ai.ts";
@@ -30,8 +31,8 @@ export interface VerdictRequestDeps {
   readonly prompt: string;
   /** 取带评论区的模板原文；这次读到了足够的评论、真要发给模型时才取。 */
   readonly commentPrompt?: (() => string) | undefined;
-  /** 结论用的语言，跟着任务取定的配置；不给时按中文。 */
-  readonly outputLang?: OutputLang;
+  /** 结论用的语言，跟着任务取定的配置。 */
+  readonly outputLang: OutputLang;
   readonly gate: Limiter;
   readonly concurrency: number;
   readonly log: Log;
@@ -58,7 +59,7 @@ export interface VerdictRequest {
 /** 结论请求本身：请求出错照常抛，吞掉还是报给用户由调用方决定；模型回的不是有效结论时交回 null。 */
 export async function requestVerdict(deps: VerdictRequestDeps, request: VerdictRequest): Promise<VerdictResult | null> {
   const { signal, queueSignal = signal, stillWanted } = request;
-  const lang = deps.outputLang ?? "zh";
+  const lang = deps.outputLang;
   const plan = planComments && request.comments && deps.commentPrompt ? planComments(request.comments) : null;
   const send = plan?.send;
   const template = send && deps.commentPrompt ? deps.commentPrompt() : deps.prompt;
@@ -108,13 +109,11 @@ export interface VerdictStage {
 
 export type VerdictOutcome = { readonly verdict: VerdictResult } | { readonly canceled: true } | { readonly failed: true };
 
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
-
 /** 存着的概览里只取结论要喂的几样：章节的时间、标题、摘要，金句的时间和原话。 */
 export function verdictMaterial(analysis: LearningAnalysis): VerdictAnalysis {
   return {
-    chapters: (analysis.chapters ?? []).map((chapter) => ({ timestamp: text(chapter.timestamp), title: text(chapter.title), summary: text(chapter.summary) })),
-    keyQuotes: (analysis.keyQuotes ?? []).map((quote) => ({ timestamp: text(quote.timestamp), quote: text(quote.quote) })),
+    chapters: (analysis.chapters ?? []).map((chapter) => ({ timestamp: stringOrEmpty(chapter.timestamp), title: stringOrEmpty(chapter.title), summary: stringOrEmpty(chapter.summary) })),
+    keyQuotes: (analysis.keyQuotes ?? []).map((quote) => ({ timestamp: stringOrEmpty(quote.timestamp), quote: stringOrEmpty(quote.quote) })),
   };
 }
 

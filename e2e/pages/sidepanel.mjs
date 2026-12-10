@@ -18,12 +18,14 @@ import { charsIn, SIMPLIFIED_ONLY } from "../../tests/helpers/hant-chars.ts";
 import { stillFalse } from "../../tests/helpers/wait-until.ts";
 import { PANEL_HANT } from "../../src/pages/sidepanel/text-hant.ts";
 import { SHARED_HANT } from "../../src/pages/shared/text-hant.ts";
+import { CARD_PANEL_HANT } from "../../src/pages/shared/card-panel-text-hant.ts";
 import { scenario, until } from "./harness.mjs";
 
 const test = scenario(import.meta.url);
 const LAUNCHER = "pages/gallery.html";
 const [FIRST_ID = ""] = Object.keys(VIDEOS);
 const FIRST_TITLE = VIDEOS[FIRST_ID]?.title ?? "";
+const FIRST_AUTHOR = VIDEOS[FIRST_ID]?.owner ?? "";
 const VIDEO = videoKey({ platform: "bilibili", videoId: FIRST_ID });
 const FULL_ACTIVATION = noticeStatus(ACTIVATION_TABLE, {});
 const FULL_ACTIVATION_ITEMS = FULL_ACTIVATION.state === "needed" ? FULL_ACTIVATION.items : [];
@@ -134,12 +136,15 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
       next: document.querySelector(".state-block .state-next")?.textContent,
       actions: [...document.querySelectorAll(".state-block .button")].map((button) => button.textContent),
       title: document.querySelector(".video-title")?.textContent ?? "",
+      author: document.querySelector(".video-meta")?.textContent ?? "",
     })`);
     assert.deepEqual(state.modes, SKIM);
     assert.deepEqual(state.actions, ["重试", "导入字幕文件"]);
     assert.equal(state.impact, login.impact);
     assert.equal(state.next, login.next);
-    assert.ok(state.title.includes(FIRST_TITLE), `没登录也用读到的视频标题：${state.title}`);
+    // 标签页标题里也带着视频标题：标题逐字相同、作者摆出来，才说明是读到的视频信息，不是退回标签页标题。
+    assert.equal(state.title, FIRST_TITLE, "没登录也用读到的视频标题");
+    assert.equal(state.author, FIRST_AUTHOR, "没登录也摆出读到的作者");
 
     // English 下同一块的原因、影响、下一步和按钮是英文。
     const english = errorCopy("NEED_LOGIN", undefined, "en");
@@ -741,6 +746,8 @@ test("侧边栏：换了字幕以后，依据原来那份字幕的结论和问�
     // 同一份字幕：结论和问答都不标。
     tabId = await reopen(tabId);
     await waitIn(panel, "结论摆出来", `${textOf(".verdict-text")} === "页面测试的结论"`);
+    // 现在用的字幕没读到时哪处都不标：等顶上摆出在用的那条字幕，「不标」才是比过以后的结果。
+    await waitIn(panel, "在用的字幕读到", `${textOf(".video-meta")}.includes("中文（中国）")`);
     assert.doesNotMatch(await panel.evaluate(appText), /基于旧字幕/);
     await askedSheet();
     assert.doesNotMatch(await panel.evaluate(textOf(".qa-entry")), /基于旧字幕/);
@@ -842,6 +849,8 @@ test("侧边栏：结论带着标题译名时顶上的标题显示译名、悬�
   const from = await ctx.open(LAUNCHER);
   const panel = await ctx.openSidePanel(from);
   const heading = `[document.querySelector(".video-title")?.textContent ?? "", document.querySelector(".video-title")?.getAttribute("title") ?? ""]`;
+  // 新标签页里结论从本机先到，视频信息读到之前原标题还是标签页标题，所以等标题和悬停都换好再核对。
+  const headingIs = (shown, hover) => `((pair) => pair[0] === ${JSON.stringify(shown)} && pair[1] === ${JSON.stringify(hover)})(${heading})`;
   const tabs = [];
   /** 把这份结论写进本机，再在新标签页里打开同一个视频，侧边栏跟过去重读。 */
   const showWith = async (verdict, label) => {
@@ -862,9 +871,11 @@ test("侧边栏：结论带着标题译名时顶上的标题显示译名、悬�
     assert.deepEqual(await panel.evaluate(heading), [FIRST_TITLE, FIRST_TITLE], "还没有概览时是原标题");
 
     await showWith({ verdict: "可以看", summary: "带译名的结论", translatedTitle: "A Long Sample Video" }, "带译名的结论摆出来");
+    await waitIn(panel, "标题换成译名，悬停是原标题", headingIs("A Long Sample Video", FIRST_TITLE));
     assert.deepEqual(await panel.evaluate(heading), ["A Long Sample Video", FIRST_TITLE], "标题是译名，悬停是原标题");
 
     await showWith({ verdict: "可以看", summary: "旧版的结论" }, "没有译名的结论摆出来");
+    await waitIn(panel, "标题和悬停都是原标题", headingIs(FIRST_TITLE, FIRST_TITLE));
     assert.deepEqual(await panel.evaluate(heading), [FIRST_TITLE, FIRST_TITLE], "旧结论没有译名，照旧是原标题");
   } finally {
     await editDatabase(panel, {}, { overviews: [VIDEO] });
@@ -1160,6 +1171,10 @@ test("侧边栏：精读里往下滚，模式切换和提示一起吸在顶上�
       await waitIn(panel, "顶上有一行提示", `Boolean(document.querySelector(".panel-top .notice"))`);
       // 当前章节要等侧边栏问到播放位置才出来，早晚不定：先等它在，每一轮都量得到三层。
       await waitIn(panel, "当前章节出来了", `Boolean(document.querySelector(".study .chapter-bar"))`);
+      // 字幕跟着播放，当前句一出来就被滚到中间，这一下在章节条画出来以后才跑；直接 scrollTo 不算用户在滚，跟随晚一点到就把页面拉回顶上。
+      // 像用户那样在字幕上滚一下滚轮，停下跟随，等「回到当前句」出来再往下滚。
+      await panel.evaluate(`(document.querySelector(".study .cues").dispatchEvent(new WheelEvent("wheel", { bubbles: true })), true)`);
+      await waitIn(panel, "停下跟随", `Boolean(document.querySelector(".follow-pill[data-shown]"))`);
       // 短视频的字幕只有几段，撑高精读这一块才滚得动：吸在章节下面的几层只在这一块里吸着。
       await panel.evaluate(`(document.querySelector(".study").style.minHeight = "4000px", true)`);
       try {
@@ -1418,7 +1433,7 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
         assert.deepEqual(simplifiedIn(text), [], `${name}：${text}`);
       }
       assert.equal(view.modeView, "速讀");
-      assert.equal(view.ask, PANEL_HANT.dock.ask);
+      assert.equal(view.ask, CARD_PANEL_HANT.ask.label);
       assert.equal(view.history, PANEL_HANT.dock.history);
       assert.equal(view.notes, PANEL_HANT.head.notes);
       assert.ok(view.buttons.split("|").includes(SHARED_HANT.setup.action.none), view.buttons);
@@ -1437,7 +1452,7 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
         all: (${sheet}).innerText,
       })`);
       assert.equal(qa.placeholder, PANEL_HANT.qa.placeholder);
-      assert.equal(qa.button, PANEL_HANT.openSettings);
+      assert.equal(qa.button, CARD_PANEL_HANT.openSettings);
       assert.equal(qa.hint, PANEL_HANT.qa.hint);
       for (const [name, text] of Object.entries(qa)) assert.deepEqual(simplifiedIn(text), [], `问答抽屉 ${name}：${text}`);
       await panel.evaluate(`(${sheet}).querySelector(".overlay-head .icon-button").click(), true`);

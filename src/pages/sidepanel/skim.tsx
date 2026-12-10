@@ -6,9 +6,10 @@
 // 生成完把读到的字幕摆出来；只想看字幕的照旧点下面的「读取字幕」（开发者本人 2026-11-25 定）。
 import { groupQuotesIntoChapters, type ChapterPart, type QuotePart } from "../../core/ai/chunking.ts";
 import { keyChapterStarts } from "../../core/ai/verdict.ts";
-import type { LearningAnalysis } from "../../core/notes/markdown.ts";
+import type { LearningAnalysis } from "../../core/notes/records.ts";
 import { breaksToShow, lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
 import { formatTimestamp, type TranscriptSegment } from "../../core/transcript/segment.ts";
+import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CueView } from "../../shared/messages/transcript.ts";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
@@ -18,7 +19,8 @@ import { ServiceSaid } from "../shared/ui/notice.tsx";
 import { StaleTranscriptLine, VerdictBlock } from "../shared/ui/verdict-block.tsx";
 import { staleOverviewMarks, type BasisSource } from "../shared/ui/verdict.ts";
 import { BatchBar, BatchStart } from "./batch-bar.tsx";
-import { downloadText, learningExport } from "./files.ts";
+import { downloadFile } from "../shared/download.ts";
+import { learningExport } from "./files.ts";
 import { CreatorChapters, OfficialSummary } from "./guides.tsx";
 import type { Panel } from "./panel.ts";
 import { segmentsBetween } from "./reading.ts";
@@ -26,6 +28,7 @@ import { readsFirst } from "./generate-read.ts";
 import { SettingsExit } from "./settings-exit.tsx";
 import { TranscriptTab } from "./transcript-tab.tsx";
 import { needsSetup, setupAction, setupReason } from "../shared/config.ts";
+import { cardPanelText } from "../shared/card-panel-text.ts";
 import { sharedText } from "../shared/text.ts";
 import { uiLang } from "../shared/ui-lang.ts";
 import { noteStored, panelText } from "./text.ts";
@@ -34,8 +37,6 @@ const BASIS: readonly BasisSource[] = ["transcript", "official-summary", "title-
 
 const NO_SEGMENTS: readonly TranscriptSegment[] = [];
 const NO_CUES: readonly CueView[] = [];
-
-const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
 function Quote({ panel, quote }: { readonly panel: Panel; readonly quote: QuotePart }) {
   const [saved, setSaved] = useState(false);
@@ -105,7 +106,7 @@ function Chapters({
   const breaks = useMemo(() => lineBreaks(segments, cues), [segments, cues]);
   const [expanded, setExpanded] = useState<readonly number[]>([]);
   const chapters = (analysis.chapters ?? []).filter((chapter): chapter is ChapterPart => Number.isFinite(chapter.timestampSeconds));
-  const quotes = (analysis.keyQuotes ?? []).filter((quote) => text(quote.quote));
+  const quotes = (analysis.keyQuotes ?? []).filter((quote) => trimmedOrEmpty(quote.quote));
   const { grouped, orphans: loose } = groupQuotesIntoChapters(chapters, quotes);
   const groups = grouped.map((group) => group.quotes);
   const comments = commentsOf?.(analysis.verdict) ?? null;
@@ -117,13 +118,13 @@ function Chapters({
           keyStarts={keyChapterStarts(analysis)}
           notes={notes}
           totalSec={totalSec}
-          chapters={chapters.map((chapter) => ({ startSec: chapter.timestampSeconds, title: text(chapter.title) || formatTimestamp(chapter.timestampSeconds) }))}
+          chapters={chapters.map((chapter) => ({ startSec: chapter.timestampSeconds, title: trimmedOrEmpty(chapter.title) || formatTimestamp(chapter.timestampSeconds) }))}
           expanded={expanded}
           onToggle={(index) => setExpanded(expanded.includes(index) ? expanded.filter((item) => item !== index) : [...expanded, index])}
           onSeek={(at) => void panel.seek(at)}
           renderDetail={(_, index) => (
             <>
-              {text(chapters[index]?.summary) ? <p class="chapter-summary">{text(chapters[index]?.summary)}</p> : null}
+              {trimmedOrEmpty(chapters[index]?.summary) ? <p class="chapter-summary">{trimmedOrEmpty(chapters[index]?.summary)}</p> : null}
               {groups[index]?.length ? (
                 <ul class="quotes">
                   {groups[index]?.map((quote) => <Quote key={quote.quote} panel={panel} quote={quote} />)}
@@ -165,15 +166,15 @@ function Verdict({
   const { verdictTask, task } = panel.overview.state.value;
   const p = panelText();
   const verdict = analysis?.verdict;
-  const summary = text(verdict?.summary);
-  const source = text(verdict?.source);
+  const summary = trimmedOrEmpty(verdict?.summary);
+  const source = trimmedOrEmpty(verdict?.source);
   // 这一屏上等过它（在写结论，或者还没有结论时在生成概览）：写好了进来时有「有结果了」那一下。
   const waited = useRef(false);
   if (verdictTask || (task && !summary)) waited.current = true;
   if (verdictTask) {
     return (
       <div class="progress-row" role="status">
-        <span>{p.skim.writingVerdict}</span>
+        <span>{cardPanelText().overview.writingVerdict}</span>
         <Button variant="text" onClick={() => void panel.overview.cancel(verdictTask.id)}>
           {p.stop}
         </Button>
@@ -183,7 +184,7 @@ function Verdict({
   if (summary) {
     return (
       <VerdictBlock
-        label={text(verdict?.verdict)}
+        label={verdict?.verdict}
         text={summary}
         basis={BASIS.find((item) => item === source) ?? null}
         staleTranscript={stale}
@@ -225,7 +226,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const generate = (): void => void (readFirst && tabId !== null ? panel.overview.generate(false, tabId) : panel.overview.generate(false));
   const canGenerate = transcript.state === "ready" || readFirst;
   const t = panelText().skim;
-  const verdictShown = !state.verdictTask && text(state.saved?.analysis.verdict?.summary) !== "";
+  const verdictShown = !state.verdictTask && trimmedOrEmpty(state.saved?.analysis.verdict?.summary) !== "";
   const stale = staleOverviewMarks(state.saved?.transcriptBasis, view?.transcript.ref.fingerprint, verdictShown);
   const seek = (at: number): void => void panel.seek(at);
   const guides = (
@@ -252,7 +253,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const exportLearning = (): void => {
     const file = learningExport(learning(Date.now()), uiLang.peek());
     if (!file) return panel.say(t.nothingToExport);
-    downloadText(file.fileName, file.markdown, "text/markdown");
+    downloadFile(file.fileName, [file.markdown], "text/markdown;charset=utf-8");
   };
 
   return (
@@ -274,7 +275,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       ) : null}
       {state.error ? <ServiceSaid said={state.errorSaid} /> : null}
       {state.error ? <SettingsExit panel={panel} code={state.errorCode} /> : null}
-      {state.result?.failedChunks ? <p class="note-line">{t.failedChunks}</p> : null}
+      {state.result?.failedChunks ? <p class="note-line">{cardPanelText().overview.failedParts}</p> : null}
       {state.result?.saveFailed ? <p class="note-line">{t.saveFailed}</p> : null}
       {state.result?.canceled ? <p class="note-line">{t.canceled}</p> : null}
       {hasOverview ? null : guides}
@@ -288,11 +289,11 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
               <>
                 {failures > 0 ? (
                   <Button onClick={() => void panel.overview.retryFailed()} disabled={!ready} {...(notReady ? { disabledReason: notReady } : {})}>
-                    {t.retryFailed}
+                    {cardPanelText().overview.retryFailed}
                   </Button>
                 ) : null}
                 <Button variant="text" onClick={() => void panel.overview.generate(true)} disabled={!ready} {...(notReady ? { disabledReason: notReady } : {})}>
-                  {t.regenerate}
+                  {cardPanelText().overview.regenerate}
                 </Button>
               </>
             ) : setup ? (
@@ -301,7 +302,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
               </Button>
             ) : (
               <Button variant="primary" onClick={generate} disabled={!ready || !canGenerate} {...(notReady ? { disabledReason: notReady } : !canGenerate ? { disabledReason: t.needTranscript } : {})}>
-                {t.generate}
+                {cardPanelText().overview.generate}
               </Button>
             )}
             {setup ? null : <BatchStart panel={panel} ready={ready} />}

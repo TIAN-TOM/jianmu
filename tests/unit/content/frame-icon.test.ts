@@ -6,11 +6,10 @@ import { createFramePress, frameIconEntries } from "../../../src/content/frame-i
 import type { FrameTool } from "../../../src/content/frame.ts";
 import type { HoverIcons } from "../../../src/content/hover-icons.ts";
 import { fail, ok, type Result } from "../../../src/core/errors.ts";
-import { videoKey } from "../../../src/core/video-ref.ts";
 import type { FrameHereView } from "../../../src/shared/messages/frame.ts";
 import type { MainVideo } from "../../../src/sites/page-types.ts";
+import { SAMPLE_VIDEO_KEY as VIDEO } from "../../helpers/sample-videos.ts";
 
-const VIDEO = videoKey({ platform: "bilibili", videoId: "BV1Sample001", segment: 1 });
 
 function setup(options: { readonly main?: MainVideo; readonly confirmed?: boolean; readonly key?: typeof VIDEO | null; readonly reply?: Result<FrameHereView> } = {}) {
   const flashes: string[] = [];
@@ -37,6 +36,7 @@ function setup(options: { readonly main?: MainVideo; readonly confirmed?: boolea
     confirmed: () => options.confirmed ?? true,
     gone: () => gone,
     onGone: () => void (goneCalls += 1),
+    lang: () => "zh",
   });
   const pressAndFinish = async (): Promise<void> => {
     const pending = press();
@@ -98,6 +98,6 @@ test("在途时连点不重发；扩展断了联系交给界面收场", async ()
 });
 
 test("没有截帧工具时浮层里不排这个图标", () => {
-  assert.deepEqual(frameIconEntries(undefined, () => undefined), []);
-  assert.equal(frameIconEntries({} as FrameTool, () => undefined).length, 1);
+  assert.deepEqual(frameIconEntries(undefined, () => undefined, "zh"), []);
+  assert.equal(frameIconEntries({} as FrameTool, () => undefined, "zh").length, 1);
 });

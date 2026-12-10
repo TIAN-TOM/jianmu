@@ -16,6 +16,7 @@ import type { BatchOut, WindowEntryStatus } from "../../../../src/shared/message
 import type { TranscriptReply } from "../../../../src/shared/messages/transcript.ts";
 import { bilibiliRules } from "../../../../src/sites/bilibili/url.ts";
 import type { OfficialSummary, SiteResult, WatchLaterItem } from "../../../../src/sites/types.ts";
+import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { failed, fakeSiteService, type FakeSiteService } from "../../../helpers/fake-site-service.ts";
 import { memoryStorage } from "../../../helpers/memory-storage.ts";
 import { ANALYSIS_GEN, hang, overviewHarness, VERDICT_GEN, verdictReply, type OverviewHarness, type Respond } from "../../../helpers/overview-service.ts";
@@ -255,12 +256,23 @@ test("第一步：点停止不再开始新的，正在读的读完存下", async
   assert.equal((await service.state()).official[keyOf(ids[0])]?.status, "ok");
 });
 
+test("重开粗筛读到旧判断时按星数显示，本机原记录保留旧值", async () => {
+  const item = listItem(ids[0]);
+  const site = fakeSiteService({ watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }) });
+  const { service, harness, page } = setup({ site });
+  const old = { summary: "讲了一件事", verdict: "看概览就够", reason: "要点在概览里" };
+  await harness.store.save({ videoKey: item.videoKey, analysis: { verdict: old } });
+  await service.handle({ type: "triage.start", step: "list" }, page("p1").listener);
+  assert.deepEqual((await service.state()).verdicts[item.videoKey], { ...old, verdict: 2 });
+  assert.deepEqual((await harness.store.find(item.videoKey))?.analysis.verdict, old);
+});
+
 test("第二步：只发模型请求，不向平台读；结论跟着概览存下", async () => {
   const site = fakeSiteService({
     watchLater: () => ({ ok: true, value: { total: 2, dropped: 0, items: [listItem(ids[0]), listItem(ids[1])] } }),
     officialSummary: officialOk,
   });
-  const { service, harness, timers, page, ensured, materials } = setup({ site, respond: (ask) => (ask.isVerdict ? verdictReply("讲了一件事", "可跳过") : undefined) });
+  const { service, harness, timers, page, ensured, materials } = setup({ site, respond: (ask) => (ask.isVerdict ? verdictReply("讲了一件事", 1) : undefined) });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
   const first = service.handle({ type: "triage.start", step: "official" }, tab.listener);
@@ -280,8 +292,52 @@ test("第二步：只发模型请求，不向平台读；结论跟着概览存�
   }
   assert.ok(!harness.verdictAsks().some((ask) => JSON.stringify(ask.request).includes(String(PROGRESS))), "发给模型的请求里没有观看进度");
   const state = await service.state();
-  assert.equal(state.verdicts[keyOf(ids[0])]?.verdict, "可跳过");
+  assert.equal(state.verdicts[keyOf(ids[0])]?.verdict, 1);
   assert.equal(tab.last("triage.done")?.done, 2);
+});
+
+/** 取完官方总结以后把存下的提纲换成给定的，再走第二步，交回写结论拿到的材料和发给模型的请求。 */
+async function verdictWithStoredOutline(outline: unknown, summary = "官方摘要") {
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [listItem(ids[0])] } }),
+    officialSummary: officialOk,
+  });
+  const { service, harness, storage, page, materials } = setup({ site, respond: (ask) => (ask.isVerdict ? verdictReply("讲了一件事", 1) : undefined) });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  const stored = storage.data[STORAGE_KEY] as { official: Record<string, Record<string, unknown>> };
+  const record = stored.official[keyOf(ids[0])];
+  assert.ok(record?.fingerprint, "官方总结存下了，带着指纹");
+  Object.assign(record, { outline, summary });
+  await service.handle({ type: "triage.start", step: "verdict" }, tab.listener);
+  assert.equal(materials.length, 1);
+  return { reply: await materials[0]!(refOf(ids[0])), asks: harness.verdictAsks() };
+}
+
+test("第二步：粗筛存的提纲读回时先核对，形状不对的段丢掉，不进写结论的材料", async () => {
+  const good = { title: "样例好段", timestamp: 10, points: [{ timestamp: 12, content: "样例好要点" }] };
+  const bad = [
+    null,
+    "样例散字",
+    { title: 7, timestamp: 1, points: [] },
+    { title: "样例坏起点", timestamp: "30", points: [] },
+    { title: "样例缺要点", timestamp: null },
+    { title: "样例坏要点", timestamp: null, points: [{ content: "缺起点" }] },
+  ];
+  const { reply, asks } = await verdictWithStoredOutline([bad[0], good, ...bad.slice(1)]);
+  assert.equal(reply.ok, false);
+  assert.deepEqual(reply.ok ? null : reply.official?.outline, [good]);
+  assert.equal(asks.length, 1);
+  const request = JSON.stringify(asks[0]!.request);
+  assert.ok(request.includes("样例好段"), "合法的段进了请求");
+  for (const title of ["样例坏起点", "样例缺要点", "样例坏要点"]) assert.ok(!request.includes(title), `${title}没进请求`);
+});
+
+test("第二步：粗筛存的提纲全不合法、摘要也空着时，按没有官方总结处理，不发模型请求", async () => {
+  const { reply, asks } = await verdictWithStoredOutline([{ title: "样例缺要点", timestamp: null }, null], "");
+  assert.equal(reply.ok ? null : reply.code, "NO_OFFICIAL_SUMMARY");
+  assert.equal(asks.length, 0);
 });
 
 test("第二步：页面都关了撤掉还在排队的；已经发出的那次照常收尾、存下，收尾前再点回正在收尾，之后不重发", async () => {
@@ -323,8 +379,7 @@ test("第二步：页面都关了撤掉还在排队的；已经发出的那次�
 });
 
 test("第二步：登记还没回来时停下这一轮，回来以后撤掉刚建的任务，不发模型请求、不存结论", async () => {
-  let release: () => void = () => {};
-  const registerGate = new Promise<void>((resolve) => void (release = resolve));
+  const { promise: registerGate, resolve: release } = deferred();
   const site = fakeSiteService({
     watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [listItem(ids[0])] } }),
     officialSummary: officialOk,
@@ -345,8 +400,7 @@ test("第二步：登记还没回来时停下这一轮，回来以后撤掉刚�
 });
 
 test("第二步：登记还没回来时最后一个页面走了，同样不发模型请求", async () => {
-  let release: () => void = () => {};
-  const registerGate = new Promise<void>((resolve) => void (release = resolve));
+  const { promise: registerGate, resolve: release } = deferred();
   const site = fakeSiteService({
     watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [listItem(ids[0])] } }),
     officialSummary: officialOk,
@@ -655,8 +709,7 @@ test("清除了本机数据：这一批不再读下一个，也不再登记新�
 });
 
 test("取定配置、登记的工夫点了全部停止：回来以后不开始生成", async () => {
-  let release: () => void = () => {};
-  const freezeGate = new Promise<void>((resolve) => void (release = resolve));
+  const { promise: freezeGate, resolve: release } = deferred();
   const tabs = [{ url: watchUrl(ids[0]), title: "一" }];
   const { service, harness, ensured, page } = setup({ tabs, freezeGate });
   const panel = page("panel");
@@ -672,8 +725,7 @@ test("取定配置、登记的工夫点了全部停止：回来以后不开始�
 });
 
 test("登记任务还没回来时点了全部停止：回来以后撤掉刚建的任务，不开始生成", async () => {
-  let release: () => void = () => {};
-  const registerGate = new Promise<void>((resolve) => void (release = resolve));
+  const { promise: registerGate, resolve: release } = deferred();
   const tabs = [{ url: watchUrl(ids[0]), title: "一" }];
   const { service, harness, ensured, page } = setup({ tabs, registerGate });
   const panel = page("panel");
@@ -681,7 +733,7 @@ test("登记任务还没回来时点了全部停止：回来以后撤掉刚建�
   const running = service.handle({ type: "window.start", windowId: 7 }, panel.listener);
   assert.ok(await until(() => ensured.length === 1));
   // 取定配置走完，正卡在登记上。
-  await new Promise((resolve) => setImmediate(resolve));
+  await nextTurn();
   await service.handle({ type: "window.stop", windowId: 7 }, panel.listener);
   release();
   await running;

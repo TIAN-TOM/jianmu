@@ -1,8 +1,7 @@
 // 侧边栏的界面文案，英文这份。形状由简体那份（text-zh.ts）定，少一条、多一条或者函数签名不一样，类型检查就报错。
 // 构建开关保护的功能的文案不放这里，见 text-zh.ts 开头。模块顶层只放字面量和函数。
+import { plural } from "../../core/output-lang.ts";
 import type { PanelText } from "./text-zh.ts";
-
-const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
 
 export const PANEL_EN: PanelText = {
   title: "Jianmu",
@@ -11,7 +10,6 @@ export const PANEL_EN: PanelText = {
   stop: "Stop",
   cancel: "Cancel",
   inUse: "In use",
-  openSettings: "Open settings",
   notFound: (query) => `No results for “${query}”`,
   optionsFailed: "Couldn't open settings. You can open Jianmu's options from the extensions page.",
   remembered: (author, study) => `Remembered: videos from ${author || "this channel"} will open in ${study ? "Study" : "Skim"} from now on`,
@@ -34,7 +32,6 @@ export const PANEL_EN: PanelText = {
   },
 
   dock: {
-    ask: "Ask about this video",
     history: "Q&A history",
     saveNote: "Save note",
     noPosition: "Jianmu doesn't know where the video is up to yet. Try again once the video page connects.",
@@ -114,21 +111,16 @@ export const PANEL_EN: PanelText = {
     savedNote: "Saved",
     chapterCues: "Subtitles for this part",
     quotes: "Key quotes",
-    writingVerdict: "Writing the one-line verdict…",
     verdictFromOfficial: "Write a verdict from the official summary",
     verdictFromOfficialNote: "Sends one small request without reading the subtitles",
     nothingToExport: "There's nothing to export yet",
     generating: (done, total) => `Generating overview, part ${done} of ${total}`,
     generatingPlain: "Generating overview…",
     stopGenerating: "Stop generating",
-    failedChunks: "Some parts didn't generate. You can redo just those.",
     saveFailed: "The overview was generated but couldn't be saved on this computer.",
     canceled: "Stopped partway. The finished parts were saved.",
     overviewLabel: "Overview written by the model",
-    retryFailed: "Redo failed parts",
-    regenerate: "Regenerate",
     needTranscript: "Subtitles need to load first",
-    generate: "Generate overview",
     exportStudy: "Export study notes",
     transcriptLabel: "Subtitles",
   },
@@ -169,14 +161,11 @@ export const PANEL_EN: PanelText = {
     actions: "Q&A actions",
     delete: "Delete",
     deleted: "Q&A deleted",
-    truncated: "The answer was cut off and may be incomplete.",
     copyAnswer: "Copy answer",
-    unsaved: "This answer couldn't be saved to your Q&A history.",
     citations: "Quoted subtitles",
     placeholder: "Ask about this video, then press Enter",
     ask: "Ask",
     hint: "Each question is answered on its own, so write follow-up questions out in full.",
-    answering: "Searching the subtitles and answering…",
     emptyTitle: "No Q&A yet",
     failed: "Couldn't answer this question.",
     pending: "Answering a question",

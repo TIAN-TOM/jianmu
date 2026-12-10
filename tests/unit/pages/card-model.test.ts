@@ -16,6 +16,7 @@ import { cardTextOf } from "../../../src/pages/card/text.ts";
 import { createPageApi } from "../../../src/pages/shared/api.ts";
 import type { ConfigState } from "../../../src/pages/shared/config.ts";
 import { videoKey, type VideoRef } from "../../../src/core/video-ref.ts";
+import { deferred, nextTurn } from "../../helpers/deferred.ts";
 import { fakeRuntime } from "../../helpers/fake-runtime.ts";
 import { stillFalse, until } from "../../helpers/wait-until.ts";
 
@@ -76,6 +77,7 @@ function setup(config: ConfigState = READY, page?: { visible(): boolean; onVisib
       },
     },
     ...(page ? { page } : {}),
+    lang: () => "zh",
   });
   return {
     fake,
@@ -99,7 +101,7 @@ test("没启用或卡片关着：不显示、不读；打开以后接着读", as
     const { fake, model, state } = setup({ state: "failed", failure: { ok: false, code } });
     model.configChanged();
     await model.start();
-    await new Promise((resolve) => setImmediate(resolve));
+    await nextTurn();
     assert.equal(model.view.value.visible, false);
     assert.equal(fake.attempts("transcript.get"), 0, code);
 
@@ -154,8 +156,7 @@ test("用官方总结写结论：有官方总结、还没有结论、AI 服务�
 
 test("用官方总结写结论：登记的回答回来之前就点了停止，登记上了再取消一次，不开始写", async () => {
   const { fake, model } = setup();
-  let release = (): void => undefined;
-  const gate = new Promise<void>((resolve) => (release = resolve));
+  const { promise: gate, resolve: release } = deferred();
   fake.reply("task.start", async () => (await gate, { ok: true, value: { task: { ...task("v2"), kind: "verdict" }, joined: false, token: "late" } }));
   fake.reply("task.cancel", { value: { ok: true, value: { task: { ...task("v2", "canceled"), kind: "verdict" } } } });
   model.configChanged();
@@ -226,15 +227,15 @@ test("已有概览：缺了分块才能补，凭令牌补；重新生成要先�
   await model.regenerate(true);
   assert.equal(fake.attempts("overview.start"), 0, "没确认不重新生成");
   model.askRegenerate();
-  assert.equal(model.view.value.confirmRegenerate, true);
+  assert.equal(model.view.value.more, "confirm");
   await model.regenerate(true);
   assert.equal(fake.attempts("overview.start"), 0, "确认刚摆出来就点的不算：连点两下的第二下");
-  await new Promise((resolve) => setImmediate(resolve));
+  await nextTurn();
   await model.regenerate(false);
   assert.equal(fake.attempts("overview.start"), 0, "合成的点击不算");
   await model.regenerate(true);
   assert.deepEqual(fake.sent.find(({ type }) => type === "overview.start")?.req, { video: KEY, token: "once", fresh: true });
-  assert.equal(model.view.value.confirmRegenerate, false);
+  assert.equal(model.view.value.more, "closed");
   assert.equal(model.view.value.task, null);
 });
 
@@ -269,7 +270,7 @@ test("重新生成：结论没写成或被停时说原来的概览还留着；�
   assert.ok(await until(() => model.view.value.phase === "loaded"));
   const regenerate = async (): Promise<void> => {
     model.askRegenerate();
-    await new Promise((resolve) => setImmediate(resolve));
+    await nextTurn();
     await model.regenerate(true);
   };
   const t = cardTextOf("zh");
@@ -288,7 +289,7 @@ test("重新生成：结论没写成或被停时说原来的概览还留着；�
   model.askRegenerate();
   fake.broadcast({ type: "task.changed", task: task("side") });
   assert.ok(await until(() => model.view.value.task?.id === "side"));
-  assert.equal(model.view.value.confirmRegenerate, false, "跟上别处的任务就撤掉确认");
+  assert.equal(model.view.value.more, "closed", "跟上别处的任务就撤掉确认");
 });
 
 test("同一视频已经有任务在跑：接上它看进度，结束后重读", async () => {
@@ -348,7 +349,7 @@ test("换了视频以后，上一个视频迟到的读取结果不渲染", async
   model.urlChanged("https://www.bilibili.com/video/BV1Sample002");
   assert.ok(await until(() => model.view.value.phase === "loaded"));
   release(guides(KEY, { info: { title: "旧视频", author: "", description: "", durationSec: 1 } }));
-  await new Promise((resolve) => setImmediate(resolve));
+  await nextTurn();
   assert.equal(model.view.value.title, "样例长视频");
   const last = fake.sent.filter(({ type }) => type === "transcript.get").at(-1);
   assert.equal((last?.req as { readonly video?: string } | undefined)?.video, videoKey(SECOND));
@@ -633,8 +634,10 @@ test("章节按开始时间排好再数第几章；时间不是数的不算", ()
 // 只有章节、还没写结论的概览：收起那一行写播放到的章节。
 const CHAPTERS_ONLY = { chapters: THREE.chapters };
 
-test("一句话结论：判断词和那句话都有、结论不在写时才算", () => {
-  assert.deepEqual(conclusionOf({ analysis: THREE, verdictPending: false }), { label: "可以看", summary: "样例结论" });
+test("收起卡片时优先写理由，缺理由或缺评分时仍有摘要，结论还在写时不显示", () => {
+  assert.deepEqual(conclusionOf({ analysis: THREE, verdictPending: false }), { label: 3, text: "样例结论" });
+  assert.deepEqual(conclusionOf({ analysis: { verdict: { ...THREE.verdict, reason: " 判断理由 " } }, verdictPending: false }), { label: 3, text: "判断理由" });
+  assert.deepEqual(conclusionOf({ analysis: { verdict: { summary: "只有摘要" } }, verdictPending: false }), { label: "", text: "只有摘要" });
   assert.equal(conclusionOf({ analysis: THREE, verdictPending: true }), null, "结论还在写");
   assert.equal(conclusionOf({ analysis: CHAPTERS_ONLY, verdictPending: false }), null);
   assert.equal(conclusionOf({ analysis: { verdict: { verdict: "可以看", summary: "  " } }, verdictPending: false }), null, "只有判断词");

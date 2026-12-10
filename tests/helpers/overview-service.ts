@@ -6,6 +6,7 @@ import { createVerdictService, type VerdictService } from "../../src/background/
 import type { TranscriptService } from "../../src/background/services/transcript/index.ts";
 import { createOverviewStore, type OverviewStore } from "../../src/background/stores/overviews.ts";
 import { createTaskRunner, type TaskRunner } from "../../src/background/tasks.ts";
+import type { VerdictRating } from "../../src/core/ai/verdict.ts";
 import type { ChunkPlanOptions } from "../../src/core/ai/chunking.ts";
 import { taskCanceledError, type CompletionRequest, type CompletionResult, type RetryNotice } from "../../src/core/ai/transport/index.ts";
 import { createClearGuard, type ClearGuard } from "../../src/core/clear-guard.ts";
@@ -14,7 +15,7 @@ import { ok, type ErrorCode, type Failure, type Result } from "../../src/core/er
 import type { ClearEpoch } from "../../src/core/clear-guard.ts";
 import type { OverviewRecord } from "../../src/core/notes/records.ts";
 import type { FrozenGen, TaskKind, TaskOrigin, TaskView } from "../../src/core/tasks.ts";
-import type { OutputLang } from "../../src/core/output-lang.ts";
+import { outputLangOf, type OutputLang } from "../../src/core/output-lang.ts";
 import type { TranscriptSegment } from "../../src/core/transcript/segment.ts";
 import { videoKey, type VideoKey, type VideoRef } from "../../src/core/video-ref.ts";
 import { createKeepAlive, type KeepAlive } from "../../src/platform/keepalive.ts";
@@ -129,7 +130,7 @@ export const OFFICIAL: OfficialSummaryView = {
   fingerprint: "official-fingerprint",
 };
 
-export const verdictReply = (summary = "讲了两段", verdict = "可以看"): Reply => ({
+export const verdictReply = (summary = "讲了两段", verdict: VerdictRating = 3): Reply => ({
   text: JSON.stringify({ summary, value: "有方法", verdict, reason: "要点都在" }),
 });
 
@@ -270,7 +271,7 @@ export function overviewHarness(options: OverviewHarnessOptions = {}): OverviewH
 
   const keepAlive = options.keepAlive ?? createKeepAlive({ ping: () => {}, now: timers.now, setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout });
   const tasks = createTaskRunner({
-    ai: { forTask: (frozen) => ({ requestAiCompletion: (request) => complete({ ...request, feature: frozen.feature }) }) },
+    ai: { forTask: (frozen) => ({ requestAiCompletion: (request) => complete({ lang: outputLangOf(frozen), ...request, feature: frozen.feature }) }) },
     keepAlive,
     timers,
     broadcast: (message) => void broadcasts.push(message),

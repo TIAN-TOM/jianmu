@@ -11,6 +11,7 @@ import type { QaRecord } from "../../../../src/core/notes/records.ts";
 import type { TaskView } from "../../../../src/core/tasks.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import type { QaAnswerView, QaHistoryView } from "../../../../src/shared/messages/qa.ts";
+import { deferred } from "../../../helpers/deferred.ts";
 import { chatReply, type ServiceReply } from "../../../helpers/fake-model-service.ts";
 import { SAMPLE_ID } from "../../../helpers/fake-site-service.ts";
 import { senders } from "../../../helpers/chrome.ts";
@@ -164,8 +165,7 @@ test("问答的回答来自补齐的信封：返回的结果和存下的记录�
 });
 
 test("同一个问题连点两下：登记接上同一个任务，两次开始只发一次模型请求，拿到同一份回答", async () => {
-  let release!: () => void;
-  const gate = new Promise<void>((resolve) => (release = resolve));
+  const { promise: gate, resolve: release } = deferred();
   const bg = studyBackground({ handler: async () => (await gate, chatReply(JSON.stringify({ answer: "第一句 【0:00|字幕】" }))) });
   const first = await startQa(bg.send, "讲了什么");
   const second = await startQa(bg.send, "  讲了什么  ");
@@ -298,8 +298,8 @@ test("像 JSON 又解析不了的回答报 QA_PARSE_FAILED，提示换模型，�
   const h = studyHarness({ ai: { replies: { qa: "{oops 不是 JSON [" } } });
   const result = await h.ask("结论？").result;
   assert.deepEqual(result, { ok: false, code: "QA_PARSE_FAILED" }, "不带解析器的报错");
-  assert.match(describe("QA_PARSE_FAILED"), /按功能选模型/);
-  assert.doesNotMatch(describe("QA_PARSE_FAILED"), /Unexpected token|JSON/);
+  assert.match(describe("QA_PARSE_FAILED", undefined, "zh"), /按功能选模型/);
+  assert.doesNotMatch(describe("QA_PARSE_FAILED", undefined, "zh"), /Unexpected token|JSON/);
   assert.deepEqual(await h.qaStore.byVideo(VIDEO), []);
 });
 

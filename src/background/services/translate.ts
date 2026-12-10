@@ -12,20 +12,20 @@ import { SEGMENT_BATCH } from "../../core/ai/schemas.ts";
 import { taskCanceledError, throwIfTaskCanceled } from "../../core/ai/transport/index.ts";
 import { alignTranslatedSegments } from "../../core/ai/validate.ts";
 import type { ClearEpoch, ClearGuard } from "../../core/clear-guard.ts";
-import { mapWithConcurrency } from "../../core/concurrency.ts";
+import { mapWithConcurrency, waitOrStop } from "../../core/concurrency.ts";
 import { fail, ok, type Result } from "../../core/errors.ts";
-import type { Basis, Derived, TranscriptRef } from "../../core/notes/records.ts";
+import type { Basis, Derived, TextTarget, TranscriptRef } from "../../core/notes/records.ts";
 import { outputLangOf, type OutputLang } from "../../core/output-lang.ts";
 import type { FrozenGen, TaskOrigin, TaskView } from "../../core/tasks.ts";
 import { textFingerprint } from "../../core/transcript/fingerprint.ts";
 import type { TranscriptSegment } from "../../core/transcript/segment.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
-import type { TextPurpose, TextTarget, TranslateFailure, TranslateOut, TranslateTarget } from "../../shared/messages/translate.ts";
+import type { TextPurpose, TranslateFailure, TranslateOut } from "../../shared/messages/translate.ts";
 import { AI_CONCURRENCY } from "../../shared/settings-schema.ts";
 import { pauseReasonOf } from "./auto-generate.ts";
 import { errorLabel, type Log } from "../log.ts";
 import { progressText } from "../progress-text.ts";
-import { bare, failureOf, fromPlayback, genInfo, parseFailed, targetOf, tidiedOf, videoOfUrl, waitOrStop } from "./translate-parts.ts";
+import { failureOf, fromPlayback, genInfo, parseFailed, targetOf, tidiedOf, toTranslateFailure, videoOfUrl } from "./translate-parts.ts";
 
 export { targetOf };
 import { translationId, type TranslationStore } from "../stores/translations.ts";
@@ -34,7 +34,7 @@ import { isTransientChunkFailure, promptMessages } from "./overview/chunks.ts";
 import type { TranscriptService } from "./transcript/index.ts";
 
 // 翻译提示词里「译成什么」的写法。
-const TARGET_LANG_NAMES: Readonly<Record<TranslateTarget, string>> = { zh: "简体中文", "zh-Hant": "繁体中文", en: "英文" };
+const TARGET_LANG_NAMES: Readonly<Record<OutputLang, string>> = { zh: "简体中文", "zh-Hant": "繁体中文", en: "英文" };
 
 export const TRANSLATE_PROMPT = "study/translation.md";
 /** 设置里「翻译」这一项的模型槽，沿用旧名。 */
@@ -87,8 +87,8 @@ export interface TranslateServiceDeps {
   /** 登记任务时取定「翻译」或「整理字幕」这一项的生成配置。 */
   readonly freeze: (feature: typeof TRANSLATE_FEATURE | typeof TIDY_FEATURE) => Promise<FrozenGen>;
   readonly prompt: (file: string) => string;
-  /** 现在设置的语言，定翻译方向用。不给时按中文。 */
-  readonly outputLang?: () => Promise<OutputLang>;
+  /** 现在设置的语言，定翻译方向用。 */
+  readonly outputLang: () => Promise<OutputLang>;
   readonly guard: ClearGuard;
   readonly timers: Pick<Timers, "setTimeout" | "clearTimeout">;
   readonly concurrency?: number;
@@ -345,7 +345,7 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     );
     const { outcome, lang } = counted;
     const canceled = !result.ok && result.code === "TASK_CANCELED";
-    const failure = canceled || result.ok ? undefined : outcome?.first !== undefined && lang ? failureOf(outcome.first, lang) : bare(result);
+    const failure = canceled || result.ok ? undefined : outcome?.first !== undefined && lang ? failureOf(outcome.first, lang) : toTranslateFailure(result);
     broadcast(session, {
       type: "translate.done",
       taskId: session.taskId,
@@ -374,7 +374,7 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     let snapshot = await deps.transcript.ensure(ref);
     // 读的工夫换过字幕文件：快照记的是换之前的代数，再读一次，拿前后一致的那一份。
     if (snapshot.ok && deps.transcript.generation(ref) !== snapshot.value.generation) snapshot = await deps.transcript.ensure(ref);
-    if (!snapshot.ok) return refuse(bare(snapshot));
+    if (!snapshot.ok) return refuse(toTranslateFailure(snapshot));
     const { view, generation } = snapshot.value;
     const transcript = view.transcript.ref;
     const segments = view.transcript.segments.filter((segment) => segment.text.trim() !== "");
@@ -383,7 +383,7 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     const job: Job = {
       ref,
       transcript,
-      target: purpose === "tidy" ? "tidy" : targetOf(transcript.lang, deps.outputLang ? await deps.outputLang() : "zh"),
+      target: purpose === "tidy" ? "tidy" : targetOf(transcript.lang, await deps.outputLang()),
       title: view.info.title,
       sources: new Map(segments.map((segment) => [segment.id, segment.text])),
       hashes,

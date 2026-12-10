@@ -10,7 +10,6 @@ import { activationSections } from "../../../src/pages/shared/ui/activation.ts";
 import { Badge, Button, IconButton } from "../../../src/pages/shared/ui/button.tsx";
 import { ChapterList } from "../../../src/pages/shared/ui/chapter-list.tsx";
 import { Dock } from "../../../src/pages/shared/ui/dock.tsx";
-import { VerdictMark } from "../../../src/pages/shared/ui/icon.tsx";
 import { Menu } from "../../../src/pages/shared/ui/menu.tsx";
 import { ModeSwitch } from "../../../src/pages/shared/ui/mode-switch.tsx";
 import { Notice } from "../../../src/pages/shared/ui/notice.tsx";
@@ -18,9 +17,7 @@ import type { NoticeEntry } from "../../../src/pages/shared/ui/notice.ts";
 import { Layer, Sheet } from "../../../src/pages/shared/ui/overlay.tsx";
 import { StateBlock } from "../../../src/pages/shared/ui/state-block.tsx";
 import { stateCopy } from "../../../src/pages/shared/ui/state.ts";
-import { TimeRail } from "../../../src/pages/shared/ui/time-rail.tsx";
 import { VerdictBlock } from "../../../src/pages/shared/ui/verdict-block.tsx";
-import { MARK_SHAPES } from "../../../src/pages/shared/ui/verdict.ts";
 
 const DURATION_SEC = 600;
 const CHAPTERS = [
@@ -30,13 +27,6 @@ const CHAPTERS = [
   { startSec: 540, title: "样例收尾" },
 ];
 const KEY_STARTS = [120, 540];
-const POSITION_SEC = 210;
-const BLOCKS = [
-  { startSec: 0, endSec: 200, state: "done" as const },
-  { startSec: 200, endSec: 400, state: "writing" as const },
-  { startSec: 400, endSec: 500, state: "failed" as const },
-  { startSec: 500, endSec: 600, state: "pending" as const },
-];
 
 const mode = signal<Mode>("skim");
 const focus = signal<number | null>(null);
@@ -56,23 +46,20 @@ const toggle = (index: number): void => {
   expanded.value = expanded.value.includes(index) ? expanded.value.filter((item) => item !== index) : [...expanded.value, index];
 };
 
-function RailDemo({ id, keyStarts }: { readonly id: string; readonly keyStarts?: readonly number[] }) {
+function ChapterDemo({ id, keyStarts }: { readonly id: string; readonly keyStarts?: readonly number[] }) {
   return (
-    <section id={id} class="gallery-rail-row">
-      <TimeRail durationSec={DURATION_SEC} chapters={CHAPTERS} keyStarts={keyStarts} positionSec={POSITION_SEC} focusIndex={focus.value} onSeek={seek} onHover={(index) => (focus.value = index)} />
-      <div class="gallery-grow">
-        <ChapterList
-          chapters={CHAPTERS}
-          keyStarts={keyStarts}
-          totalSec={DURATION_SEC}
-          expanded={expanded.value}
-          onToggle={toggle}
-          onSeek={seek}
-          focusIndex={focus.value}
-          onHover={(index) => (focus.value = index)}
-          renderDetail={(chapter) => <p class="gallery-detail">这一章的要点（自造）：{chapter.title}</p>}
-        />
-      </div>
+    <section id={id}>
+      <ChapterList
+        chapters={CHAPTERS}
+        keyStarts={keyStarts}
+        totalSec={DURATION_SEC}
+        expanded={expanded.value}
+        onToggle={toggle}
+        onSeek={seek}
+        focusIndex={focus.value}
+        onHover={(index) => (focus.value = index)}
+        renderDetail={(chapter) => <p class="gallery-detail">这一章的要点（自造）：{chapter.title}</p>}
+      />
     </section>
   );
 }
@@ -84,9 +71,9 @@ const NOTICES: readonly NoticeEntry[] = [
 ];
 
 const fullStatus = noticeStatus(ACTIVATION_TABLE, {});
-const FULL_SECTIONS = activationSections(fullStatus.state === "needed" ? fullStatus.items : []);
-const NEW_SECTIONS = activationSections([{ kind: "read", text: "示例：说明新增的一项读取" }]);
-const noCaptions = stateCopy("NO_CAPTIONS");
+const FULL_SECTIONS = activationSections(fullStatus.state === "needed" ? fullStatus.items : [], "zh");
+const NEW_SECTIONS = activationSections([{ kind: "read", text: "示例：说明新增的一项读取" }], "zh");
+const noCaptions = stateCopy("NO_CAPTIONS", undefined, "zh");
 // 各类错误各挑一个，看三段在状态块里怎么排。
 const ERROR_SAMPLES: readonly (readonly [ErrorCode, string?])[] = [
   ["NEED_LOGIN"],
@@ -117,34 +104,18 @@ function Gallery() {
         <p id="mode-value">{mode.value}</p>
       </section>
 
-      <RailDemo id="rail-key" keyStarts={KEY_STARTS} />
-      <RailDemo id="rail-plain" />
+      <ChapterDemo id="rail-key" keyStarts={KEY_STARTS} />
+      <ChapterDemo id="rail-plain" />
       <p id="seek-result">{seeks.value.join(",")}</p>
 
-      <section id="rail-blocks" class="gallery-rail-row">
-        <TimeRail durationSec={DURATION_SEC} blocks={BLOCKS} keyStarts={KEY_STARTS} positionSec={POSITION_SEC} />
-      </section>
-
-      <section id="rail-horizontal">
-        <TimeRail orientation="horizontal" durationSec={DURATION_SEC} chapters={CHAPTERS} keyStarts={KEY_STARTS} positionSec={POSITION_SEC} />
-      </section>
-
-      <section id="marks">
-        {MARK_SHAPES.map((shape) => (
-          <span key={shape} class="gallery-mark">
-            <VerdictMark shape={shape} />
-            <span>{shape}</span>
-          </span>
-        ))}
-      </section>
-
       <section id="verdicts" class="gallery-stack">
-        <VerdictBlock label="推荐看" text="样例结论：讲清了问题的来龙去脉，值得从头看。" basis="transcript" menu={<Menu label="更多操作" items={[{ label: "重新生成", hint: "会再调一次模型", onSelect: () => (picked.value = "重新生成") }]} />} />
-        <VerdictBlock label="可以看" text="样例结论：挑标出的两章看就够。" basis="official-summary" />
-        <VerdictBlock label="可以跳过" text="样例结论：存着的旧档位名，按新名字显示。" basis="title-description" staleTranscript />
+        <VerdictBlock label={5} text="样例结论：讲清了问题的来龙去脉，值得从头看。" basis="transcript" menu={<Menu label="更多操作" items={[{ label: "重新生成", hint: "会再调一次模型", onSelect: () => (picked.value = "重新生成") }]} />} />
+        <VerdictBlock label={4} text="样例结论：只有结尾重复，可以略过。" />
+        <VerdictBlock label={3} text="样例结论：挑标出的两章看就够。" basis="official-summary" />
+        <VerdictBlock label="看概览就够" text="样例结论：只值得看一两段。" />
+        <VerdictBlock label="可以跳过" text="样例结论：要点都在概览里。" basis="title-description" staleTranscript />
         <VerdictBlock label="信息不足" text="样例结论：字幕只覆盖了一部分，判断不了。" basis="legacy-unknown" incomplete />
-        <VerdictBlock label="看概览就够" text="样例结论：旧版留下的判断，原样显示。" />
-        <VerdictBlock label="还行" text="样例结论：档位认不出来时只写结论句。" />
+        <VerdictBlock label="还行" text="样例结论：星级认不出来时只写结论句。" />
       </section>
 
       <section id="state-demo">
@@ -161,7 +132,7 @@ function Gallery() {
       <section id="errors-demo">
         {ERROR_SAMPLES.map(([code, detail]) => (
           <div key={`${code}/${detail ?? ""}`} data-code={code}>
-            <StateBlock {...stateCopy(code, detail)} primary={{ label: "重试", onClick: () => (picked.value = code) }} />
+            <StateBlock {...stateCopy(code, detail, "zh")} primary={{ label: "重试", onClick: () => (picked.value = code) }} />
           </div>
         ))}
       </section>
