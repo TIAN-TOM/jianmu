@@ -96,13 +96,11 @@
 - **花钱的入口有来源和限额。** 网页发来的信号不能直接触发付费请求；取消和后台中断以后不自动重发。
 - **工具链从简。** TypeScript 加一个自写的 esbuild 构建脚本，单元测试用 Node 直接跑 `.ts`，核心逻辑不依赖浏览器。
 
-代码怎么组织、为什么这样选，见[架构设计](notes/architecture.md)。
-
 ## 参与开发
 
 - [产品需求说明](notes/product-prd.md)：做什么、为谁做、分几版发、每一步做到哪里算完。
-- [架构设计](notes/architecture.md)：代码结构、数据、测试和实施顺序。
-- [贡献说明](.github/CONTRIBUTING.md)：怎么报问题、怎么提 PR。开发约定见 [AGENTS.md](AGENTS.md)，安全问题的报告方式见 [SECURITY.md](SECURITY.md)。
+- [架构设计](notes/architecture.md)：技术取舍、真实页面上的验收条件和后续版本的数据选择。
+- [贡献说明](.github/CONTRIBUTING.md)：怎么报问题、怎么提 PR。安全问题的报告方式见 [SECURITY.md](SECURITY.md)。
 
 要求 Node 24.12 以上、npm 11.10 以上。
 

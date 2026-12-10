@@ -8,7 +8,7 @@ import { isRecord } from "../shared/guards.ts";
 import type { ContentReply, FrameRefusal } from "../shared/messages/content.ts";
 import type { MainVideo } from "../sites/page-types.ts";
 
-/** 长边上限和 JPEG 质量的初值，第 11 步按实际编码结果的读字情况定。 */
+/** 长边上限和 JPEG 质量的初值，按真实画面编码后的可读性调整。 */
 export const FRAME_MAX_EDGE = 1456;
 export const FRAME_JPEG_QUALITY = 0.85;
 /** 请求里长边的取值范围。 */
