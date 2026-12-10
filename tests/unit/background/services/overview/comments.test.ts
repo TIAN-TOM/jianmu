@@ -41,7 +41,7 @@ const verdictWithComments = (ask: Ask) =>
           reason: "评论区普遍说后半段好",
           keyChapters: [],
           translatedTitle: "",
-          comments: { tag: "有人指出错误", line: "多数人说后半段好", points: [{ text: "有评论指出 2:30 的数字写错了", refs: [3] }], marks: [{ at: "2:30", kind: "有误" }] },
+          comments: { tag: "有人指出错误", line: "多数人说后半段好", points: [{ text: "有评论指出 2:30 的数字写错了", refs: [2] }], marks: [{ at: "2:30", kind: "有误" }] },
         }),
       }
     : undefined;
@@ -52,7 +52,7 @@ test("卡片、侧边栏点的生成：读这个标签页的评论，写结论�
   const result = value(await harness.generate({ comments: { tabId: 7 } }).result);
   assert.deepEqual(calls, [{ video: VIDEO, tabId: 7 }]);
   const [verdictAsk] = harness.verdictAsks();
-  assert.ok(verdictAsk?.user.includes("评论区：[1] 赞 12：前面是背景"));
+  assert.ok(verdictAsk?.user.includes("评论区：[1] 赞 230：后半段讲得清楚"));
   assert.equal(harness.chunkAsks().some((ask) => ask.user.includes("前面是背景")), false, "评论不进分块请求");
   const stored = (await harness.record())?.analysis.verdict as { comments?: unknown } | undefined;
   assert.deepEqual(stored?.comments, {

@@ -87,6 +87,12 @@ export function commentMaterial(comments: readonly CommentInput[]): CommentMater
     const likes = Number.isSafeInteger(comment.likes) && comment.likes > 0 ? comment.likes : 0;
     kept.push({ text, likes, pinned: comment.pinned === true });
   }
+  // 站点可能把置顶评论移到最前。引用序号只按允许发送的字段排。
+  kept.sort((a, b) => {
+    if (a.likes !== b.likes) return b.likes - a.likes;
+    if (a.text === b.text) return 0;
+    return a.text < b.text ? -1 : 1;
+  });
   const text = kept.map(({ likes, text }, index) => `[${index + 1}] 赞 ${likes}：${text}`).join("\n");
   return { kept, text };
 }
