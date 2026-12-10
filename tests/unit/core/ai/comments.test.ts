@@ -16,12 +16,13 @@ test("带联系方式或链接的评论认得出：邮箱、网址、手机号�
   }
 });
 
-test("发给模型的评论：跳过空的和带联系方式的，截短，编上序号，置顶的标出来，不带昵称", () => {
+test("发给模型的评论：跳过空的和带联系方式的，截短，按序号列出点赞数和正文", () => {
   const material = commentMaterial([sample("  置顶：前五分钟是背景  ", 12, true), sample("   "), sample("加微信 sample_id01 领资料", 99), sample("后半段的对比很清楚", 230), sample("长".repeat(COMMENT_SEND_CHARS + 20), 3)]);
-  assert.deepEqual(material.kept.map((comment) => comment.text.slice(0, 12)), ["置顶：前五分钟是背景", "后半段的对比很清楚", "长".repeat(12)]);
+  assert.deepEqual(material.kept.map((comment) => comment.text.slice(0, 12)), ["后半段的对比很清楚", "置顶：前五分钟是背景", "长".repeat(12)]);
   assert.equal(material.kept[2]?.text.length, COMMENT_SEND_CHARS);
-  assert.equal(material.text.split("\n")[0], "[1] 置顶 赞 12：置顶：前五分钟是背景");
-  assert.equal(material.text.split("\n")[1], "[2] 赞 230：后半段的对比很清楚");
+  assert.equal(material.kept[1]?.pinned, true);
+  assert.equal(material.text.split("\n")[0], "[1] 赞 230：后半段的对比很清楚");
+  assert.equal(material.text.split("\n")[1], "[2] 赞 12：置顶：前五分钟是背景");
   const longTail = commentMaterial([sample(`${"长".repeat(COMMENT_SEND_CHARS - 10)}联系 sample@example.com`)]);
   assert.deepEqual(longTail.kept, [], "联系方式在截掉的那一截里也整条跳过");
   const many = commentMaterial(Array.from({ length: COMMENT_SEND_MAX + 5 }, (_, index) => sample(`评论${index}`)));
