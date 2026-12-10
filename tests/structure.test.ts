@@ -57,6 +57,12 @@ describe("规则能拦下造好的违规", () => {
     assert.deepEqual(rulesHit("src/background/a.ts", 'export { x } from "../pages/shared/api.ts";\n'), [1]);
   });
 
+  test("相对导入和重导出都要写出源文件的扩展名", () => {
+    for (const source of ['import "./b";', 'export { b } from "./b.js";', 'import("./b.mjs");']) {
+      assert.deepEqual(rulesHit("src/core/a.ts", source), [1]);
+    }
+  });
+
   test("第 1 条：放行合法的导入", () => {
     assert.deepEqual(rulesHit("src/background/a.ts", 'import { x } from "../sites/services.ts";\n'), []);
     assert.deepEqual(rulesHit("src/content/bilibili.ts", 'import { x } from "../sites/bilibili/page.ts";\n'), []);

@@ -70,7 +70,9 @@ interface Setup {
 function setup({ local = {}, session = {}, granted = GRANTED, handler, wiring = {} }: Setup = {}) {
   const service: ModelService = modelService(handler);
   const fake: FakeChrome = createFakeChrome({ local, session, grantedOrigins: granted, fetch: service.fetch });
-  const app = createApp(fake.deps({ warn() {}, error() {} }));
+  const deps = fake.deps({ warn() {}, error() {} });
+  const uiLanguage = wiring.uiLanguage ?? deps.uiLanguage;
+  const app = createApp({ ...deps, uiLanguage });
   const storage = { local: fake.local, session: fake.session };
   const clearGuard = createClearGuard();
   const ai = createAiWiring({
@@ -80,7 +82,7 @@ function setup({ local = {}, session = {}, granted = GRANTED, handler, wiring = 
     fetch: service.fetch,
     clearGuard,
     prompts: {},
-    uiLanguage: () => "zh",
+    uiLanguage,
     ...wiring,
   });
   const ask = (type: string, sender = senders.panel(), req: unknown = {}) => app.dispatch({ type, req }, sender);
@@ -701,7 +703,34 @@ test("后台：配置检查的提示按界面语言写，缺什么、报哪种�
   }
   // 跟着界面：设置是「自动」时按浏览器的语言。
   const auto = setup({ ...cases.consent, wiring: { uiLanguage: () => "en-AU" } });
-  assert.deepEqual(await auto.ai.configCheck(), { ready: false, errors: [CONSENT.dataConsentErrorText("en")], missing: "consent", needsConsent: true });
+  assert.deepEqual(await auto.ask("config.check"), {
+    ok: true,
+    value: { ready: false, errors: [CONSENT.dataConsentErrorText("en")], missing: "consent", needsConsent: true },
+  });
+  assert.deepEqual(await auto.ask("ai.probeImage", senders.options()), { ok: false, code: "NO_DATA_CONSENT" });
+  assert.equal(auto.service.sent.length, 0);
+});
+
+test("两种配置错误即使显示同一句话，也按存储里的同意状态分类", async () => {
+  const changedCopy: typeof SETTINGS.settingsRules = {
+    ...SETTINGS.settingsRules,
+    validate(settings, lang) {
+      const check = SETTINGS.validate(settings, lang);
+      return { ...check, errors: check.errors.map(() => "同一条提示") };
+    },
+  };
+  const local = { presetId: "custom", protocol: PROTOCOLS.OPENAI, aiBaseUrl: "http://127.0.0.1:1234/v1", aiModel: "" };
+  const cases = [
+    [keyedStorage({ ...DEEPSEEK, dataConsentVersion: 0, dataConsentFingerprint: "" }, DEEPSEEK_ORIGIN), "consent", "NO_DATA_CONSENT"],
+    [keyedStorage(local, "http://127.0.0.1:1234/", ""), undefined, "NO_AI_CONFIG"],
+  ] as const;
+  for (const [stored, missing, code] of cases) {
+    const { ai } = setup({ ...stored, wiring: { settingsRules: changedCopy } });
+    const view = await ai.configCheck();
+    assert.deepEqual(view.errors, ["同一条提示"]);
+    assert.equal(view.missing, missing);
+    assert.equal(FRAME.configFailure(view).code, code);
+  }
 });
 
 test("模型服务的失败带上服务的原话；鉴权失败、取消不带", () => {

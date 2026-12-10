@@ -11,7 +11,7 @@ const TOP_LEVEL = new Set([
   "AGENTS.md", "CHANGELOG.md", "LICENSE", "PRIVACY.md", "README.en.md", "README.md", "SECURITY.md",
   "e2e", "manifest.template.json", "notes", "package-lock.json", "package.json", "prompts", "scripts",
   "src", "static", "tests",
-  "tsconfig.base.json", "tsconfig.node.json", "tsconfig.pages.json", "tsconfig.sw.json",
+  "tsconfig.base.json", "tsconfig.core.json", "tsconfig.node.json", "tsconfig.pages.json", "tsconfig.sw.json",
 ]);
 
 const NOTES = new Set([

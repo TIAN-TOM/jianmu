@@ -179,6 +179,7 @@ function toModule(file: SourceFile): Module {
 }
 
 function checkImport(file: string, { specifier, target, typeOnly }: Edge): string | null {
+  if (!/\.tsx?$/.test(specifier)) return `相对导入须写出源文件扩展名：${specifier}`;
   if (file.endsWith(".ts") && target.endsWith(".tsx")) return `.ts 不能导入 .tsx：${specifier}`;
   const from = topDir(file);
   const to = topDir(target);

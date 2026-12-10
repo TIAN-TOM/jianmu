@@ -96,13 +96,11 @@ There is no developer server. Notes, overviews, Q&A, settings and caches are all
 - **Anything that costs money has a known source and a limit.** A signal from a web page can't trigger a paid request on its own, and nothing is resent automatically after a cancel or a background interruption.
 - **A lean toolchain.** TypeScript plus a hand-written esbuild build script. Unit tests run `.ts` files directly in Node, and the core logic doesn't depend on the browser.
 
-For how the code is organised and why, see the [architecture design](notes/architecture.md) (in Chinese).
-
 ## Contributing
 
 - [PRD](notes/product-prd.md) (in Chinese): what is being built, for whom, the release plan and what counts as done at each step.
-- [Architecture design](notes/architecture.md) (in Chinese): code structure, data, testing and build order.
-- [Contributing guide](.github/CONTRIBUTING.md#contributing-to-jianmu): how to report a problem and how to send a pull request. Development conventions are in [AGENTS.md](AGENTS.md) (in Chinese), and how to report a security issue is in [SECURITY.md](SECURITY.md) (in Chinese).
+- [Architecture design](notes/architecture.md) (in Chinese): design decisions, checks on live pages and future data migrations.
+- [Contributing guide](.github/CONTRIBUTING.md#contributing-to-jianmu): how to report a problem and how to send a pull request. Report security issues as described in [SECURITY.md](SECURITY.md).
 
 Requires Node 24.12 or later and npm 11.10 or later.
 
