@@ -52,7 +52,7 @@ test("卡片、侧边栏点的生成：读这个标签页的评论，写结论�
   const result = value(await harness.generate({ comments: { tabId: 7 } }).result);
   assert.deepEqual(calls, [{ video: VIDEO, tabId: 7 }]);
   const [verdictAsk] = harness.verdictAsks();
-  assert.ok(verdictAsk?.user.includes("评论区：[1] 置顶 赞 12：前面是背景"));
+  assert.ok(verdictAsk?.user.includes("评论区：[1] 赞 12：前面是背景"));
   assert.equal(harness.chunkAsks().some((ask) => ask.user.includes("前面是背景")), false, "评论不进分块请求");
   const stored = (await harness.record())?.analysis.verdict as { comments?: unknown } | undefined;
   assert.deepEqual(stored?.comments, {
