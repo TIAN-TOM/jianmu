@@ -112,7 +112,7 @@ jobs:
             e2e/lifecycle.mjs e2e/browser.mjs .github/workflows/ci.yml
           )
           lifecycle=(
-            src/background/app.ts src/background/main.ts src/background/routes/tasks.ts
+            src/background/app.ts src/background/main.ts src/background/self-update.ts src/background/routes/tasks.ts
             src/background/services/claim.ts src/background/services/notes.ts
             src/core/tasks.ts src/shared/messages/tasks.ts e2e/self-reload.mjs
           )

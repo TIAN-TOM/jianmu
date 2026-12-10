@@ -157,7 +157,7 @@ const extensionState = (manager, extensionId) =>
 
 /** 这个视频页里的卡片框架：卡片按所在标签页的地址认，skip 里的不算，接不上的跳过。 */
 async function cardOf(videoId, extensionId, skip = new Set()) {
-  const frames = [...targets.values()].filter((info) => info.type === "iframe" && info.url === `chrome-extension://${extensionId}/${PAGE_PATHS.card}` && !skip.has(info.targetId));
+  const frames = [...targets.values()].filter((info) => info.type === "iframe" && info.url.split("#")[0] === `chrome-extension://${extensionId}/${PAGE_PATHS.card}` && !skip.has(info.targetId));
   for (const info of frames.reverse()) {
     try {
       const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: info.targetId, flatten: true });
