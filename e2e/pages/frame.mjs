@@ -125,7 +125,7 @@ test("解释当前画面：播放页浮层多一个图标，截帧指令的拒�
     for (const [name, rule, where, prepare] of [
       ["透明的按钮", `${button} { background: transparent !important; color: transparent !important; }`, "button"],
       ["滤镜藏起来", `${button} { filter: opacity(0) !important; }`, "button"],
-      ["遮罩藏起来", `${button} { mask-image: linear-gradient(transparent, transparent) !important; }`, "button"],
+      ["遮罩藏起来", `${button} { -webkit-mask-image: linear-gradient(transparent, transparent) !important; mask-image: linear-gradient(transparent, transparent) !important; }`, "button"],
       ["固定定位铺到视频中间", `${button} { position: fixed !important; left: ${middle.x}px !important; top: ${middle.y}px !important; }`, "button"],
       ["浮层挪到视频中间", `#${INJECTED.overlay} { top: ${middle.y - 60}px !important; right: auto !important; left: ${middle.x - 16}px !important; }`, "button"],
       ["提示文字撑满视口", `.${INJECTED.frameLabel} { display: block !important; position: fixed !important; inset: 0 !important; opacity: 0 !important; }`, "middle"],
