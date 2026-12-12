@@ -144,6 +144,22 @@ body {
   font-size: var(--fs-meta);
 }
 
+/* 笔记的反馈放在标题旁，出现和消失时都不挤动下面正在读的列表。 */
+.panel .layer .overlay-title {
+  flex-shrink: 0;
+  flex-basis: auto;
+}
+
+.panel .layer .overlay-actions {
+  min-width: 0;
+}
+
+.panel .layer .layer-toast {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .mode-view {
   flex: 1;
   display: flex;
