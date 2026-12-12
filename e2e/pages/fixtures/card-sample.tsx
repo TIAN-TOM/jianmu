@@ -48,10 +48,11 @@ const noOverview = location.hash === "#youtube-unread" || location.hash === "#yo
 const stale = location.hash === "#stale";
 // 标签和要点分别取样，覆盖有要点、只有一句话和评论还少的情况。
 const withComments = location.hash.startsWith("#comments");
+const filtered = location.hash === "#comments-filtered-only";
 const SAMPLE_COMMENTS = {
   ...(!location.hash.includes("legacy") ? { readCount: location.hash.includes("few") ? 2 : 17 } : {}),
-  tag: location.hash.includes("few") ? "评论还少" : location.hash === "#comments-errors" ? "有人指出错误" : "有争议",
-  line: "样例评论区的一句话",
+  tag: filtered || location.hash.includes("few") ? "评论还少" : location.hash === "#comments-errors" ? "有人指出错误" : "有争议",
+  line: filtered ? "" : "样例评论区的一句话",
   points: location.hash.endsWith("-only") ? [] : [
     { text: "样例要点一", quotes: [{ text: "样例原评论一", likes: 120, pinned: true }] },
     { text: "样例要点二", quotes: [{ text: "样例原评论二", likes: 8 }, { text: "样例原评论三", likes: 2 }] },

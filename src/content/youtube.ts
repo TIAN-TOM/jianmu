@@ -30,10 +30,15 @@ function withOpener(page: YoutubePage, reader: SiteReader): SiteReader {
   // 接上时叫小桥接着字幕；撤下时（用户收回授权、被新的一份顶替）叫它停下、清掉接住的。
   captionSwitch?.(document, true);
   const stop = (): void => {
+    load?.stop();
     captionSwitch?.(document, false);
     reader.stop();
   };
-  return open || captions || comments ? { handle, stop } : reader;
+  const videoChanged = (): void => {
+    load?.stop();
+    comments?.videoChanged();
+  };
+  return open || captions || comments ? { handle, stop, videoChanged } : reader;
 }
 
 bootContent(

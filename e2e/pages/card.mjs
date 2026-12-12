@@ -567,6 +567,7 @@ test("卡片：评论少时仍显示读取条数，旧记录不猜数量，没�
     ["", false, false],
     ["#comments-few-legacy-only", false, false],
     ["#comments-few-only", true, false],
+    ["#comments-filtered-only", true, false],
     ["#comments-only", true, false],
     ["#comments-few", true, true],
     ["#comments", true, true],
@@ -579,6 +580,7 @@ test("卡片：评论少时仍显示读取条数，旧记录不猜数量，没�
     })()`);
     assert.deepEqual(row, [visible, clickable, clickable], hash);
     if (hash === "#comments-few-only") assert.equal(await page.evaluate("document.querySelector('.comment-line').textContent"), "已读 2 条评论");
+    if (hash === "#comments-filtered-only") assert.equal(await page.evaluate("document.querySelector('.comment-line').textContent"), "已读 17 条评论", "过滤后不足三条不代表读到的少");
   }
 });
 

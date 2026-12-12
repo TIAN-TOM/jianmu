@@ -6,6 +6,7 @@
 // 生成完把读到的字幕摆出来；只想看字幕的照旧点下面的「读取字幕」（开发者本人 2026-11-25 定）。
 import { groupQuotesIntoChapters, type ChapterPart, type QuotePart } from "../../core/ai/chunking.ts";
 import { keyChapterStarts } from "../../core/ai/verdict.ts";
+import type { VideoKey } from "../../core/video-ref.ts";
 import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
 import { partialChapters } from "../shared/ui/chapters.ts";
 import { breaksToShow, lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
@@ -27,6 +28,7 @@ import { CreatorChapters, OfficialSummary } from "./guides.tsx";
 import type { Panel } from "./panel.ts";
 import { segmentsBetween } from "./reading.ts";
 import { readsFirst } from "./generate-read.ts";
+import { readsOnClick } from "./transcript.ts";
 import { SettingsExit } from "./settings-exit.tsx";
 import { TranscriptTab } from "./transcript-tab.tsx";
 import { needsSetup, setupAction, setupReason } from "../shared/config.ts";
@@ -91,6 +93,12 @@ function ChapterTranscript({ panel, segments, breaks }: { readonly panel: Panel;
 const Comments = FEATURE_COMMENTS ? CommentBlock : null;
 const notesOf = FEATURE_COMMENTS ? commentNotes : null;
 const commentsOf = FEATURE_COMMENTS ? commentViewOfVerdict : null;
+
+function loadedPage(video: VideoKey | null, tabId: number | null) {
+  return video && tabId !== null && readsOnClick(video) ? { commentTabId: tabId } : undefined;
+}
+
+const pageForComments = FEATURE_COMMENTS ? loadedPage : null;
 
 function Chapters({
   panel,
@@ -227,10 +235,13 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const notReady = ready ? undefined : setupReason(config, uiLang.value);
   const setup = needsSetup(config);
   // YouTube 上本机还没有字幕：能代开文字稿面板的构建里，点「生成概览」先经视频页读字幕。
-  const { tabId } = panel.follow.target.value;
+  const { tabId, video } = panel.follow.target.value;
   const readFirst = FEATURE_YOUTUBE_OPEN_PANEL ? readsFirst(transcript, tabId) : false;
   // 生成完以后从本机补字幕的那一步挂在侧边栏的状态上（generate-read.ts）：切到精读、这个视图卸掉了也照样补。
-  const generate = (): void => void (readFirst && tabId !== null ? panel.overview.generate(false, tabId) : panel.overview.generate(false));
+  const generate = (fresh: boolean): void => {
+    if (!fresh && readFirst && tabId !== null) void panel.overview.generate(false, { tabId });
+    else void panel.overview.generate(fresh, video === state.video ? pageForComments?.(video, tabId) : undefined);
+  };
   const canGenerate = transcript.state === "ready" || readFirst;
   const t = panelText().skim;
   const verdictShown = !state.verdictTask && trimmedOrEmpty(state.saved?.analysis.verdict?.summary) !== "";
@@ -304,12 +315,12 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
                     {cardPanelText().overview.retryFailed}
                   </Button>
                 ) : null}
-                <Button variant="text" onClick={() => void panel.overview.generate(true)} disabled={!ready} {...(notReady ? { disabledReason: notReady } : {})}>
+                <Button variant="text" onClick={() => generate(true)} disabled={!ready} {...(notReady ? { disabledReason: notReady } : {})}>
                   {cardPanelText().overview.regenerate}
                 </Button>
               </>
             ) : (
-              <Button variant="primary" onClick={generate} disabled={!ready || !canGenerate} {...(notReady ? { disabledReason: notReady } : !canGenerate ? { disabledReason: t.needTranscript } : {})}>
+              <Button variant="primary" onClick={() => generate(false)} disabled={!ready || !canGenerate} {...(notReady ? { disabledReason: notReady } : !canGenerate ? { disabledReason: t.needTranscript } : {})}>
                 {cardPanelText().overview.generate}
               </Button>
             )}

@@ -93,6 +93,8 @@ export interface SiteRules {
 // 经内容脚本在页面里读的通道：只发给这个标签页顶层框架里的内容脚本，送不到、中止或超时时抛错。
 export interface PageChannel {
   ask(message: unknown, signal: AbortSignal): Promise<unknown>;
+  /** 只有确实是焦点窗口的活动标签页，才可以请求页面滚动。 */
+  inForeground?(): Promise<boolean>;
 }
 
 // 实现在平台层，平台层不导入站点层，形状相同就行。

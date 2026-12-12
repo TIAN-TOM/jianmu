@@ -68,6 +68,15 @@ export const tubeWatchPage = (id) => `https://${TUBE_HOST}/watch?v=${id}`;
 const STEP_SEC = 20;
 
 const RELATED_HTML = `<div id="related">样例推荐视频</div>`;
+
+// 顶层评论已经加载，下面另有一条回复，不应计入条数。
+const COMMENTS_HTML = `<ytd-comments id="comments">
+  <ytd-comment-thread-renderer>
+    <div id="comment-container"><span id="content-text">第一段给出了例子</span></div>
+    <div id="replies"><span id="content-text">回复样例</span></div>
+  </ytd-comment-thread-renderer>
+  <ytd-comment-thread-renderer><div id="comment-container"><span id="content-text">第二段有推导</span></div></ytd-comment-thread-renderer>
+</ytd-comments>`;
 // 扮演窗口变窄、再变宽：推荐视频在右栏和播放器下面之间来回挪。
 const NARROW_SCRIPT = `document.getElementById("e2e-narrow").addEventListener("click", () => {
     const related = document.getElementById("related");
@@ -114,6 +123,7 @@ function classicPageHtml(id) {
         <button id="e2e-close-transcript">关上文字稿</button>
         <button id="e2e-next">下一个视频</button>
         <button id="e2e-narrow">窗口变窄</button>
+        ${id === "jmTube00001" ? COMMENTS_HTML : ""}
         <div id="below"></div>
       </div>
       <div id="secondary"><div id="secondary-inner">
@@ -230,6 +240,7 @@ function modernPageHtml(id, video) {
           <div id="description-inline-expander">样例简介</div>
         </ytd-watch-metadata>
         ${video.lateEntry ? '<div id="e2e-entry-slot"></div>' : video.playerOnly || video.noCaptions ? "" : entry}
+        ${id === "jmTube00006" ? COMMENTS_HTML : ""}
         <button id="e2e-close-transcript">关上文字稿</button>
         <button id="e2e-narrow">窗口变窄</button>
         <div id="below"></div>

@@ -36,16 +36,33 @@ export interface CommentReaderDeps {
 }
 
 export interface CommentReader {
+  readonly videoChanged: () => void;
   /** 认得的请求回 Promise，认不出的回 null。 */
   readonly handle: (message: unknown) => Promise<CommentReply> | null;
 }
 
 export function createCommentReader({ document, currentRef }: CommentReaderDeps): CommentReader {
+  // 站内切换时，网址和播放器可能已经更新，评论仍是上一条视频的。
+  // 只记节点身份，不保留正文。首批仍夹着旧节点时，这一轮都不用。
+  const previous = new WeakSet<Element>();
+  let current = currentRef()?.videoId;
+  const threads = () => document.querySelector(COMMENT_SECTION)?.querySelectorAll(THREADS) ?? [];
+  const videoChanged = (): void => {
+    const next = currentRef()?.videoId;
+    if (current === next) return;
+    if (current) for (const thread of threads()) previous.add(thread);
+    current = next;
+  };
   return {
+    videoChanged,
     handle(message) {
       const request = message as Partial<CommentRequest> | null;
       if (request?.type !== "youtube.comments" || typeof request.req?.videoId !== "string") return null;
+      videoChanged();
       const videoId = videoOnPage(document, currentRef());
+      if (videoId && videoId === request.req.videoId && Array.from(threads()).some((thread) => previous.has(thread))) {
+        return Promise.resolve({ videoId: "", readCount: 0, comments: [] });
+      }
       // 页面上不是问的那个视频时不交评论，免得把上一个视频的评论算到这一个头上。
       // 加载判断仍看原来的页面。即使全被过滤掉，也不应再滚到评论区。
       const batch = videoId === request.req.videoId ? loadedComments(document) : [];

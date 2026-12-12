@@ -35,7 +35,18 @@ export function pageCommentReader(ask: PageAsk): (info: VideoInfo, ctx: SiteCtx)
     const videoId = info.ref.videoId;
     const first = await readLoaded(ask, page, videoId, ctx);
     if (!first.ok || first.value.readCount > 0) return first.ok ? { ok: true, value: asTop(first.value) } : first;
-    const asked = await ask(page, { type: "youtube.loadComments", req: { videoId } }, ctx.signal, LOAD_TIMEOUT_MS);
+    // 并排的两个窗口都可能可见。只有当前窗口的活动标签页可以滚动，查不到就跳过。
+    if (ctx.signal.aborted || !(await page.inForeground?.().catch(() => false))) return failureOf("hidden");
+    if (ctx.signal.aborted) return failureOf("interrupted");
+    // 后台停止等待不会取消已送到页面的消息。用本次加载的编号让页面也停下。
+    const req = { videoId, loadId: crypto.randomUUID() };
+    const cancel = (): void => {
+      void page.ask({ type: "youtube.stopComments", req }, AbortSignal.timeout(READ_TIMEOUT_MS)).catch(() => undefined);
+    };
+    ctx.signal.addEventListener("abort", cancel, { once: true });
+    const asked = await ask(page, { type: "youtube.loadComments", req }, ctx.signal, LOAD_TIMEOUT_MS)
+      .finally(() => ctx.signal.removeEventListener("abort", cancel));
+    if (ctx.signal.aborted) return failureOf("interrupted");
     if (!asked.ok) return asked.failure;
     const load = loadReplyOf(asked.answer);
     if (!load) return malformed("load-shape");

@@ -25,8 +25,22 @@ export interface OverviewRouteDeps {
 
 type OverviewRoutes = { readonly [K in "overview.start" | "overview.retryFailed" | "overview.get"]: Route<K> };
 
+/** 已有字幕的侧边栏请求只附带评论页。与读字幕的 tabId 二选一。 */
+function validCommentPage(req: Record<string, unknown>, video: VideoKey): boolean {
+  const ref = parseVideoKey(video);
+  return keysWithin(req, ["video", "commentTabId"], ["taskId", "fresh"]) && isTabId(req.commentTabId) && !!ref && captionsInPage(ref.platform);
+}
+
+function pageOf(req: OverviewStartRequest): number | undefined {
+  return req.commentTabId;
+}
+
+const withCommentPage = FEATURE_COMMENTS ? validCommentPage : null;
+const pageForComments = FEATURE_COMMENTS ? pageOf : null;
+
 function isStartRequest(req: unknown): req is OverviewStartRequest {
-  if (!isPlainObject(req) || !keysWithin(req, ["video"], ["taskId", "token", "fresh", "tabId"]) || !isVideoKey(req.video)) return false;
+  if (!isPlainObject(req) || !isVideoKey(req.video)) return false;
+  if (!keysWithin(req, ["video"], ["taskId", "token", "fresh", "tabId"]) && !withCommentPage?.(req, req.video)) return false;
   if (req.fresh !== undefined && typeof req.fresh !== "boolean") return false;
   if (req.tabId !== undefined && !isTabId(req.tabId)) return false;
   return hasTaskIdOrToken(req);
@@ -69,7 +83,8 @@ export function overviewRoutes({ overview, cardLimits, auto, pageTranscript }: O
       validate: isStartRequest,
       async handler(req, { sender }) {
         // 卡片不点名标签页，先拒、不碰令牌。重新生成在卡片上先确认一次才发。
-        if (sender.kind === "card" && req.tabId !== undefined) return fail("FORBIDDEN");
+        const sourceTab = pageForComments?.(req);
+        if (sender.kind === "card" && (req.tabId !== undefined || sourceTab !== undefined)) return fail("FORBIDDEN");
         const claim = claimTaskId(sender, req, cardLimits);
         if (!claim.ok) return claim;
         const { taskId } = claim;
@@ -83,7 +98,7 @@ export function overviewRoutes({ overview, cardLimits, auto, pageTranscript }: O
         }
         // 侧边栏在 YouTube 上还没读到字幕时点生成：和卡片一样，先经视频所在的标签页读到字幕。
         const prepare = req.tabId === undefined ? null : readInPage(req.video, req.tabId);
-        return generated(overview.generate(taskId, req.video, { fresh: req.fresh === true, ...(prepare ? { prepare } : {}), comments: { tabId: req.tabId } }));
+        return generated(overview.generate(taskId, req.video, { fresh: req.fresh === true, ...(prepare ? { prepare } : {}), comments: { tabId: sourceTab ?? req.tabId } }));
       },
     },
     "overview.retryFailed": {

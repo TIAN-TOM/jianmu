@@ -64,9 +64,11 @@ export function CommentBlock({ view }: { readonly view: CommentView }) {
   );
 }
 
-/** 条数已经说明评论少时，不再重复一遍。 */
+/** 只剩条数时省去「评论还少」。过滤后可用的少，并不等于实际读到的少。 */
 function showTag(view: CommentView): boolean {
-  return Boolean(view.tag) && view.readCount !== 0 && !(view.tag === FEW_COMMENTS && view.readCount !== undefined && view.readCount < COMMENT_MIN && !view.points.length);
+  if (!view.tag || view.readCount === 0) return false;
+  if (view.tag !== FEW_COMMENTS || view.readCount === undefined || view.points.length) return true;
+  return view.readCount >= COMMENT_MIN && Boolean(view.line);
 }
 
 /** 卡片上的那一行：有要点时整行是个开关，点开露出要点，每条再点开露出原评论；没有要点时只是一行。 */

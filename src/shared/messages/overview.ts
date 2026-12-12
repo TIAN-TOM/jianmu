@@ -18,6 +18,8 @@ export interface OverviewStartRequest {
    * 和卡片上的「生成概览」同一条路。卡片不带，按它自己所在的标签页算。
    */
   readonly tabId?: number;
+  /** 侧边栏已有字幕时，只为读首批评论带上视频页。不代开文字稿，不能和 tabId 同时指定。 */
+  readonly commentTabId?: number;
 }
 
 /** 补失败块：侧边栏凭任务号，卡片凭登记时拿到的一次性令牌，两样恰好带一个。 */
