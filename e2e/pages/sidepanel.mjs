@@ -1136,6 +1136,34 @@ test("侧边栏：精读的分章进度按原片时间定位，密集章节不�
   }
 });
 
+test("侧边栏：已有概览但服务没配好时只给一次设置入口，导出可用，配置恢复后可以补缺", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const overview = {
+    schemaVersion: 1, videoKey: VIDEO, snapshot: { title: FIRST_TITLE, author: "" }, updatedAt: 1,
+    analysis: { chapters: [{ title: "旧章节", timestampSeconds: 0, summary: "还能阅读。" }], keyQuotes: [] },
+    analysisFailures: [{ index: 1, startSeconds: 30, endSeconds: 60 }],
+  };
+  const before = await from.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+  const stored = await storedSettings(ANTHROPIC);
+  try {
+    await editDatabase(from, { overviews: [overview] });
+    await withVideo(ctx, async (panel) => {
+      const buttons = '[...document.querySelectorAll(".overview-actions .button:not(:disabled)")].map((node) => node.textContent)';
+      await waitIn(panel, "已有章节可以导出", `${buttons}.includes("导出学习稿")`);
+      await waitIn(panel, "设置入口代替两个停用的操作", `${buttons}.includes("设置 AI 服务")`);
+      assert.equal(await panel.evaluate('document.querySelector(".overview-actions .button:disabled") === null'), true);
+      assert.deepEqual(await panel.evaluate(buttons), ["设置 AI 服务", "导出学习稿"]);
+      await panel.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}).then(() => true)`);
+      await waitIn(panel, "重载后没记住密钥", `${buttons}.includes("重新填密钥")`);
+      await panel.evaluate(`chrome.storage.session.set(${JSON.stringify(stored.session)}).then(() => true)`);
+      await waitIn(panel, "填好密钥后可补缺和重新生成", `${buttons}.includes("补上缺的部分") && ${buttons}.includes("重新生成")`);
+    });
+  } finally {
+    await from.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify(before)}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
+    await editDatabase(from, {}, { overviews: [VIDEO] });
+  }
+});
+
 test("侧边栏：目录缺段、截断或取样时不把缺口算进重点时长，仍能读重点摘要", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const chapters = [
