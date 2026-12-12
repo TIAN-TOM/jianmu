@@ -23,6 +23,7 @@ export const CARD_HANT: CardText = {
   showAll: "展開全部",
   showAllSections: (count) => `展開全部 ${count} 段`,
   chapterCount: (count) => `共 ${count} 章`,
+  toChapter: (position, title) => `回到目前章節 ${position}，${title}`,
   stopping: "正在停止…",
   chunksDone: (done, total) => `已完成 ${done}/${total}`,
   auto: (progress) => `自動生成：${progress}`,

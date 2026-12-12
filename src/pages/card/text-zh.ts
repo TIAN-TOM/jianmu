@@ -25,6 +25,7 @@ export const CARD_ZH = {
   showAll: "展开全部",
   showAllSections: (count: number) => `展开全部 ${count} 段`,
   chapterCount: (count: number) => `共 ${count} 章`,
+  toChapter: (position: string, title: string) => `回到当前章 ${position}，${title}`,
   stopping: "正在停止…",
   chunksDone: (done: number, total: number) => `已完成 ${done}/${total}`,
   auto: (progress: string) => `自动生成：${progress}`,

@@ -8,6 +8,8 @@ import type { CardTimers } from "./timers.ts";
 
 /** 只在换章时更新界面，不让整张卡片跟着播放时间重绘。 */
 export const GLANCE_POLL_MS = 500;
+/** 内容脚本不再回应时放弃这一轮，下一次轮询仍能跟上。 */
+const POSITION_TIMEOUT_MS = 2_000;
 /** 收起那一行上的一句话留多久。 */
 export const HEAD_NOTE_MS = 6_000;
 /** 中文的那一句；说什么由卡片模型按界面语言从文案表取。 */
@@ -31,7 +33,7 @@ export interface GlanceState {
 }
 
 export interface GlanceDeps {
-  readonly timers: Pick<CardTimers, "every" | "after">;
+  readonly timers: Pick<CardTimers, "every" | "after" | "timeout">;
   /** 卡片所在的标签页在不在前台；不给时当一直在前台。 */
   readonly visible: () => boolean;
   /** 本页的播放器播到第几秒；问不到时是 null。不给就不写当前章节。 */
@@ -57,7 +59,13 @@ export function createGlance({ timers, visible, position, wanted, chapters, stat
     if (!position || !visible() || reading) return;
     reading = true;
     const asked = generation;
-    const at = await position().catch(() => null);
+    let at: number | null = null;
+    try {
+      const reply = await timers.timeout(position(), POSITION_TIMEOUT_MS);
+      if (reply !== "timeout") at = reply;
+    } catch {
+      // 标签页切换或脚本重载时，播放位置暂时未知。
+    }
     if (asked !== generation || !stopPolling) return;
     reading = false;
     if (!visible()) return;
