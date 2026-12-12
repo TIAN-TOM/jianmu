@@ -416,6 +416,19 @@ test("卡片：旧结论只有摘要或收获和摘要重复时，只显示常�
   assert.equal(await extra.evaluate('document.querySelectorAll(".verdict-why").length'), 0);
 });
 
+test("卡片：评分依据点开才显示分项说明。未知评分不显示指标，旧概览不补分", async ({ open }) => {
+  const page = await open(`${SAMPLE}?criteria=yes`);
+  assert.equal(await page.evaluate('document.querySelector(".verdict-why").open'), false);
+  await page.click(".verdict-why summary");
+  await page.waitFor("评分依据已展开", 'Boolean(document.querySelector(".verdict-why[open] .watch-criteria"))');
+  assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".watch-criteria dd")].map((node) => node.textContent)'), ["有完整过程", "部分", "较低", "分布在几段"]);
+  assert.match(await page.evaluate('document.querySelector(".criteria-note").textContent'), /未独立核实/);
+  for (const path of ["", "?criteria=yes&verdict=unknown"]) {
+    const legacy = await open(`${SAMPLE}${path}`);
+    assert.equal(await legacy.evaluate('Boolean(document.querySelector(".watch-criteria"))'), false);
+  }
+});
+
 test("卡片：各档的判断词和星采用对应字色，在五套主题的深浅底色上都能辨认", async ({ open }) => {
   for (const rating of [1, 2, 3, 4, 5, "unknown"]) {
     const page = await open(`${SAMPLE}?verdict=${rating}`);

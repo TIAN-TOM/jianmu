@@ -22,6 +22,13 @@ export const SHARED_EN: SharedText = {
 
   verdict: {
     why: "Why this rating?",
+    criteria: {
+      detail: ["Extra detail", "Little", "Examples", "Full process"],
+      evidence: ["Support for claims", "Limited", "Partial", "Substantial"],
+      density: ["Information density", "Low", "Moderate", "High"],
+      spread: ["Worth revisiting", "One or two parts", "Several parts", "Throughout"],
+    },
+    evidenceNote: "Based on the material provided. Claims haven’t been independently verified.",
     stars: (stars: number, name: string) => `${stars} out of 5 stars, ${name}`,
     label: "One-line verdict",
     stale: "Based on old subtitles",

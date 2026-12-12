@@ -101,6 +101,19 @@ test("schema 描述对象整棵冻结，请求层顺手改了也影响不到别�
   });
 });
 
+test("普通和带评论的结论用同一套评分依据，不支持的字段和分档不能混入", () => {
+  for (const descriptor of [SCHEMAS.VERDICT, VERDICT_WITH_COMMENTS]) {
+    const criteria = descriptor.schema.properties.criteria;
+    assert.ok(criteria);
+    assertPortable(criteria, descriptor.name);
+    const valid = { detail: 3, evidence: 2, density: 1, spread: 0 };
+    assert.equal(conforms(criteria, valid), true);
+    assert.equal(conforms(criteria, { ...valid, density: 4 }), false);
+    assert.equal(conforms(criteria, { ...valid, popularity: 3 }), false);
+    assert.equal(conforms(criteria, { detail: 1 }), false);
+  }
+});
+
 test("普通结论和带评论的结论都只接受一到五的整数或「信息不足」", () => {
   for (const descriptor of [SCHEMAS.VERDICT, VERDICT_WITH_COMMENTS]) {
     const rating = descriptor.schema.properties.verdict;
@@ -194,12 +207,23 @@ test("五份输出结构的名字、字段和顺序逐字节固定", () => {
           properties: {
             summary: text,
             value: text,
+            criteria: {
+              type: "object",
+              properties: {
+                detail: { type: "integer", enum: [0, 1, 2, 3] },
+                evidence: { type: "integer", enum: [0, 1, 2, 3] },
+                density: { type: "integer", enum: [0, 1, 2, 3] },
+                spread: { type: "integer", enum: [0, 1, 2, 3] },
+              },
+              required: ["detail", "evidence", "density", "spread"],
+              additionalProperties: false,
+            },
             reason: text,
             verdict: { anyOf: [{ type: "integer", enum: [5, 4, 3, 2, 1] }, { type: "string", enum: ["信息不足"] }] },
             keyChapters: { type: "array", items: text },
             translatedTitle: text,
           },
-          required: ["summary", "value", "reason", "verdict", "keyChapters", "translatedTitle"],
+          required: ["summary", "value", "criteria", "reason", "verdict", "keyChapters", "translatedTitle"],
           additionalProperties: false,
         },
       },

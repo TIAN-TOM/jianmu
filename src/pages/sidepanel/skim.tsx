@@ -187,6 +187,7 @@ function Verdict({
         text={summary}
         takeaway={trimmedOrEmpty(verdict?.value)}
         reason={trimmedOrEmpty(verdict?.reason)}
+        criteria={verdict?.truncated === true ? undefined : verdict?.criteria}
         basis={BASIS.find((item) => item === source) ?? null}
         staleTranscript={stale}
         incomplete={failures > 0 || verdict?.incomplete === true}

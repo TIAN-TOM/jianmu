@@ -80,6 +80,7 @@ const view = signal<CardView>({
       verdict: {
         verdict: rating === "unknown" ? "信息不足" : Number(rating),
         ...(params.get("reason") === "none" ? {} : { reason: REASON }),
+        ...(params.get("criteria") === "yes" ? { criteria: { detail: 3, evidence: 2, density: 1, spread: 2 } } : {}),
         summary: LONG.repeat(2),
         ...(params.get("value") === "none" ? {} : { value: params.get("value") === "same" ? LONG.repeat(2) : "可以先看演示的两次结果，再按步骤对照自己的做法。" }),
         keyStarts: [90, 900],

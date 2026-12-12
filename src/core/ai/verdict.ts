@@ -1,6 +1,7 @@
 // 一句话结论：观看星级、给模型的输入和结果校验。
 import { inLang, type OutputLang } from "../output-lang.ts";
 import { storedCommentView, type CommentView } from "./comments.ts";
+import { watchCriteria, type WatchCriteria } from "./watch-criteria.ts";
 import { LEGACY_RATINGS_HANT, VERDICT_HANT } from "./verdict-hant.ts";
 import { formatTimestamp, startSecondsOf } from "../transcript/segment.ts";
 
@@ -199,6 +200,7 @@ export function officialVerdictInputs(officialSummary: OfficialSummary | null | 
 export interface Verdict {
   summary: string;
   value: string;
+  criteria?: WatchCriteria;
   verdict: VerdictRating | "";
   reason: string;
   /** 重点章节的起始秒，按时间先后；一个都没有时不写这个字段。 */
@@ -308,20 +310,24 @@ export function validateVerdict(
   const source = parsed as {
     readonly summary?: unknown;
     readonly value?: unknown;
+    readonly criteria?: unknown;
     readonly verdict?: unknown;
     readonly reason?: unknown;
     readonly keyChapters?: unknown;
     readonly translatedTitle?: unknown;
     readonly comments?: unknown;
   };
-  const clip = (value: unknown, max: number): string => String(value || "").trim().slice(0, max);
+  // 不把对象、数组变成可读的「结论」。截断时不留半个表情字符。
+  const clip = (value: unknown, max: number): string => typeof value === "string" ? value.trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, "") : "";
   const limits = VERDICT_CLIP[lang];
   const summary = clip(source.summary, limits.summary);
   if (!summary) return null;
   const verdict = stored ? verdictLabelOf(source.verdict) : modelRating(source.verdict);
+  const criteria = typeof verdict === "number" ? watchCriteria(source.criteria) : null;
   return {
     summary,
     value: clip(source.value, limits.value),
+    ...(criteria ? { criteria } : {}),
     verdict,
     reason: verdict ? clip(source.reason, limits.reason) : "",
     ...withKeys(chapterStarts ? validKeyStarts(source.keyChapters, chapterStarts) : []),

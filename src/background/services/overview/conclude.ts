@@ -91,8 +91,8 @@ export async function requestVerdict(deps: VerdictRequestDeps, request: VerdictR
   const checked = validateVerdict(parsed, { incomplete: request.incomplete ?? false, chapterStarts: request.chapterStarts, lang, title: request.title });
   const verdict = checked && plan ? plan.attach(parsed, checked, request.chapterStarts ?? [], lang, truncated === true) : checked;
   if (!verdict || !truncated) return verdict;
-  // 正文被截断时译名排在最后，多半只剩半截：丢掉，标题照原样显示。
-  const { translatedTitle: _cut, ...kept } = verdict;
+  // 被截断的结果可以留已有的摘要，不把不完整的依据和译名当成确定结果。
+  const { translatedTitle: _cut, criteria: _criteria, ...kept } = verdict;
   return { ...kept, truncated: true };
 }
 

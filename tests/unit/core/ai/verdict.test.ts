@@ -15,6 +15,21 @@ import {
 } from "../../../../src/core/ai/verdict.ts";
 import { startSecondsOf } from "../../../../src/core/transcript/segment.ts";
 
+test("评分依据和原分分开存，旧记录不补指标，材料不足或指标不规范时不画图", () => {
+  const criteria = { detail: 3, evidence: 2, density: 1, spread: 0 };
+  const item = { summary: "展示了两种查询计划。", value: "先检查扫描行数。", reason: "第二章有操作。", verdict: 3 };
+  for (const stored of [true, false]) {
+    const check = (raw: unknown) => validateVerdict(raw, { lang: "zh", stored });
+    assert.deepEqual(check(item), item);
+    assert.deepEqual(check({ ...item, criteria }), { ...item, criteria });
+    assert.deepEqual(check({ ...item, criteria: { ...criteria, note: "额外字段" } })?.criteria, criteria);
+    for (const bad of [null, [], 5, { detail: 3 }, { ...criteria, detail: "3" }, { ...criteria, evidence: -1 }, { ...criteria, density: 4 }, { ...criteria, spread: 2.5 }, { detail: 0, evidence: 0, density: 0, spread: 0 }]) {
+      assert.deepEqual(check({ ...item, criteria: bad }), item, JSON.stringify(bad));
+    }
+    assert.deepEqual(check({ ...item, criteria, verdict: "信息不足" }), { ...item, verdict: "信息不足" });
+  }
+});
+
 test("结论输入把章节和金句压成一行一条", () => {
   const { chaptersText, quotesText } = verdictInputs({
     chapters: [
@@ -43,6 +58,11 @@ test("模型直接给一到五颗星，没有 summary 就当没生成", () => {
   assert.equal(validateVerdict({ verdict: 1 }, { lang: "zh" }), null);
   assert.equal(validateVerdict(null, { lang: "zh" }), null);
   assert.equal(validateVerdict({ summary: "字".repeat(500) }, { lang: "zh" })?.summary.length, 200);
+  for (const malformed of [42, true, ["摘要"], {}, { toString: "文字" }]) {
+    assert.equal(validateVerdict({ summary: malformed }, { lang: "zh" }), null);
+    assert.deepEqual(validateVerdict({ summary: "可读", value: malformed, reason: malformed, verdict: 2 }, { lang: "zh" }), { summary: "可读", value: "", reason: "", verdict: 2 });
+  }
+  assert.equal(validateVerdict({ summary: "字".repeat(199) + "📝" }, { lang: "zh" })?.summary, "字".repeat(199));
 });
 
 test("结论输入带上覆盖情况：完整时说明覆盖全片，缺块时逐段列出缺失时段", () => {

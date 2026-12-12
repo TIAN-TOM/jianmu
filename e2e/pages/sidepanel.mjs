@@ -937,7 +937,13 @@ test("侧边栏：先读结论和收获，评分依据可展开。连读各章�
   const from = await ctx.open(LAUNCHER);
   const panel = await ctx.openSidePanel(from);
   const tabs = [];
-  const verdict = { verdict: 4, summary: "先用样本检查索引。", value: "比较扫描行数。", reason: "第三个例子给出了完整步骤。" };
+  const verdict = {
+    verdict: 4,
+    summary: "先用样本检查索引。",
+    value: "比较扫描行数。",
+    reason: "第三个例子给出了完整步骤。",
+    criteria: { detail: 3, evidence: 0, density: 2, spread: 1 },
+  };
   const chapters = [
     { title: "读表", timestamp: "0:00", timestampSeconds: 0, summary: "找出耗时最多的查询。" },
     { title: "验证", timestamp: "0:20", timestampSeconds: 20, summary: "对比索引前后的结果。" },
@@ -953,7 +959,11 @@ test("侧边栏：先读结论和收获，评分依据可展开。连读各章�
     assert.deepEqual(await panel.evaluate(`[...document.querySelectorAll(".verdict > p")].slice(0, 2).map((node) => node.textContent)`), [verdict.summary, verdict.value]);
     assert.equal(await panel.evaluate('document.querySelector(".verdict-why").open'), false);
     await panel.evaluate('document.querySelector(".verdict-why summary").click(), true');
-    assert.equal(await panel.evaluate(textOf(".verdict-why[open] p")), verdict.reason);
+    assert.equal(await panel.evaluate(textOf(".verdict-why[open] > p:first-of-type")), verdict.reason);
+    assert.deepEqual(await panel.evaluate('[...document.querySelectorAll(".watch-criteria dt")].map((el) => el.textContent)'), ["原片补充", "信息密度", "回看范围"], "不把未知项显示成低分");
+    assert.deepEqual(await panel.evaluate('[...document.querySelectorAll(".watch-criteria dd")].map((el) => el.textContent)'), ["有完整过程", "适中", "集中在一两处"]);
+    assert.deepEqual(await panel.evaluate('[...document.querySelectorAll(".criterion-meter")].map((el) => el.querySelectorAll("[data-filled]").length)'), [3, 2, 1]);
+    assert.equal(await panel.evaluate('document.querySelector(".criteria-note")'), null);
     assert.deepEqual(await panel.evaluate(digests), []);
     await panel.evaluate(`${toggle}.click(), true`);
     await waitIn(panel, "连读摘要", `${toggle}.getAttribute("aria-expanded") === "true"`);

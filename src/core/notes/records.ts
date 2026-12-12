@@ -97,6 +97,7 @@ export const OVERVIEW_RECORD_VERSION = 1;
 export interface LearningVerdict {
   readonly summary?: unknown;
   readonly value?: unknown;
+  readonly criteria?: unknown;
   readonly verdict?: unknown;
   readonly reason?: unknown;
   readonly source?: unknown;

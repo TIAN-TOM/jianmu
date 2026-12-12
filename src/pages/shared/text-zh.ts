@@ -23,6 +23,13 @@ export const SHARED_ZH = {
 
   verdict: {
     why: "评分依据",
+    criteria: {
+      detail: ["原片补充", "很少", "有例子", "有完整过程"],
+      evidence: ["论据支撑", "较少", "部分", "较充分"],
+      density: ["信息密度", "较低", "适中", "较高"],
+      spread: ["回看范围", "集中在一两处", "分布在几段", "贯穿全片"],
+    },
+    evidenceNote: "只看材料里给出的依据，未独立核实。",
     stars: (stars: number, name: string) => `5 星中的 ${stars} 星，${name}`,
     label: "一句话结论",
     stale: "基于旧字幕",

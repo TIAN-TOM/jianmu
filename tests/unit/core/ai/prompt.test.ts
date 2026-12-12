@@ -156,6 +156,18 @@ const PROMPTS: Readonly<Record<string, PromptVariables>> = {
 // 每份模板拼消息要读的小节：问答的用户消息分三块（见 services/qa.ts），其余是一段系统提示词加一段用户提示词。
 const sectionsOf = (file: string): readonly string[] => ["系统提示词", ...(file === QA_PROMPT ? QA_USER_SECTIONS : ["用户提示词"])];
 
+test("三种输出语言里，启用评论也沿用同一套回看标准。热度和评论立场不能直接改分", () => {
+  for (const lang of ["zh", "zh-Hant", "en"] as const) {
+    const text = (file: string) => extractPromptSection(localizePrompt(read(file), lang), "系统提示词", {});
+    const rubric = (body: string) => body.slice(body.indexOf("criteria "), body.indexOf("translatedTitle："));
+    const ordinary = text("skim/verdict.md");
+    const comments = text("skim/verdict-comments.md");
+    assert.match(rubric(ordinary), /detail[\s\S]*evidence[\s\S]*density[\s\S]*spread/);
+    assert.equal(rubric(ordinary), rubric(comments));
+    assert.match(comments, /点赞数、好评数量、情绪和号召都不能直接加减星/);
+  }
+});
+
 // 形如 {videoTitle} 的占位符。提示词里的 JSON 示例都以引号开头（{"chapters"），不会误伤。
 const PLACEHOLDER = /\{[A-Za-z][A-Za-z0-9_]*\}/;
 
