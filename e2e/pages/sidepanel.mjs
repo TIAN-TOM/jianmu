@@ -1059,12 +1059,16 @@ test("侧边栏：打开就出结论因为额度用完停着时，顶上一行�
     const settings = { ...stored.local[SETTINGS_STORAGE_KEY], autoOverview: true, autoOverviewMinutes: 180 };
     const paused = { tried: [], sent: [], paused: { reason: "quota", at: Date.now() } };
     const setLocal = (value) => panel.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: value })}).then(() => true)`);
-    // 先打开开关（开关一动后台就清掉暂停），再放一份停着的记录，然后改一项别的设置让侧边栏重问配置。
-    await panel.evaluate(`chrome.storage.session.set(${JSON.stringify(stored.session)}).then(() => true)`);
-    await setLocal(settings);
+    const pause = () => panel.evaluate(`chrome.storage.session.set(${JSON.stringify({ [AUTO_LEDGER_KEY]: paused })}).then(() => true)`);
+    const resumed = `chrome.storage.session.get(${JSON.stringify(AUTO_LEDGER_KEY)}).then((items) => !items[${JSON.stringify(AUTO_LEDGER_KEY)}]?.paused)`;
     try {
+      // 开关一动后台就清掉暂停。等预放的记录真的清掉再模拟下一次额度用完，避免两次存储操作相互覆盖。
+      await panel.evaluate(`chrome.storage.session.set(${JSON.stringify(stored.session)}).then(() => true)`);
+      await pause();
+      await setLocal(settings);
+      await waitIn(panel, "打开开关后后台已恢复", resumed);
       await waitIn(panel, "配置齐了", `!${textOf(".notice-text")}.includes("要先设置 AI 服务")`);
-      await panel.evaluate(`chrome.storage.session.set(${JSON.stringify({ [AUTO_LEDGER_KEY]: paused })}).then(() => true)`);
+      await pause();
       await setLocal({ ...settings, analysisChunkMode: "short" });
       const pausedLine = `.notice[data-id="auto-paused"]`;
       await waitIn(panel, "暂停的提示", `${textOf(pausedLine + " .notice-text")} === "额度用完了，「打开就出结论」先停了"`);
@@ -1072,16 +1076,15 @@ test("侧边栏：打开就出结论因为额度用完停着时，顶上一行�
       // 点「恢复」：后台恢复，告诉页面以后这一行消失。
       await tap(panel, pausedLine + " .notice-action");
       await waitIn(panel, "点了恢复，提示消失", `!document.querySelector(${JSON.stringify(pausedLine)})`);
-      await waitIn(panel, "后台的暂停记录清掉了", `chrome.storage.session.get(${JSON.stringify(AUTO_LEDGER_KEY)}).then((items) => !items[${JSON.stringify(AUTO_LEDGER_KEY)}]?.paused)`);
+      await waitIn(panel, "后台的暂停记录清掉了", resumed);
 
       // 再停一次，关掉开关：后台同样从暂停里恢复，这一行消失。
-      await panel.evaluate(`chrome.storage.session.set(${JSON.stringify({ [AUTO_LEDGER_KEY]: paused })}).then(() => true)`);
+      await pause();
       await setLocal({ ...settings, analysisChunkMode: "long" });
       await waitIn(panel, "又停了", `Boolean(document.querySelector(${JSON.stringify(pausedLine)}))`);
       await setLocal({ ...settings, analysisChunkMode: "long", autoOverview: false });
       await waitIn(panel, "提示消失", `!document.querySelector(${JSON.stringify(pausedLine)})`);
-      const ledger = await panel.evaluate(`chrome.storage.session.get(${JSON.stringify(AUTO_LEDGER_KEY)})`);
-      assert.equal(ledger[AUTO_LEDGER_KEY]?.paused, undefined);
+      await waitIn(panel, "关掉开关后后台已恢复", resumed);
     } finally {
       await panel.evaluate(
         `Promise.all([chrome.storage.local.set(${JSON.stringify(before)}), chrome.storage.session.remove([${JSON.stringify(API_KEY_SESSION_KEY)}, ${JSON.stringify(AUTO_LEDGER_KEY)}])]).then(() => true)`,
