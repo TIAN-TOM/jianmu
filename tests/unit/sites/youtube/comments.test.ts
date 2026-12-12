@@ -164,6 +164,40 @@ test("站内换视频后，旧评论还在或和新评论混在一起，都不�
   assert.equal((await read())?.comments[0]?.text, "新评论");
 });
 
+test("新评论先于换页通知到达时，第一批和后续读取都属于新视频", async () => {
+  for (const started of [true, false]) {
+    const page = fakePage({ threads: [thread("上一条视频", "2")] });
+    let ref = REF;
+    const reader = createCommentReader({ document: page.document, currentRef: () => ref });
+    if (started) page.listeners.get("yt-navigate-start")?.();
+    ref = { ...REF, videoId: OTHER };
+    page.shell.attributes.set("video-id", OTHER);
+    page.section.lists.set("ytd-comment-thread-renderer", [thread("新视频首条", "7")]);
+    reader.videoChanged();
+    const read = () => reader.handle({ type: "youtube.comments", req: { videoId: OTHER } });
+    assert.equal((await read())?.videoId, OTHER);
+    assert.equal((await read())?.comments[0]?.text, "新视频首条");
+    reader.stop();
+    assert.equal(page.listeners.size, 0);
+  }
+});
+
+test("离开前才出现的评论也算旧节点，单纯记住节点时不碰正文", async () => {
+  const page = fakePage();
+  let ref = REF;
+  const reader = createCommentReader({ document: page.document, currentRef: () => ref });
+  const old = thread("晚到的旧评论", "5");
+  old.querySelector = () => assert.fail("不应该读到旧节点里面");
+  page.section.lists.set("ytd-comment-thread-renderer", [old]);
+  page.listeners.get("yt-navigate-start")?.();
+  ref = { ...REF, videoId: OTHER };
+  page.shell.attributes.set("video-id", OTHER);
+  reader.videoChanged();
+  const reply = await reader.handle({ type: "youtube.comments", req: { videoId: OTHER } });
+  assert.deepEqual(reply, { videoId: "", readCount: 0, comments: [] });
+  reader.stop();
+});
+
 test("评论还没加载就停止、撤权或切视频，未开始的滚动不再执行，已开始的轮询及时退出", async () => {
   for (const stage of ["stop", "cancel", "during"] as const) {
     const page = fakePage();

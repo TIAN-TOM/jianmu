@@ -178,6 +178,7 @@ function classicPageHtml(id) {
   });
   // 站内跳到另一个视频：面板不动，留着上一个视频的内容。
   document.getElementById("e2e-next").addEventListener("click", () => {
+    document.dispatchEvent(new Event("yt-navigate-start"));
     const next = ${JSON.stringify(CLASSIC_IDS)}.find((key) => key !== current());
     history.pushState({}, "", "/watch?v=" + next);
     shell.setAttribute("video-id", next);

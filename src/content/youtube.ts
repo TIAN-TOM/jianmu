@@ -31,6 +31,7 @@ function withOpener(page: YoutubePage, reader: SiteReader): SiteReader {
   captionSwitch?.(document, true);
   const stop = (): void => {
     load?.stop();
+    comments?.stop();
     captionSwitch?.(document, false);
     reader.stop();
   };
