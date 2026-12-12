@@ -251,6 +251,19 @@ test("正好等于视频时长的时间戳保留，超出才丢", () => {
   assert.deepEqual(result.keyQuotes.map((q) => q.quote), ["末尾"]);
 });
 
+test("一份超长回复中给出的起始时间按首尾取样，普通校验仍有原来的硬上限", () => {
+  const chapters = Array.from({ length: 121 }, (_, i) => ({ title: String(i), start: i }));
+  const converted = validateAnalysis(chunkFromModel({ chapters }), 120, 0, "chunk");
+  assert.equal(converted.chapters.length, 100);
+  assert.equal(converted.chapters.at(-1)?.timestampSeconds, 120);
+});
+
+test("模型漏写时间或给了空值，不能因为转成数字是零就算片头", () => {
+  const times = [null, false, true, " ", [], [0], "0"];
+  const result = validateAnalysis({ chapters: times.map((timestampSeconds, index) => ({ title: String(index), timestampSeconds })) }, 0, 0, "chunk");
+  assert.deepEqual(result.chapters.map((chapter) => chapter.title), ["6"]);
+});
+
 test("时长不是正数时不按时长裁剪，时长为 1 秒时照常裁", () => {
   const late = { chapters: [{ title: "很晚", timestampSeconds: 5000 }] };
   for (const max of [0, -5, Number.NaN, undefined, "未知"]) {

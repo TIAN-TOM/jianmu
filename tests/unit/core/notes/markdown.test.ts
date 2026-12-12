@@ -128,6 +128,22 @@ test("学习稿把一句话结论放在最前面", () => {
   assert.match(markdown, /\*\*★★☆☆☆ 可略过\*\*\n\n讲了 A\n\n- 核心价值：得到 B\n- 判断理由：要点都在章节里/);
 });
 
+test("长目录导出全部章节，写明结论的取材上限；材料截断和依据官方总结分开说明", () => {
+  const chapters = Array.from({ length: 120 }, (_, index) => ({ title: `样例标题${index + 1}`, timestampSeconds: 120 * index }));
+  const verdict = { summary: "结论取材", verdict: 3 };
+  const input = { videoKey: KEY_A, analysis: { chapters, verdict } };
+  for (const [lang, label] of [["zh", "100 章和 50 条金句"], ["zh-Hant", "100 章和 50 則金句"], ["en", "100 chapters and 50 quotes"]] as const) {
+    const text = learningAsMarkdown(input, LINK_OF, lang);
+    assert.ok(text.includes(label));
+    assert.ok(text.includes("样例标题120"));
+  }
+  assert.doesNotMatch(learning({ analysis: { chapters, verdict: { ...verdict, source: "official" } } }), /100 章和 50/);
+  const cut = learning({ analysis: { chapters, truncatedRanges: [{ startSeconds: 120, endSeconds: 200 }] } });
+  assert.match(cut, /部分章节或金句可能不完整/);
+  assert.doesNotMatch(cut, /生成失败/);
+  assert.match(learning({ analysis: { chapters, verdict: { ...verdict, truncated: true } } }), /结论被截断/);
+});
+
 test("没有结论的旧概览，学习稿不出现结论小节", () => {
   const markdown = learning({
     videoKey: KEY_A,

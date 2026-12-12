@@ -13,7 +13,7 @@ import { Collapse } from "../shared/ui/collapse.tsx";
 import { CommentFold, commentViewOfVerdict } from "../shared/ui/comment-block.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
-import { StaleTranscriptLine, VerdictBlock, VerdictLabel } from "../shared/ui/verdict-block.tsx";
+import { CoverageLine, StaleTranscriptLine, VerdictBlock, VerdictLabel } from "../shared/ui/verdict-block.tsx";
 import { bandOf, staleOverviewMarks, type BasisSource } from "../shared/ui/verdict.ts";
 import { CardChapters } from "./chapters.tsx";
 import { cardRows, chaptersInOrder, hasOverview, type CardView, type TaskProgress } from "./model.ts";
@@ -168,9 +168,10 @@ function Overview({
   return (
     <section class="card-block" id="card-overview" aria-label={t.overview}>
       {!pending && summary ? (
-        <VerdictBlock card label={verdict?.verdict} text={summary} takeaway={trimmedOrEmpty(verdict?.value)} reason={trimmedOrEmpty(verdict?.reason)} criteria={verdict?.truncated === true ? undefined : verdict?.criteria} basis={basisOf(analysis)} staleTranscript={stale.verdict} incomplete={verdict?.incomplete === true} fresh={waited.current} personal={rating} />
+        <VerdictBlock card label={verdict?.verdict} text={summary} takeaway={trimmedOrEmpty(verdict?.value)} reason={trimmedOrEmpty(verdict?.reason)} criteria={verdict?.truncated === true ? undefined : verdict?.criteria} basis={basisOf(analysis)} staleTranscript={stale.verdict} incomplete={verdict?.incomplete === true && !analysis.truncatedRanges?.length} fresh={waited.current} personal={rating} />
       ) : rating ? <div class="rating-row">{rating}</div> : null}
       {CardComments && comments && summary && !pending ? <CardComments view={comments} open={commentsOpen} onToggle={onToggleComments} /> : null}
+      {!pending ? <CoverageLine analysis={analysis} /> : null}
       {stale.chapters && chapters.length ? <StaleTranscriptLine /> : null}
       {chapters.length ? <CardChapters chapters={chapters} current={chapterNow} keyStarts={keyChapterStarts(analysis)} onSeek={onSeek} /> : null}
     </section>

@@ -36,6 +36,30 @@ test("lateThreshold 落在 75% 处，用来逼模型覆盖后半段", () => {
   assert.equal(timing.lateThreshold, "5:00");
 });
 
+test("分块后段按本段的四分之三计算，时间不受字幕正文干扰", () => {
+  const range = analysisTimingVariables({ startSeconds: 3600, endSeconds: 4200 });
+  assert.deepEqual(range, { durationFormatted: "70:00", lateThreshold: "67:30", maxTimestampSeconds: 4200 });
+  assert.equal(analysisTimingVariables("[1:00] 正文里说 [999:59]", 120).maxTimestampSeconds, 120);
+});
+
+test("概览超过本机条目上限时按时间保留首尾，中途补块不能把开头和结尾丢掉", () => {
+  const rows = (count: number) => Array.from({ length: count }, (_, i) => ({
+    title: `第 ${i} 章`, summary: "摘要", timestampSeconds: i, quote: `摘录 ${i}`,
+  }));
+  const parts = rows(600).reverse().map((row) => ({ chapters: [row], keyQuotes: [row] }));
+  const result = mergeAnalyses(parts, 600);
+  assert.equal(result.chapters.length, 500);
+  assert.equal(result.keyQuotes.length, 250);
+  for (const items of [result.chapters, result.keyQuotes]) {
+    assert.equal(items[0]?.timestampSeconds, 0);
+    assert.equal(items.at(-1)?.timestampSeconds, 599);
+    assert.equal(new Set(items.map((item) => item.timestampSeconds)).size, items.length);
+  }
+  assert.ok(result.truncatedRanges?.length);
+  const retried = mergeRetryIntoAnalysis(result, [{ chapters: [{ title: "补上的一章", timestampSeconds: 300 }] }], [{ startSeconds: 300, endSeconds: 301 }], 600);
+  assert.equal(retried.chapters.at(-1)?.timestampSeconds, 599);
+});
+
 test("没有字幕也没有时长时不会崩", () => {
   const timing = analysisTimingVariables("", 0);
   assert.equal(timing.maxTimestampSeconds, 0);

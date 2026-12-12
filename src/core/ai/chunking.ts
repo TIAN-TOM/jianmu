@@ -1,26 +1,27 @@
 // 概览分块、多块合并、失败补块，章节归类，翻译批次和输出预算。
 import { formatTimestamp } from "../transcript/segment.ts";
+import { acrossTimeline, exceedsLimits, OVERVIEW_LIMITS } from "./coverage.ts";
 import { validateAnalysis, type Analysis } from "./validate.ts";
 
-// 元数据里的时长有时缺失或不准，取「元数据时长」与「字幕最后一个时间戳」的较大值。
+// 分块时只用分段器算出的范围。整份时间戳文本只认行首的时间，和元数据时长取较大值。
 export function analysisTimingVariables(
-  transcriptTextTimestamped: string,
-  videoDuration: unknown,
+  input: string | Pick<AnalysisChunk, "startSeconds" | "endSeconds">,
+  videoDuration?: unknown,
 ): { maxTimestampSeconds: number; durationFormatted: string; lateThreshold: string } {
-  const last = [...transcriptTextTimestamped.matchAll(/\[(\d+):(\d{2})\]/g)].at(-1);
-  const lastTranscriptSeconds = last ? Number(last[1]) * 60 + Number(last[2]) : 0;
-
-  const effectiveSeconds = Math.max(
-    Math.floor(Number(videoDuration) || 0),
-    lastTranscriptSeconds,
-  );
+  let start = 0;
+  let end: number;
+  if (typeof input === "string") {
+    const last = [...input.matchAll(/^\[(\d+):([0-5]\d)\]/gm)].at(-1);
+    end = Math.max(Math.floor(Number(videoDuration) || 0), last ? Number(last[1]) * 60 + Number(last[2]) : 0);
+  } else {
+    start = input.startSeconds;
+    end = input.endSeconds;
+  }
 
   return {
-    maxTimestampSeconds: effectiveSeconds,
-    durationFormatted: formatTimestamp(effectiveSeconds),
-    // 「最后一章必须晚于 75%」这条硬要求，是逼模型覆盖全片、
-    // 而不是把章节全堆在开头最有效的一招。
-    lateThreshold: formatTimestamp(Math.floor(effectiveSeconds * 0.75)),
+    maxTimestampSeconds: end,
+    durationFormatted: formatTimestamp(end),
+    lateThreshold: formatTimestamp(start + Math.floor((end - start) * 0.75)),
   };
 }
 
@@ -157,11 +158,13 @@ export interface AnalysisPart {
   readonly keyQuotes?: readonly QuotePart[] | null;
 }
 
+export type MergedAnalysis = Analysis & { readonly truncatedRanges?: readonly TimeRange[] };
+
 // 合并各块概览。相邻块边界容易产出重复条目：章节按秒去重，金句按文本去重。
 export function mergeAnalyses(
   parts: readonly (AnalysisPart | null | undefined)[] | null | undefined,
   maxSeconds: unknown,
-): Analysis {
+): MergedAnalysis {
   const chapters: ChapterPart[] = [];
   const keyQuotes: QuotePart[] = [];
   const seenChapter = new Set<number>();
@@ -182,8 +185,20 @@ export function mergeAnalyses(
     }
   }
 
-  // 合并后再走一次校验，顺带完成排序与上限裁剪。
-  return validateAnalysis({ chapters, keyQuotes }, maxSeconds);
+  // 补块会把早期章节追加在末尾。超出本机上限时先排序再选，不能只留下片头。
+  const entries = { chapters, keyQuotes };
+  const limited = exceedsLimits(entries, OVERVIEW_LIMITS);
+  if (limited) {
+    chapters.sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+    keyQuotes.sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+  }
+  const result = validateAnalysis({
+    chapters: acrossTimeline(chapters, OVERVIEW_LIMITS.chapters),
+    keyQuotes: acrossTimeline(keyQuotes, OVERVIEW_LIMITS.keyQuotes),
+  }, maxSeconds, 0, "overview");
+  if (!limited) return result;
+  const endSeconds = Math.max(result.chapters.at(-1)?.timestampSeconds ?? 0, result.keyQuotes.at(-1)?.timestampSeconds ?? 0);
+  return { ...result, truncatedRanges: [{ startSeconds: 0, endSeconds }] };
 }
 
 export interface ChunkSpan {
@@ -333,7 +348,7 @@ export function mergeRetryIntoAnalysis(
   incomingParts: readonly (AnalysisPart | null | undefined)[],
   retriedRanges: readonly StoredRange[],
   maxSeconds: unknown,
-): Analysis {
+): MergedAnalysis {
   const current: AnalysisPart = existing && typeof existing === "object" ? existing : {};
   const kept = {
     chapters: (current.chapters || []).filter(

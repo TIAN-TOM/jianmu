@@ -189,7 +189,7 @@ export type CheckedAnalysis = LearningAnalysis & { readonly truncatedRanges?: re
 
 /** lang 是结论的语言，按结论那部分记下的生成配置；不知道时按简体截。 */
 function checkAnalysis(value: Fields, lang: OutputLang): CheckedAnalysis {
-  const { chapters, keyQuotes } = validateAnalysis(value, undefined);
+  const { chapters, keyQuotes } = validateAnalysis(value, undefined, 0, "overview");
   const verdict = checkVerdict(value.verdict, chapters.map((chapter) => chapter.timestampSeconds), lang);
   const truncatedRanges = truncatedRangesOf(value.truncatedRanges);
   return {

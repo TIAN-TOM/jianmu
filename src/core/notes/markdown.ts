@@ -1,7 +1,7 @@
 // 笔记和学习稿的 Markdown 导出。视频链接由调用方给的函数按视频身份现生成。
 // 标题、小标题、来源说明这些固定文字按语言出；模型写的内容、平台来的内容和用户自己的笔记原样写。
 import { groupQuotesIntoChapters, type ChapterPart, type QuotePart } from "../ai/chunking.ts";
-import { keyChapterStarts, verdictText, type OfficialSummary } from "../ai/verdict.ts";
+import { coverageNotice, keyChapterStarts, verdictText, type OfficialSummary } from "../ai/verdict.ts";
 import { inLang, type OutputLang } from "../output-lang.ts";
 import { MARKDOWN_HANT } from "./markdown-hant.ts";
 import { formatTimestamp } from "../transcript/segment.ts";
@@ -382,6 +382,9 @@ export function learningAsMarkdown(
     lines.push("");
   }
 
+  const coverage = coverageNotice(analysis, lang);
+  if (coverage && (verdictSummary || chapters.length || quotes.length)) lines.push(`> ${coverage}`, "");
+
   // 一句话结论放在最前面，和侧边栏一样先回答「讲了什么、要不要看」。
   if (verdictSummary) {
     const verdictLabel = verdictText(verdict?.verdict, lang);
@@ -390,7 +393,7 @@ export function learningAsMarkdown(
     lines.push(t.verdictHeading, "");
     if (verdictLabel) lines.push(`**${verdictLabel}**`, "");
     if (officialVerdict) lines.push(t.verdictFromOfficial, "");
-    if (verdict?.incomplete) lines.push(t.verdictIncomplete, "");
+    if (verdict?.incomplete && (failures.length || !analysis?.truncatedRanges?.length)) lines.push(t.verdictIncomplete, "");
     lines.push(escapeMarkdown(verdictSummary), "");
     if (verdictValue) lines.push(t.value(verdictValue));
     if (verdictReason) lines.push(t.reason(verdictReason));

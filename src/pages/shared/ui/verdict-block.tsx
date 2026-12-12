@@ -1,7 +1,8 @@
 // 速读先给结论和能带走的要点，再看原片的观看建议。卡片的星级已经在标题栏里。
 import type { ComponentChildren } from "preact";
 import { Badge } from "./button.tsx";
-import { verdictLabelOf, verdictName, type VerdictRating } from "../../../core/ai/verdict.ts";
+import { coverageNotice, verdictLabelOf, verdictName, type VerdictRating } from "../../../core/ai/verdict.ts";
+import type { LearningAnalysis } from "../../../core/notes/records.ts";
 import { CRITERIA, watchCriteria, type WatchCriteria } from "../../../core/ai/watch-criteria.ts";
 import { Icon, VerdictStars } from "./icon.tsx";
 import { sharedText } from "../text.ts";
@@ -53,6 +54,12 @@ function RatingBasis({ criteria }: { readonly criteria: WatchCriteria }) {
       {criteria.evidence ? <p class="criteria-note">{t.evidenceNote}</p> : null}
     </>
   );
+}
+
+/** 只有材料被截断或结论按时间取样时显示。 */
+export function CoverageLine({ analysis }: { readonly analysis: LearningAnalysis }) {
+  const text = coverageNotice(analysis, uiLang.value);
+  return text ? <p class="verdict-basis coverage-note">{text}</p> : null;
 }
 
 /** 不在结论块里的结果（章节、问答）基于旧字幕时，单独标一行。 */

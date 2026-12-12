@@ -114,6 +114,7 @@ export interface LearningVerdict {
 export interface LearningAnalysis {
   readonly chapters?: readonly ChapterPart[] | null;
   readonly keyQuotes?: readonly QuotePart[] | null;
+  readonly truncatedRanges?: readonly StoredRange[];
   readonly verdict?: LearningVerdict | null;
 }
 
