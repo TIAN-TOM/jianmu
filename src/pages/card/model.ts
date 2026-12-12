@@ -149,7 +149,7 @@ export function createCardModel(deps: CardDeps) {
     actionHold.reset();
     glance.say("");
     ask.reset();
-    patch({ phase, title: "", official: null, analysis: null, transcriptBasis: null, failedParts: 0, more: "closed", transcriptFingerprint: null, verdictPending: false, noCaptions: false, notRead: false, canAsk: false, task: null, settingsError: false, notice: null, showAll: false, officialOpen: false, commentsOpen: false, holdActions: false });
+    patch({ phase, title: "", channelId: null, official: null, analysis: null, transcriptBasis: null, failedParts: 0, more: "closed", transcriptFingerprint: null, verdictPending: false, noCaptions: false, notRead: false, canAsk: false, task: null, settingsError: false, notice: null, showAll: false, officialOpen: false, commentsOpen: false, holdActions: false });
   }
 
   function syncVideo(url: string): void {
@@ -206,6 +206,7 @@ export function createCardModel(deps: CardDeps) {
     patch({
       phase: "loaded",
       title: value.info.title,
+      channelId: value.info.channel?.channelId ?? null,
       official: value.official ?? null,
       noCaptions,
       needLogin,
@@ -404,6 +405,7 @@ export function createCardModel(deps: CardDeps) {
 
   return {
     view,
+    currentVideo: () => video,
     aiReady,
     visible,
     async start(): Promise<void> {

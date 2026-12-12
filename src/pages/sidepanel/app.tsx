@@ -11,6 +11,7 @@ import { Button, IconButton } from "../shared/ui/button.tsx";
 import { Dock } from "../shared/ui/dock.tsx";
 import { Menu, type MenuItem } from "../shared/ui/menu.tsx";
 import { ModeSwitch } from "../shared/ui/mode-switch.tsx";
+import { PersonalRating } from "../shared/ui/personal-rating.tsx";
 import { Notice } from "../shared/ui/notice.tsx";
 import { pickNotice, type NoticeEntry } from "../shared/ui/notice.ts";
 import { useEffect } from "preact/hooks";
@@ -90,13 +91,16 @@ function Header({ panel }: { readonly panel: Panel }) {
         <IconButton icon="settings" label={cardPanelText().openSettings} onClick={panel.openOptions} />
       </div>
       <div class="video-meta">
-        {info?.author ? <span>{info.author}</span> : null}
+        {info?.author ? <span class="video-author">{info.author}</span> : null}
         {current ? (
           tracks.length > 1 ? (
             <Menu label={t.head.switchTrack} icon="chevron" text={current.fileName ? t.head.imported(current.fileName) : trackLabel(current.ref.video, current, uiLang.value)} items={items} />
           ) : (
             <span class="meta-chip">{current.fileName ? t.head.imported(current.fileName) : trackLabel(current.ref.video, current, uiLang.value)}</span>
           )
+        ) : null}
+        {video && tabId !== null && (now.state === "ready" || now.state === "failed") && now.video === video ? (
+          <PersonalRating key={video} api={panel.api} video={video} tabId={tabId} channel={info?.channel?.channelId} title={original} original={overview.video === video ? overview.saved?.analysis.verdict?.verdict : null} />
         ) : null}
       </div>
     </header>

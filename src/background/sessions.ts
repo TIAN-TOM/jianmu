@@ -67,6 +67,8 @@ export interface Sessions {
   /** 侧边栏报适配层读到的时长和频道：以它为准，补上或改掉播放页报的；变了就按新信息重新定打开时的模式。侧边栏既然开着，这时不自动切。 */
   readonly describe: (tabId: number, video: VideoKey, info: PlaybackInfo) => Promise<Result<SessionView>>;
   readonly get: (tabId: number) => Promise<SessionView | null>;
+  /** 评分只在后台比对频道，不把频道键加进会话广播。 */
+  readonly ratingContext: (tabId: number) => Promise<{ readonly video: VideoKey; readonly channel: string | null } | null>;
   readonly setMode: (tabId: number, video: VideoKey, change: ModeChange) => Promise<Result<ModeOutcome>>;
   readonly setCardOverride: (tabId: number, video: VideoKey, value: CardOverride) => Promise<Result<SessionView>>;
   /** 侧边栏点了「不记」：忘掉这个标签页上视频所在的频道，以后这个频道的视频回到按时长定模式；眼下的模式不变。 */
@@ -257,6 +259,14 @@ export function createSessions({ storage, channels, guard, now, broadcast, log }
     async get(tabId) {
       const session = (await load())[String(tabId)];
       return session ? sessionView(session) : null;
+    },
+
+    async ratingContext(tabId) {
+      const session = (await load())[String(tabId)];
+      if (!session) return null;
+      const platform = parseVideoKey(session.video)?.platform;
+      const channel = platform && session.channel?.startsWith(`${platform}:`) ? session.channel : null;
+      return { video: session.video, channel };
     },
 
     async setMode(tabId, video, change) {

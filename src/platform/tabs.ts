@@ -3,7 +3,7 @@
 
 export interface TabsApi {
   query(info: { url?: string[]; windowId?: number; active?: boolean }): Promise<readonly { readonly id?: number; readonly url?: string; readonly title?: string }[]>;
-  get(tabId: number): Promise<{ readonly title?: string }>;
+  get(tabId: number): Promise<{ readonly title?: string; readonly url?: string; readonly pendingUrl?: string }>;
   sendMessage(tabId: number, message: unknown): Promise<unknown>;
   create(properties: { url: string }): Promise<unknown>;
   update(tabId: number, properties: { url: string; active: boolean }): Promise<unknown>;
@@ -105,6 +105,8 @@ export interface Tabs {
   readonly inject: (tabId: number, script: ContentScript) => Promise<void>;
   /** 标签页的标题，读不到时是 null。只在确认启用之后调。 */
   readonly title: (tabId: number) => Promise<string | null>;
+  /** 只在确认启用之后核对指定标签页。正在切换地址或没有授权时当作无法确认。 */
+  readonly currentUrl: (tabId: number) => Promise<string | null>;
   /** 一个窗口里地址匹配得上这几条规则的标签页：编号、地址和标题，按标签页的顺序。只在确认启用之后调。 */
   readonly windowTabs: (windowId: number, matches: readonly string[]) => Promise<readonly WindowTab[]>;
   /** 各窗口里地址匹配得上这几条规则的标签页：编号和地址，按编号也就是打开的先后。只在确认启用之后调。 */
@@ -180,6 +182,14 @@ export function createTabs(
         allFrames,
       })),
     tabsMatching,
+    async currentUrl(tabId) {
+      try {
+        const { url, pendingUrl } = await tabs.get(tabId);
+        return url && (!pendingUrl || pendingUrl === url) ? url : null;
+      } catch {
+        return null;
+      }
+    },
     async title(tabId) {
       try {
         const { title } = await tabs.get(tabId);

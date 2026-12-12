@@ -11,6 +11,7 @@ import { startWhenCurrent } from "../shared/build-check.ts";
 import { cardSetupHint, createConfigWatch } from "../shared/config.ts";
 import { hostModeOf, pageAppearanceSources, watchAppearance, type ResolvedThemeMode } from "../shared/theme.ts";
 import { renderStaleBackground } from "../shared/ui/stale-background.tsx";
+import { PersonalRating } from "../shared/ui/personal-rating.tsx";
 import { bindDocumentLang, initUiLang, uiLang } from "../shared/ui-lang.ts";
 import { Card } from "./card.tsx";
 import { createCardModel, type CardTab } from "./model.ts";
@@ -160,7 +161,12 @@ function start(root: HTMLElement, api: PageApi): void {
   };
 
   function App() {
-    return <Card view={model.view.value} aiReady={model.aiReady.value} setupHint={cardSetupHint(config.state.value, uiLang.value)} actions={actions} ask={model.ask.state.value} />;
+    const view = model.view.value;
+    const video = model.currentVideo();
+    const rating = video && view.visible && !view.collapsed && (view.phase === "loaded" || view.phase === "failed")
+      ? <PersonalRating key={video} api={api} video={video} channel={view.channelId} title={view.title} original={view.analysis?.verdict?.verdict} />
+      : null;
+    return <Card view={view} rating={rating} aiReady={model.aiReady.value} setupHint={cardSetupHint(config.state.value, uiLang.value)} actions={actions} ask={model.ask.state.value} />;
   }
   render(<App />, root);
 

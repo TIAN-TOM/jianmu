@@ -99,11 +99,14 @@
 所有资料都存在这台电脑上、这个 Chrome 个人资料的扩展存储里，不随浏览器账号同步。简幕不另外加密这些资料。每一项的名称见文末的「存储明细」。
 
 - **长期保存，直到你删掉**：概览和一句话结论、问答、笔记、译文、导入的字幕、按频道记住的模式、设置。
+- **个人评分**只在你主动给视频打分后记录。简幕在本机保留最近评过的 500 个视频的星级、视频标识的摘要值，以及能识别出的频道标识摘要值和视频类型。同一视频改分会替换原记录。简幕用这些记录在本机按频道和类型调整后续推荐分，保留模型原分。评分记录不会上传，也不会发给模型服务。
 - **缓存**：字幕、视频信息、B 站官方总结和 UP 主分段最多留 500 个视频，超过 90 天或超出条数的，在下次存新内容时删掉。粗筛读到的稍后再看列表和官方总结、各个模型能做什么（比如能不能看图）、画面解释的模型能不能看图的检测结果，过了有效期就不再使用，但要等重新读取或你清除缓存时才从存储里删掉。字幕文件的地址不存。
 - **只留到浏览器关闭**：正在看的视频用哪个模式、播放了多久，「打开就出结论」试过哪些视频，最近几次画面解释的文字（超过半小时就不再显示，下次打开侧边栏或解释画面时删掉），每项功能最近一次模型请求用了多少 token，以及默认方式下的 API 密钥（见「API 密钥」一节）。B 站限流以后要等多久，也只留到浏览器关闭。
 - **不存**：解释当前画面截下的画面只用于这一次请求，哪里都不存，也不进备份。
 
 ### 删除和备份
+
+你可以在播放页卡片或侧边栏撤销单个视频的评分，也可以在设置页清空个人评分和推荐偏好。清除缓存会保留评分，清除全部数据会删除评分。个人评分不进备份。
 
 - **清除缓存**（设置页）：删掉上面说的缓存，以及各项功能最近一次请求的用量。概览、问答、笔记、译文、导入的字幕、设置和密钥都留着。
 - **删除全部笔记**（设置页）：删掉这台电脑上所有视频的笔记。概览、问答、译文、导入的字幕、设置和密钥都留着。删了不能恢复，要留着的先导出备份；之后导入旧备份，备份里的笔记会回来。
@@ -181,6 +184,7 @@ IndexedDB 数据库 `jianmu` 里的仓库：
 | `jianmu_api_key` | 默认方式下的 API 密钥 | 会话 | 留 | 删 |
 | `jianmu_api_key_local` | 选了记住时的 API 密钥，没有加密 | 本机 | 留 | 删 |
 | `jianmu_triage` | 粗筛读到的稍后再看列表和官方总结 | 本机 | 删 | 删 |
+| `jianmu_ratings` | 最近 500 个主动评分的视频的星级、视频和频道标识摘要值、识别到的视频类型 | 本机 | 留 | 删 |
 | `jianmu_model_caps` | 各个模型能做什么 | 本机 | 删 | 删 |
 | `jianmu_relaxed_params` | 模型服务不接受某些请求参数时的记录 | 会话 | 删 | 删 |
 | `jianmu_usage` | 每项功能最近一次模型请求的用量：服务回报的输入、输出、思考和合计的 token 数，加上当时的模型名和推理档位，没有请求和回复的内容 | 会话 | 删 | 删 |
@@ -309,11 +313,14 @@ Privacy policies of the preset services:
 Everything is kept in the extension storage of this Chrome profile on this computer, and none of it is synced with your browser account. Jianmu does not add its own encryption to this data. The name of each item is listed under "Storage details" at the end.
 
 - **Kept until you delete it**: overviews and one-line verdicts, Q&A, notes, translations, imported subtitles, the mode remembered for each channel, and settings.
+- **Personal ratings** are recorded only when you choose a star rating. For the last 500 videos you rated, Jianmu keeps the star rating and a hash of the video ID on this device. It also keeps a hash of the channel ID and the video genre when available. Rating a video again replaces the previous entry. Jianmu uses these records locally to adjust future recommendations by channel and genre. It keeps the original model score. Your ratings are never uploaded or sent to a model provider.
 - **Caches**: subtitles, video details, Bilibili official summaries and chapter markers are kept for up to 500 videos. Entries older than 90 days, or beyond that number, are deleted the next time something new is cached. The Watch Later list and official summaries read for triage, what each model can do (for example whether it accepts images), and the result of checking whether the frame-analysis model accepts images, stop being used once they expire, but stay in storage until they are read again or you clear the cache. Subtitle file addresses are not stored.
 - **Kept only until the browser closes**: which mode each video you are watching uses and how long it has played, which videos "Verdict on open" has already tried, the text of recent frame explanations (no longer shown after half an hour, and deleted the next time you open the side panel or explain a frame), how many tokens each feature's most recent model request used, and your API key in the default setup (see "API key"). How long to wait after Bilibili rate-limits requests is also kept only until the browser closes.
 - **Not stored**: a frame captured for "Explain this frame" is used for that one request only. It is not stored anywhere and never goes into backups.
 
 ### Deleting data and backups
+
+You can remove a rating on the watch page or in the side panel. In Settings you can clear all your ratings and recommendation preferences. Clearing the cache keeps your ratings. Clearing all data deletes them. Backups exclude personal ratings.
 
 - **Clear cache** (in Settings) deletes the caches above and the usage of each feature's most recent request. Overviews, Q&A, notes, translations, imported subtitles, settings and the key stay.
 - **Delete all notes** (in Settings) deletes the notes for every video on this computer. Overviews, Q&A, translations, imported subtitles, settings and the key are kept. This can't be undone, so export a backup first if you want to keep them. If you import an older backup later, the notes in it come back.
@@ -391,6 +398,7 @@ Keys in extension storage, none of which go into backups. "Local" is written to 
 | `jianmu_api_key` | The API key in the default setup | Session | Kept | Deleted |
 | `jianmu_api_key_local` | The API key when you chose to remember it, not encrypted | Local | Kept | Deleted |
 | `jianmu_triage` | The Watch Later list and official summaries read for triage | Local | Deleted | Deleted |
+| `jianmu_ratings` | Star ratings, hashed video and channel IDs and detected genres for up to 500 videos you rated | Local | Kept | Deleted |
 | `jianmu_model_caps` | What each model can do | Local | Deleted | Deleted |
 | `jianmu_relaxed_params` | A note of request parameters a model service would not accept | Session | Deleted | Deleted |
 | `jianmu_usage` | The usage of each feature's most recent model request: the input, output and reasoning token counts the service reported, plus the model name and reasoning level used, with nothing from the request or the reply | Session | Deleted | Deleted |

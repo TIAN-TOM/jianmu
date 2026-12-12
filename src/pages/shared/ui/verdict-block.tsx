@@ -21,6 +21,7 @@ export interface VerdictBlockProps {
   readonly incomplete?: boolean;
   /** 右上角的菜单，由页面放进来。 */
   readonly menu?: ComponentChildren;
+  readonly personal?: ComponentChildren;
   /** 这一屏上看着它写出来的（先是「正在写结论」）：进来时有「有结果了」那一下。打开页面时已经有的不算。 */
   readonly fresh?: boolean;
 }
@@ -46,7 +47,7 @@ export function VerdictLabel({ rating, class: className = "verdict-label" }: { r
   );
 }
 
-export function VerdictBlock({ label, text, card, takeaway, reason, basis, staleTranscript = false, incomplete = false, menu, fresh = false }: VerdictBlockProps) {
+export function VerdictBlock({ label, text, card, takeaway, reason, basis, staleTranscript = false, incomplete = false, menu, personal, fresh = false }: VerdictBlockProps) {
   const t = sharedText().verdict;
   const lang = uiLang.value;
   const rating = verdictLabelOf(label);
@@ -64,7 +65,7 @@ export function VerdictBlock({ label, text, card, takeaway, reason, basis, stale
           {staleTranscript ? <Badge tone="line">{t.stale}</Badge> : null}
         </p>
       ) : null}
-      {stars || why || menu ? (
+      {stars || why || menu || personal ? (
         <div class="verdict-head">
           {why ? (
             <details class="verdict-why">
@@ -77,6 +78,7 @@ export function VerdictBlock({ label, text, card, takeaway, reason, basis, stale
             </details>
           ) : stars}
           {menu ? <span class="verdict-menu">{menu}</span> : null}
+          {personal}
         </div>
       ) : null}
     </section>

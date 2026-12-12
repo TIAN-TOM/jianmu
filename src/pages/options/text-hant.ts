@@ -45,13 +45,13 @@ export const OPTIONS_HANT: OptionsText = {
 
   data: {
     title: "學習資料",
-    hint: "只存在這台電腦上。備份不含 API 金鑰、設定和匯入的字幕檔案；還原時和本機已有的合併，本機獨有的不會刪除。",
+    hint: "備份不含個人評分、API 金鑰、設定和匯入的字幕檔案。還原時只合併資料，不會刪除本機獨有的內容。",
     exporting: "正在匯出",
     export: "匯出備份",
     importing: "正在還原",
     import: "還原備份",
     clearTitle: "清除本機資料",
-    clearHint: "清除快取不動筆記、概覽、問答和設定。刪除全部筆記和清除全部資料刪了就找不回來，要保留的請先匯出備份。",
+    clearHint: "清除快取會保留學習資料、個人評分和設定。刪除前可以先備份學習資料。個人評分無法從備份還原。",
     clearCache: "清除快取",
     clearCacheQuestion: "要清除字幕和影片資訊的快取，以及粗篩讀到的清單嗎？筆記、概覽、問答和設定都會保留。",
     clearCacheConfirm: "清除快取",
@@ -59,7 +59,7 @@ export const OPTIONS_HANT: OptionsText = {
     clearNotesQuestion: "要刪除這台電腦上所有影片的筆記嗎？刪了就找不回來。",
     clearNotesConfirm: "確認刪除",
     clearAll: "清除全部資料",
-    clearAllQuestion: "要清除簡幕在這台電腦上存的全部資料嗎？筆記、概覽、問答、匯入的字幕檔案、快取、設定和金鑰都會刪掉，刪了就找不回來。",
+    clearAllQuestion: "要清除本機全部資料嗎？筆記、概覽、問答、個人評分、匯入的字幕、快取、設定和金鑰都會刪除。個人評分不在備份裡。此操作無法復原。",
     clearAllConfirm: "全部清除",
   },
 

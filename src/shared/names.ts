@@ -6,6 +6,7 @@ export type StoreName = (typeof STORE_NAMES)[number];
 
 export const SETTINGS_STORAGE_KEY = "jianmu_settings";
 export const TRIAGE_STORAGE_KEY = "jianmu_triage";
+export const RATINGS_STORAGE_KEY = "jianmu_ratings";
 export const CAPABILITY_STORAGE_KEY = "jianmu_model_caps";
 export const RELAX_STORAGE_KEY = "jianmu_relaxed_params";
 // 画面分析的模型能不能看图，探测过的结果。只有打开解释当前画面的构建会写，清除时照样要认得。
@@ -81,6 +82,7 @@ export const SETTINGS_LOCK_NAME = "jianmu_settings";
 export const STORAGE_KEYS = [
   SETTINGS_STORAGE_KEY,
   TRIAGE_STORAGE_KEY,
+  RATINGS_STORAGE_KEY,
   CAPABILITY_STORAGE_KEY,
   RELAX_STORAGE_KEY,
   IMAGE_PROBE_STORAGE_KEY,

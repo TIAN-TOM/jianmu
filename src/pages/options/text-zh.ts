@@ -60,13 +60,13 @@ export const OPTIONS_ZH = {
 
   data: {
     title: "学习资料",
-    hint: "只存在这台电脑上。备份不含 API 密钥、设置和导入的字幕文件；恢复时和本机已有的合并，本机独有的不会删。",
+    hint: "备份不含个人评分、API 密钥、设置和导入的字幕文件。恢复时只合并资料，不删除本机独有的内容。",
     exporting: "正在导出",
     export: "导出备份",
     importing: "正在恢复",
     import: "恢复备份",
     clearTitle: "清除本机数据",
-    clearHint: "清除缓存不动笔记、概览、问答和设置。删除全部笔记和清除全部数据删了找不回来，要留着的先导出备份。",
+    clearHint: "清除缓存会保留学习资料、个人评分和设置。删除前可先备份学习资料。个人评分无法从备份中恢复。",
     clearCache: "清除缓存",
     clearCacheQuestion: "清除字幕和视频信息的缓存，以及粗筛读到的列表？笔记、概览、问答和设置都留着。",
     clearCacheConfirm: "清除缓存",
@@ -74,7 +74,7 @@ export const OPTIONS_ZH = {
     clearNotesQuestion: "删除这台电脑上所有视频的笔记？删了找不回来。",
     clearNotesConfirm: "确认删除",
     clearAll: "清除全部数据",
-    clearAllQuestion: "清除简幕在这台电脑上存的全部数据？笔记、概览、问答、导入的字幕文件、缓存、设置和密钥都会删掉，删了找不回来。",
+    clearAllQuestion: "清除本机全部数据？笔记、概览、问答、个人评分、导入的字幕、缓存、设置和密钥都会删除。个人评分不在备份里。此操作无法撤销。",
     clearAllConfirm: "全部清除",
   },
 

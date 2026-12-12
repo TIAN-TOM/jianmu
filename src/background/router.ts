@@ -17,7 +17,12 @@ import type { MessageSender, SenderCtx, Senders, SiteSenderCtx } from "./senders
 /** 确认前放行的路由在类型上不能要发送方的视频：确认前不读网页地址。 */
 type Gate =
   | { readonly beforeEnable: true; readonly video?: never }
-  | { readonly beforeEnable?: undefined; readonly video?: "from-sender" };
+  | {
+      readonly beforeEnable?: undefined;
+      readonly video?: "from-sender";
+      /** 独立清空一种资料时同步递增。检查启用或卡片开关期间清过，就不再交给处理函数。 */
+      readonly clearRevision?: () => number;
+    };
 
 export interface HandlerCtx {
   /** 后台收到请求时的清除代数。 */
@@ -276,6 +281,7 @@ export function createRouter(deps: RouterDeps): Router {
   ): Promise<Result<unknown>> {
     try {
       const since = deps.clearEpoch();
+      const revision = route.beforeEnable === true ? undefined : route.clearRevision?.();
       if (route.beforeEnable !== true && !(await deps.enabled())) return fail("NOT_ENABLED");
       // 撤了权的站上残留的内容脚本：业务请求不放行，确认后放行的那几条也不放行，并叫它撤下。确认前不按地址认站点。
       if (ctx.kind === "content" && deps.siteGranted && (route.beforeEnable !== true || (await deps.enabled()))) {
@@ -293,6 +299,7 @@ export function createRouter(deps: RouterDeps): Router {
         resolved = site;
       }
       if (ctx.kind === "card" && !(await deps.cardEnabled())) return fail("CARD_DISABLED");
+      if (route.beforeEnable !== true && revision !== route.clearRevision?.()) return fail("LOCAL_DATA_CLEARED");
       return await route.handler(req as never, panelOpened ? { sender: resolved, since, panelOpened } : { sender: resolved, since });
     } catch (error) {
       return failureOf(type, error);
