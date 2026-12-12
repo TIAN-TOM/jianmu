@@ -40,7 +40,7 @@ export const PAGE_PATHS = Object.freeze({
 export const RELEASES_URL = "https://github.com/TIAN-TOM/jianmu/releases";
 export const SOURCE_URL = "https://github.com/TIAN-TOM/jianmu";
 export const PRIVACY_POLICY_URL = "https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md";
-export const ISSUES_URL = "https://github.com/TIAN-TOM/jianmu/issues";
+export const ISSUES_URL = "https://github.com/TIAN-TOM/jianmu/issues/new/choose";
 
 // 注入视频网站页面的节点标识，和页面、卡片之间互发消息的标记，一律以 jianmu- 开头。
 export const INJECTED = {

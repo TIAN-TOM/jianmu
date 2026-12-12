@@ -81,6 +81,9 @@ export const OPTIONS_ZH = {
   about: {
     title: "关于",
     version: "版本",
+    copy: "复制版本和构建号",
+    copied: "已复制版本和构建号",
+    failed: "未能写入剪贴板，请手动复制上面的版本和构建号。",
     releases: "更新记录",
     source: "源码",
     privacy: "隐私政策",

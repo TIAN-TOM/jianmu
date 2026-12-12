@@ -155,9 +155,32 @@ test("设置页：「关于」一节显示清单里的版本号和这次构建�
   assert.deepEqual(about.privacy, { text: "隐私政策", href: PRIVACY_POLICY_URL, target: "_blank", rel });
   assert.deepEqual(about.issues, { text: "反馈问题", href: ISSUES_URL, target: "_blank", rel });
   assert.equal(PRIVACY_POLICY_URL, "https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md");
-  assert.equal(ISSUES_URL, "https://github.com/TIAN-TOM/jianmu/issues");
+  assert.equal(ISSUES_URL, "https://github.com/TIAN-TOM/jianmu/issues/new/choose");
   assert.equal(RELEASES_URL, "https://github.com/TIAN-TOM/jianmu/releases");
   assert.equal(SOURCE_URL, "https://github.com/TIAN-TOM/jianmu");
+  // 只核对写入的参数，不碰运行测试这台电脑上的剪贴板。
+  await page.evaluate(`(() => {
+    window.copied = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText: async (text) => { window.copied.push(text); if (window.denyCopy) throw new Error("拒绝访问"); },
+    } });
+    return true;
+  })()`);
+  const copy = "#about .icon-button";
+  assert.equal(await page.evaluate(`document.querySelector("${copy}")?.getAttribute("aria-label")`), "复制版本和构建号");
+  await page.click(copy);
+  await page.waitFor("复制后有提示", 'document.querySelector("#about [role=status]")?.textContent === "已复制版本和构建号"');
+  assert.deepEqual(await page.evaluate("window.copied"), [`${manifest.version} (${build})`]);
+  assert.equal(manifest.permissions.some((name) => name.startsWith("clipboard")), false);
+  await page.evaluate("(window.denyCopy=true,true)");
+  await page.click(copy);
+  await page.waitFor("没有剪贴板权限时仍能手动选择", 'document.querySelector("#about [role=status]")?.textContent.includes("手动")');
+  assert.equal(await page.evaluate('getSelection().toString().replace(/\\s+/g,"")'), manifest.version + build);
+  assert.ok(await page.evaluate(`[...document.querySelectorAll("#about a, #about button")].every((el) => {
+    const box = el.getBoundingClientRect();
+    return Math.min(box.width, box.height) >= 24;
+  })`));
+  assert.equal(await page.overflowsX(), false);
   assert.equal(await page.overflowsX(), false);
 });
 

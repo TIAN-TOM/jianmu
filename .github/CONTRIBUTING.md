@@ -7,8 +7,9 @@
 ## 报问题、提建议
 
 - 用 [issue 表单](https://github.com/TIAN-TOM/jianmu/issues/new/choose)提交问题或建议。
-- 安全漏洞走[私密漏洞报告](https://github.com/TIAN-TOM/jianmu/security/advisories/new)，规矩见 [SECURITY.md](../SECURITY.md)。
-- 不要在 issue、PR 和截图里留 API 密钥、Cookie 或其他凭证。
+- 报错时可以在简幕设置的「关于」里复制版本和构建号。同一版本的不同构建可能表现不同。
+- 安全问题请通过[私密漏洞报告](https://github.com/TIAN-TOM/jianmu/security/advisories/new)提交。报告范围和所需信息见[安全策略](../SECURITY.md)。
+- 公开内容和截图请隐去密钥、Cookie、账号信息和私人内容。需要举例时，请用自造数据或公开样例。
 
 ## 改代码
 
@@ -34,8 +35,9 @@ Jianmu is maintained by one person in their spare time. Issues and pull requests
 ## Reporting problems and asking for features
 
 - Use the [issue forms](https://github.com/TIAN-TOM/jianmu/issues/new/choose) to report a bug, request a feature or ask a question.
-- Report security issues through a [private vulnerability report](https://github.com/TIAN-TOM/jianmu/security/advisories/new). See [SECURITY.md](../SECURITY.md) for scope.
-- Leave API keys, cookies and other credentials out of issues, pull requests and screenshots.
+- For bug reports, copy the version and build ID from **Settings → About**. Builds with the same version number can behave differently.
+- For security issues, submit a [private vulnerability report](https://github.com/TIAN-TOM/jianmu/security/advisories/new). See the [security policy](../SECURITY.md#security-policy) for scope and what to include.
+- Remove credentials, cookies, account details and private content from text and screenshots. Use synthetic data or public examples.
 
 ## Changing the code
 
