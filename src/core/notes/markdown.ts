@@ -5,7 +5,7 @@ import { coverageNotice, keyChapterStarts, verdictText, type OfficialSummary } f
 import { inLang, type OutputLang } from "../output-lang.ts";
 import { MARKDOWN_HANT } from "./markdown-hant.ts";
 import { formatTimestamp } from "../transcript/segment.ts";
-import { secondsOrNull } from "../transcript/seconds.ts";
+import { formatDuration, secondsOrNull } from "../transcript/seconds.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../video-ref.ts";
 import {
   normalizeAnalysisFailures,
@@ -152,7 +152,8 @@ function inlineMultiline(text: unknown, continuationPrefix: string): string {
 }
 
 function formatStamp(seconds: number | null | undefined, fallback?: unknown): string {
-  return String(fallback || "").trim() || formatTimestamp(seconds);
+  const label = String(fallback || "").trim();
+  return label && label !== formatTimestamp(seconds) ? label : formatDuration(seconds);
 }
 
 // 列表项里的换行必须缩进，否则后续行会跳出列表，把文档结构打乱。
@@ -166,7 +167,7 @@ function noteBody(note: NoteFields): string {
 }
 
 function formatNoteItem(note: NoteFields, linkOf: VideoLinkOf): string {
-  const link = mdLink(formatTimestamp(note.atSec), videoHref(note.video, note.atSec, linkOf));
+  const link = mdLink(formatDuration(note.atSec), videoHref(note.video, note.atSec, linkOf));
   const body = noteBody(note);
   return body ? `- ${link} ${body}` : `- ${link}`;
 }

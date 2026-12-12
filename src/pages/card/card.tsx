@@ -3,7 +3,7 @@ import type { ComponentChildren, RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
 import type { OutlineSection } from "../../core/transcript/outline.ts";
-import { formatTimestamp } from "../../core/transcript/segment.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { OfficialSummaryView } from "../../shared/messages/transcript.ts";
 import { keyChapterStarts, type VerdictRating } from "../../core/ai/verdict.ts";
@@ -32,15 +32,15 @@ type ClickEvent = { readonly isTrusted: boolean };
 const validTime = (atSec: number | null): atSec is number => atSec !== null && Number.isFinite(atSec) && atSec >= 0;
 
 /** 时间这一列按最长的那个时间定宽，后面的标题才对得齐。 */
-const timeColumn = (times: readonly (number | null)[]): string => `--time-ch:${Math.max(4, ...times.map((at) => (validTime(at) ? formatTimestamp(at).length : 0)))}`;
+const timeColumn = (times: readonly (number | null)[]): string => `--time-ch:${Math.max(4, ...times.map((at) => (validTime(at) ? formatDuration(at).length : 0)))}`;
 
 function TimeCell({ atSec, onSeek }: { readonly atSec: number | null; readonly onSeek: (atSec: number) => void }) {
   return (
     <>
       <span class="key-play" aria-hidden="true" />
       {validTime(atSec) ? (
-        <button type="button" class="chapter-time" aria-label={sharedText().jumpTo(formatTimestamp(atSec))} onClick={() => onSeek(atSec)}>
-          {formatTimestamp(atSec)}
+        <button type="button" class="chapter-time" aria-label={sharedText().jumpTo(formatDuration(atSec))} onClick={() => onSeek(atSec)}>
+          {formatDuration(atSec)}
         </button>
       ) : (
         <span class="chapter-time" aria-hidden="true">{"\u00a0"}</span>
@@ -199,7 +199,7 @@ export function glanceOf(view: CardView): { readonly label: VerdictRating | ""; 
   if (view.headNote) return { label, text: view.headNote };
   const chapters = chaptersInOrder(view.analysis);
   const now = view.chapterNow === null ? undefined : chapters[view.chapterNow];
-  if (now && view.chapterNow !== null) return { label, text: `${view.chapterNow + 1}/${chapters.length} ${now.title || formatTimestamp(now.startSec)}` };
+  if (now && view.chapterNow !== null) return { label, text: `${view.chapterNow + 1}/${chapters.length} ${now.title || formatDuration(now.startSec)}` };
   return conclusion ?? { label, text: "" };
 }
 

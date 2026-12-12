@@ -1,5 +1,5 @@
 // 视频网站自己给的导读：官方总结（摘要和提纲）和 UP 主分段。不用设置 AI 服务就能看，取不到字幕时也照样摆出来。
-import { formatTimestamp } from "../../core/transcript/segment.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { ChapterView, OfficialSummaryView } from "../../shared/messages/transcript.ts";
 import { sharedText } from "../shared/text.ts";
 import { ChapterList } from "../shared/ui/chapter-list.tsx";
@@ -10,7 +10,7 @@ const statusText = (status: OfficialSummaryView["status"], t: PanelText["guides"
 
 function Stamp({ at, onSeek }: { readonly at: number | null; readonly onSeek: (atSec: number) => void }) {
   if (at === null) return null;
-  const time = formatTimestamp(at);
+  const time = formatDuration(at);
   return (
     <button type="button" class="stamp" aria-label={sharedText().jumpTo(time)} onClick={() => onSeek(at)}>
       {time}

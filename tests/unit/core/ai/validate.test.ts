@@ -3,6 +3,15 @@ import { test } from "node:test";
 import { planTranslationBatches } from "../../../../src/core/ai/chunking.ts";
 import { alignTranslatedSegments, chunkFromModel, looksLikeTranslation, validateAnalysis } from "../../../../src/core/ai/validate.ts";
 
+test("超长回放中照抄字幕的四位分钟仍能还原章节和金句，超过本块的继续丢弃", () => {
+  const result = validateAnalysis(chunkFromModel({
+    chapters: [{ title: "复盘", start: "[1000:30]" }, { title: "越界", start: "1001:30" }],
+    keyQuotes: [{ quote: "补充条件", timestamp: "1000:38" }],
+  }), 60060, 60000, "chunk");
+  assert.deepEqual(result.chapters.map((chapter) => chapter.timestampSeconds), [60030]);
+  assert.deepEqual(result.keyQuotes.map((quote) => quote.timestampSeconds), [60038]);
+});
+
 test("丢弃超出视频时长的时间戳", () => {
   const result = validateAnalysis(
     {

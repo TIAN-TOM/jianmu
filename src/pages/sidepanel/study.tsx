@@ -4,7 +4,7 @@
 // 当前章节条的样子由主题样式表定：同一份标记里带着各套主题要用的部分（章节数、「第几章，共几章，几点开始」那一行、
 // 判断档、按章节时长分段的进度条、播放进度条），样式表决定这一套显示哪些；画出来的进度都不进读屏。
 import { keyChapterStarts, verdictLabelOf, type VerdictRating } from "../../core/ai/verdict.ts";
-import { formatTimestamp } from "../../core/transcript/segment.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
 import { VerdictLabel } from "../shared/ui/verdict-block.tsx";
 import { chapterLengths, knownLength } from "../shared/ui/chapters.ts";
 import { bandOf } from "../shared/ui/verdict.ts";
@@ -60,7 +60,7 @@ function ChapterBar({ panel }: { readonly panel: Panel }) {
   const total = now.state === "ready" ? now.view.info.durationSec : now.state === "failed" ? now.failure.info?.durationSec : undefined;
   const length = knownLength(total) ? total : null;
   const lengths = chapterLengths(chapters, length);
-  const time = formatTimestamp(chapter.startSec);
+  const time = formatDuration(chapter.startSec);
   const rating = verdictOf(panel);
   const t = panelText().study;
   return (

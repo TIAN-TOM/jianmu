@@ -1,6 +1,7 @@
 // 字幕列表的规则：播放到哪一段、导出 SRT 时每段写原文、译文还是双语、划词解释取多长。
 import { hasMatch, splitMatches } from "../../core/highlight.ts";
-import { formatTimestamp, type TranscriptSegment } from "../../core/transcript/segment.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
+import type { TranscriptSegment } from "../../core/transcript/segment.ts";
 import { breaksToShow } from "../../core/transcript/lines.ts";
 import { buildSrt } from "../../core/transcript/srt.ts";
 import type { CueView } from "../../shared/messages/transcript.ts";
@@ -98,7 +99,7 @@ export function copyTextOf(
 ): string {
   return segments.map((segment) => {
     const { main, sub } = linesOf(segment, mode, translated, tidied);
-    const line = `[${formatTimestamp(segment.start)}] ${main}`;
+    const line = `[${formatDuration(segment.start)}] ${main}`;
     return sub ? `${line}\n${sub}` : line;
   }).join("\n");
 }

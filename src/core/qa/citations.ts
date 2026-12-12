@@ -1,5 +1,6 @@
-// 回答里的时间点：切成可跳转的片段，用短引核对字幕原句。超过一小时继续用分钟计时。
+// 回答里的时间点：切成可跳转的片段，用短引核对字幕原句。回答原文保留累计分钟。
 import { formatTimestamp } from "../transcript/segment.ts";
+import { formatDuration } from "../transcript/seconds.ts";
 
 export interface TimeSpan {
   readonly min: number;
@@ -28,12 +29,20 @@ export interface Citation {
   readonly quote: string;
 }
 
-/** "03:12" → 192；非法输入返回 null。分钟数不设上限：超长直播回放的
+/** "03:12" → 192；非法输入返回 null。分钟数最多五位：超长直播回放的
  *  formatTimestamp 会产出 1000:30 这种四位分钟，正则必须接得住。 */
 function timestampToSeconds(token: string | null | undefined): number | null {
   const match = /^(\d{1,5}):([0-5]\d)$/.exec(String(token || "").trim());
   if (!match) return null;
   return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/** 只转换按钮的显示文字，跳转仍用起点秒数，复制回答保留原文。 */
+export function citationLabel(text: string): string {
+  return text.split("-").map((stamp) => {
+    const at = timestampToSeconds(stamp);
+    return at !== null && at >= 3600 ? formatDuration(at) : stamp;
+  }).join("-");
 }
 
 // 回答正文里的时间戳 token：单点 [M:SS] 或区间 [M:SS-M:SS]。

@@ -3,7 +3,7 @@
 // 失败按原因、影响、下一步三段写，要去设置页的给一个按钮：共用的码表，加上只有这里会报的模型不能看图。
 import { errorCopy } from "../../core/errors.ts";
 import { fixedInSettings } from "../../core/errors/settings-codes.ts";
-import { formatTimestamp } from "../../core/transcript/segment.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { FrameEntryView } from "../../shared/messages/frame.ts";
 import { useEffect, useRef } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
@@ -14,7 +14,7 @@ import type { FrameStore } from "./frame.ts";
 import type { Panel } from "./panel.ts";
 
 function FrameCard({ panel, frame, entry }: { readonly panel: Panel; readonly frame: FrameStore; readonly entry: FrameEntryView }) {
-  const time = entry.atSec === undefined ? null : formatTimestamp(entry.atSec);
+  const time = entry.atSec === undefined ? null : formatDuration(entry.atSec);
   const copy = entry.error ? errorCopy(entry.error.code, entry.error.detail, uiLang.value) : null;
   const t = frameText(uiLang.value);
   return (

@@ -8,6 +8,10 @@ import { fileProblem } from "../../../../src/pages/sidepanel/transcript.ts";
 const segment = (id: string, start: number, text: string) => ({ id, start, text, texts: [text] });
 const SEGMENTS = [segment("s0", 0, "第一句"), segment("s1", 10, "第二句"), segment("s2", 20, "第三句")];
 
+test("复制字幕时一小时起显示时分秒", () => {
+  assert.equal(copyTextOf([segment("a", 3599, "前"), segment("b", 3600, "后")], "original", {}), "[59:59] 前\n[1:00:00] 后");
+});
+
 test("播放到的段落：开始时间不晚于播放位置的最后一段，还没到第一段或没有位置时是 -1", () => {
   assert.equal(activeIndex(SEGMENTS, null), -1);
   assert.equal(activeIndex([segment("late", 5, "晚开头")], 2), -1);

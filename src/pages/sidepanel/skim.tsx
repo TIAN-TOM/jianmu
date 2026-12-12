@@ -8,7 +8,8 @@ import { groupQuotesIntoChapters, type ChapterPart, type QuotePart } from "../..
 import { keyChapterStarts } from "../../core/ai/verdict.ts";
 import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
 import { breaksToShow, lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
-import { formatTimestamp, type TranscriptSegment } from "../../core/transcript/segment.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
+import type { TranscriptSegment } from "../../core/transcript/segment.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CueView } from "../../shared/messages/transcript.ts";
 import { useMemo, useRef, useState } from "preact/hooks";
@@ -43,8 +44,8 @@ function Quote({ panel, quote }: { readonly panel: Panel; readonly quote: QuoteP
   const t = panelText().skim;
   return (
     <li class="quote">
-      <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatTimestamp(quote.timestampSeconds))} onClick={() => void panel.seek(quote.timestampSeconds)}>
-        {formatTimestamp(quote.timestampSeconds)}
+      <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(quote.timestampSeconds))} onClick={() => void panel.seek(quote.timestampSeconds)}>
+        {formatDuration(quote.timestampSeconds)}
       </button>
       <span class="quote-text">{quote.quote}</span>
       <Button
@@ -69,8 +70,8 @@ function ChapterTranscript({ panel, segments, breaks }: { readonly panel: Panel;
     <ol class="chapter-cues" aria-label={panelText().skim.chapterCues}>
       {segments.map((segment) => (
         <li key={segment.id} class="chapter-cue">
-          <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatTimestamp(segment.start))} onClick={() => void panel.seek(segment.start)}>
-            {formatTimestamp(segment.start)}
+          <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(segment.start))} onClick={() => void panel.seek(segment.start)}>
+            {formatDuration(segment.start)}
           </button>
           <span class="chapter-cue-text">
             {splitRuns([{ text: segment.text }], breaksToShow(segment, breaks)).map((line, index) => (
@@ -118,7 +119,7 @@ function Chapters({
           keyStarts={keyChapterStarts(analysis)}
           notes={notes}
           totalSec={totalSec}
-          chapters={chapters.map((chapter) => ({ startSec: chapter.timestampSeconds, title: trimmedOrEmpty(chapter.title) || formatTimestamp(chapter.timestampSeconds), summary: trimmedOrEmpty(chapter.summary) }))}
+          chapters={chapters.map((chapter) => ({ startSec: chapter.timestampSeconds, title: trimmedOrEmpty(chapter.title) || formatDuration(chapter.timestampSeconds), summary: trimmedOrEmpty(chapter.summary) }))}
           expanded={expanded}
           onToggle={(index) => setExpanded(expanded.includes(index) ? expanded.filter((item) => item !== index) : [...expanded, index])}
           onSeek={(at) => void panel.seek(at)}

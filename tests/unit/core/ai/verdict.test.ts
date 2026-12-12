@@ -179,6 +179,10 @@ test("时间点规范成整秒：认方括号、分秒、时分秒和秒数，�
   assert.equal(startSecondsOf("0:00"), 0);
   assert.equal(startSecondsOf("150"), 150);
   assert.equal(startSecondsOf(150.9), 150);
+  assert.equal(startSecondsOf("[12345:00]"), 740700);
+  for (const value of ["1000:60", "100000:01", "1:0001:00", "1".repeat(500), "1".repeat(500) + ":00:00"]) {
+    assert.equal(startSecondsOf(value), null);
+  }
   for (const bad of ["2:61", "1:60:00", "两分半", "", "-5", -5, Number.NaN, null, undefined, {}]) {
     assert.equal(startSecondsOf(bad), null, String(bad));
   }
