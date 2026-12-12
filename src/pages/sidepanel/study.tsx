@@ -6,7 +6,7 @@
 import { keyChapterStarts, verdictLabelOf, type VerdictRating } from "../../core/ai/verdict.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import { VerdictLabel } from "../shared/ui/verdict-block.tsx";
-import { chapterLengths, knownLength } from "../shared/ui/chapters.ts";
+import { knownLength, partialChapters } from "../shared/ui/chapters.ts";
 import { bandOf } from "../shared/ui/verdict.ts";
 import { sharedText } from "../shared/text.ts";
 import type { Panel } from "./panel.ts";
@@ -22,7 +22,7 @@ interface BarChapter {
   readonly key?: boolean;
 }
 
-function chaptersOf(panel: Panel): readonly BarChapter[] {
+function chaptersOf(panel: Panel): { chapters: readonly BarChapter[]; partial: boolean } {
   const overview = panel.overview.state.value;
   const analysis = overview.task && overview.preview ? overview.preview.analysis : overview.saved?.analysis;
   const keys = new Set(keyChapterStarts(analysis));
@@ -33,10 +33,13 @@ function chaptersOf(panel: Panel): readonly BarChapter[] {
       title: typeof chapter.title === "string" ? chapter.title.trim() : "",
       key: keys.has(Math.floor(chapter.timestampSeconds)),
     }));
-  if (generated.length > 0) return [...generated].sort((a, b) => a.startSec - b.startSec);
+  if (analysis && generated.length > 0) return {
+    chapters: generated.sort((a, b) => a.startSec - b.startSec),
+    partial: partialChapters(analysis, overview.saved?.analysisFailures.length ?? 0, Boolean(overview.task && overview.preview)),
+  };
   const now = panel.transcript.state.value;
   const creator = now.state === "ready" ? now.view.chapters : now.state === "failed" ? (now.failure.chapters ?? []) : [];
-  return creator.map((chapter) => ({ startSec: chapter.start, title: chapter.title.trim() }));
+  return { chapters: creator.map((chapter) => ({ startSec: chapter.start, title: chapter.title.trim() })), partial: false };
 }
 
 /** 这个视频的判断档：有写好的结论才有。 */
@@ -48,7 +51,7 @@ function verdictOf(panel: Panel): VerdictRating | "" {
 const percent = (share: number): string => `${(Math.min(1, Math.max(0, share)) * 100).toFixed(2)}%`;
 
 function ChapterBar({ panel }: { readonly panel: Panel }) {
-  const chapters = chaptersOf(panel);
+  const { chapters, partial } = chaptersOf(panel);
   const { video } = panel.follow.target.value;
   const position = panel.player.position.value;
   const at = position && position.video === video ? position.atSec : null;
@@ -59,7 +62,6 @@ function ChapterBar({ panel }: { readonly panel: Panel }) {
   const now = panel.transcript.state.value;
   const total = now.state === "ready" ? now.view.info.durationSec : now.state === "failed" ? now.failure.info?.durationSec : undefined;
   const length = knownLength(total) ? total : null;
-  const lengths = chapterLengths(chapters, length);
   const time = formatDuration(chapter.startSec);
   const rating = verdictOf(panel);
   const t = panelText().study;
@@ -87,8 +89,14 @@ function ChapterBar({ panel }: { readonly panel: Panel }) {
       {length !== null && at !== null ? (
         <>
           <span class="chapter-strip" aria-hidden="true">
-            {lengths.map((span, piece) => (
-              <i key={piece} class="chapter-strip-piece" data-current={piece === index ? "true" : undefined} style={`flex-grow:${span ?? 0}`} />
+            {/* 每一段和红线都用原片时间定位。缺章时只显示整片的进度。 */}
+            {partial ? <i class="chapter-strip-piece" style="inset:0" /> : chapters.map((row, piece) => (
+              <i
+                key={piece}
+                class="chapter-strip-piece"
+                data-current={piece === index ? "true" : undefined}
+                style={`left:${percent(row.startSec / length)};right:${percent(1 - (chapters[piece + 1]?.startSec ?? length) / length)}`}
+              />
             ))}
             <span class="chapter-strip-head" style={`left:${percent(at / length)}`} />
           </span>

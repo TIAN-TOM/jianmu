@@ -1112,6 +1112,63 @@ test("侧边栏：从重点搜索所有章节的标题和摘要，命中保留�
   }
 });
 
+test("侧边栏：精读的分章进度按原片时间定位，密集章节不会把末尾挤到屏幕外", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const video = videoKey({ platform: "bilibili", videoId: BRIEF_SAMPLE.id });
+  const chapters = Array.from({ length: 175 }, (_, i) => ({ title: `分段 ${i}`, timestampSeconds: i, summary: "样例" }));
+  const overview = { schemaVersion: 1, videoKey: video, snapshot: { title: "样例短片", author: "" }, analysis: { chapters, keyQuotes: [] }, updatedAt: 1 };
+  try {
+    await editDatabase(from, { overviews: [overview] });
+    await withVideo(ctx, async (panel) => {
+      await panel.setWidth(300, 720);
+      await panel.setAppearance({ accentTheme: "timecode", themeMode: "light", uiFontScale: 125 });
+      await waitIn(panel, "精读显示 175 段", 'document.querySelectorAll(".chapter-strip-piece").length === 175');
+      const [total, start, end] = await panel.evaluate(`(() => {
+        const area = document.querySelector(".chapter-strip").getBoundingClientRect();
+        const last = document.querySelectorAll(".chapter-strip-piece")[174].getBoundingClientRect();
+        return [area.width, last.left - area.left, last.right - area.left];
+      })()`);
+      assert.ok(total > 0 && Math.abs(start - total * 174 / 180) <= 1 && Math.abs(end - total) <= 1, JSON.stringify({ total, start, end }));
+      assert.equal(await panel.overflowsX(), false);
+    }, BRIEF_SAMPLE.id);
+  } finally {
+    await editDatabase(from, {}, { overviews: [video] });
+  }
+});
+
+test("侧边栏：目录缺段、截断或取样时不把缺口算进重点时长，仍能读重点摘要", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const chapters = [
+    { title: "测量", timestampSeconds: 0, summary: "先记下耗时。" },
+    { title: "复测", timestampSeconds: 300, summary: "再测一次。" },
+  ];
+  const missing = [{ index: 1, startSeconds: 30, endSeconds: 299 }];
+  const verdict = { verdict: 4, summary: "对比两次耗时。", keyStarts: [0] };
+  const base = { chapters, keyQuotes: [], verdict };
+  try {
+    for (const partial of [
+      { analysis: base, analysisFailures: missing },
+      { analysis: { ...base, truncatedRanges: missing } },
+      { analysis: { ...base, sampled: true } },
+    ]) {
+      const overview = { schemaVersion: 1, videoKey: VIDEO, snapshot: { title: FIRST_TITLE, author: "" }, ...partial, updatedAt: 1 };
+      await editDatabase(from, { overviews: [overview] });
+      await withVideo(ctx, async (panel) => {
+        const key = 'document.querySelector(".chapter-key-filter")';
+        await waitIn(panel, "重点入口", `Boolean(${key})`);
+        assert.equal(await panel.evaluate(`${key}.innerText.trim()`), "重点 1");
+        assert.equal(await panel.evaluate(`${key}.title`), "");
+        assert.equal(await panel.evaluate(`${key}.getAttribute("aria-label")`), null);
+        assert.equal(await panel.evaluate('[...document.querySelectorAll(".ai-overview .chapter-span")].every((node) => Number(node.style.getPropertyValue("--share")) === 0)'), true);
+        await panel.click(".chapter-key-filter");
+        await waitIn(panel, "仍可只读重点", 'document.querySelector(".chapter-summary")?.innerText === "先记下耗时。"');
+      });
+    }
+  } finally {
+    await editDatabase(from, {}, { overviews: [VIDEO] });
+  }
+});
+
 test("侧边栏：只看重点先读这些章的摘要，合计按原章节算，切回全部保留上次展开的原文", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const panel = await ctx.openSidePanel(from);
@@ -1134,6 +1191,7 @@ test("侧边栏：只看重点先读这些章的摘要，合计按原章节算�
     await waitIn(panel, "概览已读到", 'document.querySelectorAll(".ai-overview .chapter-list .chapter").length === 5');
     assert.ok(await panel.evaluate(`Boolean(${focus})`));
     assert.match(await panel.evaluate(`${focus}.textContent`), /重点 2.*0:55/);
+    assert.match(await panel.evaluate(`${focus}.getAttribute("aria-label")`), /重点 2.*原片.*0:55/);
     await panel.evaluate('document.querySelector(".chapter-toggle").click(), true');
     await waitIn(panel, "开场原文", 'Boolean(document.querySelector(".chapter-cue"))');
     await panel.evaluate(`${focus}.click(), true`);

@@ -72,10 +72,11 @@ function ChapterProgress({ box, index, title, total }: {
   );
 }
 
-export function CardChapters({ chapters, current, keyStarts, onSeek }: {
+export function CardChapters({ chapters, current, keyStarts, partial, onSeek }: {
   readonly chapters: readonly ChapterItem[];
   readonly current: number | null;
   readonly keyStarts: readonly number[];
+  readonly partial: boolean;
   readonly onSeek: (atSec: number) => void;
 }) {
   const scrolls = cardRows(chapters, false).length < chapters.length;
@@ -111,7 +112,7 @@ export function CardChapters({ chapters, current, keyStarts, onSeek }: {
     observer.observe(body);
     return () => observer.disconnect();
   }, [current, scrolls, height, chapters.length]);
-  const list = <ChapterList chapters={chapters} currentIndex={current} keyStarts={keyStarts} heading={false} onSeek={onSeek} />;
+  const list = <ChapterList chapters={chapters} currentIndex={current} keyStarts={keyStarts} partial={partial} heading={false} onSeek={onSeek} />;
   if (!scrolls) return <div ref={box}>{list}</div>;
   const playing = current !== null ? chapters[current] : undefined;
   return (

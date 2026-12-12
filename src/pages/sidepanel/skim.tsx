@@ -7,6 +7,7 @@
 import { groupQuotesIntoChapters, type ChapterPart, type QuotePart } from "../../core/ai/chunking.ts";
 import { keyChapterStarts } from "../../core/ai/verdict.ts";
 import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
+import { partialChapters } from "../shared/ui/chapters.ts";
 import { breaksToShow, lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { TranscriptSegment } from "../../core/transcript/segment.ts";
@@ -94,12 +95,14 @@ const commentsOf = FEATURE_COMMENTS ? commentViewOfVerdict : null;
 function Chapters({
   panel,
   analysis,
+  partial,
   segments,
   cues,
   totalSec,
 }: {
   readonly panel: Panel;
   readonly analysis: LearningAnalysis;
+  readonly partial: boolean;
   readonly segments: readonly TranscriptSegment[];
   readonly cues: readonly CueView[];
   readonly totalSec: number | undefined;
@@ -117,6 +120,7 @@ function Chapters({
       {chapters.length > 0 ? (
         <ChapterList
           keyStarts={keyChapterStarts(analysis)}
+          partial={partial}
           notes={notes}
           totalSec={totalSec}
           chapters={chapters.map((chapter) => ({ startSec: chapter.timestampSeconds, title: trimmedOrEmpty(chapter.title) || formatDuration(chapter.timestampSeconds), summary: trimmedOrEmpty(chapter.summary) }))}
@@ -285,7 +289,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       {hasOverview ? null : guides}
       <section class="ai-overview" aria-label={t.overviewLabel}>
         {stale.chapters && hasOverview && !running ? <StaleTranscriptLine /> : null}
-        {analysis && hasOverview ? <Chapters panel={panel} analysis={analysis} segments={view?.transcript.segments ?? NO_SEGMENTS} cues={view?.transcript.cues ?? NO_CUES} totalSec={info?.durationSec} /> : null}
+        {analysis && hasOverview ? <Chapters panel={panel} analysis={analysis} partial={partialChapters(analysis, failures, Boolean(running && state.preview))} segments={view?.transcript.segments ?? NO_SEGMENTS} cues={view?.transcript.cues ?? NO_CUES} totalSec={info?.durationSec} /> : null}
         {/* 这个视频正在生成时，这排只留「本窗口全部生成」：别的视频照样能一起清点。 */}
         {state.loaded && (!running || (!setup && panel.batch.state.value.phase === "idle")) ? (
           <div class="state-actions overview-actions">
