@@ -926,6 +926,37 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
   }
 });
 
+test("卡片：英文中等宽度时收起箭头不压侧边栏入口，四星的判断和入口能同排", async ({ open }) => {
+  const options = await open(PAGE_PATHS.options);
+  await setLanguage(options, "en");
+  await options.waitFor("切到英文", 'document.documentElement.lang === "en"');
+  try {
+    for (const score of [3, 4]) {
+      const page = await open(`${SAMPLE}?verdict=${score}`);
+      for (const [width, zoom] of [[360, 100], [400, 112], [450, 125]]) {
+        await page.setWidth(width, CARD_HEIGHT.max);
+        for (const accentTheme of Object.keys(ACCENT_THEMES)) {
+          await page.setAppearance({ accentTheme, themeMode: "light", uiFontScale: zoom });
+          const layout = await page.evaluate(`(() => {
+            const panel = document.getElementById("card-panel");
+            const range = document.createRange();
+            range.selectNodeContents(panel);
+            const button = panel.getBoundingClientRect();
+            const arrow = document.querySelector(".card-collapse").getBoundingClientRect();
+            const more = document.getElementById("card-more-actions").getBoundingClientRect();
+            return { separate: arrow.right <= button.left + 0.5 && button.right <= more.left, lines: range.getClientRects().length };
+          })()`);
+          const label = `${score} 星 ${width} 像素 ${zoom}% ${accentTheme}`;
+          assert.ok(layout.separate, label);
+          if (score === 4 && width === 360 && accentTheme === "marker") assert.equal(layout.lines, 1, label);
+        }
+      }
+    }
+  } finally {
+    await setLanguage(options, "zh");
+  }
+});
+
 test("卡片：英文界面、最大字号、右栏最窄时，星形保持字号，长判断词在头部换行不截断，收起按钮整个在卡片里；收起的一行高度不变，按钮和入口都露着、不叠", async ({ open }) => {
   const options = await open(PAGE_PATHS.options);
   await setLanguage(options, "en");
