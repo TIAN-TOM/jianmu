@@ -173,20 +173,23 @@ body {
   background: var(--bg-hover);
 }
 
-/* 窄卡片给英文判断留足换行的宽度，三个操作仍各有自己的点击区域。 */
-@container (max-width: 22rem) {
+/* 中等宽度先收紧间距，避免较长的英文判断把收起箭头顶到侧边栏入口上。 */
+@container (max-width: 25rem) {
   .card-head {
     gap: var(--space-1);
     padding-inline-end: 0;
   }
 
+  .card-head-panel {
+    margin-inline-end: var(--space-1);
+  }
+}
+
+/* 到最窄一档才缩小图标按钮，保留各自的点击区域。 */
+@container (max-width: 22rem) {
   .card-collapse,
   .card-head-more {
     width: 1.5rem;
-  }
-
-  .card-head-panel {
-    margin-inline-end: var(--space-1);
   }
 }
 
