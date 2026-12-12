@@ -11,7 +11,7 @@ import type {
   SiteResult,
   SiteRules,
   SiteService,
-  TopComment,
+  CommentBatch,
   VideoInfo,
   WatchLaterList,
 } from "../../src/sites/types.ts";
@@ -37,7 +37,7 @@ export interface SiteScript {
   chapters: (info: VideoInfo, ctx: SiteCtx, options?: { readonly fresh?: boolean }) => Reply<Chapter[]>;
   officialSummary: (info: VideoInfo, ctx: SiteCtx) => Reply<OfficialSummary>;
   watchLater: (ctx: SiteCtx) => Reply<WatchLaterList>;
-  topComments: (info: VideoInfo, ctx: SiteCtx) => Reply<TopComment[]>;
+  topComments: (info: VideoInfo, ctx: SiteCtx) => Reply<CommentBatch>;
   noCaptions: (ref: VideoRef, ctx: SiteCtx) => boolean | Promise<boolean>;
 }
 
@@ -113,7 +113,7 @@ export function fakeSiteService(overrides: Partial<SiteScript> = {}): FakeSiteSe
     chapters: () => ({ ok: true, value: [] }),
     officialSummary: () => ({ ok: true, value: { status: "none", summary: "", outline: [], cues: [] } }),
     watchLater: () => ({ ok: true, value: { total: 0, dropped: 0, items: [] } }),
-    topComments: () => ({ ok: true, value: [] }),
+    topComments: () => ({ ok: true, value: { readCount: 0, comments: [] } }),
     noCaptions: () => false,
     ...overrides,
   };

@@ -24,7 +24,7 @@ export function commentStage(read: CommentRead | undefined): CommentStage {
     async start({ video, signal, comments }) {
       if (!read || !comments) return undefined;
       const found = await read(video, { signal, tabId: comments.tabId }).catch(() => null);
-      return found ? commentMaterial(found) : undefined;
+      return found ? commentMaterial(found.comments, found.readCount) : undefined;
     },
     carry(verdict, previous, chapterStarts) {
       if (verdict.comments) return verdict;

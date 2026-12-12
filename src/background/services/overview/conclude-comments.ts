@@ -1,6 +1,6 @@
 // 写结论时带上评论区（PRD F23）：只在构建开关 FEATURE_COMMENTS 打开时进包，只从 conclude.ts 的开关分支引用。
 // 评论太少就不发给模型，本机直接记「评论还少」；够了就换用带评论区的提示词和输出格式，模型写回来的那一块按发出去的那批评论核对。
-import { commentViewOf, COMMENT_MIN, fewComments, type CommentMaterial } from "../../../core/ai/comments.ts";
+import { commentViewOf, COMMENT_MIN, commentCountOnly, type CommentMaterial } from "../../../core/ai/comments.ts";
 import { VERDICT_WITH_COMMENTS } from "../../../core/ai/schemas-comments.ts";
 import type { ResponseSchema } from "../../../core/ai/schemas.ts";
 import type { Verdict } from "../../../core/ai/verdict.ts";
@@ -18,13 +18,13 @@ export interface CommentPlan {
 }
 
 export function commentPlan(material: CommentMaterial): CommentPlan {
-  if (material.kept.length < COMMENT_MIN) return { attach: (_parsed, verdict) => ({ ...verdict, comments: fewComments() }) };
+  if (material.kept.length < COMMENT_MIN) return { attach: (_parsed, verdict) => ({ ...verdict, comments: commentCountOnly(material.readCount, true) }) };
   return {
     send: { variables: { commentsText: material.text }, schema: VERDICT_WITH_COMMENTS, maxTokens: COMMENT_VERDICT_MAX_TOKENS },
     attach(parsed, verdict, chapterStarts, lang, truncated) {
-      if (truncated) return verdict;
-      const view = commentViewOf((parsed as { readonly comments?: unknown } | null)?.comments, material.kept, chapterStarts, lang);
-      return view ? { ...verdict, comments: view } : verdict;
+      const view = truncated ? null : commentViewOf((parsed as { readonly comments?: unknown } | null)?.comments, material.kept, chapterStarts, lang);
+      // 数量来自读取服务，不能让模型填。即使没有可靠的评论结论，也能显示实际读取量。
+      return { ...verdict, comments: view ? { ...view, readCount: material.readCount } : commentCountOnly(material.readCount) };
     },
   };
 }

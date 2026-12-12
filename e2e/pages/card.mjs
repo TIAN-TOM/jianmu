@@ -507,7 +507,7 @@ test("卡片：结论带着评论区时，口碑那一行默认收着、点开�
     expanded: document.querySelector("#card-overview .comment-fold-head")?.getAttribute("aria-expanded") ?? null,
     points: [...document.querySelectorAll("#card-comment-points .comment-point-text")].map((node) => node.textContent),
   }))()`);
-  assert.deepEqual(await read(), { line: "评论 有争议 样例评论区的一句话", expanded: "false", points: [] });
+  assert.deepEqual(await read(), { line: "已读 17 条评论 有争议 样例评论区的一句话", expanded: "false", points: [] });
   await page.evaluate(`(document.querySelector("#card-overview .comment-fold-head").click(), true)`);
   await page.waitFor("点开露出要点", `document.querySelectorAll("#card-comment-points .comment-point-text").length === 2`);
   assert.equal((await read()).expanded, "true");
@@ -517,10 +517,11 @@ test("卡片：结论带着评论区时，口碑那一行默认收着、点开�
   assert.equal(await page.evaluate(`document.querySelector("#card-comment-points .comment-quote-meta")?.textContent ?? ""`), "置顶 · 赞 120");
 });
 
-test("卡片：评论还少且没有要点，或没读到评论时省去整行；只有有要点的行能点开并带箭头", async ({ open }) => {
+test("卡片：评论少时仍显示读取条数，旧记录不猜数量，没读到时省去整行。只有有要点的行能点开", async ({ open }) => {
   for (const [hash, visible, clickable] of [
     ["", false, false],
-    ["#comments-few-only", false, false],
+    ["#comments-few-legacy-only", false, false],
+    ["#comments-few-only", true, false],
     ["#comments-only", true, false],
     ["#comments-few", true, true],
     ["#comments", true, true],
@@ -532,6 +533,7 @@ test("卡片：评论还少且没有要点，或没读到评论时省去整行�
       return [Boolean(line), Boolean(button), Boolean(document.querySelector("#card-overview .card-chevron"))];
     })()`);
     assert.deepEqual(row, [visible, clickable, clickable], hash);
+    if (hash === "#comments-few-only") assert.equal(await page.evaluate("document.querySelector('.comment-line').textContent"), "已读 2 条评论");
   }
 });
 
@@ -850,7 +852,7 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
     assert.equal(await glance.evaluate(`document.getElementById("card-panel").textContent`), "Side panel");
 
     const comments = await open(`${SAMPLE}#comments`);
-    assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("Comments Divided "));
+    assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("17 comments read Divided "));
 
     // 报错和没设置好时的说法也是英文：读不到时的原因、影响、下一步，密钥清空时的说明。
     const failed = await open(`${SAMPLE}#load-failed`);
@@ -967,7 +969,7 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
     assert.deepEqual(simplifiedIn(await glance.evaluate(`document.getElementById("card-panel").textContent`)), []);
 
     const comments = await open(`${SAMPLE}#comments`);
-    assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("留言 有爭議 "));
+    assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("已讀 17 則留言 有爭議 "));
 
     const failed = await open(`${SAMPLE}#load-failed`);
     const limited = describe("RATE_LIMITED", undefined, "zh-Hant");

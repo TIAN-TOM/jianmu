@@ -888,6 +888,7 @@ test("侧边栏：结论带着评论区时，章节下面摆「评论区」一�
   const panel = await ctx.openSidePanel(from);
   const tabs = [];
   const comments = {
+    readCount: 15,
     tag: "有人指出错误",
     line: "页面测试的评论区一句话",
     points: [{ text: "页面测试的要点", quotes: [{ text: "页面测试的原评论", likes: 230, pinned: true }] }],
@@ -904,6 +905,7 @@ test("侧边栏：结论带着评论区时，章节下面摆「评论区」一�
     await editDatabase(panel, { overviews: [overview] });
     tabs.push(await openTab(panel, watchPage(FIRST_ID)));
     await waitIn(panel, "评论区摆出来", `${textOf(".comment-block .comment-line")}.includes("页面测试的评论区一句话")`);
+    assert.equal(await panel.evaluate(`${textOf(".comment-block .section-title")}`), "已读 15 条评论");
     const shown = await panel.evaluate(`({
       tag: document.querySelector(".comment-block .badge")?.textContent ?? "",
       note: document.querySelector(".chapter-note")?.textContent ?? "",

@@ -47,6 +47,7 @@ const stale = location.hash === "#stale";
 // 标签和要点分别取样，覆盖有要点、只有一句话和评论还少的情况。
 const withComments = location.hash.startsWith("#comments");
 const SAMPLE_COMMENTS = {
+  ...(!location.hash.includes("legacy") ? { readCount: location.hash.includes("few") ? 2 : 17 } : {}),
   tag: location.hash.includes("few") ? "评论还少" : "有争议",
   line: "样例评论区的一句话",
   points: location.hash.endsWith("-only") ? [] : [

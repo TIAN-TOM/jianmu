@@ -1,6 +1,7 @@
 // 后台和观看页之间读评论区的一问一答（PRD F23、第 8.2 节第 9 条）：问的形状、页面回的结果，以及后台对结果的核对。只有类型和纯函数。
 // 页面和网页共享这块地方，回来的结果按不可信输入核对：字段、类型、大小、视频身份都要对得上，不对的整份不用。
 // 只在构建开关 FEATURE_COMMENTS 打开时进包。顶层只放字面量和函数。
+import { COMMENT_BATCH_LIMIT } from "../../../core/comment-text.ts";
 import { isRecord } from "../../../shared/guards.ts";
 
 /** 两种问法：只读页面上已经加载出来的评论；或者评论区还没加载时替用户滚过去一次，等页面自己加载。 */
@@ -18,6 +19,7 @@ export interface PageComment {
 export interface CommentReply {
   readonly videoId: string;
   readonly comments: readonly PageComment[];
+  readonly readCount: number;
 }
 
 /**
@@ -32,7 +34,7 @@ export interface LoadReply {
   readonly outcome: LoadOutcome;
 }
 
-export const COMMENT_LIMITS = { count: 20, text: 1000 } as const;
+export const COMMENT_LIMITS = { count: COMMENT_BATCH_LIMIT, text: 1000 } as const;
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{0,64}$/;
 const OUTCOMES: readonly string[] = ["loaded", "hidden", "ad", "busy", "video-changed", "no-section", "timeout", "interrupted"];
@@ -51,13 +53,18 @@ export function commentReplyOf(value: unknown): CommentReply | null {
   if (!isRecord(value)) return null;
   const { videoId, comments } = value;
   if (typeof videoId !== "string" || !VIDEO_ID.test(videoId) || !Array.isArray(comments) || comments.length > COMMENT_LIMITS.count) return null;
+  // 兼容尚未重新注入的旧页面。当时回的是没有过滤过的第一批。
+  const readCount = value.readCount === undefined ? comments.length : value.readCount;
+  if (typeof readCount !== "number" || !Number.isInteger(readCount) || readCount < comments.length || readCount > COMMENT_LIMITS.count) return null;
   const list: PageComment[] = [];
   for (const raw of comments) {
     const comment = commentOf(raw);
     if (!comment) return null;
+    // 旧页面先截短再交给后台。碰到上限时没法排除被截掉的部分里有联系方式。
+    if (value.readCount === undefined && comment.text.length === COMMENT_LIMITS.text) continue;
     list.push(comment);
   }
-  return { videoId, comments: list };
+  return { videoId, comments: list, readCount };
 }
 
 export function loadReplyOf(value: unknown): LoadReply | null {
