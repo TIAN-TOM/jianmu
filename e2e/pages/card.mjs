@@ -899,6 +899,13 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
     const comments = await open(`${SAMPLE}#comments`);
     assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("17 comments read Divided "));
 
+    const flagged = await open(`${SAMPLE}#comments-errors`);
+    await flagged.setWidth(NARROWEST, CARD_HEIGHT.max);
+    await flagged.setAppearance({ accentTheme: "pinkblue", themeMode: "light", uiFontScale: Math.max(...UI_FONT_SCALES) });
+    assert.equal(await flagged.evaluate('document.querySelector(".comment-tag").getClientRects().length'), 1, "评论标签完整留在一行");
+    assert.equal(await flagged.evaluate('document.querySelector(".comment-tag").textContent'), "Errors flagged");
+    assert.equal(await flagged.overflowsX(), false);
+
     // 报错和没设置好时的说法也是英文：读不到时的原因、影响、下一步，密钥清空时的说明。
     const failed = await open(`${SAMPLE}#load-failed`);
     const limited = describe("RATE_LIMITED", undefined, "en");

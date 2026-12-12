@@ -32,7 +32,7 @@ export const COMMENT_TEXT_EN: CommentText = {
   title: "Comments",
   cardLabel: "Comments",
   read: (count) => `${count} ${count === 1 ? "comment" : "comments"} read`,
-  tags: ["Mostly positive", "Divided", "Errors pointed out", "Called clickbait", "Few comments yet"],
+  tags: ["Mostly positive", "Divided", "Errors flagged", "Called clickbait", "Few comments yet"],
   marks: ["Comments flag an error", "Comments say skip", "Comments' favourite"],
   pinned: "Pinned",
   likes: (count) => `${count} ${count === 1 ? "like" : "likes"}`,
