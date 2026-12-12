@@ -1,121 +1,127 @@
-<p align="center">
-  <img src="static/icons/icon-128.png" width="96" height="96" alt="Jianmu icon">
-</p>
+<h1 align="center">Jianmu</h1>
 
-<h1 align="center">Jianmu (简幕)</h1>
-
-<p align="center"><strong>Make long videos short.</strong><br>Read the key ideas and jump to the moments you want to see.</p>
+<p align="center"><strong>Make long videos short.</strong><br>A Chrome extension for Bilibili and YouTube™</p>
 
 <p align="center">
-  <a href="https://github.com/TIAN-TOM/jianmu/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/TIAN-TOM/jianmu/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/TIAN-TOM/jianmu/actions/workflows/ci.yml"><img alt="Checks on main" src="https://github.com/TIAN-TOM/jianmu/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <img alt="Requires Chrome 116 or later" src="https://img.shields.io/badge/Chrome-116%2B-4285F4?logo=googlechrome&amp;logoColor=white">
 </p>
 
-<p align="center"><a href="README.md">简体中文</a> · English</p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="#install-and-update">Install</a> · <a href="#privacy-and-costs">Privacy</a> · <a href="#contributing">Contribute</a></p>
+
+You have a 52-minute lecture and one question. How did the speaker cut a database query from three seconds to 20 milliseconds? Read the main finding in Jianmu, open the relevant chapter and check the subtitles. If a step is missing, ask a question and follow the timestamp back to the video.
+
+![Jianmu shows a nine-chapter lecture with three key sections. Those sections cover 18 minutes and 13 seconds of the original video.](.github/assets/skim-en.png)
+
+<details>
+<summary>Watch the 18-second walkthrough</summary>
+
+![Select the key chapters, open the section on composite indexes, ask why the date column comes last and follow a citation back to 18:41.](.github/assets/demo-en.gif)
+
+The walkthrough uses the actual extension with a fictional lecture, channel, subtitles and sample answers. The yellow sections show where the key chapters fall in the video. The time shown is their combined running time.
+
+</details>
 
 > [!NOTE]
-> The first version hasn't been released yet. The package will go on the [Releases](https://github.com/TIAN-TOM/jianmu/releases) page. To hear about it first, click Watch at the top right of this page and tick Releases under Custom.
+> Jianmu is in development. You can [install from source](#install-and-update) now. The first packaged version will appear under [Releases](https://github.com/TIAN-TOM/jianmu/releases). The [product requirements](notes/product-prd.md) cover the planned scope in Chinese.
 
-![Demo: the card beside the player shows a recommendation and a one-line verdict; the side panel opens and a key chapter expands to its summary and subtitles; in Study, a question gets an answer with timestamps, and clicking one jumps the video there](.github/assets/demo-en.gif)
+## Getting started
 
-Jianmu is a Chrome extension for YouTube and Bilibili. Start with the main finding, then read the chapter summaries in order. If you want to see a demonstration or check a claim, jump to the timestamp or ask a question and follow the answer back to the subtitles.
+| Task | Where to start |
+| --- | --- |
+| Get the gist | Open the side panel, choose **Skim** and select **Generate overview**. Read the main finding, then choose **Summaries** to read through the chapters. |
+| Pick a section | Choose **Key** when available. Jianmu adds up the footage when it knows the chapter boundaries. Select a timestamp to jump to the video or a chapter title to check the transcript. |
+| Follow the speaker | In **Study**, the subtitles follow playback. Search, select a passage for an explanation or save a note with a timestamp. Jianmu checks citations against the subtitles and flags gaps in the evidence. |
+| Find your place | The card beside the player highlights the current chapter. After browsing a long list, select the chapter counter to return to your place without seeking. |
+| Translate or explain | **Explain this frame** sends the current frame and nearby subtitles to a model that can read images. You can also compare translations with the original or tidy punctuation and obvious transcription errors. |
+| Work in batches | **Generate all in this window** handles videos in the current window. On Bilibili, you can read official summaries, group videos by stars and export results without changing your Watch Later list. |
 
-Jianmu runs without a developer server or a separate account. You supply your own API key. Notes and overviews stay on this computer.
+### What the stars mean
 
-## Features
+**After reading the overview, what would you gain by watching the video?** Open the rating to see what the footage adds, what evidence it contains, how much information it covers and where the useful parts are. Jianmu leaves the video unrated when the material is insufficient. Check important claims against the original sources.
 
-- **Verdict on open**: once you switch it on, any video longer than a set length (10 minutes by default) gets an overview and a one-line verdict as soon as you open it, shown on the card beside the player with no clicking.
-- **Skim** shows the main point and the details that support it. Select **Summaries** to read each chapter in sequence or **Key** to focus on the highlights and see how much video they cover. Open a chapter to check the subtitles or click its timestamp to start watching. The card beside the player follows the current chapter.
-- **Study** follows the subtitles as the video plays. Ask a question, get an explanation or save the original words and timestamp in a note.
-- **Q&A with citations**: answers come with timestamps and the subtitle lines they quote. Click one to jump back to the video and check. Citations are verified, and when the evidence is thin the answer says so.
-- **Explain this frame**: click the icon on the player and Jianmu sends that frame, with a few subtitle lines either side, to a model that can read images, so it can explain the slide, formula, code or chart on screen. The screenshot is used once and never stored.
-- **Translation**: subtitles are translated with your own model and shown beside the original.
-- **Tidy up subtitles**: speech-recognised subtitles have no punctuation. One click has your own model add punctuation and fix obvious sound-alike mistakes, and nothing else. Any line it rewrites is shown as the original.
-- **Choose what to watch** by opening the rating. See what the full video adds, how well it supports its claims, how dense the material is and where the useful moments are. Jianmu skips the rating when there’s too little to go on. Generate all in this window covers open videos. You can filter and export your Bilibili Watch Later list by rating.
-- **Rate a video** on the card or in the side panel. Jianmu uses your past ratings for similar videos and channels to adjust future recommendations on this device. You can still see the original model score. Ratings are never uploaded or backed up. Remove a rating or clear them all in Settings.
-- **Your own model**: use as strong a model as you like, and set the reasoning effort for each feature separately. New installs start on the cheap settings.
-- **Two sites, one tool**: Bilibili and YouTube share one side panel for verdicts, chapters and subtitles.
-- **Three languages**: the interface and what the model writes (overviews, verdicts, answers and explanations) can be in Simplified Chinese, Traditional Chinese or English.
+You can give a video one to five stars on the card or in the side panel. Jianmu uses ratings you gave other videos from the same channel or in a recognised genre to adjust your recommendation on this device. The adjustment is capped at one star in either direction. The original model score stays visible. Change or remove a rating at any time, or clear all ratings under **Skim and Study** in Settings.
 
-## Screenshots
+<details>
+<summary>See the player card, a personal rating and an answer with citations</summary>
 
-The video, channel and subtitles in the animation and screenshots were made up for the demo. The made-up lecture is in Chinese, so its title, subtitles and quoted lines stay in Chinese in the animation above, which otherwise shows the English interface. The screenshots below show the Chinese interface.
+Select an image to see it at full size. The card shows chapter four of nine. The viewer has given the lecture five stars and the model has given it four.
 
-<p>
-  <img src=".github/assets/skim.png" width="49%" alt="Skim view: a one-line verdict with a star rating, timestamped chapters with the key ones marked, and an expanded chapter showing its summary and subtitles">
-  <img src=".github/assets/study-qa.png" width="49%" alt="Close reading: subtitles highlighted as the video plays, and an answer with timestamps and the subtitle lines it cites">
-</p>
-<p>
-  <img src=".github/assets/card.png" width="49%" alt="The card beside the player: a star rating in the header, with an overview, chapters and a question box below">
-  <img src=".github/assets/settings-ai.png" width="49%" alt="Settings: choose the AI service and model, and set the reasoning effort for each feature">
+<p align="center"><img src=".github/assets/card-en.png" width="360" alt="The player card highlights the chapter starting at 17:48 and shows 4/9 below the list."></p>
+<p align="center">
+  <img src=".github/assets/rating-en.png" width="48%" alt="The viewer’s five stars and the model’s four stars appear separately.">
+  <img src=".github/assets/study-qa-en.png" width="48%" alt="The answer links to two timestamps and quotes the original Chinese subtitles.">
 </p>
 
-## Before you start
-
-- **Key and costs**: you need your own API key, and you pay the model service for what you use.
-- **Verdict on open**: the switch is off on a new install, and you have to agree to the data notice before turning it on. While it is on, for videos on Bilibili and on YouTube once it's turned on, the video's subtitles, title and length, creator or channel name, and description are sent automatically to the model service you chose. Tabs opened in the background are queued too, with the one you are watching going first, so the more tabs you open, the more of your API quota it uses. Foreign-language videos are not translated automatically.
-- **Translation and tidying**: once started, the whole video is done in the background, even after you close the side panel, and keeps using your quota until it finishes or you stop it. Translation follows the language setting. With it set to English, English subtitles are translated into Simplified Chinese and everything else into English. With it set to Simplified or Traditional Chinese, Chinese subtitles in either script go into English and everything else into the Chinese you chose.
-- **Language**: choose under Language in the Appearance section of Settings. By default it matches the browser: Traditional Chinese if the browser uses Chinese as written in Taiwan, Hong Kong or Macao, Simplified Chinese for other Chinese, and English otherwise. Traditional Chinese follows Taiwanese usage. Anything already generated stays in the language it was written in.
-- **Bilibili**: Jianmu reads subtitles and official summaries only for signed-in users (while signed out it reads just the video details such as title and length), never downloads audio or video, and leaves content confirmed as paid alone. The rules are in section 8.1 of the [PRD](notes/product-prd.md) (in Chinese).
-- **YouTube**: click Turn on for YouTube in the side panel or in Settings. Jianmu runs on YouTube only after you grant access. Click Read subtitles and the transcript panel stays open after Jianmu reads it. When you use Generate overview, Verdict on open or Generate all in this window, Jianmu closes the panel only if it opened it from the video description for that task. A panel you already had open stays open. If the page has no transcript, Jianmu reads the subtitles loaded by the player. It turns them on if needed and restores the previous setting afterwards. Jianmu sends no requests to YouTube. It reads the transcript and subtitle information available on the page and uses the player's track list to identify the language and source. See section 8.2 of the [product requirements](notes/product-prd.md).
+</details>
 
 ## Install and update
 
-There is no package yet. The steps below are how it will work after the first release.
+Jianmu uses the Chrome side panel and requires Chrome 116 or later. You don’t need a Jianmu account.
 
-Requires Chrome 116 or later. Earlier versions can't install it.
+Chrome versions tested by hand on real video pages will be listed before release. <!-- 待定：实机验证过的 Chrome 版本 -->
 
-The Chrome versions tested by hand on real pages will be listed before release. <!-- 待定：实机验证过的 Chrome 版本 -->
+### Install from source
 
-### Install
+You’ll need Git, Node.js 24.12 or later, npm 11.10 or later and the `zip` command. Run these commands in a terminal.
 
-1. Go to this repository's [Releases](https://github.com/TIAN-TOM/jianmu/releases) page and download the latest `jianmu-<version>.zip`. The `.sha256` file with the same name lets you check the download is complete.
-2. Unzip it into a folder that will stay put, for example one called `jianmu`, so that `manifest.json` sits directly inside it. You will use the same folder for updates, so don't delete or move it.
-3. Open `chrome://extensions` in Chrome and turn on Developer mode in the top right corner.
-4. Click Load unpacked and choose that folder.
-5. Click the Jianmu icon in the toolbar to open the side panel, read the notice and click Turn on Jianmu. At first the icon sits in the puzzle-piece menu, and you can pin it to the toolbar from there. Right-click the icon to open Watch Later triage directly, or to switch the card on the video page and Verdict on open on or off.
-6. Open Jianmu's settings page, pick a provider, enter your API key, tick the box to agree to the data notice and click Save. The AI features are then ready to use.
+```bash
+git clone https://github.com/TIAN-TOM/jianmu.git
+cd jianmu
+npm ci
+npm run package
+```
 
-### Update
+Look in `dist/` for `jianmu-<version>.zip` and its matching `.sha256` file. Once the first release is available, you can download both files directly from [Releases](https://github.com/TIAN-TOM/jianmu/releases). On macOS, run `shasum -a 256 -c jianmu-*.zip.sha256` in the folder containing both files and look for `OK` next to the filename.
 
-Jianmu doesn't check for new versions itself. To get notified, click Watch on this repository's page and tick Releases under Custom.
+1. Once you’ve verified the SHA-256 digest, unzip the package into a folder you’ll keep, with `manifest.json` at the top level.
+2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked** and choose that folder. See [Chrome’s installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
+3. Open Jianmu from Chrome’s Extensions menu. Read the notice and select **Turn on Jianmu**. You can pin the icon to your toolbar. Right-click it to open Watch Later or manage the player card.
+4. Try reading the subtitles, taking a note or rating the video. For overviews and answers, choose a service and model in Settings, enter your API key, review the data notice, give consent and save.
 
-1. Download the new zip, unzip it and copy all of its files into your existing folder, replacing the old ones.
-2. That's it. Jianmu notices that its files have changed and reloads itself, usually the next time you use it. If an overview, translation or similar job is running, or you're exporting, restoring a backup or clearing data, it waits for that to finish first. The side panel and Settings close when it reloads, and reopening them gives you the new version. To switch over straight away, open `chrome://extensions` and click the reload button on Jianmu's card.
+### Platform access
 
-Your notes, overviews, Q&A and settings are kept. Unless you ticked Remember the key on this computer, you will need to enter your API key again after updating. Don't remove the extension and load it again: removing it deletes the data Jianmu keeps on this computer.
+**Bilibili** requires you to sign in to read platform subtitles, official summaries and Watch Later. When you’re signed out, Jianmu reads basic video details such as the title and duration. It skips content identified as paid or exclusive to supporters. It doesn’t download audio or video.
 
-## Privacy
+**YouTube** requires separate access. Choose **Turn on for YouTube** in the side panel or Settings and grant access. Using **Read subtitles** leaves the transcript panel open. When generating an overview, Jianmu only closes a panel it opened from the description for that task. If there’s no transcript, it tries subtitles already loaded by the player. It may turn captions on briefly and then restore your setting. It doesn’t fetch subtitle files directly from YouTube. If subtitles are missing, you can import your own SRT or VTT file.
 
-There is no developer server. Notes, overviews, Q&A, settings and caches are all kept in the browser on your computer. Content such as subtitles, the title and description, your questions, and the frame you ask Jianmu to explain is only sent to the model service you chose after you agree to the data notice. Normally it is sent when you use an AI feature, and with Verdict on open switched on it is also sent automatically. See the [privacy policy](PRIVACY.md#english) for details.
+### Update without losing your data
 
-## Why it's built this way
+Copy the new package contents over the existing files in the same folder. **Keep the extension installed.** Removing it deletes local data. Jianmu reloads when it detects the new files, waiting for any generation, export, restore or data clearing to finish. Reopen the side panel afterwards. If you didn’t ask Jianmu to remember your key, you’ll need to enter it again.
 
-- **No backend.** The developer never receives users' content, so there are no accounts, no analytics and no server costs. The trade-off is that you bring your own key and pay for your own usage.
-- **Site differences stay in the adapter layer.** Overviews, Q&A, tasks and storage are shared by both sites. Site-specific features are optional methods in the contract: when a site lacks one it simply isn't shown, and no data is faked.
-- **Only one way to identify a video.** Every key is derived from `{platform, videoId, segment?}`. Subtitles and official summaries carry a content fingerprint, and every result records which version it was based on.
-- **Enabling, permissions and consent are handled separately.** Reading on your computer needs your confirmation first, site access depends on browser permissions, and sending to a model needs separate consent. None of them stands in for another.
-- **Anything that costs money has a known source and a limit.** A signal from a web page can't trigger a paid request on its own, and nothing is resent automatically after a cancel or a background interruption.
-- **A lean toolchain.** TypeScript plus a hand-written esbuild build script. Unit tests run `.ts` files directly in Node, and the core logic doesn't depend on the browser.
+Jianmu doesn’t check for updates. To receive notifications, select **Watch → Custom → Releases** on GitHub.
+
+## Privacy and costs
+
+Jianmu has no developer-operated server. Your browser stores your notes, overviews, Q&A history, settings and caches locally. Your last 500 video ratings stay on this device and are never uploaded or included in backups. Clearing the cache keeps your ratings. Clearing all data removes them. Read the [privacy policy](PRIVACY.md) for details.
+
+- You give separate consent before using a model. Depending on the feature, Jianmu sends your chosen service the subtitles, video details, questions, relevant official summaries or a frame you ask it to explain. The extension uses that frame once and doesn’t save it. Bring your own API key for cloud services and pay the provider directly. Leave the key blank for a local service that doesn’t require one.
+- By default, the key lasts for the current session. If you choose to remember it, Jianmu stores an unencrypted copy locally. Avoid this on a shared computer.
+- **Verdict on open** is off by default. Once enabled, it queues videos above your duration threshold, including background tabs and YouTube videos you’ve granted access to. The threshold starts at ten minutes. The service receives the subtitles, title, duration, creator or channel name and description. Opening more tabs can use more of your quota.
+- Translation is manual. Once started, translation and subtitle tidying continue in the background after you close the side panel. They use your quota until they finish or you stop them.
+
+<details>
+<summary>Interface language, model output and translation direction</summary>
+
+In **Settings → Appearance**, choose English, Simplified Chinese or Traditional Chinese. The default follows your browser. Chinese locales for Taiwan, Hong Kong and Macao use Traditional Chinese with Taiwanese wording. Other Chinese locales use Simplified Chinese. Other languages default to English. Existing results keep their language until you regenerate them.
+
+With English selected, English subtitles translate into Simplified Chinese and other languages into English. With either Chinese option selected, Chinese subtitles translate into English and other languages into the selected form of Chinese.
+
+</details>
 
 ## Contributing
 
-- [PRD](notes/product-prd.md) (in Chinese): what is being built, for whom, the release plan and what counts as done at each step.
-- [Architecture design](notes/architecture.md) (in Chinese): design decisions, checks on live pages and future data migrations.
-- [Contributing guide](.github/CONTRIBUTING.md#contributing-to-jianmu): how to report a problem and how to send a pull request. Report security issues as described in [SECURITY.md](SECURITY.md).
+Run `npm run check` for type checks, unit tests, the build and public repository checks. Browser tests use fictional videos and local fixtures. See the [contribution guide](.github/CONTRIBUTING.md) for changes and bug reports. Please report security issues privately using the [security policy](SECURITY.md).
 
-Requires Node 24.12 or later and npm 11.10 or later.
+Jianmu uses TypeScript and Preact. Site adapters read the video and subtitles. Both platforms share the overview, Q&A and task logic. Each video and part has its own identifier. Subtitle fingerprints help detect when the source of a result changes. Activation, website access and consent to send data to a model are separate checks. The [architecture notes](notes/architecture.md) explain the trade-offs in Chinese.
 
-```bash
-npm ci
-npm run check
-```
+[Product requirements](notes/product-prd.md) · [Manual checks](notes/manual-checklist.md) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/TIAN-TOM/jianmu/issues/new/choose)
 
 ## Licence and acknowledgements
 
-Released under the MIT License, see [LICENSE](LICENSE).
+Jianmu uses the [MIT licence](LICENSE).
 
-YouTube is a trademark of Google LLC. 哔哩哔哩 and bilibili are trademarks of their respective owners. Jianmu is an independent tool made by one person. It is not affiliated with Google, YouTube or Bilibili, and is not authorised or endorsed by them.
+YouTube is a trademark of Google LLC. 哔哩哔哩 and bilibili are trademarks of their respective owners. Jianmu is an independent project with no affiliation to, authorisation from or endorsement by Google, YouTube or Bilibili.
 
-Acknowledgements: Jianmu started from [Digest for Bilibili](https://github.com/biuworks/bilibili-digest), which in turn builds on [youtube-digest](https://github.com/zarazhangrui/youtube-digest).
+Jianmu started from [Digest for Bilibili](https://github.com/biuworks/bilibili-digest), which in turn builds on [youtube-digest](https://github.com/zarazhangrui/youtube-digest).
