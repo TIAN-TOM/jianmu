@@ -1058,6 +1058,58 @@ test("侧边栏：先读结论和收获，评分依据可展开。连读各章�
   }
 });
 
+test("侧边栏：连续读到中段仍能搜索，关闭搜索回到阅读处，切到重点从第一条开始", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const chapters = Array.from({ length: 60 }, (_, index) => ({
+    title: `步骤 ${index + 1}`,
+    timestampSeconds: index * 20,
+    summary: index === 42 ? "检查执行计划。" : "记录几次测量的结果，再计算中位数。",
+  }));
+  const verdict = { verdict: 4, summary: "测量要做对照。", keyStarts: [20, 840] };
+  const overview = { schemaVersion: 1, videoKey: VIDEO, snapshot: { title: FIRST_TITLE, author: "" }, analysis: { chapters, keyQuotes: [], verdict }, updatedAt: 1 };
+  try {
+    await editDatabase(from, { overviews: [overview] });
+    await withVideo(ctx, async (panel) => {
+      await panel.setReducedMotion(true);
+      await panel.setWidth(320, 650);
+      await waitIn(panel, "全部章节出现", 'document.querySelectorAll(".ai-overview .chapter").length === 60');
+      await panel.click(".chapter-digest-toggle");
+      await waitIn(panel, "连读", 'document.querySelectorAll(".chapter-summary").length === 60');
+      const place = 'document.querySelector(\'.ai-overview .chapter[data-index="22"]\')';
+      await panel.evaluate(`${place}.scrollIntoView({ block: "center" }), true`);
+      const toolbar = 'document.querySelector(".ai-overview .chapters-head")';
+      const pinned = `Math.abs(${toolbar}.getBoundingClientRect().top - document.querySelector(".panel-top").getBoundingClientRect().bottom) < 1`;
+      await waitIn(panel, "目录工具停在模式栏下", pinned);
+      const before = await panel.evaluate(`${place}.getBoundingClientRect().top`);
+      // 直接点屏幕上的按钮。通用 click 会先居中目标，改变准备验证的阅读位置。
+      const clickHere = async (selector) => {
+        const [x, y] = await panel.evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+        await panel.clickAt(x, y);
+      };
+      await clickHere(".chapter-search-toggle");
+      await waitIn(panel, "不需回到开头就能搜索", 'document.activeElement.matches(".chapter-search input")');
+      await panel.evaluate('(() => { const box = document.activeElement; box.value = "计划"; box.dispatchEvent(new Event("input", { bubbles: true })); })()');
+      await waitIn(panel, "搜索后第一条可见", `(() => {
+        const row = document.querySelector(".ai-overview .chapter");
+        const r = row?.getBoundingClientRect();
+        return row?.dataset.index === "42" && r.top >= ${toolbar}.getBoundingClientRect().bottom - 1 && r.bottom < innerHeight;
+      })()`);
+      await pressAtFocus(panel, "Escape");
+      await waitIn(panel, "退出后仍在刚才的位置", `${place} && Math.abs(${place}.getBoundingClientRect().top - ${before}) < 2 && ${pinned}`);
+      assert.ok(await panel.evaluate('document.activeElement.matches(".chapter-search-toggle")'));
+      await clickHere(".chapter-key-filter");
+      await waitIn(panel, "首个重点在屏幕上", `(() => {
+        const row = document.querySelector(".ai-overview .chapter");
+        return row?.dataset.index === "1" && row.getBoundingClientRect().top >= ${toolbar}.getBoundingClientRect().bottom - 1 && row.getBoundingClientRect().bottom < innerHeight;
+      })()`);
+      await panel.setWidth(320, 420);
+      assert.notEqual(await panel.evaluate(`getComputedStyle(${toolbar}).position`), "sticky", "矮窗口让出阅读空间");
+    });
+  } finally {
+    await editDatabase(from, {}, { overviews: [VIDEO] });
+  }
+});
+
 test("侧边栏：从重点搜索所有章节的标题和摘要，命中保留原下标，关闭后回到重点和原文", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const panel = await ctx.openSidePanel(from);

@@ -665,6 +665,23 @@ body {
 
 /* ---------- 导读和概览 ---------- */
 
+/* 连读长目录时，不用滚回开头找搜索和重点。窗口很矮时把空间让给正文。 */
+@media (min-height: 520px) {
+  .ai-overview .chapters-head[data-long] {
+    position: sticky;
+    top: var(--panel-top-h);
+    z-index: 1;
+    margin-inline: calc(-1 * var(--panel-pad));
+    padding: var(--space-1) var(--panel-pad);
+    background: var(--panel-bg);
+    box-shadow: 0 1px var(--border);
+  }
+}
+
+.ai-overview .chapters :is(button, a, input) {
+  scroll-margin-block: calc(var(--panel-top-h) + 6rem) 6rem;
+}
+
 .overview,
 .notes,
 .qa {
