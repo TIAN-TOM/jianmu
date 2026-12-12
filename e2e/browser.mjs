@@ -101,7 +101,8 @@ export function launchChrome({ executable, profileDir, hostRules, extensionDir }
       // 界面语言固定成中文，各平台认的不一样，见 UI_LANGUAGE_HINT。还没写设置的页面跟着它走；存进去的设置另外写明中文，见 settings.mjs。
       // macOS 上 Chrome 把 (zh-CN) 也当成一个要打开的地址，无头模式只许一个，所以那边不再给 about:blank。
       "--lang=zh-CN",
-      ...(byFlag ? [`--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`] : []),
+      // 旧版无头浏览器可能把刚聚焦的窗口当成被遮挡，活动页也报 hidden。仅关掉窗口遮挡判断，后台标签页仍按原状测试。
+      ...(byFlag ? ["--disable-backgrounding-occluded-windows", `--disable-extensions-except=${extensionDir}`, `--load-extension=${extensionDir}`] : []),
       ...(process.platform === "darwin" ? ["-AppleLanguages", "(zh-CN)"] : ["about:blank"]),
     ],
     { stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"], env: { ...process.env, ...(process.platform === "linux" ? LINUX_CHINESE_ENV : {}) } },
@@ -132,20 +133,33 @@ export function launchChrome({ executable, profileDir, hostRules, extensionDir }
       for (const info of targetInfos) {
         const id = info.type === "service_worker" ? workerUrl.exec(info.url)?.[1] : undefined;
         if (!id || checked.has(id)) continue;
-        // 浏览器自带的扩展也可能用同名的 worker 文件，进去核对清单的名字和版本。没核对成的下一轮再试。
+        // Chrome 116 可能先报告 worker，稍后才有 chrome.runtime。只排除清单已经可读、身份确实不符的扩展。
+        let sessionId;
         try {
-          const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: info.targetId, flatten: true });
-          const { result } = await cdp.send(
+          ({ sessionId } = await cdp.send("Target.attachToTarget", { targetId: info.targetId, flatten: true }));
+          const { result, exceptionDetails } = await cdp.send(
             "Runtime.evaluate",
-            { expression: "JSON.stringify([chrome.runtime.getManifest().name, chrome.runtime.getManifest().version])", returnByValue: true },
+            {
+              expression: `(() => {
+                const manifest = globalThis.chrome?.runtime?.getManifest?.();
+                return manifest?.name && manifest.version ? JSON.stringify([manifest.name, manifest.version]) : null;
+              })()`,
+              returnByValue: true,
+            },
             sessionId,
           );
-          if (identities.has(result.value)) {
-            await assertChineseUi(cdp, id, timeoutMs);
-            return { id };
+          if (exceptionDetails || typeof result?.value !== "string") continue;
+          if (!identities.has(result.value)) {
+            checked.add(id);
+            continue;
           }
-          checked.add(id);
-        } catch {}
+        } catch {
+          continue;
+        } finally {
+          if (sessionId) await cdp.send("Target.detachFromTarget", { sessionId }).catch(() => {});
+        }
+        await assertChineseUi(cdp, id, timeoutMs);
+        return { id };
       }
       if (Date.now() > deadline) throw new Error(`启动参数加载的扩展 ${timeoutMs} 毫秒内没起来`);
       await new Promise((done) => setTimeout(done, 50));
