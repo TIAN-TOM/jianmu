@@ -42,6 +42,16 @@ export const TRIAGE_EN: TriageText = {
   stop: "Stop",
 
   results: "Results",
+  order: {
+    toggle: "Recommended first",
+    label: "For you",
+    waiting: "Checking ratings on this device…",
+    note: "Recommendations use your ratings on this device. Star filters and exports keep the original model scores.",
+    same: "Your ratings haven’t changed any scores on this list. Videos with the most stars come first.",
+    stale: "The list on this device has changed.",
+    refresh: "Refresh local list",
+    failed: "Couldn’t read your ratings. The original order is unchanged. Try again.",
+  },
   exportMarkdown: "Export Markdown",
   filterLabel: "Filter by verdict",
   all: "All",

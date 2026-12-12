@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { createApp } from "../../../../src/background/app.ts";
 import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
-import { RATINGS_STORAGE_KEY, SETTINGS_STORAGE_KEY } from "../../../../src/shared/names.ts";
+import { RATINGS_STORAGE_KEY, SETTINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY } from "../../../../src/shared/names.ts";
 import { exportOver } from "../../../helpers/backup-port.ts";
 import { CONFIRMED, createFakeChrome, SAMPLE_VIDEO_ID, senders, tubeUrl, watchUrl } from "../../../helpers/chrome.ts";
 import { SAMPLE_VIDEO_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
@@ -34,6 +34,7 @@ test("未启用时既不查也不写。启用后不接受网页、别的扩展�
     ["ratings.set", { ...current, stars: 2 }, card],
     ["ratings.count", {}, options],
     ["ratings.summary", {}, options],
+    ["ratings.triage", {}, senders.triage()],
     ["ratings.clear", {}, options],
   ] as const) assert.deepEqual(await disabled.send(type, req, sender), { ok: false, code: "NOT_ENABLED" });
   assert.equal(RATINGS_STORAGE_KEY in disabled.fake.local.data, false);
@@ -57,6 +58,40 @@ test("未启用时既不查也不写。启用后不接受网页、别的扩展�
   assert.deepEqual(await send("ratings.get", { ...current, stars: 4 }, card), { ok: false, code: "INVALID_REQUEST" });
   assert.deepEqual(await send("ratings.set", { ...current, stars: 4 }, panel), { ok: false, code: "INVALID_REQUEST" });
   assert.equal(RATINGS_STORAGE_KEY in fake.local.data, false);
+});
+
+test("稍后再看只读本机已有清单的偏好调整量，不收外部指定的频道、标题或视频", async () => {
+  const { fake, send, open } = appOn();
+  const triage = senders.triage();
+  for (const sender of [card, panel, options, senders.content(), senders.otherPage()]) {
+    assert.deepEqual(await send("ratings.triage", {}, sender), { ok: false, code: "FORBIDDEN" });
+  }
+  for (const req of [{ video: OTHER }, { channelId: "123456789" }, { title: "公开课" }]) {
+    assert.deepEqual(await send("ratings.triage", req, triage), { ok: false, code: "INVALID_REQUEST" });
+  }
+  await open();
+  await send("ratings.set", { ...current, stars: 5 }, card);
+  const fetchedAt = fake.timers.now();
+  const channel = { platform: "bilibili", channelId: "123456789" };
+  const sameType = videoKey({ platform: "bilibili", videoId: "BV1Sample003" });
+  const items = [
+    { videoKey: VIDEO, channel, title: "公开课" },
+    { videoKey: OTHER, channel, title: "一堂公开课" },
+    { videoKey: sameType, channel: { ...channel, platform: "youtube" }, title: "A lecture on drawing" },
+    { videoKey: "youtube:abcdefghijk", channel, title: "公开课" },
+  ];
+  const list = { fetchedAt, count: items.length, items };
+  fake.local.data[TRIAGE_STORAGE_KEY] = { version: 1, list, official: {} };
+  const before = structuredClone(fake.local.data);
+  const reply = await send("ratings.triage", {}, triage);
+  assert.deepEqual(reply, { ok: true, value: { fetchedAt, adjustments: { [OTHER]: 0.3, [sameType]: 0.1 } } });
+  assert.deepEqual(fake.local.data, before);
+  assert.deepEqual(fake.calls.fetches, []);
+  assert.deepEqual(fake.calls.tabMessages, []);
+  await send("ratings.clear", {}, options);
+  assert.deepEqual(await send("ratings.triage", {}, triage), { ok: true, value: { fetchedAt, adjustments: {} } });
+  fake.timers.advance(31 * 24 * 60 * 60 * 1000);
+  assert.deepEqual(await send("ratings.triage", {}, triage), { ok: false, code: "TRIAGE_LIST_CLEARED" });
 });
 
 test("卡片打分后侧边栏能读到，换视频后过期的确认写不进去。只传刷新信号，不请求模型", async () => {

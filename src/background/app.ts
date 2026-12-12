@@ -400,7 +400,7 @@ function assembleCore(deps: AppDeps): Core {
     siteSwitch,
     ...sessionParts,
     ratings: createRatingsStore({
-      storage: deps.storage.local, guard: clearGuard, sessions: sessionParts.sessions, enabled,
+      storage: deps.storage.local, guard: clearGuard, sessions: sessionParts.sessions, enabled, now: deps.timers.now,
       videoIn: async (tab) => {
         const url = await tabs.currentUrl(tab);
         return url ? videoKeyOrNull(watchRefOf(url, deps.siteRules)) : null;

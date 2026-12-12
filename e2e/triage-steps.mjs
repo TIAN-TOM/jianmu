@@ -3,6 +3,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ratingSubject } from "../src/core/ratings.ts";
+import { channelKey, videoKey } from "../src/core/video-ref.ts";
+import { RATINGS_STORAGE_KEY } from "../src/shared/names.ts";
 import { FIRST_VIDEO, FOURTH_VIDEO, SECOND_VIDEO, SKIPPED_VIDEO, THIRD_VIDEO, VIDEOS, watchLaterData } from "./fixtures.mjs";
 import { officialRead, watchLaterRead } from "./mock-server.mjs";
 
@@ -79,6 +82,18 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
   const groups = LISTED.map((video) => rowOf(grouped, video)?.group);
   const expected = ["3", "3", "1", "pending"];
   if (JSON.stringify(groups) !== JSON.stringify(expected)) throw new Error(`分组不对：${JSON.stringify(groups)}`);
+
+  // 给第二个频道的另一条样例视频打五星。同为三星的两个视频，在推荐视图中第二个应当靠前。
+  const subject = await ratingSubject(videoKey({ platform: "bilibili", videoId: "BV1Sample340" }), channelKey({ platform: "bilibili", channelId: String(SECOND_VIDEO.mid) }), null);
+  await evaluate(options, `chrome.storage.local.set(${JSON.stringify({ [RATINGS_STORAGE_KEY]: [{ ...subject, stars: 5 }] })}).then(() => true)`);
+  const beforeOrder = mock.requests.length;
+  const toggleOrder = () => evaluate(page, 'document.querySelector(".order-toggle input").click(),true');
+  await toggleOrder();
+  await until("本机推荐把第二条三星排到前面", async () => (await rows())[0]?.title === SECOND_VIDEO.title && (await text(".local-score strong")) === "3.2");
+  const personal = await rows();
+  assert.deepEqual(personal.map((row) => row.group), ["3", "3", "1", "pending"]);
+  assert.equal(await evaluate(page, 'document.querySelectorAll(".video .cover").length'), 0, "排序后不按推荐顺序加载封面");
+  assert.equal(mock.requests.slice(beforeOrder).some((request) => request.provider), false, "本机排序不请求模型");
   await click("可跳过");
   await until("筛选后只剩可跳过的", async () => {
     const list = await rows();
@@ -96,5 +111,14 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
   expectSection("★★★☆☆ 挑着看（2）", [FIRST_VIDEO, SECOND_VIDEO]);
   expectSection("★☆☆☆☆ 可跳过（1）", [THIRD_VIDEO]);
   expectSection("还没判断（1）", [FOURTH_VIDEO]);
+  assert.doesNotMatch(markdown, /推荐分|3\.2/);
+  await click("全部");
+  await until("返回全部推荐结果", async () => (await rows()).length === LISTED.length);
+  const clear = await evaluate(options, 'chrome.runtime.sendMessage({type:"ratings.clear",req:{}})');
+  assert.ok(clear.ok);
+  await until("清空偏好后相同星级恢复先后顺序", async () => (await rows())[0]?.title === FIRST_VIDEO.title && (await text(".local-score strong")) === "3.0");
+  await toggleOrder();
+  await until("关闭推荐恢复原始顺序", async () => JSON.stringify((await rows()).map((row) => row.title)) === JSON.stringify(grouped.map((row) => row.title)));
+  console.log("✓ 粗筛：主动排序才使用本机偏好，筛选和导出按原分，清空个人评分后恢复");
   console.log("✓ 粗筛：按判断分组、筛选，导出的 Markdown 按组列出");
 }

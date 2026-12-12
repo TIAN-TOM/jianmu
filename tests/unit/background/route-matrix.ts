@@ -55,6 +55,7 @@ export const ROUTE_MATRIX: readonly MatrixRow[] = [
   ...row(["notes.saveAtTime"], { ...NO_PAGES, card: false, content: BOTH, beforeEnable: false }),
   ...row(["batch"], { panel: true, options: false, triage: true, card: false, content: [], beforeEnable: false }, true),
   ...row(["triage.state"], { ...PAGES, card: false, content: [], beforeEnable: false }),
+  ...row(["ratings.triage"], { ...NO_PAGES, triage: true, card: false, content: [], beforeEnable: false }),
   ...row(["playback.info", "playback.milestone"], { ...NO_PAGES, card: false, content: BOTH, beforeEnable: false }),
   ...row(["session.get"], { ...PANEL_ONLY, card: true, content: [], beforeEnable: false }),
   ...row(["session.setMode", "session.describe"], { ...PANEL_ONLY, card: false, content: [], beforeEnable: false }),

@@ -135,7 +135,7 @@ export function personalRating(ratings: readonly Rating[], subject: RatingSubjec
 }
 
 /** 不替空白或「信息不足」编分数，不覆盖模型原分。 */
-export function recommendation(original: unknown, view: RatingView): number | null {
+export function recommendation(original: unknown, view: Pick<RatingView, "adjustment">): number | null {
   if (!isStars(original)) return null;
   return Math.max(1, Math.min(5, Math.round((original + view.adjustment) * 10) / 10));
 }

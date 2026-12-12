@@ -15,6 +15,7 @@ import { AI_CONCURRENCY } from "../../shared/settings-schema.ts";
 import type { PageApi, PagePort } from "../shared/api.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
 import { listSummary, officialCounts, stopText } from "./status.ts";
+import { canOrder, createTriageOrder } from "./order.ts";
 import { triageTextOf } from "./text.ts";
 
 export type Tone = "ok" | "warn" | "error";
@@ -77,6 +78,7 @@ export interface TriageState {
   /** 这一次打开页面里写结论失败的原因，连同模型服务自己说的话，只显示，不存。 */
   readonly errors: ReadonlySignal<Readonly<Record<string, ItemError>>>;
   readonly filter: ReadonlySignal<Filter>;
+  readonly order: ReturnType<typeof createTriageOrder>;
   readonly items: ReadonlySignal<readonly TriageItem[]>;
   /** 第二步这会儿没有可写结论的视频时说为什么，有可写的或正在写时是 null。 */
   readonly verdictIdle: ReadonlySignal<VerdictIdle | null>;
@@ -139,9 +141,11 @@ export function createTriageState(deps: TriageDeps): TriageState {
   let runningTotal = 0;
 
   const current = (): TriageSnapshot => snapshot.peek() ?? EMPTY;
+  const order = createTriageOrder(api, () => current().list);
   const statusOf = (step: TriageStep) => (step === "list" ? listStatus : step === "official" ? officialStatus : verdictStatus);
 
   function apply(next: TriageSnapshot): void {
+    if (next.list?.fetchedAt !== current().list?.fetchedAt || !canOrder(next.list?.items ?? [], next.verdicts)) order.reset();
     snapshot.value = next;
     running.value = next.running;
   }
@@ -185,6 +189,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
         ? { ...shown.list, items: shown.list.items.map((item) => (item.videoKey === event.video ? { ...item, available: false } : item)) }
         : shown.list;
     snapshot.value = { ...shown, list, official, verdicts };
+    if (event.unavailable && !canOrder(list?.items ?? [], verdicts)) order.reset();
     if (event.step === "verdict") {
       if (event.verdict) tally = { ...tally, written: tally.written + 1 };
       else if (event.failure && event.failure.code !== "TASK_CANCELED" && event.failure.code !== "TASK_ALREADY_RUNNING") {
@@ -304,6 +309,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
     running.value = step;
     if (step === "verdict") tally = { written: 0, failed: 0 };
     if (step === "list") {
+      order.reset();
       listStatus.value = { text: t().listReading };
       listedHere = true;
     }
@@ -368,6 +374,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
 
   function reset(cleared: boolean): void {
     ++revision;
+    order.reset();
     port?.close();
     port = null;
     listedHere = false;
@@ -394,6 +401,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
     verdictStatus,
     errors,
     filter,
+    order,
     items,
     verdictIdle,
     videoUrl: deps.videoUrl,
