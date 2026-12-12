@@ -61,7 +61,7 @@ export const ROUTE_MATRIX: readonly MatrixRow[] = [
   ...row(["card.setOverride", "card.chapters"], { ...NO_PAGES, card: true, content: [], beforeEnable: false }),
   ...row(["channels.clear", "channels.count"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: false }),
   ...row(["ratings.get", "ratings.set"], { ...PANEL_ONLY, card: true, content: [], beforeEnable: false }),
-  ...row(["ratings.clear", "ratings.count"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: false }),
+  ...row(["ratings.clear", "ratings.count", "ratings.summary"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: false }),
   ...row(["channels.forget"], { ...PANEL_ONLY, card: false, content: [], beforeEnable: false }),
   ...row(["grants.release"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: true }),
   ...row(["backup.export"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: true }, true),

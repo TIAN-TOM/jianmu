@@ -33,6 +33,7 @@ test("未启用时既不查也不写。启用后不接受网页、别的扩展�
     ["ratings.get", current, card],
     ["ratings.set", { ...current, stars: 2 }, card],
     ["ratings.count", {}, options],
+    ["ratings.summary", {}, options],
     ["ratings.clear", {}, options],
   ] as const) assert.deepEqual(await disabled.send(type, req, sender), { ok: false, code: "NOT_ENABLED" });
   assert.equal(RATINGS_STORAGE_KEY in disabled.fake.local.data, false);
@@ -47,6 +48,7 @@ test("未启用时既不查也不写。启用后不接受网页、别的扩展�
   }
   for (const sender of [card, panel, senders.triage(), senders.content()]) {
     assert.deepEqual(await send("ratings.count", {}, sender), { ok: false, code: "FORBIDDEN" });
+    assert.deepEqual(await send("ratings.summary", {}, sender), { ok: false, code: "FORBIDDEN" });
     assert.deepEqual(await send("ratings.clear", {}, sender), { ok: false, code: "FORBIDDEN" });
   }
   for (const extra of [{ stars: 7 }, { stars: 2.5 }, { stars: "3" }, { stars: 4, kind: "new" }, { tabId: 21, stars: 5 }, { channel: "other", stars: 3 }, { channelId: "x y", stars: 3 }]) {
@@ -95,12 +97,17 @@ test("两个标签页同时写不丢，改分和撤销只影响自己的记录�
   const rateFirst = (stars: number | null) => send("ratings.set", { ...current, stars }, card);
   await Promise.all([rateFirst(1), send("ratings.set", { video: OTHER, kind: "tutorial", stars: 3, tabId: 22 }, panel)]);
   assert.deepEqual(await count(), { ok: true, value: { count: 2 } });
+  assert.deepEqual(await send("ratings.summary", { video: VIDEO }, options), { ok: false, code: "INVALID_REQUEST" });
+  assert.deepEqual(await send("ratings.summary", {}, options), { ok: true, value: {
+    count: 2, channels: 1, types: [{ kind: "course", count: 1, adjustment: -0.1 }, { kind: "tutorial", count: 1, adjustment: 0 }],
+  } });
   await rateFirst(5);
   assert.deepEqual(await count(), { ok: true, value: { count: 2 } });
   await rateFirst(null);
   assert.deepEqual(await count(), { ok: true, value: { count: 1 } });
   assert.deepEqual(await send("ratings.clear", {}, options), { ok: true, value: {} });
   assert.deepEqual(await count(), { ok: true, value: { count: 0 } });
+  assert.deepEqual(await send("ratings.summary", {}, options), { ok: true, value: { count: 0, channels: 0, types: [] } });
   assert.equal(RATINGS_STORAGE_KEY in fake.local.data, false);
   assert.ok(fake.local.data[SETTINGS_STORAGE_KEY]);
 });

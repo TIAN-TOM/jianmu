@@ -26,6 +26,7 @@ export const IDEMPOTENT_ROUTES: ReadonlySet<RouteName> = new Set<RouteName>([
   "panel.state",
   "qa.history",
   "ratings.count",
+  "ratings.summary",
   "ratings.get",
   "session.get",
   "task.list",

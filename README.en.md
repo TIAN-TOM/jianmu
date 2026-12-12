@@ -41,7 +41,7 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 
 **After reading the overview, what would you gain by watching the video?** Open the rating to see what the footage adds, what evidence it contains, how much information it covers and where the useful parts are. Jianmu leaves the video unrated when the material is insufficient. Check important claims against the original sources.
 
-You can give a video one to five stars on the card or in the side panel. Jianmu uses ratings you gave other videos from the same channel or in a recognised genre to adjust your recommendation on this device. The adjustment is capped at one star in either direction. The original model score stays visible. Change or remove a rating at any time, or clear all ratings under **Skim and Study** in Settings.
+You can give a video one to five stars on the card or in the side panel. Jianmu uses ratings you gave other videos from the same channel or in a recognised genre to adjust your recommendation on this device. The adjustment is capped at one star in either direction. The original model score stays visible. Change or remove a rating at any time. Under **Skim and Study** in Settings, open **How ratings affect recommendations** to see the estimated effect of each genre and the number of channels Jianmu can match. You can also clear all your ratings there.
 
 <details>
 <summary>See the player card, a personal rating and an answer with citations</summary>
