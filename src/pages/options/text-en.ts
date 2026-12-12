@@ -67,6 +67,9 @@ export const OPTIONS_EN: OptionsText = {
   about: {
     title: "About",
     version: "Version",
+    copy: "Copy version and build ID",
+    copied: "Version and build ID copied",
+    failed: "Couldn’t copy to the clipboard. Select and copy the version and build ID above.",
     releases: "Release notes",
     source: "Source code",
     privacy: "Privacy policy",

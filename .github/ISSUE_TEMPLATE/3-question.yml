@@ -8,7 +8,11 @@ body:
         安装、更新和隐私的说明在 [README](https://github.com/TIAN-TOM/jianmu#readme) 和[隐私政策](https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md)里，可以先看看。
         Installing, updating and privacy are covered in the [README](https://github.com/TIAN-TOM/jianmu/blob/main/README.en.md) and the [privacy policy](https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md).
 
-        **不要贴 API 密钥、Cookie 或其他凭证。** **Don't paste API keys, cookies or other credentials.**
+        你在这里填写的内容会公开。安全问题请用[私密漏洞报告](https://github.com/TIAN-TOM/jianmu/security/advisories/new)。
+        This form is public. For security issues, submit a [private vulnerability report](https://github.com/TIAN-TOM/jianmu/security/advisories/new).
+
+        请隐去凭证和私人内容。
+        Leave out credentials and private content.
   - type: textarea
     id: question
     attributes:
@@ -19,4 +23,6 @@ body:
     id: jianmu-version
     attributes:
       label: 简幕版本 / Jianmu version
-      description: 在 chrome://extensions 里简幕那一栏能看到 / Shown on Jianmu's entry in chrome://extensions
+      description: |
+        在简幕设置的「关于」里，点版本旁的复制图标。打不开设置时，填 chrome://extensions 中的版本号即可。
+        In Jianmu settings, go to About and select the copy icon beside the version. If settings won’t open, use the version from chrome://extensions.

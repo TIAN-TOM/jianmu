@@ -5,11 +5,11 @@ body:
   - type: markdown
     attributes:
       value: |
-        谢谢你来报问题。安全漏洞请不要在这里报，改用[私密漏洞报告](https://github.com/TIAN-TOM/jianmu/security/advisories/new)。
-        Thanks for reporting. Please don't report security issues here; use a [private vulnerability report](https://github.com/TIAN-TOM/jianmu/security/advisories/new) instead.
+        你在这里填写的内容会公开。安全问题请用[私密漏洞报告](https://github.com/TIAN-TOM/jianmu/security/advisories/new)。
+        This form is public. For security issues, submit a [private vulnerability report](https://github.com/TIAN-TOM/jianmu/security/advisories/new).
 
-        **不要贴 API 密钥、Cookie 或其他凭证，截图前也遮掉它们。**
-        **Don't paste API keys, cookies or other credentials, and cover them up in screenshots.**
+        **请隐去密钥、Cookie、账号和私人内容。不要上传备份或完整的请求记录。**
+        **Remove credentials, account details and private content from screenshots and text. Leave out backups and full request logs.**
   - type: dropdown
     id: site
     attributes:
@@ -25,8 +25,10 @@ body:
     id: jianmu-version
     attributes:
       label: 简幕版本 / Jianmu version
-      description: 在 chrome://extensions 里简幕那一栏能看到 / Shown on Jianmu's entry in chrome://extensions
-      placeholder: "0.1.0"
+      description: |
+        在简幕设置的「关于」里，点版本旁的复制图标。打不开设置时，填 chrome://extensions 中的版本号即可。
+        In Jianmu settings, go to About and select the copy icon beside the version. If settings won’t open, use the version from chrome://extensions.
+      placeholder: "0.1.0 (0123456789abcdef)"
     validations:
       required: true
   - type: input
@@ -50,7 +52,9 @@ body:
     id: steps
     attributes:
       label: 怎么复现 / Steps to reproduce
-      description: 一步一步写。只在某个视频上出问题的话，贴上视频链接 / List the steps. If it only happens on one video, include its link.
+      description: |
+        请按操作顺序写。可以附公开样例视频的链接，去掉不必要的分享参数。未公开或仅限个人访问的视频无需贴链接。
+        List your steps in order. If a public example helps, remove tracking parameters from its link. Leave private or unlisted links out.
       placeholder: |
         1. 打开一个 B 站视频 / Open a Bilibili video
         2. 点侧边栏里的「生成概览」 / Click Generate overview in the side panel
@@ -67,7 +71,9 @@ body:
     id: extra
     attributes:
       label: 截图或其他补充 / Screenshots or anything else
-      description: 界面上显示的错误提示原文最有用 / The exact error message shown in the interface helps most
+      description: |
+        可附简幕的错误提示。显示问题请写明界面语言、主题、明暗和字号，截图只保留相关区域。
+        Include the error message if available. For display issues, add your interface language, theme, light or dark mode and font size. Crop screenshots to the affected area.
   - type: checkboxes
     id: no-secrets
     attributes:

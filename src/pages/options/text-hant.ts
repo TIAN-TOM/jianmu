@@ -66,6 +66,9 @@ export const OPTIONS_HANT: OptionsText = {
   about: {
     title: "關於",
     version: "版本",
+    copy: "複製版本和建置編號",
+    copied: "已複製版本和建置編號",
+    failed: "無法寫入剪貼簿，請手動複製上方的版本和建置編號。",
     releases: "更新紀錄",
     source: "原始碼",
     privacy: "隱私權政策",

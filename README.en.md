@@ -115,7 +115,7 @@ With English selected, English subtitles translate into Simplified Chinese and o
 
 ## Contributing
 
-Run `npm run check` for type checks, unit tests, the build and public repository checks. Browser tests use fictional videos and local fixtures. See the [contribution guide](.github/CONTRIBUTING.md) for changes and bug reports. Please report security issues privately using the [security policy](SECURITY.md).
+Run `npm run check` for type checks, unit tests, the build and public repository checks. Browser tests use fictional videos and local fixtures. See the [contribution guide](.github/CONTRIBUTING.md#contributing-to-jianmu) for changes and bug reports. Please report security issues privately using the [security policy](SECURITY.md#security-policy).
 
 Jianmu uses TypeScript and Preact. Site adapters read the video and subtitles. Both platforms share the overview, Q&A and task logic. Each video and part has its own identifier. Subtitle fingerprints help detect when the source of a result changes. Activation, website access and consent to send data to a model are separate checks. The [architecture notes](notes/architecture.md) explain the trade-offs in Chinese.
 
