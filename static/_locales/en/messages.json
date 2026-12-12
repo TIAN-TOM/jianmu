@@ -1,9 +1,9 @@
 {
   "extensionName": {
-    "message": "Jianmu: Watch or Skip, Then Study"
+    "message": "Jianmu: Make Long Videos Short"
   },
   "extensionDescription": {
-    "message": "Decide in minutes whether a long YouTube or Bilibili video is worth watching, then study it closely. Uses your own API key."
+    "message": "Read the key ideas from long YouTube and Bilibili videos. Jump to the source, ask questions and take notes with your own API key."
   },
   "actionTitle": {
     "message": "Open Jianmu"

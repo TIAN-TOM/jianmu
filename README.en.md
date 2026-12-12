@@ -2,9 +2,9 @@
   <img src="static/icons/icon-128.png" width="96" height="96" alt="Jianmu icon">
 </p>
 
-<h1 align="center">Jianmu (简幕): Watch or Skip, Then Study</h1>
+<h1 align="center">Jianmu (简幕)</h1>
 
-<p align="center">Work out in a few minutes whether a long Bilibili or YouTube video is worth watching and which parts matter.<br>Once you decide to watch, it helps you study it closely.</p>
+<p align="center"><strong>Make long videos short.</strong><br>Read the key ideas and jump to the moments you want to see.</p>
 
 <p align="center">
   <a href="https://github.com/TIAN-TOM/jianmu/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/TIAN-TOM/jianmu/actions/workflows/ci.yml/badge.svg?branch=main"></a>
@@ -19,18 +19,20 @@
 
 ![Demo: the card beside the player shows a recommendation and a one-line verdict; the side panel opens and a key chapter expands to its summary and subtitles; in Study, a question gets an answer with timestamps, and clicking one jumps the video there](.github/assets/demo-en.gif)
 
-Jianmu is a Chrome extension (Manifest V3). Open a long video and it tells you first whether it's worth your time and where the key parts are. If you decide to watch, the subtitles follow playback and you can ask questions or take notes as you go. There is no developer backend and no account. You use your own API key, notes and overviews stay on your computer, and subtitles and similar content only go to the model service you choose.
+Jianmu is a Chrome extension for YouTube and Bilibili. Start with the main finding, then read the chapter summaries in order. If you want to see a demonstration or check a claim, jump to the timestamp or ask a question and follow the answer back to the subtitles.
+
+Jianmu runs without a developer server or a separate account. You supply your own API key. Notes and overviews stay on this computer.
 
 ## Features
 
 - **Verdict on open**: once you switch it on, any video longer than a set length (10 minutes by default) gets an overview and a one-line verdict as soon as you open it, shown on the card beside the player with no clicking.
-- **Skim**: a one-line verdict comes with a rating from 1 star (Skip) to 5 stars (Must watch). A 3-star verdict marks the key chapters and their timestamps. If there’s too little material to judge, you’ll see “Not enough info”. Expand a chapter to read its subtitles.
-- **Study**: subtitles follow playback, and you can ask questions, get selected text explained and take timestamped notes at any time. Long videos switch here automatically after a minute of continuous playback.
+- **Skim** shows the main point and the details that support it. Select Read summaries to see all the chapter summaries together. Open a chapter to check the subtitles or click its timestamp to start watching. The card beside the player follows the current chapter.
+- **Study** follows the subtitles as the video plays. Ask a question, get an explanation or save the original words and timestamp in a note.
 - **Q&A with citations**: answers come with timestamps and the subtitle lines they quote. Click one to jump back to the video and check. Citations are verified, and when the evidence is thin the answer says so.
 - **Explain this frame**: click the icon on the player and Jianmu sends that frame, with a few subtitle lines either side, to a model that can read images, so it can explain the slide, formula, code or chart on screen. The screenshot is used once and never stored.
 - **Translation**: subtitles are translated with your own model and shown beside the original.
 - **Tidy up subtitles**: speech-recognised subtitles have no punctuation. One click has your own model add punctuation and fix obvious sound-alike mistakes, and nothing else. Any line it rewrites is shown as the original.
-- **Batch decisions**: Generate all in this window writes overviews for every video open in the current window in one go, and Watch Later triage shows videos in the same order as your Bilibili Watch Later list. You can filter by star rating or export the list grouped by rating, highest first.
+- **Choose what to watch** with a rating and a short explanation of what the full video adds. Jianmu withholds the rating if the evidence is thin. Generate all in this window covers open videos, and you can filter and export your Bilibili Watch Later list by rating.
 - **Your own model**: use as strong a model as you like, and set the reasoning effort for each feature separately. New installs start on the cheap settings.
 - **Two sites, one tool**: Bilibili and YouTube share one side panel for verdicts, chapters and subtitles.
 - **Three languages**: the interface and what the model writes (overviews, verdicts, answers and explanations) can be in Simplified Chinese, Traditional Chinese or English.
@@ -44,7 +46,7 @@ The video, channel and subtitles in the animation and screenshots were made up f
   <img src=".github/assets/study-qa.png" width="49%" alt="Close reading: subtitles highlighted as the video plays, and an answer with timestamps and the subtitle lines it cites">
 </p>
 <p>
-  <img src=".github/assets/card.png" width="49%" alt="The card beside the player: a star rating in the header, then the reason and summary, chapters and a question box">
+  <img src=".github/assets/card.png" width="49%" alt="The card beside the player: a star rating in the header, with an overview, chapters and a question box below">
   <img src=".github/assets/settings-ai.png" width="49%" alt="Settings: choose the AI service and model, and set the reasoning effort for each feature">
 </p>
 
@@ -55,7 +57,7 @@ The video, channel and subtitles in the animation and screenshots were made up f
 - **Translation and tidying**: once started, the whole video is done in the background, even after you close the side panel, and keeps using your quota until it finishes or you stop it. Translation follows the language setting. With it set to English, English subtitles are translated into Simplified Chinese and everything else into English. With it set to Simplified or Traditional Chinese, Chinese subtitles in either script go into English and everything else into the Chinese you chose.
 - **Language**: choose under Language in the Appearance section of Settings. By default it matches the browser: Traditional Chinese if the browser uses Chinese as written in Taiwan, Hong Kong or Macao, Simplified Chinese for other Chinese, and English otherwise. Traditional Chinese follows Taiwanese usage. Anything already generated stays in the language it was written in.
 - **Bilibili**: Jianmu reads subtitles and official summaries only for signed-in users (while signed out it reads just the video details such as title and length), never downloads audio or video, and leaves content confirmed as paid alone. The rules are in section 8.1 of the [PRD](notes/product-prd.md) (in Chinese).
-- **YouTube**: you first click Turn on for YouTube in the side panel or in Settings, and Jianmu runs on YouTube pages only after you grant access. On a video, click Read subtitles in the side panel, and Jianmu opens the transcript on the page for you, reads it and closes it again. If the page has no transcript, Jianmu reads the subtitles in the player instead, turning them on for you if needed and off again afterwards. Verdict on open and Generate all in this window work on YouTube too and read subtitles the same way. On YouTube, Jianmu sends no requests to the platform. It reads what the transcript already shows, plus the list of subtitle tracks the player already has (to mark the language and whether it was auto-generated). When the page has no transcript, it reads the subtitles the player has loaded itself. While reading, it leaves the player alone, except for turning subtitles on and off in that case. The rules are in section 8.2.
+- **YouTube**: click Turn on for YouTube in the side panel or in Settings. Jianmu runs on YouTube only after you grant access. Click Read subtitles and the transcript panel stays open after Jianmu reads it. When you use Generate overview, Verdict on open or Generate all in this window, Jianmu closes the panel only if it opened it from the video description for that task. A panel you already had open stays open. If the page has no transcript, Jianmu reads the subtitles loaded by the player. It turns them on if needed and restores the previous setting afterwards. Jianmu sends no requests to YouTube. It reads the transcript and subtitle information available on the page and uses the player's track list to identify the language and source. See section 8.2 of the [product requirements](notes/product-prd.md).
 
 ## Install and update
 

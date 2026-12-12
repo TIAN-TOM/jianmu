@@ -3,7 +3,7 @@
 // 章节名下面按时长画的时长条），样式表决定这一套显示哪个，都不进读屏。
 // 展开的内容由页面给；不给就只是一行时间加章节名。展开收起有高度过渡，收着的章节不算内容。
 import type { ComponentChildren } from "preact";
-import { useId } from "preact/hooks";
+import { useId, useState } from "preact/hooks";
 import { formatTimestamp } from "../../../core/transcript/segment.ts";
 import { sharedText } from "../text.ts";
 import { uiLang } from "../ui-lang.ts";
@@ -14,6 +14,8 @@ import { Icon } from "./icon.tsx";
 export interface ChapterItem {
   readonly startSec: number;
   readonly title: string;
+  /** 速读连读只显示已有的章节摘要，原文和金句仍按章展开。 */
+  readonly summary?: string;
   /** 这一章在哪结束。不给就到下一章开始，最后一章到视频结束。 */
   readonly endSec?: number;
 }
@@ -42,6 +44,8 @@ export interface ChapterListProps {
 export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
   const id = useId();
   const t = sharedText();
+  const [digest, setDigest] = useState(false);
+  const canRead = heading && chapters.some((chapter) => chapter.summary);
   const keys = keyFlags(chapters, keyStarts);
   const keyCount = keys.filter(Boolean).length;
   const shares = lengthShares(chapterLengths(chapters, totalSec));
@@ -55,9 +59,14 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
             {chapterHeading(chapters.length, keyCount, uiLang.value)}
           </h2>
           {knownLength(totalSec) ? <span class="chapters-total">{totalLengthText(formatTimestamp(totalSec), uiLang.value)}</span> : null}
+          {canRead ? (
+            <button type="button" class="chapter-digest-toggle" aria-expanded={digest} aria-controls={`${id}-list`} onClick={() => setDigest(!digest)}>
+              {digest ? t.chapters.titles : t.chapters.digest}
+            </button>
+          ) : null}
         </div>
       ) : null}
-      <ol class="chapter-list" style={`--time-ch:${timeChars}`} onMouseLeave={onHover ? () => onHover(null) : undefined}>
+      <ol id={`${id}-list`} class="chapter-list" style={`--time-ch:${timeChars}`} onMouseLeave={onHover ? () => onHover(null) : undefined}>
         {chapters.map((chapter, index) => {
           const open = expanded.includes(index);
           const detailId = `${id}-detail-${index}`;
@@ -103,10 +112,12 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
                   <span class="chapter-title">{name}</span>
                 )}
               </div>
+              {digest && chapter.summary ? <div class="chapter-detail chapter-digest"><p class="chapter-summary">{chapter.summary}</p></div> : null}
               {renderDetail ? (
                 <Collapse open={open}>
                   {() => (
                     <div class="chapter-detail" id={detailId}>
+                      {!digest && chapter.summary ? <p class="chapter-summary">{chapter.summary}</p> : null}
                       {renderDetail(chapter, index)}
                     </div>
                   )}

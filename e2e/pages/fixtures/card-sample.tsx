@@ -28,7 +28,7 @@ const rating = params.get("verdict") ?? "3";
 const full = location.hash === "#full";
 // 收起的一行：#collapsed 只有名字（没读过）；#collapsed-glance 有结论、也知道播到哪，写当前章；
 // #collapsed-chapters 只有章节没有结论，写播放到的章节；#collapsed-note 带临时说的那句话（打不开侧边栏时）；
-// #collapsed-verdict 有结论、不知道播到哪，同样写理由。带 ?reason=none 时模拟没有理由的旧记录，改写摘要；
+// #collapsed-verdict 有结论、不知道播到哪，写摘要。带 ?reason=none 时模拟没有理由的旧记录；
 // #collapsed-yield 是侧边栏开着、让位收起，没有打开侧边栏的入口。#open-yield 是侧边栏开着时手动点开的，头部没有「侧边栏」。
 const collapsed = location.hash.startsWith("#collapsed");
 const chaptersOnly = location.hash === "#collapsed-chapters";
@@ -81,6 +81,7 @@ const view = signal<CardView>({
         verdict: rating === "unknown" ? "信息不足" : Number(rating),
         ...(params.get("reason") === "none" ? {} : { reason: REASON }),
         summary: LONG.repeat(2),
+        ...(params.get("value") === "none" ? {} : { value: params.get("value") === "same" ? LONG.repeat(2) : "可以先看演示的两次结果，再按步骤对照自己的做法。" }),
         keyStarts: [90, 900],
         ...(withComments ? { comments: SAMPLE_COMMENTS } : {}),
       },

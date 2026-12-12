@@ -883,6 +883,45 @@ test("侧边栏：结论带着标题译名时顶上的标题显示译名、悬�
   }
 });
 
+test("侧边栏：先读结论和收获，评分依据可展开。连读各章摘要时保留原文的展开位置", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const panel = await ctx.openSidePanel(from);
+  const tabs = [];
+  const verdict = { verdict: 4, summary: "先用样本检查索引。", value: "比较扫描行数。", reason: "第三个例子给出了完整步骤。" };
+  const chapters = [
+    { title: "读表", timestamp: "0:00", timestampSeconds: 0, summary: "找出耗时最多的查询。" },
+    { title: "验证", timestamp: "0:20", timestampSeconds: 20, summary: "对比索引前后的结果。" },
+    { title: "补充", timestamp: "1:00", timestampSeconds: 60, summary: "" },
+  ];
+  const overview = { schemaVersion: 1, videoKey: VIDEO, snapshot: { title: FIRST_TITLE, author: "" }, analysis: { chapters, keyQuotes: [], verdict }, updatedAt: 1 };
+  try {
+    await editDatabase(panel, { overviews: [overview] });
+    tabs.push(await openTab(panel, watchPage(FIRST_ID)));
+    const toggle = 'document.querySelector(".chapter-digest-toggle")';
+    const digests = '[...document.querySelectorAll(".chapter-list .chapter-summary")].map((el) => el.textContent)';
+    await waitIn(panel, "概览读到", `Boolean(${toggle})`);
+    assert.deepEqual(await panel.evaluate(`[...document.querySelectorAll(".verdict > p")].slice(0, 2).map((node) => node.textContent)`), [verdict.summary, verdict.value]);
+    assert.equal(await panel.evaluate('document.querySelector(".verdict-why").open'), false);
+    await panel.evaluate('document.querySelector(".verdict-why summary").click(), true');
+    assert.equal(await panel.evaluate(textOf(".verdict-why[open] p")), verdict.reason);
+    assert.deepEqual(await panel.evaluate(digests), []);
+    await panel.evaluate(`${toggle}.click(), true`);
+    await waitIn(panel, "连读摘要", `${toggle}.getAttribute("aria-expanded") === "true"`);
+    assert.deepEqual(await panel.evaluate(digests), chapters.slice(0, 2).map((chapter) => chapter.summary));
+    assert.equal(await panel.evaluate('document.querySelectorAll(".chapter-cue").length'), 0, "连读不加载原文");
+    await panel.evaluate('document.querySelector(".chapter-toggle").click(), true');
+    await waitIn(panel, "第一章单独打开", 'Boolean(document.querySelector(".chapter-cue"))');
+    assert.deepEqual(await panel.evaluate(digests), chapters.slice(0, 2).map((chapter) => chapter.summary), "同一章没有重复摘要");
+    await panel.evaluate(`${toggle}.click(), true`);
+    await waitIn(panel, "退出连读", `${toggle}.getAttribute("aria-expanded") === "false"`);
+    assert.deepEqual(await panel.evaluate(digests), [chapters[0].summary], "已经打开的一章仍显示摘要");
+    assert.equal(await panel.evaluate('Boolean(document.querySelector(".chapter-cue"))'), true);
+  } finally {
+    await editDatabase(panel, {}, { overviews: [VIDEO] });
+    for (const tabId of tabs) await closeTab(from, tabId);
+  }
+});
+
 test("侧边栏：结论带着评论区时，章节下面摆「评论区」一块，口碑标签加一句话，要点点开露出原评论；评论的标记写在章节旁边", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const panel = await ctx.openSidePanel(from);
