@@ -23,6 +23,7 @@ export const CARD_EN: CardText = {
   showAll: "Show all",
   showAllSections: (count) => `Show all ${count} sections`,
   chapterCount: (count) => `${count} chapters`,
+  toChapter: (position, title) => `Show current chapter ${position}, ${title}`,
   stopping: "Stopping…",
   chunksDone: (done, total) => `${done}/${total} parts done`,
   auto: (progress) => `Auto-generating: ${progress}`,

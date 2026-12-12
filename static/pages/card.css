@@ -695,10 +695,57 @@ body {
 
 .card-chapter-count {
   margin-top: var(--space-1);
+  min-height: 1.625rem;
   color: var(--text-muted);
   font-size: var(--fs-meta);
   line-height: var(--lh-tight);
   text-align: end;
+}
+
+.card-chapter-count:has(.card-to-current) {
+  position: sticky;
+  bottom: calc(-1 * var(--card-pad));
+  background: var(--card);
+}
+
+.card-body:has(.card-to-current) {
+  scroll-padding-bottom: 2rem;
+}
+
+.card-to-current {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 1.625rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.card-to-current:hover {
+  color: var(--accent-text);
+}
+
+.card-to-current:focus-visible {
+  outline-offset: -2px;
+}
+
+/* 按章序分格，不把一章当成固定的播放时长。每格不足四像素时省去缝隙。 */
+.card-chapter-track {
+  --step: calc(100% / var(--chapters));
+  --cut: calc(var(--step) - clamp(0px, var(--step) - 4px, 1px));
+  --played: calc(var(--position) * var(--step));
+  flex: 1;
+  height: 0.1875rem;
+  margin-inline-end: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(to right, var(--accent-text) var(--played), var(--border) var(--played));
+  mask-image: repeating-linear-gradient(to right, #000 0 var(--cut), transparent var(--cut) var(--step));
 }
 
 /* 确认顶替操作列表，说明和按钮分两行。 */

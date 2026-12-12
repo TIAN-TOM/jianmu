@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { signal } from "@preact/signals";
-import { conclusionOf, PANEL_REFUSED_NOTE } from "../../../src/pages/card/glance.ts";
+import { conclusionOf, createGlance, PANEL_REFUSED_NOTE, type GlanceState } from "../../../src/pages/card/glance.ts";
 import { CARD_ROWS, cardRows, chaptersInOrder, createCardModel, NEED_LOGIN_TEXT, NO_CAPTIONS_TEXT, NOT_READ_TEXT } from "../../../src/pages/card/model.ts";
 import { canWriteFromOfficial } from "../../../src/pages/card/official-verdict.ts";
 import { CARD_HANT } from "../../../src/pages/card/text-hant.ts";
@@ -642,6 +642,39 @@ test("收起卡片没有当前章时写摘要，缺评分时也能读，结论�
   assert.equal(conclusionOf({ analysis: CHAPTERS_ONLY, verdictPending: false }), null);
   assert.equal(conclusionOf({ analysis: { verdict: { verdict: "可以看", summary: "  " } }, verdictPending: false }), null, "只有判断词");
   assert.equal(conclusionOf({ analysis: null, verdictPending: false }), null);
+});
+
+test("卡片：一次位置查询超时后会继续跟随，旧回复不会盖过最新章节", async () => {
+  const late = deferred();
+  const deadline = deferred();
+  let asked = 0;
+  let tick = () => {};
+  let view: GlanceState = { chapterNow: null, headNote: "" };
+  const glance = createGlance({
+    timers: {
+      every: (_ms, run) => { tick = run; return () => {}; },
+      timeout: (work) => asked === 1 ? Promise.race([work, deadline.promise.then(() => "timeout" as const)]) : work,
+      after: () => () => {},
+    },
+    position: () => ++asked === 1 ? late.promise.then(() => 0) : Promise.resolve(30),
+    visible: () => true,
+    wanted: () => true,
+    chapters: () => [{ startSec: 0 }, { startSec: 30 }],
+    state: () => view,
+    set: (next) => { view = { ...view, ...next }; },
+  });
+  glance.sync();
+  tick();
+  assert.equal(asked, 1, "等待期间不会重复取播放位置");
+  deadline.resolve();
+  await nextTurn();
+  tick();
+  await nextTurn();
+  assert.equal(view.chapterNow, 1);
+  late.resolve();
+  await nextTurn();
+  assert.equal(view.chapterNow, 1);
+  glance.stop();
 });
 
 test("展开、收起和侧边栏让位时都跟着播放。进后台停问，换回前台立即更新，换视频清掉旧章节", async () => {

@@ -131,7 +131,7 @@ const actions: CardActions = {
   retry: noop,
   openPanel: noop,
   openSettings: noop,
-  seek: noop,
+  seek: (atSec) => void ((window as unknown as { __seeked?: number }).__seeked = atSec),
   toggleShowAll: () => void (view.value = { ...view.value, showAll: !view.value.showAll }),
   toggleOfficial: () => void (view.value = { ...view.value, officialOpen: !view.value.officialOpen, more: "closed" }),
   toggleComments: () => void (view.value = { ...view.value, commentsOpen: !view.value.commentsOpen }),
@@ -158,7 +158,6 @@ const askActions: CardActions = {
   ...actions,
   ask: (question, event) => void sampleAsk.ask(question, event.isTrusted),
   cancelAsk: () => void sampleAsk.cancel(),
-  seek: (atSec) => void ((window as unknown as { __seeked?: number }).__seeked = atSec),
 };
 
 function App() {
