@@ -293,7 +293,11 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
         {/* 这个视频正在生成时，这排只留「本窗口全部生成」：别的视频照样能一起清点。 */}
         {state.loaded && (!running || (!setup && panel.batch.state.value.phase === "idle")) ? (
           <div class="state-actions overview-actions">
-            {running ? null : hasChapters ? (
+            {running ? null : setup ? (
+              <Button variant={hasOverview ? "secondary" : "primary"} onClick={() => panel.openSettingsAt("ai-service")}>
+                {setupAction(config, uiLang.value)}
+              </Button>
+            ) : hasChapters ? (
               <>
                 {failures > 0 ? (
                   <Button onClick={() => void panel.overview.retryFailed()} disabled={!ready} {...(notReady ? { disabledReason: notReady } : {})}>
@@ -304,10 +308,6 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
                   {cardPanelText().overview.regenerate}
                 </Button>
               </>
-            ) : setup ? (
-              <Button variant="primary" onClick={() => panel.openSettingsAt("ai-service")}>
-                {setupAction(config, uiLang.value)}
-              </Button>
             ) : (
               <Button variant="primary" onClick={generate} disabled={!ready || !canGenerate} {...(notReady ? { disabledReason: notReady } : !canGenerate ? { disabledReason: t.needTranscript } : {})}>
                 {cardPanelText().overview.generate}
