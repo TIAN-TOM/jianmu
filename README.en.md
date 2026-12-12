@@ -31,12 +31,14 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 | Task | Where to start |
 | --- | --- |
 | Get the gist | Open the side panel, choose **Skim** and select **Generate overview**. Read the main finding, then choose **Summaries** to read through the chapters. |
-| Pick a section | Choose **Key** when available. Jianmu adds up the footage when it knows the chapter boundaries. Select a timestamp to jump to the video or a chapter title to check the transcript. |
-| Find a chapter | For overviews with seven or more chapters, use the magnifying glass to search all chapter titles and summaries. Select a timestamp to jump to the video. Close search or press Esc to return to your previous view. |
+| Pick a section | Choose **Key** to read the highlights. The button shows their combined duration when the list is complete and the chapter boundaries are known. Select a timestamp to jump to the video or a chapter title to check the transcript. |
+| Find a chapter | In overviews with seven or more chapters, use the magnifying glass to search titles and summaries. When there’s room, the toolbar stays in view as you read. Press Esc to return to your previous view. |
 | Follow the speaker | In **Study**, the subtitles follow playback. Search, select a passage for an explanation or save a note with a timestamp. Jianmu checks citations against the subtitles and flags gaps in the evidence. |
-| Find your place | The card beside the player highlights the current chapter. After browsing a long list, select the chapter counter to return to your place without seeking. |
+| Find your place | The card beside the player scrolls to the current chapter and highlights it. When you browse elsewhere in a long list, the current title and number stay at the bottom. Select them to find your place without seeking. |
 | Translate or explain | **Explain this frame** sends the current frame and nearby subtitles to a model that can read images. You can also compare translations with the original or tidy punctuation and obvious transcription errors. |
 | Work in batches | **Generate all in this window** handles videos in the current window. In Bilibili Watch Later, choose **Recommended first** to sort rated videos on this device. Filters and exports keep the original model ratings. The order on Bilibili stays the same. |
+
+From the one-hour mark, timestamps show hours, minutes and seconds. To find a note you saved at `3:58:00`, search for either `3:58:00` or `238:00`.
 
 For very long videos, Jianmu keeps up to 500 chapters and 250 quotes on this device. The conclusion draws on up to 100 chapters and 50 quotes spread across the video, including the beginning and end. The card, side panel and exported study notes flag material that may be incomplete.
 
