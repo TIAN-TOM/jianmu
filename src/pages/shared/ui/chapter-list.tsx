@@ -31,6 +31,8 @@ export interface ChapterListProps {
   readonly notes?: readonly (string | null)[] | undefined;
   /** 视频总时长（秒）。知道的话小标题旁边写全长，最后一章的时长也按它算。 */
   readonly totalSec?: number | null | undefined;
+  /** 目录不完整时保留原片总时长和时间点，不从相邻的起点推算每章时长。 */
+  readonly partial?: boolean;
   /** 展开着的章节序号。 */
   readonly expanded?: readonly number[];
   readonly onToggle?: (index: number) => void;
@@ -45,7 +47,7 @@ export interface ChapterListProps {
   readonly heading?: boolean;
 }
 
-export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
+export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = false, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
   const id = useId();
   const t = sharedText();
   const [onlyKeys, setOnlyKeys] = useState(false);
@@ -79,9 +81,9 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
   const canRead = filtered ? chapters.some((chapter, index) => keys[index] && chapter.summary) : hasSummaries;
   const digest = canRead && (matches !== null || (filtered ? keyDigest : allDigest));
   const setDigest = filtered ? setKeyDigest : setAllDigest;
-  const duration = canFilter ? keyDuration(chapters, keys, totalSec) : null;
+  const duration = canFilter && !partial ? keyDuration(chapters, keys, totalSec) : null;
   const time = duration !== null && duration >= 1 ? formatDuration(duration) : null;
-  const shares = lengthShares(chapterLengths(chapters, totalSec));
+  const shares = partial ? [] : lengthShares(chapterLengths(chapters, totalSec));
   // 时间这一列按最长的时间定宽，章节名才对得齐。
   const timeChars = Math.max(4, ...chapters.map((chapter) => formatDuration(chapter.startSec).length));
   return (
@@ -112,7 +114,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
               <button type="button" class="chapter-all-filter" aria-pressed={!filtered} aria-controls={`${id}-list`} onClick={() => setOnlyKeys(false)}>
                 {t.chapters.all(chapters.length)}
               </button>
-              <button type="button" class="chapter-key-filter" aria-pressed={filtered} aria-controls={`${id}-list`} title={time ? t.chapters.footage(time) : undefined} onClick={() => setOnlyKeys(true)}>
+              <button type="button" class="chapter-key-filter" aria-pressed={filtered} aria-controls={`${id}-list`} aria-label={time ? `${t.chapters.highlights(keyCount)} · ${t.chapters.footage(time)}` : undefined} title={time ? t.chapters.footage(time) : undefined} onClick={() => setOnlyKeys(true)}>
                 {t.chapters.highlights(keyCount)}
                 {time ? <span aria-hidden="true">{` · ${time}`}</span> : null}
               </button>

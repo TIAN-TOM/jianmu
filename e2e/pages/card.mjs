@@ -1088,6 +1088,8 @@ test("卡片：四小时课程的最后一章可以跟随，正文被截断时�
   assert.equal(await page.evaluate("window.__seeked"), 14280);
   const cut = await open(`${SAMPLE}?course=cut#follow`);
   await cut.waitFor("只有被截断的提示", 'document.querySelector(".coverage-note")?.textContent.includes("可能不完整")');
+  assert.equal(await cut.evaluate('[...document.querySelectorAll(".chapter-span")].some((line) => Number(line.style.getPropertyValue("--share")) > 0)'), false);
+  assert.equal(await page.evaluate('[...document.querySelectorAll(".chapter-span")].some((line) => Number(line.style.getPropertyValue("--share")) > 0)'), true);
   assert.doesNotMatch(await cut.evaluate('document.querySelector(".coverage-note").innerText'), /100 章/);
 });
 

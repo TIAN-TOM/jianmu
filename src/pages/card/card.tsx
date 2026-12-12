@@ -16,6 +16,7 @@ import { ServiceSaid } from "../shared/ui/notice.tsx";
 import { CoverageLine, StaleTranscriptLine, VerdictBlock, VerdictLabel } from "../shared/ui/verdict-block.tsx";
 import { bandOf, staleOverviewMarks, type BasisSource } from "../shared/ui/verdict.ts";
 import { CardChapters } from "./chapters.tsx";
+import { partialChapters } from "../shared/ui/chapters.ts";
 import { cardRows, chaptersInOrder, hasOverview, type CardView, type TaskProgress } from "./model.ts";
 import { canWriteFromOfficial } from "./official-verdict.ts";
 import { ASK_IDLE, type AskState } from "./ask.ts";
@@ -141,6 +142,7 @@ function Overview({
   analysis,
   rating,
   chapterNow,
+  partial,
   stale,
   pending,
   commentsOpen,
@@ -150,6 +152,7 @@ function Overview({
   readonly analysis: LearningAnalysis;
   readonly rating?: ComponentChildren;
   readonly chapterNow: number | null;
+  readonly partial: boolean;
   /** 换过字幕：结论块里标结论的，章节的单独一行。 */
   readonly stale: { readonly verdict: boolean; readonly chapters: boolean };
   readonly pending: boolean;
@@ -173,7 +176,7 @@ function Overview({
       {CardComments && comments && summary && !pending ? <CardComments view={comments} open={commentsOpen} onToggle={onToggleComments} /> : null}
       {!pending ? <CoverageLine analysis={analysis} /> : null}
       {stale.chapters && chapters.length ? <StaleTranscriptLine /> : null}
-      {chapters.length ? <CardChapters chapters={chapters} current={chapterNow} keyStarts={keyChapterStarts(analysis)} onSeek={onSeek} /> : null}
+      {chapters.length ? <CardChapters chapters={chapters} current={chapterNow} keyStarts={keyChapterStarts(analysis)} partial={partial} onSeek={onSeek} /> : null}
     </section>
   );
 }
@@ -439,6 +442,7 @@ export function Card({
               analysis={analysis}
               rating={rating}
               chapterNow={view.chapterNow}
+              partial={partialChapters(analysis, view.failedParts, Boolean(task))}
               stale={staleOverviewMarks(view.transcriptBasis ?? undefined, view.transcriptFingerprint, !view.verdictPending && trimmedOrEmpty(analysis.verdict?.summary) !== "")}
               pending={Boolean(view.verdictPending || task)}
               commentsOpen={view.commentsOpen}

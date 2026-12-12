@@ -2,10 +2,16 @@
 // 重点按整秒匹配现有章节（章节起点不足一秒的部分舍去，和结论里记的一样），对不上的直接忽略，不猜最近的一章。
 import { sharedTextOf } from "../text.ts";
 import { hasMatch, splitMatches } from "../../../core/highlight.ts";
+import { overviewWasShortened, type LearningAnalysis } from "../../../core/notes/records.ts";
 import type { UiLang } from "../ui-lang.ts";
 
 export interface ChapterStart {
   readonly startSec: number;
+}
+
+/** 邻章之间可能隔着尚未生成或丢失的章节，不能将整段空白算到前一章。 */
+export function partialChapters(analysis: LearningAnalysis, failures: number, preview: boolean): boolean {
+  return preview || failures > 0 || overviewWasShortened(analysis) || analysis.verdict?.incomplete === true;
 }
 
 /** 标题和摘要按笔记的规则查找。结果与原目录一一对应，点时间和展开原文都用原序号。 */

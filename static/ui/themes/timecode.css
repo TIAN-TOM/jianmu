@@ -168,16 +168,20 @@
 
 :root[data-accent-theme="timecode"] .chapter-strip {
   position: relative;
-  display: flex;
-  gap: 2px;
+  display: block;
   height: 6px;
 }
 
 :root[data-accent-theme="timecode"] .chapter-strip-piece {
-  flex-basis: 0;
+  position: absolute;
   height: 6px;
-  border-radius: 1px;
+  border-radius: min(15%, 1px);
   background: var(--meter-off);
+}
+
+/* 留白从每段自己的宽度里扣。片段不足六像素时省略间隔，不能把后几章挤出进度条。 */
+:root[data-accent-theme="timecode"] .chapter-strip-piece:not(:last-of-type) {
+  clip-path: inset(0 clamp(0px, 100% - 6px, 2px) 0 0);
 }
 
 :root[data-accent-theme="timecode"] .chapter-strip-piece[data-current] {
