@@ -669,6 +669,15 @@ body {
   mask-image: none;
 }
 
+/* 粉蓝主题在正文里把底色向两侧延伸。目录自己滚动时，留在滚动区内，避免裁掉当前章的竖线。 */
+:root[data-accent-theme="pinkblue"] .card-chapter-scroll .chapter-list {
+  margin-inline: 0;
+}
+
+:root[data-accent-theme="pinkblue"] .card-chapter-scroll .chapter-row {
+  padding-inline: 0;
+}
+
 /* 保留主题给重点章的标记。当前章另用底色和时间左边的竖线，不改变行高和文字的位置。 */
 .card .chapter[aria-current="true"] {
   border-radius: var(--radius-sm);
@@ -720,6 +729,21 @@ body {
 
 .card-to-current:focus-visible {
   outline-offset: -2px;
+}
+
+.card-current-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--accent-text);
+  text-overflow: ellipsis;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.card-current-title svg {
+  margin-inline-end: var(--space-1);
+  vertical-align: -0.125em;
 }
 
 /* 按章序分格，不把一章当成固定的播放时长。每格不足四像素时省去缝隙。 */
