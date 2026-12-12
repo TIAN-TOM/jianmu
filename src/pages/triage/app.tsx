@@ -13,7 +13,8 @@ import { stateCopy } from "../shared/ui/state.ts";
 import { VerdictBlock, VerdictLabel } from "../shared/ui/verdict-block.tsx";
 import { uiLang } from "../shared/ui-lang.ts";
 import type { OptionsSection } from "../../shared/messages/core.ts";
-import { idleText, officialRecordText, type Filter, type Status, type TriageState } from "./state.ts";
+import { idleText, type Filter, type Status, type TriageState } from "./state.ts";
+import { officialRecordText } from "./status.ts";
 import { triageText } from "./text.ts";
 
 /** 打开设置页；后台打不开时就在这个标签页里转过去。 */

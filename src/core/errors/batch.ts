@@ -1,9 +1,14 @@
-// 批次的错误码：粗筛的列表不在了（没读过、清除了、过了期限），另一步或另一批还在跑，确认之前没清点过。
+// 批次的错误码：粗筛列表有变化或不在了，另一步或另一批还在跑，确认之前没清点过。
 import type { ErrorCopy } from "./copy.ts";
 
-export type BatchErrorCode = "TRIAGE_LIST_CLEARED" | "BATCH_RUNNING" | "BATCH_NOT_COUNTED";
+export type BatchErrorCode = "TRIAGE_LIST_CLEARED" | "TRIAGE_LIST_CHANGED" | "BATCH_RUNNING" | "BATCH_NOT_COUNTED";
 
 export const BATCH_ERROR_TEXT: Readonly<Record<BatchErrorCode, ErrorCopy>> = {
+  TRIAGE_LIST_CHANGED: {
+    cause: "待处理的视频有变化。",
+    impact: "这一步没有开始，未消耗额度。",
+    next: "请核对更新后的列表，再点开始。",
+  },
   TRIAGE_LIST_CLEARED: {
     cause: "粗筛的列表不在了：没读过、已经清除，或者过了 30 天。",
     impact: "这一步没有开始，不花额度。",
@@ -18,6 +23,11 @@ export const BATCH_ERROR_TEXT: Readonly<Record<BatchErrorCode, ErrorCopy>> = {
 };
 
 export const BATCH_ERROR_TEXT_EN: Readonly<Record<BatchErrorCode, ErrorCopy>> = {
+  TRIAGE_LIST_CHANGED: {
+    cause: "The list of videos to process has changed.",
+    impact: "This step didn't start or use any API credit.",
+    next: "Check the updated list before starting again.",
+  },
   TRIAGE_LIST_CLEARED: {
     cause: "The triage list is gone. It was never loaded, has been cleared, or is more than 30 days old.",
     impact: "This step didn't start, so it didn't use any API credit.",

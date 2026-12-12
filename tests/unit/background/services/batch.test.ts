@@ -17,7 +17,7 @@ import type { TranscriptReply } from "../../../../src/shared/messages/transcript
 import { bilibiliRules } from "../../../../src/sites/bilibili/url.ts";
 import type { OfficialSummary, SiteResult, WatchLaterItem } from "../../../../src/sites/types.ts";
 import { deferred, nextTurn } from "../../../helpers/deferred.ts";
-import { failed, fakeSiteService, type FakeSiteService } from "../../../helpers/fake-site-service.ts";
+import { failed, fakeSiteService, sampleInfo, type FakeSiteService } from "../../../helpers/fake-site-service.ts";
 import { memoryStorage } from "../../../helpers/memory-storage.ts";
 import { ANALYSIS_GEN, hang, overviewHarness, VERDICT_GEN, verdictReply, type OverviewHarness, type Respond } from "../../../helpers/overview-service.ts";
 import { until } from "../../../helpers/wait-until.ts";
@@ -25,6 +25,8 @@ import { until } from "../../../helpers/wait-until.ts";
 const ids = ["BV1Sample101", "BV1Sample102", "BV1Sample103", "BV1Sample104"] as const;
 const refOf = (id: string, segment = 1): VideoRef => ({ platform: "bilibili", videoId: id, segment });
 const keyOf = (id: string, segment = 1): VideoKey => videoKey(refOf(id, segment));
+
+const confirmed = (step: "official" | "verdict") => ({ type: "triage.start", step, videos: ids.map((id) => keyOf(id)) } as const);
 
 /** 列表项的观看进度：一个别处不会出现的秒数，看它有没有进写结论的材料和请求。 */
 const PROGRESS = 4321;
@@ -60,6 +62,7 @@ interface Options {
   readonly verdictConcurrency?: number;
   /** 取定配置前先等它：测试在这段等待里点停止。 */
   readonly freezeGate?: Promise<void>;
+  readonly cacheGate?: Promise<void>;
   /** 登记任务前先等它：测试在登记还没回来时停下这一轮。 */
   readonly registerGate?: Promise<void>;
   /** 交了页面读取（能代开文字稿面板的构建）：YouTube 这样回；不给时没有页面读取。 */
@@ -100,6 +103,7 @@ function setup(options: Options = {}) {
     },
     async get(ref, { mode }): Promise<TranscriptReply> {
       cacheReads.push(videoKey(ref));
+      if (options.cacheGate) await options.cacheGate;
       return mode === "local" && options.cached?.(ref) ? ok(transcriptView(ref)) : fail("NOT_CACHED");
     },
   };
@@ -193,6 +197,102 @@ test("读列表：只读一次稍后再看，只收第 1 P，存进本机；之�
   assert.equal(site.count("readWatchLater"), 1);
 });
 
+test("订阅读取进度只跟着正在跑的那一步，任务空闲时不读列表也不问平台", async () => {
+  const wait = deferred();
+  const site = fakeSiteService({
+    watchLater: async () => {
+      await wait.promise;
+      return { ok: true, value: { total: 1, dropped: 0, items: [listItem(ids[0])] } };
+    },
+  });
+  const { service, harness, page } = setup({ site });
+  const original = page("p1");
+  const other = page("p2");
+  const reading = service.handle({ type: "triage.start", step: "list" }, original.listener);
+  await service.handle({ type: "triage.watch", step: "list" }, other.listener);
+  assert.equal(other.last("triage.started")?.joined, true);
+  wait.resolve();
+  await reading;
+  assert.equal(other.last("triage.done")?.done, 1);
+  for (const step of ["list", "official", "verdict"] as const) {
+    const late = page("late");
+    await service.handle({ type: "triage.watch", step }, late.listener);
+    assert.deepEqual(late.events, [{ type: "triage.idle" }]);
+  }
+  assert.equal(site.calls.length, 1);
+  assert.equal(harness.verdictAsks().length, 0);
+});
+
+test("确认范围锁定到视频：另一页更换或扩大列表，不擅自问平台或多发模型请求", async () => {
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 2, dropped: 0, items: [listItem(ids[0]), listItem(ids[1])] } }),
+    officialSummary: officialOk,
+  });
+  const { service, harness, timers, page } = setup({ site, respond: () => verdictReply() });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  const stale = [keyOf(ids[0]), keyOf(ids[2])];
+  const rejected = service.handle({ type: "triage.start", step: "official", videos: stale }, tab.listener);
+  await nextTurn();
+  assert.equal(site.count("readOfficialSummary"), 0);
+  await rejected;
+  assert.equal(tab.last("triage.refused")?.failure.code, "TRIAGE_LIST_CHANGED");
+
+  const official = service.handle({ type: "triage.start", step: "official", videos: [keyOf(ids[0]), keyOf(ids[1])] }, tab.listener);
+  await tick(timers);
+  await official;
+  for (const videos of [stale, [keyOf(ids[1])]]) {
+    const other = page("p2");
+    await service.handle({ type: "triage.start", step: "verdict", videos }, other.listener);
+    assert.equal(harness.verdictAsks().length, 0);
+    assert.equal(other.last("triage.refused")?.failure.code, "TRIAGE_LIST_CHANGED");
+  }
+});
+
+test("另一页中途接上，第一步完成会补齐订阅前取完的官方总结", async () => {
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 2, dropped: 0, items: [listItem(ids[0]), listItem(ids[1])] } }),
+    officialSummary: officialOk,
+  });
+  const { service, timers, page } = setup({ site });
+  const first = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, first.listener);
+  const running = service.handle({ type: "triage.start", step: "official", videos: [keyOf(ids[0]), keyOf(ids[1])] }, first.listener);
+  assert.ok(await until(() => first.last("triage.item")?.done === 1));
+  const other = page("p2");
+  await service.handle({ type: "triage.watch", step: "official" }, other.listener);
+  await tick(timers);
+  await running;
+  assert.equal(Object.keys(other.last("triage.done")?.state?.official ?? {}).length, 2);
+  assert.equal(site.count("readOfficialSummary"), 2);
+});
+
+test("查缓存或视频信息时清除数据，旧回复不再引发下一次平台读取", async () => {
+  for (const point of ["cache", "info"] as const) {
+    const hold = deferred();
+    const site = fakeSiteService({
+      watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [listItem(ids[0], { paidChecked: false })] } }),
+      videoInfo: async (ref) => {
+        if (point === "info") await hold.promise;
+        return { ok: true, value: sampleInfo(ref) };
+      },
+      officialSummary: officialOk,
+    });
+    const { service, harness, page, cacheReads, storage } = setup({ site, ...(point === "cache" ? { cacheGate: hold.promise } : {}) });
+    const tab = page("p1");
+    await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+    const running = service.handle({ type: "triage.start", step: "official", videos: [keyOf(ids[0])] }, tab.listener);
+    assert.ok(await until(() => point === "cache" ? cacheReads.length === 1 : site.count("readVideoInfo") === 1));
+    await harness.guard.clear(point === "cache" ? "cache" : "all", () => storage.remove(STORAGE_KEY));
+    hold.resolve();
+    await running;
+    assert.equal(site.count("readVideoInfo"), point === "cache" ? 0 : 1, point);
+    assert.equal(site.count("readOfficialSummary"), 0, point);
+    assert.equal(storage.data[STORAGE_KEY], undefined);
+    assert.equal(tab.last("triage.done")?.failure?.code, "TRIAGE_LIST_CLEARED");
+  }
+});
+
 test("第一步：逐个取官方总结，两项之间隔 1 秒；已有定论的不再问；观看进度不进请求", async () => {
   const site = fakeSiteService({
     watchLater: () => ({ ok: true, value: { total: 3, dropped: 0, items: [listItem(ids[0]), listItem(ids[1]), listItem(ids[2], { paidChecked: false })] } }),
@@ -201,7 +301,7 @@ test("第一步：逐个取官方总结，两项之间隔 1 秒；已有定论�
   const { service, timers, page } = setup({ site });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  const running = service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  const running = service.handle(confirmed("official"), tab.listener);
   assert.ok(await until(() => site.count("readOfficialSummary") === 1));
   assert.equal(site.count("readVideoInfo"), 0, "列表里确认过付费状态、带媒体版本的，不再读视频信息");
   await tick(timers);
@@ -216,7 +316,7 @@ test("第一步：逐个取官方总结，两项之间隔 1 秒；已有定论�
   assert.ok(state.official[keyOf(ids[0])]?.fingerprint);
 
   // 再点一次：都有定论了，不发请求。
-  await service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
   assert.equal(site.count("readOfficialSummary"), 3);
   assert.equal(tab.last("triage.started")?.total, 0);
 });
@@ -230,7 +330,7 @@ test("第一步：被平台限流就整批停下，后面的不读", async () =>
   const { service, timers, page } = setup({ site });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  const running = service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  const running = service.handle(confirmed("official"), tab.listener);
   await tick(timers);
   await running;
   assert.equal(site.count("readOfficialSummary"), 2);
@@ -246,7 +346,7 @@ test("第一步：点停止不再开始新的，正在读的读完存下", async
   const { service, page } = setup({ site });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  const running = service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  const running = service.handle(confirmed("official"), tab.listener);
   assert.ok(await until(() => site.count("readOfficialSummary") === 1));
   await service.handle({ type: "triage.stop" }, tab.listener);
   release(officialOk() as never);
@@ -275,11 +375,11 @@ test("第二步：只发模型请求，不向平台读；结论跟着概览存�
   const { service, harness, timers, page, ensured, materials } = setup({ site, respond: (ask) => (ask.isVerdict ? verdictReply("讲了一件事", 1) : undefined) });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  const first = service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  const first = service.handle(confirmed("official"), tab.listener);
   await tick(timers);
   await first;
   const before = site.calls.length;
-  await service.handle({ type: "triage.start", step: "verdict" }, tab.listener);
+  await service.handle(confirmed("verdict"), tab.listener);
   assert.equal(site.calls.length, before, "写结论不向平台读");
   assert.deepEqual(ensured, [], "写结论不取字幕");
   assert.equal(harness.verdictAsks().length, 2);
@@ -305,12 +405,12 @@ async function verdictWithStoredOutline(outline: unknown, summary = "官方摘�
   const { service, harness, storage, page, materials } = setup({ site, respond: (ask) => (ask.isVerdict ? verdictReply("讲了一件事", 1) : undefined) });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  await service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
   const stored = storage.data[STORAGE_KEY] as { official: Record<string, Record<string, unknown>> };
   const record = stored.official[keyOf(ids[0])];
   assert.ok(record?.fingerprint, "官方总结存下了，带着指纹");
   Object.assign(record, { outline, summary });
-  await service.handle({ type: "triage.start", step: "verdict" }, tab.listener);
+  await service.handle(confirmed("verdict"), tab.listener);
   assert.equal(materials.length, 1);
   return { reply: await materials[0]!(refOf(ids[0])), asks: harness.verdictAsks() };
 }
@@ -351,24 +451,28 @@ test("第二步：页面都关了撤掉还在排队的；已经发出的那次�
   const { service, harness, timers, page } = setup({ site, respond, verdictConcurrency: 1 });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  const first = service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  const first = service.handle(confirmed("official"), tab.listener);
   await tick(timers);
   await tick(timers);
   await first;
 
-  const writing = service.handle({ type: "triage.start", step: "verdict" }, tab.listener);
+  const writing = service.handle(confirmed("verdict"), tab.listener);
   assert.ok(await until(() => harness.verdictAsks().length === 1));
   service.leave("p1");
 
   const again = page("p2");
-  await service.handle({ type: "triage.start", step: "verdict" }, again.listener);
+  await service.handle(confirmed("verdict"), again.listener);
   assert.equal(again.last("triage.refused")?.failure.code, "BATCH_RUNNING", "在途的那次收尾前不另开一轮");
   for (const release of releases.splice(0)) release();
   await writing;
   assert.equal(harness.verdictAsks().length, 1, "排队的没发出去");
   assert.equal(Object.keys((await service.state()).verdicts).length, 1, "在途的那次照常存下");
 
-  const second = service.handle({ type: "triage.start", step: "verdict" }, again.listener);
+  const delayed = page("late");
+  await service.handle({ type: "triage.watch", step: "verdict" }, delayed.listener);
+  assert.deepEqual(delayed.events, [{ type: "triage.idle" }], "收到旧状态的新页面不会重启已经停下的任务");
+  assert.equal(harness.verdictAsks().length, 1);
+  const second = service.handle(confirmed("verdict"), again.listener);
   for (let round = 0; round < 2; round += 1) {
     assert.ok(await until(() => releases.length === 1));
     for (const release of releases.splice(0)) release();
@@ -387,8 +491,8 @@ test("第二步：登记还没回来时停下这一轮，回来以后撤掉刚�
   const { service, harness, page } = setup({ site, registerGate, respond: (ask) => (ask.isVerdict ? verdictReply() : undefined) });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  await service.handle({ type: "triage.start", step: "official" }, tab.listener);
-  const writing = service.handle({ type: "triage.start", step: "verdict" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  const writing = service.handle(confirmed("verdict"), tab.listener);
   assert.ok(await until(() => tab.last("triage.started")?.step === "verdict"));
   await service.handle({ type: "triage.stop" }, tab.listener);
   release();
@@ -408,11 +512,30 @@ test("第二步：登记还没回来时最后一个页面走了，同样不发�
   const { service, harness, page } = setup({ site, registerGate, respond: (ask) => (ask.isVerdict ? verdictReply() : undefined) });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  await service.handle({ type: "triage.start", step: "official" }, tab.listener);
-  const writing = service.handle({ type: "triage.start", step: "verdict" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  const writing = service.handle(confirmed("verdict"), tab.listener);
   assert.ok(await until(() => tab.last("triage.started")?.step === "verdict"));
   service.leave("p1");
   release();
+  await writing;
+  assert.equal(harness.verdictAsks().length, 0);
+  assert.equal(harness.tasks.list().length, 0);
+});
+
+test("写结论登记期间清空缓存，旧任务不能在清除后开始生成", async () => {
+  const wait = deferred();
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [listItem(ids[0])] } }),
+    officialSummary: officialOk,
+  });
+  const { service, harness, page } = setup({ site, registerGate: wait.promise, respond: () => verdictReply() });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  const writing = service.handle(confirmed("verdict"), tab.listener);
+  assert.ok(await until(() => tab.last("triage.started")?.step === "verdict"));
+  await harness.guard.clear("cache", () => {});
+  wait.resolve();
   await writing;
   assert.equal(harness.verdictAsks().length, 0);
   assert.equal(harness.tasks.list().length, 0);
@@ -426,9 +549,9 @@ test("第二步：AI 服务没设置好时不开始", async () => {
   const { service, page, setReady } = setup({ site });
   const tab = page("p1");
   await service.handle({ type: "triage.start", step: "list" }, tab.listener);
-  await service.handle({ type: "triage.start", step: "official" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
   setReady(false);
-  await service.handle({ type: "triage.start", step: "verdict" }, tab.listener);
+  await service.handle(confirmed("verdict"), tab.listener);
   assert.equal(tab.last("triage.refused")?.failure.code, "NO_AI_CONFIG");
 });
 

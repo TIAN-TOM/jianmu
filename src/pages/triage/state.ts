@@ -2,17 +2,19 @@
 // 页面开着连接就开着，关掉页面连接断开，后台撤掉还在排队的。开始前就地确认，写清数量、跳过规则和费用。
 // 这一页刚读完列表时直接摆出第一步的确认（第一步不花额度）；重新打开页面、本机已有列表时不自动弹。
 import { computed, signal, type ReadonlySignal } from "@preact/signals";
-import { describe, errorCopy, type ErrorCode, type Failure } from "../../core/errors.ts";
-import { hasOfficialContent, isOfficialDone, OFFICIAL_INTERVAL_MS, officialTodo, verdictTodo } from "../../core/triage/batch.ts";
-import { exportFileName, formatDateTime, toMarkdown } from "../../core/triage/export.ts";
+import { describe, errorCopy, type Failure } from "../../core/errors.ts";
+import { hasOfficialContent, OFFICIAL_INTERVAL_MS, officialTodo, verdictTodo } from "../../core/triage/batch.ts";
+import { exportFileName, toMarkdown } from "../../core/triage/export.ts";
 import { hasVerdict, type GroupKey } from "../../core/triage/groups.ts";
-import type { OfficialRecord, TriageItem } from "../../core/triage/state.ts";
+import type { TriageItem } from "../../core/triage/state.ts";
+import type { VideoKey } from "../../core/video-ref.ts";
 import type { PortEvent } from "../../shared/messages.ts";
-import type { BatchFailure, TriageOut, TriageSnapshot, TriageStep, TriageStop } from "../../shared/messages/batch.ts";
+import type { BatchFailure, TriageOut, TriageSnapshot, TriageStart, TriageStep } from "../../shared/messages/batch.ts";
 import type { OptionsSection } from "../../shared/messages/core.ts";
 import { AI_CONCURRENCY } from "../../shared/settings-schema.ts";
 import type { PageApi, PagePort } from "../shared/api.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
+import { listSummary, officialCounts, stopText } from "./status.ts";
 import { triageTextOf } from "./text.ts";
 
 export type Tone = "ok" | "warn" | "error";
@@ -43,6 +45,7 @@ export function idleText(idle: VerdictIdle, lang: UiLang): string {
 /** 要用户点确认的那一步：说明几行，确认后开始。 */
 export interface Pending {
   readonly step: "official" | "verdict";
+  readonly videos: readonly VideoKey[];
   readonly lines: readonly string[];
 }
 
@@ -102,78 +105,6 @@ export interface ItemError {
   readonly said?: string;
 }
 
-/** 官方总结没取成的原因：被限流单说一句，别的照错误码的说明。 */
-export function officialRecordText(record: OfficialRecord | undefined, item: TriageItem, lang: UiLang): string {
-  const t = triageTextOf(lang).record;
-  if (item.available === false) return t.unavailable;
-  if (!record) return t.notFetched;
-  if (record.status === "ok" && !hasOfficialContent(record)) return t.none;
-  switch (record.status) {
-    case "none":
-      return t.none;
-    case "queued":
-      return t.queued;
-    case "unsupported":
-      return t.unsupported;
-    case "need-login":
-      return t.needLogin;
-    default:
-      if (record.reason === "RATE_LIMITED") return t.rateLimited;
-      return t.failed(errorCopy((record.reason ?? "BACKGROUND_FAILED") as ErrorCode, undefined, lang).cause);
-  }
-}
-
-/** 第一步取完以后的分类计数。 */
-export function officialCounts(items: readonly TriageItem[], official: Readonly<Record<string, OfficialRecord | undefined>>, lang: UiLang): string {
-  const t = triageTextOf(lang).counts;
-  let ok = 0;
-  let none = 0;
-  let later = 0;
-  let pending = 0;
-  for (const item of items) {
-    if (item.available === false) continue;
-    const record = official[item.videoKey];
-    if (!record) pending += 1;
-    else if (hasOfficialContent(record)) ok += 1;
-    else if (isOfficialDone(record)) none += 1;
-    else later += 1;
-  }
-  const parts = [t.ok(ok)];
-  if (none) parts.push(t.none(none));
-  if (later) parts.push(t.later(later));
-  if (pending) parts.push(t.pending(pending));
-  return t.join(parts);
-}
-
-export function listSummary(snapshot: TriageSnapshot, lang: UiLang): string {
-  const t = triageTextOf(lang).summary;
-  const list = snapshot.list;
-  if (!list) return "";
-  const parts = [t.total(list.items.length, formatDateTime(list.fetchedAt))];
-  if (list.count > list.items.length) parts.push(t.short(list.count, list.items.length));
-  const unavailable = list.items.filter((item) => item.available === false).length;
-  if (unavailable) parts.push(t.unavailable(unavailable));
-  return parts.join("");
-}
-
-function stopText(stop: TriageStop | undefined, done: number, total: number, again: string, lang: UiLang): string | null {
-  const t = triageTextOf(lang).stopped;
-  const tally = t.tally(done, total);
-  switch (stop) {
-    case "rate-limited":
-      return t.rateLimited(tally, again);
-    case "need-login":
-      return t.needLogin(tally, again);
-    case "source":
-      return t.source(tally, again);
-    case "stopped":
-      return t.stopped(tally, again);
-    default:
-      return null;
-  }
-}
-
-
 export function createTriageState(deps: TriageDeps): TriageState {
   const { api } = deps;
   const now = deps.now ?? Date.now;
@@ -197,6 +128,9 @@ export function createTriageState(deps: TriageDeps): TriageState {
     return idleReason(items.value, official, verdicts);
   });
   let port: PagePort<"batch"> | null = null;
+  // 清除、离开、重读列表或开始新任务后，旧快照和旧确认都失效。
+  let revision = 0;
+  let question = 0;
   /** 正在读的列表是这一页发起的：读完直接摆出第一步的确认。 */
   let listedHere = false;
   /** 这一轮写结论里写好、失败的个数。 */
@@ -212,20 +146,34 @@ export function createTriageState(deps: TriageDeps): TriageState {
     running.value = next.running;
   }
 
-  async function load(): Promise<void> {
+  async function load(notice?: { readonly step: TriageStep; readonly failure: BatchFailure }): Promise<void> {
+    const asked = ++revision;
     const reply = await api.send("triage.state", {});
+    if (asked !== revision) return;
     if (!reply.ok) {
       loadFailure.value = reply;
       return;
     }
     loadFailure.value = null;
+    pending.value = null;
     apply(reply.value);
     if (reply.value.list) {
       listStatus.value = { text: `${listSummary(reply.value, lang())}${t().readAgain}` };
       officialStatus.value = { text: officialCounts(reply.value.list.items, reply.value.official, lang()) };
+    } else {
+      listStatus.value = null;
+      officialStatus.value = null;
+      verdictStatus.value = null;
     }
-    // 别的页面正在跑的一步：发一次同一步的开始，后台把这一页接上，之后的进度、停止和关页面都算这一页一份。
-    if (reply.value.running) ensurePort().post({ type: "triage.start", step: reply.value.running });
+    if (notice && !reply.value.running) {
+      statusOf(reply.value.list ? notice.step : "list").value = { text: failureText(notice.failure), tone: "warn" };
+    }
+    // 快照到达时任务可能已经结束。只订阅，不能替用户重开一次读取或付费请求。
+    const step = reply.value.running;
+    if (step && !ensurePort().post({ type: "triage.watch", step })) {
+      running.value = null;
+      statusOf(step).value = { text: t().noBackground, tone: "error" };
+    }
   }
 
   function onItem(event: Extract<TriageOut, { type: "triage.item" }>): void {
@@ -269,12 +217,13 @@ export function createTriageState(deps: TriageDeps): TriageState {
       if (askNext) askOfficial();
       return;
     }
-    if (event.failure && event.failure.code === "TRIAGE_LIST_CLEARED") {
+    if (event.failure) {
       status.value = { text: failureText(event.failure), tone: "error" };
-      void load();
+      if (event.failure.code === "TRIAGE_LIST_CLEARED") void load({ step: event.step, failure: event.failure });
       return;
     }
     if (event.step === "official") {
+      if (event.state) apply({ ...event.state, running: null });
       const counts = officialCounts(items.peek(), current().official, lang());
       const stopped = stopText(event.stop, event.done, event.total, t().stopped.officialAgain, lang());
       status.value = stopped ? { text: `${stopped}${counts}`, tone: event.stop === "stopped" ? undefined : "warn" } : { text: t().officialDone(counts) };
@@ -291,6 +240,14 @@ export function createTriageState(deps: TriageDeps): TriageState {
 
   function onEvent(event: PortEvent<"batch">): void {
     switch (event.type) {
+      case "triage.idle": {
+        const step = running.peek();
+        if (step) statusOf(step).value = null;
+        running.value = null;
+        stopping.value = false;
+        void load();
+        return;
+      }
       case "triage.started": {
         running.value = event.step;
         runningTotal = event.total;
@@ -306,8 +263,12 @@ export function createTriageState(deps: TriageDeps): TriageState {
         return onDone(event);
       case "triage.refused":
         if (event.step === "list") listedHere = false;
-        if (running.peek() === event.step) running.value = null;
+        if (running.peek() === event.step) {
+          running.value = null;
+          stopping.value = false;
+        }
         statusOf(event.step).value = { text: failureText(event.failure), tone: "error" };
+        if (event.failure.code === "TRIAGE_LIST_CHANGED" || event.failure.code === "TRIAGE_LIST_CLEARED") void load(event);
         return;
       case "port.error":
         statusOf(running.peek() ?? "list").value = { text: describe(event.code, undefined, lang()), tone: "error" };
@@ -334,15 +295,19 @@ export function createTriageState(deps: TriageDeps): TriageState {
     return port;
   }
 
-  function start(step: TriageStep): void {
+  function start(request: TriageStart): void {
     if (running.peek()) return;
+    const { step } = request;
+    ++revision;
+    pending.value = null;
+    loadFailure.value = null;
     running.value = step;
     if (step === "verdict") tally = { written: 0, failed: 0 };
     if (step === "list") {
       listStatus.value = { text: t().listReading };
       listedHere = true;
     }
-    const sent = ensurePort().post({ type: "triage.start", step });
+    const sent = ensurePort().post(request);
     if (!sent) {
       listedHere = false;
       running.value = null;
@@ -352,6 +317,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
 
   function askOfficial(): void {
     if (running.peek()) return;
+    ++question;
     const list = items.peek();
     const todo = officialTodo(list, current().official);
     if (!todo.length) {
@@ -361,20 +327,24 @@ export function createTriageState(deps: TriageDeps): TriageState {
     const skipped = list.length - todo.length;
     const minutes = Math.max(1, Math.ceil((todo.length * OFFICIAL_INTERVAL_MS) / 60_000));
     const ask = t().askOfficial;
-    pending.value = { step: "official", lines: [ask.request(todo.length, skipped), ask.cost(minutes), ask.stop] };
+    pending.value = { step: "official", videos: todo.map((item) => item.videoKey), lines: [ask.request(todo.length, skipped), ask.cost(minutes), ask.stop] };
   }
 
   async function askVerdicts(): Promise<void> {
     if (running.peek()) return;
+    const check = ++question;
     const list = items.peek();
-    const { official, verdicts } = current();
+    const shown = current();
+    const { official, verdicts } = shown;
     const todo = verdictTodo(list, official, verdicts);
     const idle = idleReason(list, official, verdicts);
     if (idle) {
       verdictStatus.value = { text: idleText(idle, lang()) };
       return;
     }
+    const asked = revision;
     const config = await api.send("config.check", {});
+    if (check !== question || asked !== revision || shown !== current() || running.peek()) return;
     if (!config.ok || !config.value.ready) {
       verdictStatus.value = config.ok ? { text: t().notConfigured, tone: "error", settings: true } : { text: describe(config.code, config.detail, lang()), tone: "error" };
       return;
@@ -386,6 +356,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
     const ask = t().askVerdict;
     pending.value = {
       step: "verdict",
+      videos: todo.map((item) => item.videoKey),
       lines: [
         ask.count(todo.length),
         ask.cost(AI_CONCURRENCY),
@@ -393,6 +364,23 @@ export function createTriageState(deps: TriageDeps): TriageState {
         ...(withoutOfficial ? [ask.skipNoOfficial(withoutOfficial)] : []),
       ],
     };
+  }
+
+  function reset(cleared: boolean): void {
+    ++revision;
+    port?.close();
+    port = null;
+    listedHere = false;
+    snapshot.value = cleared ? EMPTY : null;
+    loadFailure.value = null;
+    running.value = null;
+    stopping.value = false;
+    pending.value = null;
+    errors.value = {};
+    filter.value = "all";
+    officialStatus.value = null;
+    verdictStatus.value = null;
+    listStatus.value = cleared ? { text: t().cleared } : null;
   }
 
   return {
@@ -410,15 +398,16 @@ export function createTriageState(deps: TriageDeps): TriageState {
     verdictIdle,
     videoUrl: deps.videoUrl,
     load,
-    readList: () => start("list"),
+    readList: () => start({ type: "triage.start", step: "list" }),
     askOfficial,
     askVerdicts,
     confirm() {
       const ask = pending.peek();
       pending.value = null;
-      if (ask) start(ask.step);
+      if (ask) start({ type: "triage.start", step: ask.step, videos: ask.videos });
     },
     cancel() {
+      ++question;
       pending.value = null;
     },
     stop() {
@@ -444,22 +433,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
       const reply = await api.send("options.open", section ? { section } : {});
       return reply.ok;
     },
-    cleared() {
-      port?.close();
-      port = null;
-      listedHere = false;
-      running.value = null;
-      stopping.value = false;
-      pending.value = null;
-      errors.value = {};
-      apply(EMPTY);
-      officialStatus.value = null;
-      verdictStatus.value = null;
-      listStatus.value = { text: t().cleared };
-    },
-    dispose() {
-      port?.close();
-      port = null;
-    },
+    cleared: () => reset(true),
+    dispose: () => reset(false),
   };
 }
