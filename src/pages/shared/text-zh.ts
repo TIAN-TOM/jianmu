@@ -13,6 +13,9 @@ export const SHARED_ZH = {
   modes: { label: "模式", skim: "速读", study: "精读" },
 
   chapters: {
+    all: (count: number) => `全部 ${count}`,
+    highlights: (count: number) => `重点 ${count}`,
+    footage: (time: string) => `重点章节在原片中共 ${time}`,
     digest: "连读摘要",
     titles: "收起摘要",
     label: "章节",

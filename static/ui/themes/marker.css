@@ -65,7 +65,7 @@
 
 /* ---------- 章节：页边栏里的时间戳，重点用荧光笔划 ---------- */
 
-:root[data-accent-theme="marker"] .chapters-head,
+:root[data-accent-theme="marker"] .chapters-head:not(:has(.chapter-range)),
 :root[data-accent-theme="marker"] .overview-actions,
 :root[data-accent-theme="marker"] .chapter-detail {
   padding-left: calc(var(--margin-col) + var(--margin-gap));
