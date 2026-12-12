@@ -311,6 +311,8 @@
 
 .notice-action {
   flex: none;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   padding: 0;
   border: 0;
   background: transparent;

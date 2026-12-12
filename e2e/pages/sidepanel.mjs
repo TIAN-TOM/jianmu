@@ -1391,6 +1391,18 @@ test("侧边栏：主动切到精读立刻换、说一声记住了、旁边给�
       assert.deepEqual(await panel.evaluate(modes), STUDY);
       await waitIn(panel, "说记住了", `${textOf(".notice-text")}.includes("已记住：样例作者的视频以后先进精读")`);
       assert.equal(await panel.evaluate(textOf(".notice .notice-action")), "不记");
+      const before = await setLanguage(panel, "en");
+      try {
+        await waitIn(panel, "切到英文", 'document.documentElement.lang === "en"');
+        assert.match(await panel.evaluate(textOf(".notice-text")), /Study.*样例作者/);
+        assert.equal(await panel.evaluate(textOf(".notice .notice-action")), "Forget");
+        await setLanguage(panel, "zh-Hant");
+        await waitIn(panel, "切到繁体", 'document.documentElement.lang === "zh-Hant"');
+        assert.equal(await panel.evaluate(textOf(".notice-text")), PANEL_HANT.remembered("样例作者", true));
+        assert.equal(await panel.evaluate(textOf(".notice .notice-action")), PANEL_HANT.forget);
+      } finally {
+        await restoreSettings(panel, before);
+      }
     });
     await withVideo(ctx, async (panel) => {
       await waitIn(panel, "按频道进精读", `JSON.stringify(${modes}) === ${JSON.stringify(JSON.stringify(STUDY))}`);

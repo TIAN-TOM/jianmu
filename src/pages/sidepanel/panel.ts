@@ -11,7 +11,7 @@ import type { PageApi } from "../shared/api.ts";
 import { createActivation, type Activation } from "../shared/activation.ts";
 import { createConfigWatch, type ConfigWatch } from "../shared/config.ts";
 import { uiLang } from "../shared/ui-lang.ts";
-import { panelTextOf } from "./text.ts";
+import { panelText, panelTextOf, type PanelText } from "./text.ts";
 import { createWindowBatch, type WindowBatchStore } from "./batch.ts";
 import { createFollow, type Follow } from "./follow.ts";
 import { createFrameStore, type FrameStore } from "./frame.ts";
@@ -61,7 +61,7 @@ export interface Panel {
   readonly notesOpen: Signal<boolean>;
   /** 还没发出去的问题：底部的提问框和问答抽屉里的输入框共用这一份，问不了时打开抽屉也带着。 */
   readonly draft: Signal<string>;
-  readonly toast: Signal<Toast | null>;
+  readonly toast: ReadonlySignal<Toast | null>;
   /** 字幕不再跟着播放滚动的次数：别处要把视野留给别的内容（比如新出的画面解释）时加一，字幕列表看到变了就停下跟随。 */
   readonly followHold: ReadonlySignal<number>;
   holdFollow(): void;
@@ -105,27 +105,39 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
   const qaOpen = signal(false);
   const notesOpen = signal(false);
   const draft = signal("");
-  const toast = signal<Toast | null>(null);
+  const message = signal<(() => Toast) | null>(null);
+  const toast = computed(() => message.value?.() ?? null);
   const followHold = signal(0);
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let toastId = 0;
 
-  const say = (text: string, action?: NoticeAction): void => {
-    if (!text) return;
-    toastId += 1;
-    toast.value = { id: toastId, text, ...(action ? { action } : {}) };
+  const clearToast = (): void => {
     if (toastTimer !== null) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => (toast.value = null), action ? TOAST_WITH_ACTION_MS : TOAST_MS);
+    toastTimer = null;
+    message.value = null;
+  };
+
+  // 文案和按钮随界面语言一起更新。切换语言不重置提示时限，也不重新记一次频道。
+  const announce = (render: (t: PanelText) => Omit<Toast, "id">): void => {
+    const id = ++toastId;
+    message.value = () => ({ id, ...render(panelText()) });
+    if (toastTimer !== null) clearTimeout(toastTimer);
+    toastTimer = setTimeout(clearToast, toast.peek()?.action ? TOAST_WITH_ACTION_MS : TOAST_MS);
+  };
+
+  const say = (text: string, action?: NoticeAction): void => {
+    if (text) announce(() => ({ text, ...(action ? { action } : {}) }));
   };
 
   // 刚记住的频道反悔了：只忘掉这一个，眼下的模式不变。标签页和视频按说那句话时的算，不按点按钮时的：提示留着的几秒里可能换了视频。
   const forgetChannel = async (tabId: number, video: VideoKey): Promise<void> => {
     const reply = await api.send("channels.forget", { tabId, video });
-    const t = panelTextOf(lang());
+    const target = follow.target.peek();
+    if (!activation.enabled.peek() || target.video !== video || target.tabId !== tabId) return;
     // 后台删不掉时回的是「没忘掉」，不是报错：照实说没成，按钮留着可以再点。
     if (!reply.ok) return say(describe(reply.code, reply.detail, lang()));
-    if (reply.value.forgotten) return say(t.forgotten(parseVideoKey(video)?.platform === "bilibili"));
-    say(t.forgetFailed, { label: t.forget, run: () => void forgetChannel(tabId, video) });
+    if (reply.value.forgotten) return announce((t) => ({ text: t.forgotten(parseVideoKey(video)?.platform === "bilibili") }));
+    announce((t) => ({ text: t.forgetFailed, action: { label: t.forget, run: () => void forgetChannel(tabId, video) } }));
   };
 
   // 当前视频：没启用时一律当没有视频，不读取。只改了标题不算换视频。
@@ -153,7 +165,7 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
       } else {
         // 换了视频：给上一个视频打的问题不带过来；带按钮的提示（「不记」）说的是上一个视频，也撤下。
         draft.value = "";
-        if (toast.peek()?.action) toast.value = null;
+        if (toast.peek()?.action) clearToast();
       }
       if (active) void transcript.load(active, tabId, readsOnClick(active) ? { localOnly: true } : {});
       else transcript.clear();
@@ -223,8 +235,12 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
       const info = now.state === "ready" ? now.view.info : now.state === "failed" ? now.failure.info : undefined;
       const { tabId, video } = follow.target.peek();
       const remembered = await mode.choose(next, info?.channel?.channelId);
-      const t = panelTextOf(lang());
-      if (remembered && tabId !== null && video) say(t.remembered(info?.author ?? "", next === "study"), { label: t.forget, run: () => void forgetChannel(tabId, video) });
+      if (remembered && tabId !== null && video && mode.view.peek().mode === next) {
+        announce((t) => ({
+          text: t.remembered(info?.author ?? "", next === "study"),
+          action: { label: t.forget, run: () => void forgetChannel(tabId, video) },
+        }));
+      }
     },
     async seek(atSec) {
       const { tabId, video } = follow.target.peek();
@@ -248,6 +264,7 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
       void config.check();
     },
     stop() {
+      clearToast();
       for (const dispose of disposers) dispose();
       frame?.stop();
       activation.stop();

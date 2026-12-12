@@ -20,7 +20,7 @@ export function Notice({ notices }: { readonly notices: readonly (NoticeEntry | 
       <div class="notice-clip collapse-in">
         {shown ? (
           <div class="notice" key={shown.id} data-id={shown.id} data-tone={shown.tone} data-leaving={leaving ? "true" : undefined} inert={leaving}>
-            <span class="notice-text">{shown.text}</span>
+            <span class="notice-text" title={shown.text}>{shown.text}</span>
             {shown.action ? (
               <button type="button" class="notice-action" onClick={shown.action.run}>
                 {shown.action.label}
