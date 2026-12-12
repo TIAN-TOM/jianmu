@@ -10,6 +10,7 @@ import { sharedText } from "../text.ts";
 import { uiLang } from "../ui-lang.ts";
 import { chapterHeading, chapterLengths, chapterMatches, keyDuration, keyFlags, knownLength, lengthShares, totalLengthText } from "./chapters.ts";
 import { Button } from "./button.tsx";
+import { useChapterNavigation } from "./chapter-navigation.ts";
 import { Collapse } from "./collapse.tsx";
 import { Icon } from "./icon.tsx";
 
@@ -57,6 +58,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
   const input = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
+  const navigation = useChapterNavigation();
   const keys = keyFlags(chapters, keyStarts);
   const keyCount = keys.filter(Boolean).length;
   // 卡片始终保留完整的播放顺序。速读只在有部分重点时提供筛选；两种阅读范围各自保留摘要开关。
@@ -75,12 +77,18 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
     if (!canSearch) setQuery(null);
   }, [searching, canSearch]);
   const closeSearch = () => {
+    navigation.closeSearch();
     restoreFocus.current = true;
     setQuery(null);
   };
   const canRead = filtered ? chapters.some((chapter, index) => keys[index] && chapter.summary) : hasSummaries;
   const digest = canRead && (matches !== null || (filtered ? keyDigest : allDigest));
   const setDigest = filtered ? setKeyDigest : setAllDigest;
+  const chooseRange = (keysOnly: boolean) => {
+    if (filtered === keysOnly) return;
+    navigation.firstResult();
+    setOnlyKeys(keysOnly);
+  };
   const duration = canFilter && !partial ? keyDuration(chapters, keys, totalSec) : null;
   const time = duration !== null && duration >= 1 ? formatDuration(duration) : null;
   const shares = partial ? [] : lengthShares(chapterLengths(chapters, totalSec));
@@ -89,7 +97,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
   return (
     <section class="chapters" aria-labelledby={heading ? `${id}-heading` : undefined} aria-label={heading ? undefined : t.chapters.label}>
       {heading ? (
-        <div class="chapters-head">
+        <div ref={navigation.head} class="chapters-head" data-long={canSearch ? "" : undefined}>
           <h2 class={canFilter || searching ? "sr-only" : "section-title"} id={`${id}-heading`}>
             {chapterHeading(chapters.length, keyCount, uiLang.value)}
           </h2>
@@ -98,7 +106,11 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
               <input
                 ref={input} class="search-input" type="search" value={query} autocomplete="off" spellcheck={false}
                 placeholder={t.chapters.searchHint} aria-label={t.chapters.search} aria-controls={`${id}-list`}
-                onInput={(event) => setQuery(event.currentTarget.value)}
+                onInput={(event) => {
+                  if (event.currentTarget.value === query) return;
+                  navigation.firstResult();
+                  setQuery(event.currentTarget.value);
+                }}
                 onKeyDown={(event) => {
                   if (event.key !== "Escape" || event.isComposing) return;
                   event.preventDefault();
@@ -111,10 +123,18 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
             </div>
           ) : canFilter ? (
             <div class="chapter-range" role="group" aria-label={t.chapters.label}>
-              <button type="button" class="chapter-all-filter" aria-pressed={!filtered} aria-controls={`${id}-list`} onClick={() => setOnlyKeys(false)}>
+              <button type="button" class="chapter-all-filter" aria-pressed={!filtered} aria-controls={`${id}-list`} onClick={() => chooseRange(false)}>
                 {t.chapters.all(chapters.length)}
               </button>
-              <button type="button" class="chapter-key-filter" aria-pressed={filtered} aria-controls={`${id}-list`} aria-label={time ? `${t.chapters.highlights(keyCount)} · ${t.chapters.footage(time)}` : undefined} title={time ? t.chapters.footage(time) : undefined} onClick={() => setOnlyKeys(true)}>
+              <button
+                type="button"
+                class="chapter-key-filter"
+                aria-pressed={filtered}
+                aria-controls={`${id}-list`}
+                aria-label={time ? `${t.chapters.highlights(keyCount)} · ${t.chapters.footage(time)}` : undefined}
+                title={time ? t.chapters.footage(time) : undefined}
+                onClick={() => chooseRange(true)}
+              >
                 {t.chapters.highlights(keyCount)}
                 {time ? <span aria-hidden="true">{` · ${time}`}</span> : null}
               </button>
@@ -124,12 +144,12 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
           {!searching && (canRead || canSearch) ? (
             <div class="chapter-tools">
               {canRead ? (
-                <button type="button" class="chapter-digest-toggle" aria-expanded={digest} aria-controls={`${id}-list`} onClick={() => setDigest(!digest)}>
+                <button type="button" class="chapter-digest-toggle" aria-expanded={digest} aria-controls={`${id}-list`} onClick={() => { navigation.keepChapter(); setDigest(!digest); }}>
                   {digest ? t.chapters.titles : t.chapters.digest}
                 </button>
               ) : null}
               {canSearch ? (
-                <button type="button" ref={button} class="icon-button chapter-search-toggle" title={t.chapters.search} aria-label={t.chapters.search} onClick={() => setQuery("")}>
+                <button type="button" ref={button} class="icon-button chapter-search-toggle" title={t.chapters.search} aria-label={t.chapters.search} onClick={() => { navigation.beginSearch(); setQuery(""); }}>
                   <Icon name="search" />
                 </button>
               ) : null}
