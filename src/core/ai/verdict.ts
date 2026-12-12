@@ -1,8 +1,10 @@
 // 一句话结论：观看星级、给模型的输入和结果校验。
 import { inLang, type OutputLang } from "../output-lang.ts";
+import { overviewWasShortened, type LearningAnalysis } from "../notes/records.ts";
+import { exceedsLimits, REQUEST_LIMITS } from "./coverage.ts";
 import { storedCommentView, type CommentView } from "./comments.ts";
 import { watchCriteria, type WatchCriteria } from "./watch-criteria.ts";
-import { LEGACY_RATINGS_HANT, VERDICT_HANT } from "./verdict-hant.ts";
+import { COVERAGE_HANT, LEGACY_RATINGS_HANT, VERDICT_HANT } from "./verdict-hant.ts";
 import { formatTimestamp, startSecondsOf } from "../transcript/segment.ts";
 
 export const VERDICT_STARS = Object.freeze([5, 4, 3, 2, 1] as const);
@@ -60,6 +62,21 @@ export interface CoverageGap {
   readonly reason?: unknown;
 }
 
+/** 页面和学习稿共用。只说明超长目录的取材规则，不把截断过的内容当成完整概览。 */
+export function coverageNotice(analysis: LearningAnalysis | null | undefined, lang: OutputLang): string {
+  if (!analysis) return "";
+  const verdict = analysis.verdict;
+  if (verdict?.truncated === true) return inLang(lang, "结论被截断了，可能不完整。", "The conclusion was cut off and may be incomplete.", COVERAGE_HANT.verdict);
+  if (overviewWasShortened(analysis)) return inLang(lang, "部分章节或金句可能不完整。", "Some chapters or quotes may be incomplete.", COVERAGE_HANT.chapters);
+  if (!verdict?.summary || verdict.source === "official" || verdict.source === "official-summary" || !exceedsLimits(analysis, REQUEST_LIMITS)) return "";
+  const { chapters, keyQuotes } = REQUEST_LIMITS;
+  return inLang(lang,
+    `写结论时，简幕从全片选取最多 ${chapters} 章和 ${keyQuotes} 条金句。`,
+    `The conclusion draws on up to ${chapters} chapters and ${keyQuotes} quotes from across the video.`,
+    COVERAGE_HANT.selection(chapters, keyQuotes),
+  );
+}
+
 export interface VerdictInputs {
   chaptersText: string;
   quotesText: string;
@@ -71,18 +88,34 @@ export interface VerdictInputs {
  * 放在用户提示词里而不是系统提示词：系统提示词要全静态才能命中前缀缓存，
  * 逐次变化的缺块信息只能放在用户提示词里。
  */
-function describeCoverage(failures: readonly (CoverageGap | null | undefined)[] | null | undefined): string {
-  const list: readonly (CoverageGap | null | undefined)[] = Array.isArray(failures) ? failures : [];
+type CoverageRanges = readonly (CoverageGap | null | undefined)[] | null | undefined;
+
+function spansOf(input: CoverageRanges): string {
+  const list: readonly (CoverageGap | null | undefined)[] = Array.isArray(input) ? input : [];
   const ranges = list.filter((range): range is CoverageGap => Boolean(range) && typeof range === "object");
-  if (!ranges.length) return "章节摘要和金句覆盖了全片。";
-  const spans = ranges
+  return ranges
     .map((range) => {
       const start = Math.max(0, Math.floor(Number(range.startSeconds) || 0));
       const end = Math.max(start, Math.floor(Number(range.endSeconds) || start));
       return `${formatTimestamp(start)}–${formatTimestamp(end)}`;
     })
     .join("、");
-  return `不完整。以下时间段生成失败，章节摘要和金句里没有这几段的内容：${spans}。`;
+}
+
+interface Coverage {
+  readonly failures?: CoverageRanges;
+  readonly truncated?: CoverageRanges;
+  readonly selection?: string;
+}
+
+function describeCoverage({ failures, truncated, selection }: Coverage): string {
+  const missing = spansOf(failures);
+  const cut = spansOf(truncated);
+  const notices: string[] = [];
+  if (missing) notices.push(`不完整。以下时间段生成失败，章节摘要和金句里没有这几段的内容：${missing}。`);
+  if (cut) notices.push(`${cut} 的内容可能不完整，不能推断省略的内容。`);
+  if (selection) notices.push(selection);
+  return notices.join("") || "章节摘要和金句覆盖了全片。";
 }
 
 interface VerdictChapter {
@@ -107,7 +140,7 @@ export interface VerdictAnalysis {
  */
 export function verdictInputs(
   analysis: VerdictAnalysis | null | undefined,
-  { failures = [] }: { readonly failures?: readonly (CoverageGap | null | undefined)[] | null } = {},
+  coverage: Coverage = {},
 ): VerdictInputs {
   const chapters: NonNullable<VerdictAnalysis["chapters"]> = Array.isArray(analysis?.chapters) ? analysis.chapters : [];
   const quotes: NonNullable<VerdictAnalysis["keyQuotes"]> = Array.isArray(analysis?.keyQuotes) ? analysis.keyQuotes : [];
@@ -123,7 +156,7 @@ export function verdictInputs(
   return {
     chaptersText,
     quotesText: quotesText || "（无）",
-    coverageNote: describeCoverage(failures),
+    coverageNote: describeCoverage(coverage),
   };
 }
 

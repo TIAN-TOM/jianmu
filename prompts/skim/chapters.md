@@ -53,7 +53,7 @@
 {videoDescription}
 
 本次范围：{startFormatted} 到 {durationFormatted}{rangeNote}
-后段门槛：最后一章的开始时间要晚于 {lateThreshold}，后半段不能空着。
+请读到本段最后一行。最后一章从 {lateThreshold} 或其后出现的字幕时间开始，保留结尾新增的限制、更正和最终结论。只有一行时就用这一行的时间。
 {contextNote}
 这一段的字幕：
 {transcriptText}

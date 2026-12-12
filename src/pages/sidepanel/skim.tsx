@@ -6,7 +6,7 @@
 // 生成完把读到的字幕摆出来；只想看字幕的照旧点下面的「读取字幕」（开发者本人 2026-11-25 定）。
 import { groupQuotesIntoChapters, type ChapterPart, type QuotePart } from "../../core/ai/chunking.ts";
 import { keyChapterStarts } from "../../core/ai/verdict.ts";
-import type { LearningAnalysis } from "../../core/notes/records.ts";
+import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
 import { breaksToShow, lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
 import { formatTimestamp, type TranscriptSegment } from "../../core/transcript/segment.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
@@ -16,7 +16,7 @@ import { Button } from "../shared/ui/button.tsx";
 import { ChapterList } from "../shared/ui/chapter-list.tsx";
 import { CommentBlock, commentNotes, commentViewOfVerdict } from "../shared/ui/comment-block.tsx";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
-import { StaleTranscriptLine, VerdictBlock } from "../shared/ui/verdict-block.tsx";
+import { CoverageLine, StaleTranscriptLine, VerdictBlock } from "../shared/ui/verdict-block.tsx";
 import { staleOverviewMarks, type BasisSource } from "../shared/ui/verdict.ts";
 import { BatchBar, BatchStart } from "./batch-bar.tsx";
 import { downloadFile } from "../shared/download.ts";
@@ -190,7 +190,7 @@ function Verdict({
         criteria={verdict?.truncated === true ? undefined : verdict?.criteria}
         basis={BASIS.find((item) => item === source) ?? null}
         staleTranscript={stale}
-        incomplete={failures > 0 || verdict?.incomplete === true}
+        incomplete={failures > 0 || (verdict?.incomplete === true && !overviewWasShortened(analysis))}
         fresh={waited.current}
       />
     );
@@ -262,6 +262,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
     <div class="overview skim">
       <BatchBar panel={panel} ready={ready} />
       <Verdict panel={panel} analysis={state.saved?.analysis ?? null} canOffer={ready && official?.status === "ok" && !running} failures={failures} stale={stale.verdict} />
+      {!running && analysis ? <CoverageLine analysis={analysis} /> : null}
       {running ? (
         <div class="progress-row" role="status">
           <span>{running.total > 0 ? t.generating(running.done, running.total) : running.message || t.generatingPlain}</span>

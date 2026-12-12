@@ -1065,6 +1065,29 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
   }
 });
 
+test("卡片：四小时课程的最后一章可以跟随，正文被截断时说明可能不完整", async ({ open }) => {
+  const page = await open(`${SAMPLE}?course=long#follow`);
+  await page.setWidth(NARROWEST, CARD_HEIGHT.max);
+  await page.setReducedMotion(true);
+  await waitForChapterLayout(page);
+  await page.waitFor("超长目录说明取材范围", 'document.querySelector(".coverage-note")?.innerText.includes("100 章")');
+  await page.evaluate("(window.playChapter(119),true)");
+  await page.waitFor("片尾标题和章序在卡片里", `(() => {
+    const last = document.querySelector('.chapter[aria-current="true"]');
+    const jump = document.querySelector(".card-to-current");
+    if (last?.dataset.index !== "119" || jump?.innerText.trim() !== "120/120") return false;
+    const row = last.getBoundingClientRect();
+    const list = document.getElementById("card-chapters").getBoundingClientRect();
+    const body = document.querySelector(".card-body").getBoundingClientRect();
+    return row.top >= Math.max(body.top, list.top) - 1 && row.bottom <= list.bottom + 1
+      && jump.getBoundingClientRect().bottom <= body.bottom + 1;
+  })()`);
+  assert.equal(await page.overflowsX(), false);
+  const cut = await open(`${SAMPLE}?course=cut#follow`);
+  await cut.waitFor("只有被截断的提示", 'document.querySelector(".coverage-note")?.textContent.includes("可能不完整")');
+  assert.doesNotMatch(await cut.evaluate('document.querySelector(".coverage-note").innerText'), /100 章/);
+});
+
 test("卡片：手动翻动长目录后能点章序回到当前章，点击不改变播放器，未知位置不留入口", async ({ open }) => {
   const page = await open(`${SAMPLE}?personal=yes#follow`);
   await page.setWidth(NARROWEST, CARD_HEIGHT.max);

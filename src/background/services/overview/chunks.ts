@@ -3,6 +3,7 @@
 // 长视频每完成一块就把已完成的块合并成一份临时概览广播出去，只给界面先看，不落库。
 import { analysisTimingVariables, estimateOutputTokens, mergeAnalyses, truncatedChunkRanges, withTruncatedRanges, type AnalysisChunk } from "../../../core/ai/chunking.ts";
 import { parseLooseJson } from "../../../core/ai/parse.ts";
+import { exceedsLimits, REQUEST_LIMITS } from "../../../core/ai/coverage.ts";
 import { withEnglish } from "../../../core/ai/provider/index.ts";
 import { extractPromptSection, type PromptVariables } from "../../../core/ai/prompt.ts";
 import { ANALYSIS_CHUNK } from "../../../core/ai/schemas.ts";
@@ -104,7 +105,7 @@ interface ChunkRequest {
 
 // 时长相关变量按本块区间算，好让模型只覆盖这一段。前情只当上下文，产出靠起点秒数限定在本块区间内。
 async function analyzeChunk(deps: ChunkDeps, chunk: Chunk, chunkCount: number, common: PromptCommon, request: ChunkRequest): Promise<ChunkPart> {
-  const timing = analysisTimingVariables(chunk.text, chunk.endSeconds);
+  const timing = analysisTimingVariables(chunk);
   // 措辞跟着 prompts/skim/chapters.md 走：范围后面补一句第几段，上一段末尾单独成块。
   const rangeNote = chunkCount > 1 ? `（全片切成 ${chunkCount} 段，这是第 ${chunk.index + 1} 段）` : "";
   const contextNote = chunk.contextText
@@ -136,9 +137,9 @@ async function analyzeChunk(deps: ChunkDeps, chunk: Chunk, chunkCount: number, c
     throw coded("ANALYSIS_PARSE_FAILED", "模型没有按要求返回结构化的概览，结果读不出来。", sends);
   }
   // 越界条目会被滤掉；滤完一条不剩不能算成功，否则这一段就悄悄缺了。记成失败块，自动补一轮，补不上就如实标出缺口。
-  const result = validateAnalysis(chunkFromModel(parsed), timing.maxTimestampSeconds, chunk.startSeconds);
+  const result = validateAnalysis(chunkFromModel(parsed), timing.maxTimestampSeconds, chunk.startSeconds, "chunk");
   if (!result.chapters.length && !result.keyQuotes.length) throw coded("EMPTY_CHUNK", "这一段没有产出有效的章节或金句。", sends);
-  return truncated ? { ...result, truncated: true } : result;
+  return truncated || exceedsLimits(parsed, REQUEST_LIMITS) ? { ...result, truncated: true } : result;
 }
 
 export interface PlannedRun {

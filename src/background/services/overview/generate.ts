@@ -1,7 +1,7 @@
 // 概览生成和补失败块：取字幕快照、分块请求、合并、落库、写结论。部分块失败照样出结果，如实记下失败区间；
 // 全军覆没多半是配置错误，把第一个真实错误交回去。用户点停止时，已经完成、付过费的块照常落库，被停掉的记成失败块，
 // 不再写结论；重新生成已有的概览时停下不覆盖原来那份；因为清除本机数据停下的什么也不写。
-import { chunkFailureRanges, chunksForFailureRanges, mergeRetryIntoAnalysis, planAnalysisChunks, truncatedChunkRanges, withTruncatedRanges, type ChunkPlanOptions, type FailureRange, type StoredRange } from "../../../core/ai/chunking.ts";
+import { chunkFailureRanges, chunksForFailureRanges, mergeRetryIntoAnalysis, planAnalysisChunks, truncatedChunkRanges, withTruncatedRanges, type ChunkPlanOptions, type FailureRange } from "../../../core/ai/chunking.ts";
 import { throwIfTaskCanceled } from "../../../core/ai/transport/index.ts";
 import { isInputTooLong } from "../../../core/ai/too-long.ts";
 import { hasAnalysisContent } from "../../../core/ai/verdict.ts";
@@ -309,9 +309,9 @@ export function createGenerator(deps: GenerateDeps) {
         }
         const remaining = chunkFailureRanges(selected, results, (reason) => describeChunkFailure(reason, outputLangOf(run.gen)));
         // 合并只换被重试的区间；截断记录沿用旧的，被重试的区间换成这次的。结论先留着，补全后再重写。
-        const previous = (existing.analysis as { readonly truncatedRanges?: readonly StoredRange[] }).truncatedRanges;
+        const updated = mergeRetryIntoAnalysis(existing.analysis, parts, selected, totalDuration);
         const merged = withTruncatedRanges(
-          { ...mergeRetryIntoAnalysis(existing.analysis, parts, selected, totalDuration), ...(previous ? { truncatedRanges: previous } : {}) },
+          { ...updated, ...(existing.analysis.truncatedRanges ? { truncatedRanges: existing.analysis.truncatedRanges } : {}) },
           truncatedChunkRanges(selected, results),
           { replacing: selected },
         );

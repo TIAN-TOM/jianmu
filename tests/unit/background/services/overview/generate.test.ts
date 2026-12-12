@@ -8,6 +8,9 @@ import { createApp } from "../../../../../src/background/app.ts";
 import { CLAIM_MS } from "../../../../../src/background/tasks.ts";
 import { ANALYSIS_CHUNK, VERDICT } from "../../../../../src/core/ai/schemas.ts";
 import { PROTOCOLS } from "../../../../../src/core/ai/provider/index.ts";
+import { mergeAnalyses } from "../../../../../src/core/ai/chunking.ts";
+import { checkOverview } from "../../../../../src/core/backup/records.ts";
+import { formatTimestamp } from "../../../../../src/core/transcript/segment.ts";
 import { errorCopy } from "../../../../../src/core/errors.ts";
 import type { OverviewRecord } from "../../../../../src/core/notes/records.ts";
 import type { VideoKey } from "../../../../../src/core/video-ref.ts";
@@ -408,6 +411,96 @@ test("别的视频占着唯一的名额时，取消的任务不必等它，立�
 // ============================================================
 
 const TRUNCATED_CHUNK: Reply = { text: '{"chapters":[{"title":"后半","timestampSeconds":150,"summary":"讲到一半', truncated: true };
+
+test("四小时课程保留末章和金句，结论取材覆盖首尾且不增加请求，导回备份仍能跳到结尾", async () => {
+  // 每块 6 章 3 条金句，共 20 块，最后的限定条件只出现在第 120 章。
+  const segments = Array.from({ length: 120 }, (_, i) => ({ id: `s${i}`, start: i * 120, text: "字".repeat(840), texts: ["样例"] }));
+  const h = overviewHarness({
+    segments, durationSec: 14_400, chunkOptions: { maxChars: 5200, singleChars: 5200 },
+    respond: ({ user, isVerdict }) => {
+      if (isVerdict) {
+        const unseen = segments.find(({ start }) => !user.includes(`[${formatTimestamp(start)}] 章节`));
+        assert.ok(unseen);
+        return { text: JSON.stringify({ summary: "结论有条件", verdict: 3, reason: "见末章", keyChapters: [formatTimestamp(unseen.start), "238:00"] }) };
+      }
+      const offset = Number(user.match(/minTimestampSeconds=(\d+)/)?.[1]) / 120;
+      const chapters = segments.slice(offset, offset + 6).map(({ start }) => ({
+        title: `章节${start}`, start: formatTimestamp(start), summary: start === 14_280 ? "末尾的限制" : "摘要",
+      }));
+      const keyQuotes = chapters.filter((_, i) => i % 2 === 1).map(({ title, start }) => ({ start, quote: `原话${title}` }));
+      return { text: JSON.stringify({ chapters, keyQuotes }) };
+    },
+  });
+  const result = value(await h.generate().result);
+  assert.equal(h.chunkAsks().length, 20);
+  assert.equal(h.verdictAsks().length, 1);
+  const { chapters, keyQuotes, verdict } = result.analysis;
+  assert.equal(chapters?.length, 120);
+  assert.equal(keyQuotes?.length, 60);
+  assert.equal(chapters?.at(-1)?.timestampSeconds, 14_280);
+  assert.deepEqual(verdict?.keyStarts, [14_280], "未交给结论模型的章节不能凭空选为重点");
+  const user = h.verdictAsks()[0]!.user;
+  assert.equal(user.match(/\] 章节\d+/g)?.length, 100);
+  assert.equal(user.match(/原话章节/g)?.length, 50);
+  assert.match(user, /\[0:00\] 章节0/);
+  assert.match(user, /\[238:00\] 章节14280：末尾的限制/);
+  assert.match(user, /原话章节14280/);
+  assert.match(user, /选取/);
+  assert.doesNotMatch(user, /覆盖了全片/);
+  const restored = checkOverview(await h.record());
+  assert.deepEqual(restored?.analysis.chapters, chapters);
+  assert.deepEqual(restored?.analysis.keyQuotes, keyQuotes);
+  assert.deepEqual(restored?.analysis.verdict?.keyStarts, [14_280]);
+});
+
+test("字幕正文里提到的时间不能扩大分块范围，只有零秒的分块也不能标到片尾", async () => {
+  const segments = [
+    { id: "s0", start: 0, text: "开场", texts: [] },
+    { id: "s1", start: 3600, text: "引用了 [500:00]。", texts: [] },
+    { id: "s2", start: 4200, text: "末行含换行\n[999:59] 这一行仍是正文", texts: [] },
+  ];
+  for (const part of [segments.slice(0, 1), segments.slice(1)]) {
+    const start = part[0]!.start;
+    const h = overviewHarness({
+      segments: part, durationSec: 8000,
+      respond: ({ isVerdict }) => isVerdict ? undefined : {
+        text: JSON.stringify({ chapters: [{ title: "起点", timestampSeconds: start }, { title: "越界", start: "80:00" }] }),
+      },
+    });
+    assert.deepEqual(titles(value(await h.generate().result)), ["起点"]);
+  }
+});
+
+test("超出本机目录上限后只补回一条金句，仍会说明目录取过样，备份往返也保留提醒", async () => {
+  // 切点 150 在整个目录中间。补回的只是金句，没有找回第一次合并时省略的章节。
+  const chapters = Array.from({ length: 501 }, (_, i) => ({ title: `第${i}章`, timestampSeconds: i < 150 ? i : i + 1 }));
+  const initial = mergeAnalyses([{ chapters }], 600);
+  assert.equal(initial.chapters.length, 500);
+  const h = overviewHarness({
+    records: [record(initial, { analysisFailures: [{ index: 1, startSeconds: 150, endSeconds: 150 }] })],
+    respond: ({ isVerdict }) => isVerdict ? verdictReply() : { text: JSON.stringify({ keyQuotes: [{ quote: "补回的原话", timestampSeconds: 150 }] }) },
+  });
+  const { analysis, failedChunks } = value(await h.retry().result);
+  assert.equal(failedChunks, 0);
+  assert.equal(analysis.chapters?.length, 500);
+  assert.equal(analysis.keyQuotes?.[0]?.quote, "补回的原话");
+  assert.equal(analysis.verdict?.incomplete, true);
+  assert.match(h.verdictAsks()[0]?.user ?? "", /本机目录/);
+  const restored = checkOverview(await h.record());
+  assert.equal(restored?.analysis.sampled, true);
+  assert.equal(restored?.analysis.verdict?.incomplete, true);
+});
+
+test("截断的字幕概览不会作为完整材料交给结论，截断区间也会保存", async () => {
+  const h = overviewHarness({ respond: ({ user, isVerdict }) => isVerdict ? verdictReply() : FAIL_CHUNK(user) ? TRUNCATED_CHUNK : undefined });
+  const result = value(await h.generate().result);
+  const user = h.verdictAsks()[0]!.user;
+  assert.match(user, /2:30/);
+  assert.match(user, /可能不完整/);
+  assert.doesNotMatch(user, /覆盖了全片|生成失败/);
+  assert.equal(result.analysis.verdict?.incomplete, true);
+  assert.equal((await h.record())?.analysis.verdict?.incomplete, true);
+});
 
 test("某一块的正文被截断：概览照常合并，并记下这一段可能不完整", async () => {
   const h = overviewHarness({ respond: ({ user, isVerdict }) => (!isVerdict && FAIL_CHUNK(user) ? TRUNCATED_CHUNK : undefined) });
@@ -906,7 +999,9 @@ test("重新生成写好结论：草稿连同结论一起换上，章节和结�
 
 test("重新生成只得到金句、没有章节：照样写结论，草稿换上，这次付过费的金句看得到", async () => {
   const quoteOnly = { text: JSON.stringify({ chapters: [], keyQuotes: [{ quote: "新的金句", timestampSeconds: 5 }] }) };
-  const h = overviewHarness({ records: [OLD], respond: ({ isVerdict }) => (isVerdict ? verdictReply("只看金句写的结论") : quoteOnly) });
+  // 这条金句取自 0:05 的字幕，不能靠 0:00 单行分块放过任意时间。
+  const segments = [{ id: "q", start: 5, text: "新的金句", texts: ["新的金句"] }];
+  const h = overviewHarness({ segments, records: [OLD], respond: ({ isVerdict }) => (isVerdict ? verdictReply("只看金句写的结论") : quoteOnly) });
   const done = value(await h.generate({ fresh: true }).result);
   assert.equal(h.verdictAsks().length, 1, "写了结论");
   assert.equal(done.analysis.verdict?.summary, "只看金句写的结论");

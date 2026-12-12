@@ -26,6 +26,7 @@ const LONG = "这是一段自造的样例文字，用来把卡片撑得很高，
 const REASON = "中段的演示能看清完整步骤，开头和结尾都在重复，可以略过。";
 const params = new URLSearchParams(location.search);
 const rating = params.get("verdict") ?? "3";
+const longCourse = params.get("course") === "long";
 const full = location.hash === "#full";
 // 收起的一行：#collapsed 只有名字（没读过）；#collapsed-glance 有结论、也知道播到哪，写当前章；
 // #collapsed-chapters 只有章节没有结论，写播放到的章节；#collapsed-note 带临时说的那句话（打不开侧边栏时）；
@@ -75,7 +76,8 @@ const view = signal<CardView>({
     })),
   },
   analysis: officialOnly || keyCleared || noOverview || location.hash === "#collapsed" ? null : {
-    chapters: Array.from({ length: location.hash === "#verdict-only" ? 0 : 16 }, (_, index) => ({ title: `样例章节 ${index + 1}：${LONG}`, timestampSeconds: index * 90 })),
+    chapters: Array.from({ length: location.hash === "#verdict-only" ? 0 : longCourse ? 120 : 16 }, (_, index) => ({ title: `样例章节 ${index + 1}：${LONG}`, timestampSeconds: index * (longCourse ? 120 : 90) })),
+    ...(params.get("course") === "cut" ? { truncatedRanges: [{ startSeconds: 30, endSeconds: 90 }] } : {}),
     // 重点是第 2 章和第 11 章：一个时间四位、一个五位，章节名要和别的章对齐。
     ...(chaptersOnly ? {} : {
       verdict: {

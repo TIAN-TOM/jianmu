@@ -37,6 +37,8 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 | Translate or explain | **Explain this frame** sends the current frame and nearby subtitles to a model that can read images. You can also compare translations with the original or tidy punctuation and obvious transcription errors. |
 | Work in batches | **Generate all in this window** handles videos in the current window. On Bilibili, you can read official summaries, group videos by stars and export results without changing your Watch Later list. |
 
+For very long videos, Jianmu keeps up to 500 chapters and 250 quotes on this device. The conclusion draws on up to 100 chapters and 50 quotes spread across the video, including the beginning and end. The card, side panel and exported study notes flag material that may be incomplete.
+
 ### What the stars mean
 
 **After reading the overview, what would you gain by watching the video?** Open the rating to see what the footage adds, what evidence it contains, how much information it covers and where the useful parts are. Jianmu leaves the video unrated when the material is insufficient. Check important claims against the original sources.

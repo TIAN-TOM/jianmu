@@ -1,5 +1,6 @@
 // 模型输出的校验：概览的章节和金句，翻译和整理字幕批次的对齐。都当不可信数据重建一遍。
 import { formatTimestamp, startSecondsOf } from "../transcript/segment.ts";
+import { acrossTimeline, OVERVIEW_LIMITS, REQUEST_LIMITS } from "./coverage.ts";
 
 export interface Chapter {
   title: string;
@@ -37,26 +38,28 @@ const rawItems = (value: unknown): readonly (RawItem | null | undefined)[] =>
 export function chunkFromModel(parsed: unknown): unknown {
   if (!parsed || typeof parsed !== "object") return parsed;
   const source = parsed as { readonly chapters?: unknown; readonly keyQuotes?: unknown };
-  const withSeconds = (items: unknown): unknown =>
+  const withSeconds = (items: unknown, limit: number): unknown =>
     Array.isArray(items)
-      ? items.map((item: unknown) => {
+      ? acrossTimeline(items, limit).map((item: unknown) => {
           if (!item || typeof item !== "object") return item;
           const fields = item as { readonly start?: unknown; readonly timestamp?: unknown; readonly timestampSeconds?: unknown };
           const seconds = startSecondsOf(fields.start) ?? startSecondsOf(fields.timestamp);
           return seconds === null ? item : { ...fields, timestampSeconds: seconds };
         })
       : items;
-  return { ...source, chapters: withSeconds(source.chapters), keyQuotes: withSeconds(source.keyQuotes) };
+  return { ...source, chapters: withSeconds(source.chapters, REQUEST_LIMITS.chapters), keyQuotes: withSeconds(source.keyQuotes, REQUEST_LIMITS.keyQuotes) };
 }
 
 /**
  * 把模型输出当作不可信数据重建一遍：模型编造超出视频时长的时间戳是常态，
  * 越界条目直接丢掉，显示用的时间戳从校验过的秒数反推、不信模型给的字符串。
  */
-export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeconds: unknown = 0): Analysis {
+export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeconds: unknown = 0, sourceKind: "reply" | "chunk" | "overview" = "reply"): Analysis {
   const source = analysis as { readonly chapters?: unknown; readonly keyQuotes?: unknown } | null | undefined;
+  const limits = sourceKind === "overview" ? OVERVIEW_LIMITS : REQUEST_LIMITS;
+  // 单行字幕可能只有 0:00，这是确定的分块边界。完整视频的时长为 0 仍按未知处理。
   const safeMax =
-    Number.isFinite(Number(maxSeconds)) && Number(maxSeconds) > 0
+    Number.isFinite(Number(maxSeconds)) && (Number(maxSeconds) > 0 || (sourceKind === "chunk" && maxSeconds === 0))
       ? Number(maxSeconds)
       : Number.MAX_SAFE_INTEGER;
   // 分块时每块开头带了上一块的结尾，模型有时会顺手为那段也开一章；
@@ -71,14 +74,17 @@ export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeco
 
   const safeSeconds = (value: unknown): number | null => {
     const seconds = Number(value);
+    if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
     if (!Number.isFinite(seconds) || seconds < safeMin || seconds > safeMax) {
       return null;
     }
     return Math.floor(seconds);
   };
 
-  const chapters = rawItems(source?.chapters)
-    .slice(0, 100)
+  const bounded = (items: unknown, limit: number) => sourceKind === "overview"
+    ? acrossTimeline(rawItems(items), limit)
+    : rawItems(items).slice(0, limit);
+  const chapters = bounded(source?.chapters, limits.chapters)
     .map((chapter) => {
       const seconds = safeSeconds(chapter?.timestampSeconds);
       const title = safeString(chapter?.title, 300);
@@ -93,8 +99,7 @@ export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeco
     .filter((chapter) => chapter !== null)
     .sort((a, b) => a.timestampSeconds - b.timestampSeconds);
 
-  const keyQuotes = rawItems(source?.keyQuotes)
-    .slice(0, 50)
+  const keyQuotes = bounded(source?.keyQuotes, limits.keyQuotes)
     .map((quote) => {
       const seconds = safeSeconds(quote?.timestampSeconds);
       const text = safeString(quote?.quote, 3000);
