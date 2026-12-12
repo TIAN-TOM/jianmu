@@ -311,6 +311,7 @@ test("组件样张：首次启用说明按三节列出完整说明；说明更�
           button: [button.textContent, button.disabled],
           alert: root.querySelector("[role='alert']")?.textContent ?? null,
           footnote: root.querySelector(".activation-footnote").textContent,
+          personal: root.querySelector(".activation-personal")?.textContent,
           icon: root.querySelector("img.activation-icon").getAttribute("alt"),
         };
       }`,
@@ -319,6 +320,7 @@ test("组件样张：首次启用说明按三节列出完整说明；说明更�
   const items = ACTIVATION_TABLE.flatMap((row) => row.items);
   const fresh = await read("activation-fresh");
   assert.equal(fresh.title, "先看看简幕会读什么");
+  assert.match(fresh.personal, /只在本机.*500.*不上传.*不进备份/);
   assert.deepEqual(fresh.headings, ["会读取什么", "用来做什么", "本机存什么"]);
   assert.deepEqual(fresh.lines.toSorted(), items.map((item) => item.text).toSorted());
   assert.deepEqual([fresh.full, fresh.button, fresh.alert, fresh.icon], [null, ["启用简幕", false], null, ""]);

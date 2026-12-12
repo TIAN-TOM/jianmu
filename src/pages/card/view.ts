@@ -23,6 +23,7 @@ export interface CardView {
   readonly collapsed: boolean;
   readonly phase: "waiting" | "not-video" | "loading" | "loaded" | "failed";
   readonly title: string;
+  readonly channelId?: string | null;
   readonly official: OfficialSummaryView | null;
   readonly analysis: LearningAnalysis | null;
   /** 摆着的概览里章节和结论各自依据的字幕指纹；生成中的临时概览没有。 */

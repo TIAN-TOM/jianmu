@@ -33,6 +33,7 @@ Jianmu runs without a developer server or a separate account. You supply your ow
 - **Translation**: subtitles are translated with your own model and shown beside the original.
 - **Tidy up subtitles**: speech-recognised subtitles have no punctuation. One click has your own model add punctuation and fix obvious sound-alike mistakes, and nothing else. Any line it rewrites is shown as the original.
 - **Choose what to watch** with a rating and a short explanation of what the full video adds. Jianmu withholds the rating if the evidence is thin. Generate all in this window covers open videos, and you can filter and export your Bilibili Watch Later list by rating.
+- **Rate a video** on the card or in the side panel. Jianmu uses your past ratings for similar videos and channels to adjust future recommendations on this device. You can still see the original model score. Ratings are never uploaded or backed up. Remove a rating or clear them all in Settings.
 - **Your own model**: use as strong a model as you like, and set the reasoning effort for each feature separately. New installs start on the cheap settings.
 - **Two sites, one tool**: Bilibili and YouTube share one side panel for verdicts, chapters and subtitles.
 - **Three languages**: the interface and what the model writes (overviews, verdicts, answers and explanations) can be in Simplified Chinese, Traditional Chinese or English.

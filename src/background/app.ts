@@ -2,6 +2,8 @@
 // 后台的依赖在这里拼起来：第一个事件来了才建，建的时候也不碰存储、数据库和网络；按领域拆装配函数，这里只汇总，服务还没接上的事件什么都不做。
 import { createClearGuard, type ClearGuard } from "../core/clear-guard.ts";
 import { createLimiter, type Limiter } from "../core/concurrency.ts";
+import { videoKeyOrNull } from "../core/video-ref.ts";
+import { watchRefOf } from "../sites/rules.ts";
 import type { IdbFactory } from "../platform/idb.ts";
 import { createKeepAlive, type KeepAlive, type KeepAliveState } from "../platform/keepalive.ts";
 import { createMessenger, type Messenger, type PortLike, type RuntimeMessaging } from "../platform/messaging.ts";
@@ -54,6 +56,7 @@ import { createQaService, type QaService } from "./services/qa.ts";
 import { createTranslateService, type TranslateService } from "./services/translate.ts";
 import { createBatchService, type BatchService } from "./services/batch/index.ts";
 import { createTriageStore } from "./stores/triage.ts";
+import { createRatingsStore, type RatingsStore } from "./stores/ratings.ts";
 import { CLAIM_MS, createTaskRunner, type TaskRunner, type Timers } from "./tasks.ts";
 
 export interface AppDeps {
@@ -130,6 +133,7 @@ interface Core {
   /** 要用户另外授权的站：构建开关打开时才有。 */
   readonly siteSwitch: SiteSwitch | null;
   readonly channels: ChannelStore;
+  readonly ratings: RatingsStore;
   /** 观看会话。拿不到任务和模型入口。 */
   readonly sessions: Sessions;
   readonly playbackLimits: PlaybackLimits;
@@ -395,6 +399,13 @@ function assembleCore(deps: AppDeps): Core {
     grants: createGrants({ permissions: createPermissions(deps.permissions, () => deps.runtime.getManifest()), loadSettings: settings.loadPublic, siteOrigins: () => siteOriginsOf(deps.siteRules), logError: (message, detail) => deps.log.error(message, errorLabel(detail)) }),
     siteSwitch,
     ...sessionParts,
+    ratings: createRatingsStore({
+      storage: deps.storage.local, guard: clearGuard, sessions: sessionParts.sessions, enabled,
+      videoIn: async (tab) => {
+        const url = await tabs.currentUrl(tab);
+        return url ? videoKeyOrNull(watchRefOf(url, deps.siteRules)) : null;
+      },
+    }),
     panels: createOpenPanels({ storage: deps.storage.session, anySidePanel: tabs.anySidePanel, broadcast: (message) => void messenger.toPages(message) }),
     transcript,
     overview,

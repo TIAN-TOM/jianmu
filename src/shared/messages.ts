@@ -17,6 +17,7 @@ import type { ImportsApi } from "./messages/imports.ts";
 import type { NotesApi } from "./messages/notes.ts";
 import type { OverviewApi } from "./messages/overview.ts";
 import type { QaApi } from "./messages/qa.ts";
+import type { RatingsApi } from "./messages/ratings.ts";
 import type { SessionApi } from "./messages/session.ts";
 import type { TaskApi } from "./messages/tasks.ts";
 import type { TranscriptApi } from "./messages/transcript.ts";
@@ -48,6 +49,7 @@ export interface Api extends
   ImportsApi,
   OverviewApi,
   QaApi,
+  RatingsApi,
   NotesApi,
   DataApi,
   BatchApi,
@@ -65,6 +67,8 @@ export type Broadcast =
   | { readonly type: "overview.preview"; readonly video: VideoKey; readonly taskId: string; readonly analysis: LearningAnalysis; readonly done: number; readonly total: number }
   | { readonly type: "overview.updated"; readonly video: VideoKey; readonly verdictPending: boolean }
   | { readonly type: "notes.changed"; readonly video?: VideoKey }
+  /** 只通知重新算，不广播视频、频道和星级。 */
+  | { readonly type: "ratings.changed" }
   /** 这个视频导入或移除了字幕文件：卡片重读，跟现在用的字幕比结论是不是基于旧字幕。 */
   | { readonly type: "transcript.changed"; readonly video: VideoKey }
   | { readonly type: "session.changed"; readonly tabId: number; readonly session: SessionView }

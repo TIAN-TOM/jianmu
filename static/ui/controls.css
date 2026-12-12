@@ -436,6 +436,7 @@
   color: var(--danger);
 }
 
+.activation-personal,
 .activation-footnote {
   color: var(--text-muted);
   font-size: var(--fs-meta);

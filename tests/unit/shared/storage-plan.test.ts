@@ -17,6 +17,7 @@ const ROWS: readonly (readonly [string, Plan])[] = [
   ["channels", { area: "indexeddb", clearCache: "keep", clearAll: "clear", backup: false }],
   ["cache", { area: "indexeddb", clearCache: "clear", clearAll: "clear", backup: false }],
   ["jianmu_triage", { area: "local", clearCache: "clear", clearAll: "clear", backup: false }],
+  ["jianmu_ratings", { area: "local", clearCache: "keep", clearAll: "clear", backup: false }],
   ["jianmu_model_caps", { area: "local", clearCache: "clear", clearAll: "clear", backup: false }],
   ["jianmu_relaxed_params", { area: "session", clearCache: "clear", clearAll: "clear", backup: false }],
   ["jianmu_usage", { area: "session", clearCache: "clear", clearAll: "clear", backup: false }],

@@ -254,7 +254,8 @@ export function createFakeChrome(options: FakeChromeOptions = {}) {
     async get(tabId: number) {
       record(calls.tabGets, tabId);
       const title = options.tabTitles?.[tabId];
-      return title === undefined ? { id: tabId } : { id: tabId, title };
+      const url = options.urlTabs?.[tabId];
+      return { id: tabId, ...(title === undefined ? {} : { title }), ...(url === undefined ? {} : { url }) };
     },
     async sendMessage(tabId: number, message: unknown) {
       calls.tabMessages.push({ tabId, message: copy(message) });

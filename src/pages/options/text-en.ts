@@ -46,13 +46,13 @@ export const OPTIONS_EN: OptionsText = {
 
   data: {
     title: "Saved data",
-    hint: "Stored only on this computer. A backup leaves out your API key, settings and imported subtitle files. Restoring merges with what's already here, and nothing that exists only on this computer is deleted.",
+    hint: "Backups exclude personal ratings, API keys, settings and imported subtitle files. Restoring a backup merges your data and keeps anything stored only on this device.",
     exporting: "Exporting…",
     export: "Export backup",
     importing: "Restoring…",
     import: "Restore backup",
     clearTitle: "Clear local data",
-    clearHint: "“Clear cache” keeps your notes, overviews, Q&A and settings. “Delete all notes” and “Clear all data” can't be undone, so export a backup first if there's anything you want to keep.",
+    clearHint: "Clearing the cache keeps your study material, ratings and settings. You can back up your study material before deleting it. Backups can’t restore personal ratings.",
     clearCache: "Clear cache",
     clearCacheQuestion: "Clear cached subtitles and video details, plus the Watch Later triage list? Notes, overviews, Q&A and settings are kept.",
     clearCacheConfirm: "Clear cache",
@@ -60,7 +60,7 @@ export const OPTIONS_EN: OptionsText = {
     clearNotesQuestion: "Delete notes for every video on this computer? This can't be undone.",
     clearNotesConfirm: "Delete notes",
     clearAll: "Clear all data",
-    clearAllQuestion: "Clear all the data Jianmu stores on this computer? Notes, overviews, Q&A, imported subtitle files, cache, settings and your API key will all be deleted. This can't be undone.",
+    clearAllQuestion: "Clear all local data? This deletes notes, overviews, Q&A, ratings, imported subtitles, cached data, settings and your API key. Ratings aren’t backed up. This can’t be undone.",
     clearAllConfirm: "Clear everything",
   },
 

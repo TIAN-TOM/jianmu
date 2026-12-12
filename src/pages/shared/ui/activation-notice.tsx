@@ -3,6 +3,7 @@
 import { useId } from "preact/hooks";
 import { ACTIVATION_ICON, activationCopy, type ActivationSection } from "./activation.ts";
 import { Button } from "./button.tsx";
+import { ratingsText } from "../ratings-text.ts";
 import { uiLang } from "../ui-lang.ts";
 
 export type ActivationPhase = "idle" | "saving" | "failed";
@@ -48,6 +49,7 @@ export function ActivationNotice({ updated, sections, fullSections, phase, error
         {copy.title}
       </h2>
       <Sections sections={sections} level={3} />
+      {!updated ? <p class="activation-personal">{ratingsText().notice}</p> : null}
       {updated && fullSections?.length ? (
         <details class="activation-full">
           <summary>{copy.showFull}</summary>

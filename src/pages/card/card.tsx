@@ -139,6 +139,7 @@ function basisOf(analysis: LearningAnalysis): BasisSource | null {
 
 function Overview({
   analysis,
+  rating,
   chapterNow,
   stale,
   pending,
@@ -147,6 +148,7 @@ function Overview({
   onSeek,
 }: {
   readonly analysis: LearningAnalysis;
+  readonly rating?: ComponentChildren;
   readonly chapterNow: number | null;
   /** 换过字幕：结论块里标结论的，章节的单独一行。 */
   readonly stale: { readonly verdict: boolean; readonly chapters: boolean };
@@ -166,8 +168,8 @@ function Overview({
   return (
     <section class="card-block" id="card-overview" aria-label={t.overview}>
       {!pending && summary ? (
-        <VerdictBlock card label={verdict?.verdict} text={summary} takeaway={trimmedOrEmpty(verdict?.value)} reason={trimmedOrEmpty(verdict?.reason)} basis={basisOf(analysis)} staleTranscript={stale.verdict} incomplete={verdict?.incomplete === true} fresh={waited.current} />
-      ) : null}
+        <VerdictBlock card label={verdict?.verdict} text={summary} takeaway={trimmedOrEmpty(verdict?.value)} reason={trimmedOrEmpty(verdict?.reason)} basis={basisOf(analysis)} staleTranscript={stale.verdict} incomplete={verdict?.incomplete === true} fresh={waited.current} personal={rating} />
+      ) : rating ? <div class="rating-row">{rating}</div> : null}
       {CardComments && comments && summary && !pending ? <CardComments view={comments} open={commentsOpen} onToggle={onToggleComments} /> : null}
       {stale.chapters && chapters.length ? <StaleTranscriptLine /> : null}
       {chapters.length ? <CardChapters chapters={chapters} current={chapterNow} keyStarts={keyChapterStarts(analysis)} onSeek={onSeek} /> : null}
@@ -268,12 +270,14 @@ function Fold({ collapsed, waiting, children }: { readonly collapsed: boolean; r
 /** ask 是这一次提问的状态（ask.ts），不给时当没问过。 */
 export function Card({
   view,
+  rating,
   aiReady,
   setupHint,
   actions,
   ask = ASK_IDLE,
 }: {
   readonly view: CardView;
+  readonly rating?: ComponentChildren;
   readonly aiReady: boolean | null;
   readonly setupHint: string;
   readonly actions: CardActions;
@@ -428,9 +432,11 @@ export function Card({
             </p>
           ) : null}
           <ServiceSaid said={view.notice?.said} />
+          {!analysis && rating ? <div class="rating-row">{rating}</div> : null}
           {analysis ? (
             <Overview
               analysis={analysis}
+              rating={rating}
               chapterNow={view.chapterNow}
               stale={staleOverviewMarks(view.transcriptBasis ?? undefined, view.transcriptFingerprint, !view.verdictPending && trimmedOrEmpty(analysis.verdict?.summary) !== "")}
               pending={Boolean(view.verdictPending || task)}

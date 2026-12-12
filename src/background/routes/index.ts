@@ -14,6 +14,7 @@ import { noteRoutes, type NoteRouteDeps } from "./notes.ts";
 import { overviewRoutes, type OverviewRouteDeps } from "./overview.ts";
 import { pageRoutes, type PageRouteDeps } from "./pages.ts";
 import { qaRoutes, type QaRouteDeps } from "./qa.ts";
+import { ratingRoutes, type RatingRouteDeps } from "./ratings.ts";
 import { sessionRoutes, type SessionRouteDeps } from "./session.ts";
 import { taskRoutes, type TaskRouteDeps } from "./tasks.ts";
 import { transcriptRoutes, type TranscriptRouteDeps } from "./transcript.ts";
@@ -35,6 +36,7 @@ export type RouteDeps = ActivationRouteDeps &
   OverviewRouteDeps &
   VerdictRouteDeps &
   QaRouteDeps &
+  RatingRouteDeps &
   NoteRouteDeps &
   Pick<DataRouteDeps, "data"> &
   BatchRouteDeps &
@@ -57,6 +59,7 @@ export function createRoutes(deps: RouteDeps): Routes {
     ...overviewRoutes(deps),
     ...verdictRoutes(deps),
     ...qaRoutes(deps),
+    ...ratingRoutes(deps),
     ...noteRoutes(deps),
     ...dataRoutes(deps),
     ...batchRoutes(deps),

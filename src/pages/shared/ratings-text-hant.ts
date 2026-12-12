@@ -1,0 +1,30 @@
+import type { RatingsText } from "./ratings-text.ts";
+
+export const RATINGS_HANT: RatingsText = {
+  rate: "評分",
+  mine: "我的評分",
+  count: (n) => `已為 ${n} 部影片評分。`,
+  clear: "清空個人評分",
+  question: "刪除所有評分和推薦偏好？模型原始分數與頻道的閱讀模式會保留。此操作無法復原。",
+  confirm: "確認清空",
+  cleared: "已清空評分和推薦偏好。",
+  clearFailed: "無法清空評分，請重試。",
+  rated: (stars) => `我給了 ${stars} 星`,
+  stars: (stars) => `${stars} 星`,
+  undo: "取消評分",
+  notice: "僅在這台裝置保留最近 500 部影片的評分，依類型和頻道調整推薦分數。不會上傳或備份，可在設定裡清空。",
+  loading: "正在讀取評分…",
+  failed: "無法讀取評分，請重試。",
+  notSaved: "未儲存評分，請重試。",
+  retry: "重試",
+  original: (stars) => `模型原始分數 ${stars}`,
+  recommended: (stars) => `推薦 ${stars}`,
+  type: (name) => `類型為${name}`,
+  channel: "同一頻道",
+  match: (what) => `參考你對${what}的評分`,
+  and: "和",
+  kinds: {
+    interview: "訪談", review: "評測", course: "課程", tutorial: "教學", documentary: "紀錄片",
+    science: "科普", news: "新聞", music: "音樂", travel: "旅行", vlog: "生活紀錄",
+  },
+};

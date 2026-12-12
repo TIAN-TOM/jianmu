@@ -96,6 +96,11 @@ body {
   font-size: var(--fs-meta);
 }
 
+.video-author {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .meta-chip {
   padding: 0 var(--space-2);
   border: 1px solid var(--border);

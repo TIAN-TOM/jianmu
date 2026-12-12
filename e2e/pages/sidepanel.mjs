@@ -10,7 +10,7 @@ import { errorCopy } from "../../src/core/errors.ts";
 import { translationId } from "../../src/core/notes/records.ts";
 import { textFingerprint } from "../../src/core/transcript/fingerprint.ts";
 import { channelKey, videoKey } from "../../src/core/video-ref.ts";
-import { API_KEY_SESSION_KEY, AUTO_LEDGER_KEY, DATABASE_NAME, OPEN_PANELS_KEY, SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY, WATCH_SESSIONS_KEY } from "../../src/shared/names.ts";
+import { API_KEY_SESSION_KEY, AUTO_LEDGER_KEY, DATABASE_NAME, OPEN_PANELS_KEY, RATINGS_STORAGE_KEY, SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY, WATCH_SESSIONS_KEY } from "../../src/shared/names.ts";
 import { ANTHROPIC, BRIEF_SAMPLE, PLAYING_SAMPLE, VIDEOS } from "../fixtures.mjs";
 import { playingWatchPage, PROBE, watchPage } from "../mock-server.mjs";
 import { storedSettings } from "../settings.mjs";
@@ -136,7 +136,7 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
       next: document.querySelector(".state-block .state-next")?.textContent,
       actions: [...document.querySelectorAll(".state-block .button")].map((button) => button.textContent),
       title: document.querySelector(".video-title")?.textContent ?? "",
-      author: document.querySelector(".video-meta")?.textContent ?? "",
+      author: document.querySelector(".video-author")?.textContent ?? "",
     })`);
     assert.deepEqual(state.modes, SKIM);
     assert.deepEqual(state.actions, ["重试", "导入字幕文件"]);
@@ -224,6 +224,56 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     await tap(panel, "button[aria-label='搜索字幕']");
     await waitIn(panel, "再次打开时搜索词已清空", `document.activeElement.matches("${search}") && document.activeElement.value === ""`);
   });
+});
+
+test("侧边栏：未配置模型也能主动评分，键盘改分、重新打开、撤销和设置页清空", async (ctx) => {
+  const stored = `chrome.storage.local.get("${RATINGS_STORAGE_KEY}").then((data) => data["${RATINGS_STORAGE_KEY}"] ?? [])`;
+  async function show(panel) {
+    await waitIn(panel, "我的评分入口", 'Boolean(document.querySelector(".rating-trigger"))');
+    await tap(panel, ".rating-trigger");
+    await waitIn(panel, "五颗星", 'document.querySelectorAll(".rating-choice input").length === 5');
+    assert.match(await panel.evaluate(textOf(".rating-sheet")), /只在本机/);
+  }
+  const pick = async (panel, value) => {
+    await panel.evaluate(`document.querySelector('.rating-choice input[value="${value}"]').focus(), true`);
+    await panel.press(" ");
+    await waitIn(panel, "已更新星级", `document.querySelector(".rating-trigger").textContent.includes("${value}")`);
+  };
+  const from = await ctx.open(LAUNCHER);
+  try {
+    await withVideo(ctx, async (panel) => {
+      await show(panel);
+      assert.deepEqual(await panel.evaluate(stored), [], "打开未写入");
+      await tap(panel, ".rating-choice input");
+      assert.deepEqual(await panel.evaluate(stored), [], "脚本点击不记偏好");
+      await pick(panel, 4);
+      await panel.press("ArrowRight");
+      await waitIn(panel, "方向键改成五星", 'document.querySelector(".rating-trigger").textContent.includes("5")');
+      const saved = await panel.evaluate(stored);
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0].stars, 5);
+      assert.ok(!JSON.stringify(saved).includes(FIRST_ID));
+    });
+    await withVideo(ctx, async (panel) => {
+      await show(panel);
+      assert.equal(await panel.evaluate('document.querySelector(".rating-choice :checked")?.value'), "5");
+      await panel.evaluate('document.querySelector(".rating-controls button").focus(), true');
+      await panel.pressEnter();
+      await waitIn(panel, "已撤销评分", '!document.querySelector(".rating-controls button")');
+      assert.deepEqual(await panel.evaluate(stored), []);
+      await pick(panel, 2);
+    });
+    const options = await ctx.open("pages/options.html");
+    await options.waitFor("评分数量", `${textOf("#personal-ratings .hint")}.includes("已评 1 个视频")`);
+    await options.click("#personal-ratings button");
+    await options.waitFor("评分清空要确认", 'Boolean(document.querySelector("#personal-ratings .confirm"))');
+    assert.equal((await options.evaluate(stored)).length, 1);
+    await options.click("#personal-ratings .confirm .actions button");
+    await options.waitFor("评分清空", `${textOf("#personal-ratings .hint")}.includes("已评 0 个视频")`);
+    assert.deepEqual(await options.evaluate(stored), []);
+  } finally {
+    await from.evaluate(`chrome.storage.local.remove("${RATINGS_STORAGE_KEY}").then(() => true)`);
+  }
 });
 
 test("侧边栏：搜索字幕时，译文、整理后的字幕和原始字幕都能作为命中行显示", async (ctx) => {
