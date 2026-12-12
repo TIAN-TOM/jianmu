@@ -8,6 +8,7 @@ import { createApp } from "../../../../../src/background/app.ts";
 import { CLAIM_MS } from "../../../../../src/background/tasks.ts";
 import { ANALYSIS_CHUNK, VERDICT } from "../../../../../src/core/ai/schemas.ts";
 import { PROTOCOLS } from "../../../../../src/core/ai/provider/index.ts";
+import { mergeAnalyses } from "../../../../../src/core/ai/chunking.ts";
 import { checkOverview } from "../../../../../src/core/backup/records.ts";
 import { formatTimestamp } from "../../../../../src/core/transcript/segment.ts";
 import { errorCopy } from "../../../../../src/core/errors.ts";
@@ -468,6 +469,26 @@ test("字幕正文里提到的时间不能扩大分块范围，只有零秒的�
     });
     assert.deepEqual(titles(value(await h.generate().result)), ["起点"]);
   }
+});
+
+test("超出本机目录上限后只补回一条金句，仍会说明目录取过样，备份往返也保留提醒", async () => {
+  // 切点 150 在整个目录中间。补回的只是金句，没有找回第一次合并时省略的章节。
+  const chapters = Array.from({ length: 501 }, (_, i) => ({ title: `第${i}章`, timestampSeconds: i < 150 ? i : i + 1 }));
+  const initial = mergeAnalyses([{ chapters }], 600);
+  assert.equal(initial.chapters.length, 500);
+  const h = overviewHarness({
+    records: [record(initial, { analysisFailures: [{ index: 1, startSeconds: 150, endSeconds: 150 }] })],
+    respond: ({ isVerdict }) => isVerdict ? verdictReply() : { text: JSON.stringify({ keyQuotes: [{ quote: "补回的原话", timestampSeconds: 150 }] }) },
+  });
+  const { analysis, failedChunks } = value(await h.retry().result);
+  assert.equal(failedChunks, 0);
+  assert.equal(analysis.chapters?.length, 500);
+  assert.equal(analysis.keyQuotes?.[0]?.quote, "补回的原话");
+  assert.equal(analysis.verdict?.incomplete, true);
+  assert.match(h.verdictAsks()[0]?.user ?? "", /本机目录/);
+  const restored = checkOverview(await h.record());
+  assert.equal(restored?.analysis.sampled, true);
+  assert.equal(restored?.analysis.verdict?.incomplete, true);
 });
 
 test("截断的字幕概览不会作为完整材料交给结论，截断区间也会保存", async () => {

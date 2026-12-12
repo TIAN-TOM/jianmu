@@ -1,6 +1,6 @@
 // 概览分块、多块合并、失败补块，章节归类，翻译批次和输出预算。
 import { formatTimestamp } from "../transcript/segment.ts";
-import { acrossTimeline, exceedsLimits, OVERVIEW_LIMITS } from "./coverage.ts";
+import { exceedsLimits, OVERVIEW_LIMITS } from "./coverage.ts";
 import { validateAnalysis, type Analysis } from "./validate.ts";
 
 // 分块时只用分段器算出的范围。整份时间戳文本只认行首的时间，和元数据时长取较大值。
@@ -156,9 +156,11 @@ export interface QuotePart {
 export interface AnalysisPart {
   readonly chapters?: readonly ChapterPart[] | null;
   readonly keyQuotes?: readonly QuotePart[] | null;
+  /** 超出本机目录上限后只保留了部分条目，补回一个分块不能恢复这些已省略的内容。 */
+  readonly sampled?: true;
 }
 
-export type MergedAnalysis = Analysis & { readonly truncatedRanges?: readonly TimeRange[] };
+export type MergedAnalysis = Analysis & { readonly sampled?: true };
 
 // 合并各块概览。相邻块边界容易产出重复条目：章节按秒去重，金句按文本去重。
 export function mergeAnalyses(
@@ -192,13 +194,8 @@ export function mergeAnalyses(
     chapters.sort((a, b) => a.timestampSeconds - b.timestampSeconds);
     keyQuotes.sort((a, b) => a.timestampSeconds - b.timestampSeconds);
   }
-  const result = validateAnalysis({
-    chapters: acrossTimeline(chapters, OVERVIEW_LIMITS.chapters),
-    keyQuotes: acrossTimeline(keyQuotes, OVERVIEW_LIMITS.keyQuotes),
-  }, maxSeconds, 0, "overview");
-  if (!limited) return result;
-  const endSeconds = Math.max(result.chapters.at(-1)?.timestampSeconds ?? 0, result.keyQuotes.at(-1)?.timestampSeconds ?? 0);
-  return { ...result, truncatedRanges: [{ startSeconds: 0, endSeconds }] };
+  const result = validateAnalysis(entries, maxSeconds, 0, "overview");
+  return limited || list.some((part) => part?.sampled === true) ? { ...result, sampled: true } : result;
 }
 
 export interface ChunkSpan {
@@ -351,6 +348,7 @@ export function mergeRetryIntoAnalysis(
 ): MergedAnalysis {
   const current: AnalysisPart = existing && typeof existing === "object" ? existing : {};
   const kept = {
+    ...(current.sampled ? { sampled: true as const } : {}),
     chapters: (current.chapters || []).filter(
       (item) => !timestampInRanges(item?.timestampSeconds, retriedRanges),
     ),

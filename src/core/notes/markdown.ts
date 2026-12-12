@@ -9,6 +9,7 @@ import { secondsOrNull } from "../transcript/seconds.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../video-ref.ts";
 import {
   normalizeAnalysisFailures,
+  overviewWasShortened,
   noteList,
   videoIdOf,
   type LearningAnalysis,
@@ -393,7 +394,7 @@ export function learningAsMarkdown(
     lines.push(t.verdictHeading, "");
     if (verdictLabel) lines.push(`**${verdictLabel}**`, "");
     if (officialVerdict) lines.push(t.verdictFromOfficial, "");
-    if (verdict?.incomplete && (failures.length || !analysis?.truncatedRanges?.length)) lines.push(t.verdictIncomplete, "");
+    if (verdict?.incomplete && (failures.length || !overviewWasShortened(analysis))) lines.push(t.verdictIncomplete, "");
     lines.push(escapeMarkdown(verdictSummary), "");
     if (verdictValue) lines.push(t.value(verdictValue));
     if (verdictReason) lines.push(t.reason(verdictReason));

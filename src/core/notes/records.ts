@@ -115,7 +115,14 @@ export interface LearningAnalysis {
   readonly chapters?: readonly ChapterPart[] | null;
   readonly keyQuotes?: readonly QuotePart[] | null;
   readonly truncatedRanges?: readonly StoredRange[];
+  /** 整份目录超过本机上限，和某个分块的正文被截断分开记。 */
+  readonly sampled?: true;
   readonly verdict?: LearningVerdict | null;
+}
+
+/** 单段被截断或整个目录被取样时，页面、学习稿和写结论的服务都要说明。 */
+export function overviewWasShortened(analysis: LearningAnalysis | null | undefined): boolean {
+  return analysis?.sampled === true || Boolean(analysis?.truncatedRanges?.length);
 }
 
 /** 概览的一部分（章节、结论）是哪个任务写的、依据什么、用什么配置生成的。 */

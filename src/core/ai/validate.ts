@@ -81,8 +81,10 @@ export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeco
     return Math.floor(seconds);
   };
 
-  const chapters = rawItems(source?.chapters)
-    .slice(0, limits.chapters)
+  const bounded = (items: unknown, limit: number) => sourceKind === "overview"
+    ? acrossTimeline(rawItems(items), limit)
+    : rawItems(items).slice(0, limit);
+  const chapters = bounded(source?.chapters, limits.chapters)
     .map((chapter) => {
       const seconds = safeSeconds(chapter?.timestampSeconds);
       const title = safeString(chapter?.title, 300);
@@ -97,8 +99,7 @@ export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeco
     .filter((chapter) => chapter !== null)
     .sort((a, b) => a.timestampSeconds - b.timestampSeconds);
 
-  const keyQuotes = rawItems(source?.keyQuotes)
-    .slice(0, limits.keyQuotes)
+  const keyQuotes = bounded(source?.keyQuotes, limits.keyQuotes)
     .map((quote) => {
       const seconds = safeSeconds(quote?.timestampSeconds);
       const text = safeString(quote?.quote, 3000);

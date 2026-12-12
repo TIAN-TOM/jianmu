@@ -55,9 +55,10 @@ test("概览超过本机条目上限时按时间保留首尾，中途补块不�
     assert.equal(items.at(-1)?.timestampSeconds, 599);
     assert.equal(new Set(items.map((item) => item.timestampSeconds)).size, items.length);
   }
-  assert.ok(result.truncatedRanges?.length);
+  assert.equal(result.sampled, true);
   const retried = mergeRetryIntoAnalysis(result, [{ chapters: [{ title: "补上的一章", timestampSeconds: 300 }] }], [{ startSeconds: 300, endSeconds: 301 }], 600);
   assert.equal(retried.chapters.at(-1)?.timestampSeconds, 599);
+  assert.equal(retried.sampled, true);
 });
 
 test("没有字幕也没有时长时不会崩", () => {

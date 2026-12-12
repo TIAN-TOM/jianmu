@@ -309,10 +309,10 @@ export function createGenerator(deps: GenerateDeps) {
         }
         const remaining = chunkFailureRanges(selected, results, (reason) => describeChunkFailure(reason, outputLangOf(run.gen)));
         // 合并只换被重试的区间；截断记录沿用旧的，被重试的区间换成这次的。结论先留着，补全后再重写。
-        const { truncatedRanges: limited = [], ...updated } = mergeRetryIntoAnalysis(existing.analysis, parts, selected, totalDuration);
+        const updated = mergeRetryIntoAnalysis(existing.analysis, parts, selected, totalDuration);
         const merged = withTruncatedRanges(
           { ...updated, ...(existing.analysis.truncatedRanges ? { truncatedRanges: existing.analysis.truncatedRanges } : {}) },
-          [...limited, ...truncatedChunkRanges(selected, results)],
+          truncatedChunkRanges(selected, results),
           { replacing: selected },
         );
         const analysis: LearningAnalysis = parts.length ? { ...merged, ...(existing.analysis.verdict ? { verdict: existing.analysis.verdict } : {}) } : existing.analysis;

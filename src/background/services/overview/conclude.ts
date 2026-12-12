@@ -8,7 +8,7 @@ import { VERDICT } from "../../../core/ai/schemas.ts";
 import { taskCanceledError, throwIfTaskCanceled } from "../../../core/ai/transport/index.ts";
 import { validateVerdict, verdictInputs, type CoverageGap, type Verdict, type VerdictAnalysis } from "../../../core/ai/verdict.ts";
 import type { Limiter } from "../../../core/concurrency.ts";
-import type { LearningAnalysis } from "../../../core/notes/records.ts";
+import { overviewWasShortened, type LearningAnalysis } from "../../../core/notes/records.ts";
 import type { OutputLang } from "../../../core/output-lang.ts";
 import { formatTimestamp } from "../../../core/transcript/segment.ts";
 import { stringOrEmpty } from "../../../shared/guards.ts";
@@ -133,10 +133,13 @@ export async function concludeOverview(
     const selection = exceedsLimits(analysis, REQUEST_LIMITS)
       ? `按时间顺序从 ${analysis.chapters?.length ?? 0} 章和 ${analysis.keyQuotes?.length ?? 0} 条金句中选取 ${chapters.length} 章和 ${keyQuotes.length} 条金句。只根据列出的材料归纳，不推断未选取的部分。`
       : "";
-    const inputs = verdictInputs(verdictMaterial({ chapters, keyQuotes }), { failures, truncated: analysis.truncatedRanges, selection });
+    const inputs = verdictInputs(verdictMaterial({ chapters, keyQuotes }), {
+      failures, truncated: analysis.truncatedRanges,
+      selection: analysis.sampled ? `本机目录已按时间取样，未保留全部条目。${selection}` : selection,
+    });
     const variables = { ...stage.common, durationFormatted: formatTimestamp(stage.totalDuration), ...inputs };
     const chapterStarts = chapters.map((chapter) => chapter.timestampSeconds);
-    const incomplete = failures.length > 0 || Boolean(analysis.truncatedRanges?.length);
+    const incomplete = failures.length > 0 || overviewWasShortened(analysis);
     const verdict = await requestVerdict(deps, { variables, title: stage.title, signal: stage.signal, incomplete, chapterStarts, comments: stage.comments });
     return verdict ? { verdict } : { failed: true };
   } catch (error) {

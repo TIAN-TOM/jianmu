@@ -1,7 +1,7 @@
 // 播放页卡片。头部的更多操作和生成进度在滚动正文上方，展开收起沿用框架的高度上报。
 import type { ComponentChildren, RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import type { LearningAnalysis } from "../../core/notes/records.ts";
+import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
 import type { OutlineSection } from "../../core/transcript/outline.ts";
 import { formatTimestamp } from "../../core/transcript/segment.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
@@ -168,7 +168,7 @@ function Overview({
   return (
     <section class="card-block" id="card-overview" aria-label={t.overview}>
       {!pending && summary ? (
-        <VerdictBlock card label={verdict?.verdict} text={summary} takeaway={trimmedOrEmpty(verdict?.value)} reason={trimmedOrEmpty(verdict?.reason)} criteria={verdict?.truncated === true ? undefined : verdict?.criteria} basis={basisOf(analysis)} staleTranscript={stale.verdict} incomplete={verdict?.incomplete === true && !analysis.truncatedRanges?.length} fresh={waited.current} personal={rating} />
+        <VerdictBlock card label={verdict?.verdict} text={summary} takeaway={trimmedOrEmpty(verdict?.value)} reason={trimmedOrEmpty(verdict?.reason)} criteria={verdict?.truncated === true ? undefined : verdict?.criteria} basis={basisOf(analysis)} staleTranscript={stale.verdict} incomplete={verdict?.incomplete === true && !overviewWasShortened(analysis)} fresh={waited.current} personal={rating} />
       ) : rating ? <div class="rating-row">{rating}</div> : null}
       {CardComments && comments && summary && !pending ? <CardComments view={comments} open={commentsOpen} onToggle={onToggleComments} /> : null}
       {!pending ? <CoverageLine analysis={analysis} /> : null}

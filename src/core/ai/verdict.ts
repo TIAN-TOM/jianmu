@@ -1,6 +1,6 @@
 // 一句话结论：观看星级、给模型的输入和结果校验。
 import { inLang, type OutputLang } from "../output-lang.ts";
-import type { LearningAnalysis } from "../notes/records.ts";
+import { overviewWasShortened, type LearningAnalysis } from "../notes/records.ts";
 import { exceedsLimits, REQUEST_LIMITS } from "./coverage.ts";
 import { storedCommentView, type CommentView } from "./comments.ts";
 import { watchCriteria, type WatchCriteria } from "./watch-criteria.ts";
@@ -67,7 +67,7 @@ export function coverageNotice(analysis: LearningAnalysis | null | undefined, la
   if (!analysis) return "";
   const verdict = analysis.verdict;
   if (verdict?.truncated === true) return inLang(lang, "结论被截断了，可能不完整。", "The conclusion was cut off and may be incomplete.", COVERAGE_HANT.verdict);
-  if (analysis.truncatedRanges?.length) return inLang(lang, "部分章节或金句可能不完整。", "Some chapters or quotes may be incomplete.", COVERAGE_HANT.chapters);
+  if (overviewWasShortened(analysis)) return inLang(lang, "部分章节或金句可能不完整。", "Some chapters or quotes may be incomplete.", COVERAGE_HANT.chapters);
   if (!verdict?.summary || verdict.source === "official" || verdict.source === "official-summary" || !exceedsLimits(analysis, REQUEST_LIMITS)) return "";
   const { chapters, keyQuotes } = REQUEST_LIMITS;
   return inLang(lang,

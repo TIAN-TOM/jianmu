@@ -2,6 +2,7 @@
 // 概览过一遍和生成时相同的校验，必填的字段不对就整条丢掉，交给调用方计数。草稿不进备份。
 import { isRecord } from "../../shared/guards.ts";
 import type { TimeRange } from "../ai/chunking.ts";
+import { exceedsLimits, OVERVIEW_LIMITS } from "../ai/coverage.ts";
 import { EFFORTS } from "../ai/effort-level.ts";
 import { validateAnalysis } from "../ai/validate.ts";
 import { validateVerdict, validKeyStarts } from "../ai/verdict.ts";
@@ -190,6 +191,7 @@ export type CheckedAnalysis = LearningAnalysis & { readonly truncatedRanges?: re
 /** lang 是结论的语言，按结论那部分记下的生成配置；不知道时按简体截。 */
 function checkAnalysis(value: Fields, lang: OutputLang): CheckedAnalysis {
   const { chapters, keyQuotes } = validateAnalysis(value, undefined, 0, "overview");
+  const sampled = value.sampled === true || exceedsLimits(value, OVERVIEW_LIMITS);
   const verdict = checkVerdict(value.verdict, chapters.map((chapter) => chapter.timestampSeconds), lang);
   const truncatedRanges = truncatedRangesOf(value.truncatedRanges);
   return {
@@ -197,6 +199,7 @@ function checkAnalysis(value: Fields, lang: OutputLang): CheckedAnalysis {
     keyQuotes,
     ...(verdict ? { verdict } : {}),
     ...(truncatedRanges.length ? { truncatedRanges } : {}),
+    ...(sampled ? { sampled: true } : {}),
   };
 }
 
