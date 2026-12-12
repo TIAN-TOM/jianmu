@@ -1083,6 +1083,9 @@ test("卡片：四小时课程的最后一章可以跟随，正文被截断时�
       && jump.getBoundingClientRect().bottom <= body.bottom + 1;
   })()`);
   assert.equal(await page.overflowsX(), false);
+  assert.equal(await page.evaluate('document.querySelector(".chapter[aria-current] .chapter-time").innerText'), "3:58:00");
+  await page.click(".chapter[aria-current] .chapter-time");
+  assert.equal(await page.evaluate("window.__seeked"), 14280);
   const cut = await open(`${SAMPLE}?course=cut#follow`);
   await cut.waitFor("只有被截断的提示", 'document.querySelector(".coverage-note")?.textContent.includes("可能不完整")');
   assert.doesNotMatch(await cut.evaluate('document.querySelector(".coverage-note").innerText'), /100 章/);

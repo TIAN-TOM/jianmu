@@ -205,6 +205,7 @@ export function groupTranscriptEntries(entries: CaptionEntries, limits?: Segment
   return grouped;
 }
 
+/** 字幕、模型请求和存储中的时间戳始终使用累计分钟。界面显示用 formatDuration。 */
 export function formatTimestamp(seconds: number | null | undefined): string {
   const total = Math.max(0, Math.floor(Number(seconds) || 0));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
@@ -215,15 +216,20 @@ export function formatTimestamp(seconds: number | null | undefined): string {
  * 认不出的交回 null。
  */
 export function startSecondsOf(value: unknown): number | null {
-  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+  if (typeof value === "number") {
+    const seconds = Math.floor(value);
+    return seconds >= 0 && Number.isSafeInteger(seconds) ? seconds : null;
+  }
   if (typeof value !== "string") return null;
   const text = value.trim().replace(/^\[|\]$/g, "").trim();
-  if (/^\d+$/.test(text)) return Number(text);
-  const match = /^(?:(\d+):)?(\d{1,3}):(\d{2})$/.exec(text);
+  if (/^\d+$/.test(text)) return startSecondsOf(Number(text));
+  // 超长回放的累计分钟可达四至五位，和问答引用的范围一致。有小时字段时分钟只能在 0–59。
+  const match = /^(?:(\d+):)?(\d{1,5}):(\d{2})$/.exec(text);
   if (!match) return null;
   const [, hours = "0", minutes = "0", seconds = "0"] = match;
-  if (Number(seconds) >= 60 || (match[1] !== undefined && Number(minutes) >= 60)) return null;
-  return Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+  if (Number(seconds) >= 60 || (match[1] !== undefined && (minutes.length > 2 || Number(minutes) >= 60))) return null;
+  const total = Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds);
+  return Number.isSafeInteger(total) ? total : null;
 }
 
 // 纯文本用于展示和导出；带 [M:SS] 前缀的版本喂给模型，让它能引用真实时间点。

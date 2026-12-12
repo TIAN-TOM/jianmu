@@ -57,6 +57,14 @@ const NOTE_C = note({
   createdAt: 3000,
 });
 
+test("长视频笔记和学习稿显示时分秒，旧记录保留同一个跳转位置", () => {
+  const output = notesAsMarkdown([note({ atSec: 14280, text: "末章" })], LINK_OF, { lang: "zh" });
+  assert.ok(output.includes(`[3:58:00](${VIDEO_BASE}${ID_A}?t=14280)`));
+  const reading = learning({ analysis: { chapters: [{ title: "末章", timestampSeconds: 14280, timestamp: "238:00" }] } });
+  assert.match(reading, /3:58:00/);
+  assert.doesNotMatch(reading, /238:00/);
+});
+
 test("空笔记列表导出为空字符串", () => {
   assert.equal(notesAsMarkdown([], LINK_OF, { lang: "zh" }), "");
   assert.equal(notesAsMarkdown(null, LINK_OF, { grouped: true, lang: "zh" }), "");

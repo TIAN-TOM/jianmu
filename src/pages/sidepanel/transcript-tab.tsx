@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hasMatch, splitMatches } from "../../core/highlight.ts";
 import { lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
-import { formatTimestamp } from "../../core/transcript/segment.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { TranscriptView } from "../../shared/messages/transcript.ts";
 import { canStartTranslation } from "./translate.ts";
 import { readsOnClick } from "./transcript.ts";
@@ -349,8 +349,8 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
       <ol class="cues" ref={list} onWheel={() => setFollowing(false)} onTouchMove={() => setFollowing(false)} onMouseUp={onSelectEnd} onKeyUp={onSelectEnd}>
         {shown.map(({ segment, index, main, sub, extra }) => (
           <li key={segment.id} class="cue" data-index={index} data-active={index === active ? "true" : undefined} data-saved={saved.has(index) ? "true" : undefined}>
-            <button type="button" class="cue-time" aria-label={jumpTo(formatTimestamp(segment.start))} onClick={() => void panel.seek(segment.start)}>
-              {formatTimestamp(segment.start)}
+            <button type="button" class="cue-time" aria-label={jumpTo(formatDuration(segment.start))} onClick={() => void panel.seek(segment.start)}>
+              {formatDuration(segment.start)}
             </button>
             <p class="cue-text">
               <Highlighted text={main} query={needle} breaks={mainBreaks(segment, main, breaks)} />

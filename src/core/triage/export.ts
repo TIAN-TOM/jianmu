@@ -1,6 +1,7 @@
 // 粗筛的展示文字和 Markdown 清单导出。视频地址的前缀由调用方传入。固定文字按语言出；
 // 标题、UP 主名、官方总结和模型写的结论原样写。
 import { inLang, plural, type OutputLang } from "../output-lang.ts";
+import { formatDuration } from "../transcript/seconds.ts";
 import { EXPORT_HANT } from "./export-hant.ts";
 import { parseVideoKey } from "../video-ref.ts";
 import { hasOfficialContent } from "./batch.ts";
@@ -94,13 +95,7 @@ export function videoUrl(videoId: string, baseUrl: string): string {
 
 const pad2 = (value: number): string => String(value).padStart(2, "0");
 
-export function formatDuration(seconds: number | null | undefined): string {
-  const total = Math.max(0, Math.floor(Number(seconds) || 0));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const rest = total % 60;
-  return hours ? `${hours}:${pad2(minutes)}:${pad2(rest)}` : `${minutes}:${pad2(rest)}`;
-}
+export { formatDuration };
 
 // 本机时区的「2026-11-01 07:30」。
 export function formatDateTime(timestamp: number): string {

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { groundQaAnswer, splitAnswerByTimestamps } from "../../../../src/core/qa/citations.ts";
+import { citationLabel, groundQaAnswer, splitAnswerByTimestamps } from "../../../../src/core/qa/citations.ts";
+
+test("问答的按钮按时分秒显示，区间的两端分别换算，原文和跳转的秒数保留", () => {
+  const [part] = splitAnswerByTimestamps("[59:59-1000:30]");
+  assert.equal(citationLabel(part!.text), "59:59-16:40:30");
+  assert.equal(part!.text, "59:59-1000:30");
+  assert.equal(part!.seconds, 3599);
+  assert.equal(citationLabel("238:00"), "3:58:00");
+});
 
 test("splitAnswerByTimestamps：单点、区间、混合与无时间戳", () => {
   assert.deepEqual(splitAnswerByTimestamps("结论 [0:11-0:23] 收尾"), [

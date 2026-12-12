@@ -1,9 +1,9 @@
 // 问答页签：针对当前视频提问，回答里的时间点能点就跳过去，下面列出引用的原句；复制回答和删除收在每条的「⋯」菜单里，和笔记一样。
 // 换过字幕时，依据旧字幕的回答标「基于旧字幕」。删掉的那一条淡掉、收起，下面的跟着顶上来（shared/ui/list-exit.ts）。
 // 输入框和底部的提问框共用一份草稿。AI 服务没设置好时，提问按钮的位置是「打开设置」，原因写在它下面。
-import { splitAnswerByTimestamps } from "../../core/qa/citations.ts";
+import { citationLabel, splitAnswerByTimestamps } from "../../core/qa/citations.ts";
 import { onOldTranscript, transcriptFingerprintOf, type QaRecord } from "../../core/notes/records.ts";
-import { formatTimestamp } from "../../core/transcript/segment.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
 import { Button } from "../shared/ui/button.tsx";
 import { useListExit, type ExitRowProps } from "../shared/ui/list-exit.ts";
 import { Menu } from "../shared/ui/menu.tsx";
@@ -25,8 +25,8 @@ function Answer({ panel, entry }: { readonly panel: Panel; readonly entry: QaRec
     <p class="qa-answer">
       {splitAnswerByTimestamps(entry.answer).map((part, index) =>
         part.seconds !== undefined && clickable.has(part.seconds) ? (
-          <button key={index} type="button" class="stamp" aria-label={sharedText().jumpTo(formatTimestamp(part.seconds))} onClick={() => void panel.seek(part.seconds ?? 0)}>
-            {part.text}
+          <button key={index} type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(part.seconds))} onClick={() => void panel.seek(part.seconds ?? 0)}>
+            {citationLabel(part.text)}
           </button>
         ) : (
           <span key={index}>{part.text}</span>
@@ -58,8 +58,8 @@ function Entry({ panel, entry, unsaved, current, row, onDelete }: { readonly pan
         <ul class="citations" aria-label={t.citations}>
           {entry.citations.map((citation) => (
             <li key={citation.startSeconds}>
-              <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatTimestamp(citation.startSeconds))} onClick={() => void panel.seek(citation.startSeconds)}>
-                {formatTimestamp(citation.startSeconds)}
+              <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(citation.startSeconds))} onClick={() => void panel.seek(citation.startSeconds)}>
+                {formatDuration(citation.startSeconds)}
               </button>
               <span class="citation-text">{citation.quote}</span>
             </li>

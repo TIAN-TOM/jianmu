@@ -2,6 +2,7 @@
 // 删掉的那一条淡掉、收起，下面的跟着顶上来（shared/ui/list-exit.ts）；筛选和换范围时照旧当场换。
 import { useState } from "preact/hooks";
 import { hasMatch, splitMatches } from "../../core/highlight.ts";
+import { formatDuration } from "../../core/transcript/seconds.ts";
 import { formatTimestamp } from "../../core/transcript/segment.ts";
 import type { NoteItemView } from "../../shared/messages/notes.ts";
 import { Button } from "../shared/ui/button.tsx";
@@ -21,6 +22,7 @@ const SCOPES: readonly NotesScope[] = ["video", "all"];
 
 function matches(note: NoteItemView, needle: string): boolean {
   if (!needle) return true;
+  if (needle.includes(":") && [formatDuration(note.atSec), formatTimestamp(note.atSec)].some((time) => time.includes(needle))) return true;
   return [note.text, note.quote ?? "", note.snapshot.title, note.snapshot.author].some((field) => hasMatch(splitMatches(field, needle)));
 }
 
@@ -32,7 +34,7 @@ function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly p
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const here = note.video === panel.follow.target.value.video;
-  const time = formatTimestamp(note.atSec);
+  const time = formatDuration(note.atSec);
   const p = panelText();
   const t = p.notes;
   const save = async (): Promise<void> => {

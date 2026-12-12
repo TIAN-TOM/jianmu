@@ -5,7 +5,7 @@
 import type { ComponentChildren } from "preact";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { MatchSegment } from "../../../core/highlight.ts";
-import { formatTimestamp } from "../../../core/transcript/segment.ts";
+import { formatDuration } from "../../../core/transcript/seconds.ts";
 import { sharedText } from "../text.ts";
 import { uiLang } from "../ui-lang.ts";
 import { chapterHeading, chapterLengths, chapterMatches, keyDuration, keyFlags, knownLength, lengthShares, totalLengthText } from "./chapters.ts";
@@ -80,10 +80,10 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
   const digest = canRead && (matches !== null || (filtered ? keyDigest : allDigest));
   const setDigest = filtered ? setKeyDigest : setAllDigest;
   const duration = canFilter ? keyDuration(chapters, keys, totalSec) : null;
-  const time = duration !== null && duration >= 1 ? formatTimestamp(duration) : null;
+  const time = duration !== null && duration >= 1 ? formatDuration(duration) : null;
   const shares = lengthShares(chapterLengths(chapters, totalSec));
   // 时间这一列按最长的时间定宽，章节名才对得齐。
-  const timeChars = Math.max(4, ...chapters.map((chapter) => formatTimestamp(chapter.startSec).length));
+  const timeChars = Math.max(4, ...chapters.map((chapter) => formatDuration(chapter.startSec).length));
   return (
     <section class="chapters" aria-labelledby={heading ? `${id}-heading` : undefined} aria-label={heading ? undefined : t.chapters.label}>
       {heading ? (
@@ -118,7 +118,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
               </button>
             </div>
           ) : null}
-          {!searching && knownLength(totalSec) ? <span class="chapters-total">{totalLengthText(formatTimestamp(totalSec), uiLang.value)}</span> : null}
+          {!searching && knownLength(totalSec) ? <span class="chapters-total">{totalLengthText(formatDuration(totalSec), uiLang.value)}</span> : null}
           {!searching && (canRead || canSearch) ? (
             <div class="chapter-tools">
               {canRead ? (
@@ -143,7 +143,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
           if ((filtered && !keys[index]) || (matches && !match)) return null;
           const open = expanded.includes(index);
           const detailId = `${id}-detail-${index}`;
-          const time = formatTimestamp(chapter.startSec);
+          const time = formatDuration(chapter.startSec);
           const key = keys[index] === true;
           const name = (
             <>

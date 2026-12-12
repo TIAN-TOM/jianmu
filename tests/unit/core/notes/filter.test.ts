@@ -17,6 +17,11 @@ const note = (extra: Partial<NoteRecord>): NoteRecord => ({
   ...extra,
 });
 
+test("长视频按显示的时分秒和旧版的分秒都能找到笔记", () => {
+  const late = note({ atSec: 14280 });
+  for (const when of ["3:58:00", "238:00"]) assert.deepEqual(filterNotes([late], when), [late]);
+});
+
 const NOTE_A = note({
   id: "note_a",
   snapshot: { title: "第一个视频", author: "UP 甲" },

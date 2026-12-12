@@ -795,7 +795,7 @@ const editDatabase = (page, puts, deletes = {}) =>
 test("侧边栏：搜索笔记时标出正文和引文里的关键词，全部笔记还显示并标出视频标题和作者", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const note = {
-    id: "note_page_search", kind: "note", origin: "user", video: VIDEO, atSec: 5, createdAt: 1, updatedAt: 1,
+    id: "note_page_search", kind: "note", origin: "user", video: VIDEO, atSec: 14280, createdAt: 1, updatedAt: 1,
     snapshot: { title: "航线 Atlas", author: "Atlas 读书会" }, text: "翻到 ATLAS 的目录", quote: "小册子叫 atlas",
   };
   await editDatabase(from, { notes: [note] });
@@ -805,6 +805,10 @@ test("侧边栏：搜索笔记时标出正文和引文里的关键词，全部�
       await tap(panel, ".mode-row [aria-label='笔记']");
       await waitIn(panel, "本视频的笔记", `${textOf(".note-text")} === ${JSON.stringify(note.text)}`);
       assert.equal(await panel.evaluate('document.querySelector(".note .note-video, .note .note-author") === null'), true);
+      for (const time of ["3:58:00", "238:00"]) {
+        await panel.evaluate(`(() => { const input = document.querySelector(".notes .search-input"); input.value = ${JSON.stringify(time)}; input.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+        await waitIn(panel, "旧时间和新时间都能找到末章笔记", `${textOf(".note .stamp")} === "3:58:00" && document.querySelector(".notes .search-input").value === ${JSON.stringify(time)}`);
+      }
       await panel.evaluate(`(() => { const input = document.querySelector(".notes .search-input"); input.value = "atlas"; input.dispatchEvent(new Event("input", { bubbles: true })); })()`);
       await waitIn(panel, "本视频的笔记正文和引文标出关键词", `${textOf(".note mark")} === "ATLAS\\natlas"`);
 
