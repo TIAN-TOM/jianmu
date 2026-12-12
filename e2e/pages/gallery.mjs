@@ -223,8 +223,12 @@ test("组件样张：模式切换是单选组，左右方向键切换，只有�
 
 // 无头 Chrome 里经调试协议发 Esc 键关模态对话框，扩展页面的渲染进程会卡住十几秒，测试不稳。
 // 这里改用浏览器的关闭请求：Esc 和它走同一条路（先发可取消的 cancel，页面不拦就关），组件的处理一样被测到。
-// 真实按 Esc 由开发者本人在实机上看。
-const requestClose = (selector) => `document.querySelector(${JSON.stringify(selector)}).requestClose()`;
+// Chrome 116 还没有 requestClose，只派发 cancel，让组件自己处理关闭和还原焦点。真实按 Esc 留给实机检查。
+const requestClose = (selector) => `(() => {
+  const dialog = document.querySelector(${JSON.stringify(selector)});
+  if (typeof dialog.requestClose === "function") dialog.requestClose();
+  else dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+})()`;
 
 test("组件样张：抽屉和层收到关闭请求就关，焦点回到打开它的按钮；点遮罩也能关抽屉", async ({ open }) => {
   const page = await open(GALLERY);

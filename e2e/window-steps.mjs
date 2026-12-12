@@ -31,7 +31,12 @@ export async function windowFlow({ until, evaluate, cdp, sessions, launcher, pan
   const windowId = await evaluate(launcher, "chrome.tabs.getCurrent().then((tab) => tab.windowId)");
   // 侧边栏跟着当前标签页走：第三个视频页切到前台，它是长视频，进速读，批量那一条在上面。
   for (const [id, active] of [[third, true], [fourth, false]]) {
-    await evaluate(launcher, `chrome.tabs.create({ windowId: ${windowId}, url: ${JSON.stringify(watchPage(id))}, active: ${active} }).then(() => true)`);
+    const url = JSON.stringify(watchPage(id));
+    const tab = await evaluate(launcher, `chrome.tabs.create({ windowId: ${windowId}, url: ${url}, active: ${active} }).then((tab) => tab.id)`);
+    // 新建标签页的回调可能早于地址生效。清点按已提交的地址统计，不能把还在导航的页面算进期望值。
+    await until(`本窗口能按地址找到 ${id}`, () =>
+      evaluate(launcher, `chrome.tabs.get(${tab}).then((item) => item.windowId === ${windowId} && item.url === ${url} && item.status === "complete")`),
+    );
   }
   // 第四个视频的概览请求挂住，等会儿在它生成中途停下。
   mock.models.hold(fourth);
