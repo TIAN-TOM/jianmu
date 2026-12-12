@@ -333,7 +333,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   assert.equal(await restarted.evaluate(`document.getElementById("rememberAsk") === null`), true);
 });
 
-test("设置页：保存了密钥以后问要不要记住，点「记住」等于勾上再保存：密钥记在这台电脑上，勾选框勾上，不再问", async ({ open }) => {
+test("设置页：保存后问要不要记住密钥，能限制本机存储的访问才记住，否则只留在会话里", async ({ open }) => {
   const page = await freshOptions(open);
   await enable(page);
   await fill(page, "#preset", ANTHROPIC.presetId);
@@ -343,6 +343,13 @@ test("设置页：保存了密钥以后问要不要记住，点「记住」等�
   await clickButton(page, "保存");
   await page.waitFor("问要不要记住密钥", `document.getElementById("rememberAsk") !== null`);
   await clickButton(page, "记住", "#rememberAsk");
+  if (await page.evaluate('typeof chrome.storage.local.setAccessLevel !== "function"')) {
+    assert.match(await statusStarts(page, "ai-service", "没有保存"), /没能限制本机存储的访问范围/);
+    const [local, session] = await page.evaluate(`Promise.all([chrome.storage.local.get(${JSON.stringify(API_KEY_LOCAL_KEY)}), chrome.storage.session.get(${JSON.stringify(API_KEY_SESSION_KEY)})])`);
+    assert.equal(local[API_KEY_LOCAL_KEY], undefined);
+    assert.equal(session[API_KEY_SESSION_KEY]?.key, ANTHROPIC.key);
+    return;
+  }
   assert.equal(await statusStarts(page, "ai-service", "已保存，密钥"), "已保存，密钥已记在这台电脑上。");
   assert.equal(await page.evaluate(`document.getElementById("rememberApiKey").checked`), true);
   assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true);
@@ -782,7 +789,7 @@ test(
     // 前提核对：整份放进一条消息，浏览器发不出去。
     assert.match(
       await page.evaluate(`window.__big.text().then((text) => chrome.runtime.sendMessage({ type: "build.id", req: text })).then(() => "发出去了", (error) => String(error))`),
-      /exceeded maximum allowed size of 64MiB/,
+      /exceeded maximum allowed (?:size of 64MiB|length\.)/,
     );
 
     await chooseBackup(page, `window.__big`);
@@ -1083,6 +1090,15 @@ test("设置页：三档字号下输入框和下拉框都是 2rem 高；2 倍屏
         const style = getComputedStyle(node);
         const height = node.getBoundingClientRect().height;
         const inner = height - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+        // 旧版的原生下拉框即使明确写入行高也只回 normal。用同一浏览器的空白下拉框核实后，单独检查可用的文字空间。
+        if (node instanceof HTMLSelectElement && style.lineHeight === "normal") {
+          const probe = document.createElement("select");
+          probe.style.cssText = "position:fixed;visibility:hidden;line-height:24px";
+          document.body.append(probe);
+          const native = getComputedStyle(probe).lineHeight;
+          probe.remove();
+          return { id: node.id, height, rem, native, inner, snug: parseFloat(style.fontSize) * 1.5 };
+        }
         const lineHeight = parseFloat(style.lineHeight);
         return { id: node.id, height, rem, rounds, lineHeight, snug: parseFloat(style.fontSize) * 1.5, gap: (inner - lineHeight) / 2 };
       });
@@ -1093,6 +1109,10 @@ test("设置页：三档字号下输入框和下拉框都是 2rem 高；2 倍屏
       // 布局按 1/64 像素取整，留一点余量。
       if (Math.abs(box.height - 2 * box.rem) > 0.02) problems.push(`${label}：高度不是 2rem`);
       const snaps = box.rounds && Math.abs(2 * box.rem - Math.round(2 * box.rem)) < 0.001;
+      if (box.native !== undefined) {
+        if (box.native !== "normal" || box.inner < box.snug) problems.push(`${label}：原生下拉框行高异常或文字空间不足`);
+        continue;
+      }
       if (snaps && Math.abs(box.gap - Math.round(box.gap)) > 0.02) problems.push(`${label}：文字行上下留的空不是整像素`);
       if (!snaps && Math.abs(box.lineHeight - box.snug) > 0.02) problems.push(`${label}：行高变了`);
     }

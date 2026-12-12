@@ -175,6 +175,7 @@ test("卡片：收起时整张卡片和载入前占位的高度一样，载入�
 test("卡片：展开收起有过渡，收起时内容留到过渡走完才拿掉、这期间点不到，高度一路往下走；再展开回到原来的高度；没有过渡时马上拿掉", async ({ open }) => {
   const page = await open(SAMPLE);
   await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
+  await waitForChapterLayout(page);
   const height = `document.getElementById("card").getBoundingClientRect().height`;
   const settled = `document.getAnimations().every((item) => !(item instanceof CSSTransition))`;
   const full = await page.evaluate(height);
@@ -206,6 +207,7 @@ test("卡片：展开收起有过渡，收起时内容留到过渡走完才拿�
   // 再点一下展开：内容马上回来、点得到，高度长回原来那么高。
   await page.click("#card-toggle");
   await page.waitFor("展开的过渡走完", `document.querySelector(".card-sheet").dataset.open === "true" && document.getElementById("card-body") !== null && ${settled}`);
+  await waitForChapterLayout(page);
   assert.deepEqual(await page.evaluate(`({ height: ${height}, inert: document.querySelector(".card-sheet-in").inert })`), { height: full, inert: false });
 
   // 没有过渡（系统设了减少动效时各个时长都是零）：点收起以后内容马上拿掉，不等过渡结束的事件。
@@ -639,6 +641,7 @@ test("卡片：读取失败、要登录或还没读 YouTube 字幕时，先说�
 test("卡片：更多操作紧贴头部、撑高卡片；Esc 和再点入口都能收起，焦点回到入口", async ({ open }) => {
   const page = await open(SAMPLE);
   await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
+  await waitForChapterLayout(page);
   const read = () => page.evaluate(`(() => {
     const toggle = document.getElementById("card-more-actions");
     return [toggle.getAttribute("aria-label"), toggle.getAttribute("aria-expanded"), document.getElementById("card").offsetHeight];

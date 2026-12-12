@@ -1693,13 +1693,16 @@ test("侧边栏：长视频在速读里播满 1 分钟，侧边栏开着就不�
       await waitIn(panel, "问答抽屉打开", `${qaSheet}?.open === true`);
       await panel.evaluate(`(() => { const input = document.querySelector(".qa-form input"); input.value = "还没发出去的草稿"; input.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
       const watched = `chrome.storage.session.get(${JSON.stringify(WATCH_SESSIONS_KEY)}).then((items) => items[${JSON.stringify(WATCH_SESSIONS_KEY)}]?.[${JSON.stringify(String(tabId))}] ?? null)`;
-      // 侧边栏是真的开着的（浏览器报了开）：播过 1 分钟也留在速读。
-      await waitIn(panel, "播满 1 分钟多", `${watched}.then((session) => (session?.playedSec ?? 0) >= 70)`, 120_000);
-      assert.equal(await panel.evaluate(`document.querySelector(".mode-view")?.getAttribute("aria-label")`), "速读", "侧边栏开着不切");
-      assert.deepEqual(await panel.evaluate(`${watched}.then((session) => [session?.modeSource, session?.autoSwitched])`), ["default", false]);
-
-      // 报不出侧边栏开关的老版本浏览器里，后台记的开着的窗口一直是空的：清空它，下一次上报就切。
-      await panel.evaluate(`chrome.storage.session.set({ ${JSON.stringify(OPEN_PANELS_KEY)}: [] }).then(() => true)`);
+      // 能报告侧边栏开关时，播过 1 分钟仍留在速读。再清空窗口列表，模拟收不到开关事件。
+      if (await panel.evaluate("Boolean(chrome.sidePanel.onOpened && chrome.sidePanel.onClosed)")) {
+        await waitIn(panel, "播满 1 分钟多", `${watched}.then((session) => (session?.playedSec ?? 0) >= 70)`, 120_000);
+        assert.equal(await panel.evaluate(`document.querySelector(".mode-view")?.getAttribute("aria-label")`), "速读", "侧边栏开着不切");
+        assert.deepEqual(await panel.evaluate(`${watched}.then((session) => [session?.modeSource, session?.autoSwitched])`), ["default", false]);
+        await panel.evaluate(`chrome.storage.session.set({ ${JSON.stringify(OPEN_PANELS_KEY)}: [] }).then(() => true)`);
+      } else {
+        // 旧版会在满一分钟时直接切换，此后不再上报播放秒数。
+        await waitIn(panel, "旧版浏览器播满一分钟后切换", `${watched}.then((session) => session?.autoSwitched && session.playedSec >= 60)`, 120_000);
+      }
       await waitIn(panel, "下一次上报切到精读", `document.querySelector(".mode-view")?.getAttribute("aria-label") === "精读"`, 30_000);
       assert.equal(await panel.evaluate(`${qaSheet}?.open`), true, "切模式不关抽屉");
       assert.equal(await panel.evaluate(`document.querySelector(".qa-form input").value`), "还没发出去的草稿", "草稿留着");
