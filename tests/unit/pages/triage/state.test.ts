@@ -2,6 +2,7 @@
 // 重新打开时不弹；第二步没有可写的视频时说为什么；AI 服务没设置好时状态行带「打开设置」，打开时滚到 AI 服务那一节。数据都是自造的。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { createTriageState } from "../../../../src/pages/triage/state.ts";
 import type { PortHandlers } from "../../../../src/pages/shared/api.ts";
@@ -37,16 +38,132 @@ const OFFICIAL = { status: "ok", summary: "样例官方总结" };
 
 const deps = { videoUrl: () => "", videoBase: () => "", download() {} };
 
-test("打开时别的页面正在取官方总结：发同一步的开始接上它，进度和收尾这一页都收得到", async () => {
+test("打开时别的页面正在取官方总结：只订阅已有任务，进度和收尾这一页都收得到", async () => {
   const fake = fakeApi({ list: { fetchedAt: 1, count: 0, items: [] }, official: {}, verdicts: {}, running: "official" });
   const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
   await state.load();
-  assert.deepEqual(fake.posted, [{ type: "triage.start", step: "official" }]);
+  assert.deepEqual(fake.posted, [{ type: "triage.watch", step: "official" }]);
   fake.emit({ type: "triage.started", step: "official", total: 3, skipped: 0, joined: true });
   assert.equal(state.running.value, "official");
   assert.match(state.officialStatus.value?.text ?? "", /接上了另一页/);
   fake.emit({ type: "triage.done", step: "official", done: 3, total: 3 });
   assert.equal(state.running.value, null);
+});
+
+test("订阅时那一步刚好结束了：重读本机结果，回到可操作状态，不再开工", async () => {
+  let reads = 0;
+  const fake = fakeApi(LISTED, { "triage.state": () => ({ ok: true, value: ++reads === 1 ? { ...LISTED, running: "verdict" } : LISTED }) });
+  const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+  await state.load();
+  state.stop();
+  fake.emit({ type: "triage.idle" });
+  await nextTurn();
+  assert.equal(state.running.value, null);
+  assert.equal(state.stopping.value, false);
+  assert.equal(state.verdictStatus.value, null);
+  assert.equal(reads, 2);
+  assert.deepEqual(fake.posted, [{ type: "triage.watch", step: "verdict" }, { type: "triage.stop" }]);
+});
+
+test("清空、离开或重新加载后，迟到的旧列表不再出现，也不接上旧任务", async () => {
+  for (const action of ["cleared", "dispose", "load", "readList"] as const) {
+    const wait = deferred();
+    let reads = 0;
+    const fake = fakeApi(LISTED, { "triage.state": async () => {
+      if (++reads === 1) {
+        await wait.promise;
+        return { ok: true, value: { ...LISTED, running: "verdict" } };
+      }
+      return { ok: true, value: { ...LISTED, list: null, running: null } };
+    } });
+    const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+    const pending = state.load();
+    await state[action]();
+    wait.resolve();
+    await pending;
+    assert.equal(state.items.value.length, 0, action);
+    assert.equal(state.running.value, action === "readList" ? "list" : null, action);
+    assert.deepEqual(fake.posted, action === "readList" ? [{ type: "triage.start", step: "list" }] : [], action);
+  }
+});
+
+test("核对配置时清空数据或重读列表，旧的费用确认不能再开始写结论", async () => {
+  for (const action of ["cleared", "dispose", "readList"] as const) {
+    const wait = deferred();
+    const fake = fakeApi({ ...LISTED, official: { [KEYS[0]!]: OFFICIAL } } as TriageSnapshot, {
+      "config.check": async () => {
+        await wait.promise;
+        return { ok: true, value: { ready: true } };
+      },
+    });
+    const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+    await state.load();
+    const ask = state.askVerdicts();
+    await state[action]();
+    wait.resolve();
+    await ask;
+    assert.equal(state.pending.value, null, action);
+    state.confirm();
+    assert.ok(!fake.posted.some((message) => message.type === "triage.start" && message.step === "verdict"));
+    if (action !== "readList") assert.equal(state.items.value.length, 0);
+  }
+});
+
+test("取消费用确认、改选另一步后，较早发起的配置检查不能重新摆出确认", async () => {
+  for (const action of ["cancel", "askOfficial"] as const) {
+    const wait = deferred();
+    let n = 0;
+    const fake = fakeApi({ ...LISTED, official: { [KEYS[0]!]: OFFICIAL } } as TriageSnapshot, {
+      "config.check": async () => {
+        if (++n === 1) await wait.promise;
+        return { ok: true, value: { ready: true } };
+      },
+    });
+    const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+    await state.load();
+    const late = state.askVerdicts();
+    if (action === "cancel") await state.askVerdicts();
+    state[action]();
+    wait.resolve();
+    await late;
+    assert.equal(state.pending.value?.step, action === "cancel" ? undefined : "official");
+  }
+});
+
+test("只确认弹窗中列出的视频，中途加入第一步时按收尾补齐的材料计算费用", async () => {
+  const fake = fakeApi({ ...LISTED, running: "official" }, { "config.check": { ok: true, value: { ready: true } } });
+  const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+  await state.load();
+  fake.emit({ type: "triage.started", step: "official", total: 2, skipped: 0, joined: true });
+  fake.emit({ type: "triage.item", step: "official", video: KEYS[1]!, official: { status: "ok", summary: "第二条" }, done: 2 });
+  const complete = { ...LISTED, official: Object.fromEntries(KEYS.map((key) => [key, OFFICIAL])) } as TriageSnapshot;
+  fake.emit({ type: "triage.done", step: "official", done: 2, total: 2, state: complete });
+  await state.askVerdicts();
+  assert.match(state.pending.value?.lines[0] ?? "", /2 个/);
+  state.confirm();
+  assert.deepEqual(fake.posted.at(-1), { type: "triage.start", step: "verdict", videos: KEYS });
+});
+
+test("确认后范围变了，刷新本机结果并让用户重新核对，不能自动重试", async () => {
+  let reads = 0;
+  const fake = fakeApi(LISTED, { "triage.state": () => ({
+    ok: true, value: ++reads === 1 ? LISTED : { ...LISTED, official: { [KEYS[0]!]: OFFICIAL } },
+  }) });
+  const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+  await state.load();
+  state.askOfficial();
+  state.confirm();
+  assert.deepEqual(fake.posted, [{ type: "triage.start", step: "official", videos: KEYS }]);
+  fake.emit({ type: "triage.refused", step: "official", failure: { code: "TRIAGE_LIST_CHANGED" } });
+  await nextTurn();
+  assert.equal(reads, 2);
+  assert.equal(fake.posted.length, 1);
+  assert.equal(state.running.value, null);
+  assert.equal(state.pending.value, null);
+  assert.match(state.officialStatus.value?.text ?? "", /待处理的视频有变化/);
+  state.askOfficial();
+  state.confirm();
+  assert.deepEqual(fake.posted.at(-1), { type: "triage.start", step: "official", videos: [KEYS[1]] });
 });
 
 test("打开时没有在跑的一步：不连端口、不发消息", async () => {

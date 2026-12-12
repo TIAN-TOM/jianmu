@@ -51,6 +51,7 @@ function start(): void {
   let loaded = false;
   effect(() => {
     if (!activation.enabled.value) {
+      if (loaded) state.dispose();
       loaded = false;
       return;
     }

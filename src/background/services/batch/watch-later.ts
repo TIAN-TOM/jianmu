@@ -137,11 +137,13 @@ export async function fetchOfficial(deps: WatchLaterDeps, key: VideoKey, since: 
   if (!ref) return { requested: false, failure: failure("INVALID_REQUEST") };
   if (deps.guard.clearedSince(since, "cache")) return listGone(false);
   const state = await deps.triage.read();
+  if (deps.guard.clearedSince(since, "cache")) return listGone(false);
   const item = findItem(state, key);
   if (!item) return listGone(false);
   const stored = state.official[key];
   if (isOfficialDone(stored)) return { requested: false, official: stored as OfficialRecord };
   const cached = await fromCache(deps, ref);
+  if (deps.guard.clearedSince(since, "cache")) return listGone(false);
   if (cached) return save(deps, key, cached, since, false);
   const site = deps.sites.service(PLATFORM);
   if (!site?.readOfficialSummary) return { requested: false, failure: failure("SITE_UNSUPPORTED") };
@@ -149,6 +151,7 @@ export async function fetchOfficial(deps: WatchLaterDeps, key: VideoKey, since: 
   let info = infoOfItem(ref, item);
   if (needsVideoInfo(item)) {
     const read = await site.readVideoInfo(ref, ctx);
+    if (deps.guard.clearedSince(since, "cache")) return listGone(true);
     if (!read.ok) return settleFailure(deps, key, read, since);
     info = read.value;
   }
@@ -204,12 +207,13 @@ export async function writeVerdict(deps: WatchLaterDeps, { item, ref }: VerdictR
   if (!ref) return { requested: false, failure: failure("INVALID_REQUEST") };
   const video = item.videoKey;
   const stopped: ItemOutcome = { requested: false, failure: failure("TASK_CANCELED") };
-  if (round.signal.aborted) return stopped;
+  const canceled = () => round.signal.aborted || deps.guard.clearedSince(round.since, "cache");
+  if (canceled()) return stopped;
   const registered = await deps.tasks.register({ kind: "triage-verdict", origin: "batch", video, gen: round.gen, followsPage: true }, { port: round.id });
   if (!("task" in registered) || registered.joined) return { requested: false, elsewhere: true, failure: failure("TASK_ALREADY_RUNNING") };
   const taskId = registered.task.id;
   // 等登记的工夫这一轮停下了：停止时这个任务还没记进来、撤不到，这里把刚建的撤掉，不再写结论。
-  if (round.signal.aborted) {
+  if (canceled()) {
     deps.tasks.cancel(taskId);
     return stopped;
   }

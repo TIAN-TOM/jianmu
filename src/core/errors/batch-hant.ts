@@ -3,6 +3,11 @@ import type { BatchErrorCode } from "./batch.ts";
 import type { ErrorCopy } from "./copy.ts";
 
 export const BATCH_ERROR_TEXT_HANT: Readonly<Record<BatchErrorCode, ErrorCopy>> = {
+  TRIAGE_LIST_CHANGED: {
+    cause: "待處理的影片有變動。",
+    impact: "這個步驟尚未開始，未使用額度。",
+    next: "請先確認更新後的清單，再點選開始。",
+  },
   TRIAGE_LIST_CLEARED: {
     cause: "粗篩的清單不在了：沒讀取過、已經清除，或者超過了 30 天。",
     impact: "這一步沒有開始，不花額度。",

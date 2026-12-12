@@ -21,9 +21,15 @@ export interface BatchFailure {
   readonly said?: string;
 }
 
+/** 用户确认时的待处理范围。后台可跳过已经完成的，不能增加或替换视频。 */
+export type TriageStart =
+  | { readonly type: "triage.start"; readonly step: "list" }
+  | { readonly type: "triage.start"; readonly step: "official" | "verdict"; readonly videos: readonly VideoKey[] };
+
 export type TriageIn =
-  /** 开始一步。同一步正在跑时接上它。 */
-  | { readonly type: "triage.start"; readonly step: TriageStep }
+  | TriageStart
+  /** 重新打开页面时只接上正在跑的一步。即使这一步已经结束，也不能重新开始。 */
+  | { readonly type: "triage.watch"; readonly step: TriageStep }
   /** 停下正在跑的那一步：不再开始新的条目，已经发出的请求照常收尾。 */
   | { readonly type: "triage.stop" };
 
@@ -53,6 +59,8 @@ export interface TriageSnapshot {
 }
 
 export type TriageOut =
+  /** 读状态和订阅之间任务已结束，页面可重新读取本机结果。 */
+  | { readonly type: "triage.idle" }
   /** 这一步开始了。total 是要处理的条目，skipped 是按跳过规则不处理的；joined：接上了别的页面在跑的同一步。 */
   | { readonly type: "triage.started"; readonly step: TriageStep; readonly total: number; readonly skipped: number; readonly joined: boolean }
   /**
@@ -69,7 +77,7 @@ export type TriageOut =
       readonly unavailable?: true;
       readonly failure?: BatchFailure;
     }
-  /** 这一步结束。读列表这一步带回新的状态和丢掉的条目数。 */
+  /** 读列表会带回新状态和丢掉的条目数。有人中途接上第一步时也带回完整结果，补齐订阅前已完成的条目。 */
   | {
       readonly type: "triage.done";
       readonly step: TriageStep;
