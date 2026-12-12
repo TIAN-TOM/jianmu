@@ -750,7 +750,10 @@ test("侧边栏：笔记层里删掉一条，那一条留在原位淡掉、收�
         return panel.evaluate(`window.exitLog`);
       };
 
+      const listTop = () => panel.evaluate('document.querySelector(".layer .note-list").getBoundingClientRect().top');
+      const beforeDelete = await listTop();
       const moving = await deleteSecond();
+      assert.ok(Math.abs((await listTop()) - beforeDelete) < 1, "删除提示不推移整份笔记列表");
       assert.notEqual(moving.marked, null, "删之前先标上离场");
       assert.equal(moving.inert, true, "离场途中点不到");
       assert.equal(moving.kept, true, "离场途中还在原来的位置");

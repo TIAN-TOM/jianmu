@@ -250,14 +250,14 @@ function LayerToast({ panel, shown }: { readonly panel: Panel; readonly shown: b
   const toast = panel.toast.value;
   if (!shown || !toast) return null;
   return (
-    <p class="layer-toast" role="status">
+    <span class="layer-toast" role="status">
       <span>{toast.text}</span>
       {toast.action ? (
         <Button variant="text" onClick={toast.action.run}>
           {toast.action.label}
         </Button>
       ) : null}
-    </p>
+    </span>
   );
 }
 
@@ -307,9 +307,12 @@ export function App({ panel }: { readonly panel: Panel }) {
         <LayerToast panel={panel} shown={panel.qaOpen.value} />
         <QaTab panel={panel} />
       </Sheet>
-      <Layer open={panel.notesOpen.value} title={panelText().head.notes} onClose={() => (panel.notesOpen.value = false)}>
-        {/* 层盖住了顶上那一行提示：改笔记、删笔记的结果在层里说。 */}
-        <LayerToast panel={panel} shown={panel.notesOpen.value} />
+      <Layer
+        open={panel.notesOpen.value}
+        title={panelText().head.notes}
+        onClose={() => (panel.notesOpen.value = false)}
+        actions={panel.notesOpen.value && panel.toast.value ? <LayerToast panel={panel} shown /> : null}
+      >
         {panel.notesOpen.value ? <NotesTab panel={panel} /> : null}
       </Layer>
     </main>
