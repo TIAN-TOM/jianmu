@@ -11,6 +11,8 @@ export const SHARED_HANT: SharedText = {
   modes: { label: "模式", skim: "速讀", study: "精讀" },
 
   chapters: {
+    digest: "連讀摘要",
+    titles: "收合摘要",
     label: "章節",
     key: "重點",
     heading: (count, keyCount) => (keyCount > 0 ? `章節 ${count}，重點 ${keyCount}` : `章節 ${count}`),
@@ -18,6 +20,7 @@ export const SHARED_HANT: SharedText = {
   },
 
   verdict: {
+    why: "評分依據",
     stars: (stars: number, name: string) => `5 星中的 ${stars} 星，${name}`,
     label: "一句話結論",
     stale: "根據舊字幕",

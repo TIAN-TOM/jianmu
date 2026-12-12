@@ -12,18 +12,18 @@ type Messages = Record<string, { message: string }>;
 const messagesOf = (locale: string): Messages => JSON.parse(readFileSync(new URL(`${locale}/messages.json`, LOCALES_DIR), "utf8"));
 
 const ENGLISH = {
-  extensionName: "Jianmu: Watch or Skip, Then Study",
-  extensionDescription: "Decide in minutes whether a long YouTube or Bilibili video is worth watching, then study it closely. Uses your own API key.",
+  extensionName: "Jianmu: Make Long Videos Short",
+  extensionDescription: "Read the key ideas from long YouTube and Bilibili videos. Jump to the source, ask questions and take notes with your own API key.",
   actionTitle: "Open Jianmu",
 };
 const CHINESE = {
   extensionName: "简幕：AI 视频速读与学习助手",
-  extensionDescription: "几分钟判断一个 B 站或 YouTube 长视频值不值得看、重点看哪段；决定看了，再陪你精读。",
+  extensionDescription: "用更短的时间看懂 B 站和 YouTube 长视频。连读章节摘要，点击时间回到原片，还能对照字幕提问、记笔记。",
   actionTitle: "打开简幕",
 };
 const TRADITIONAL = {
   extensionName: "簡幕：AI 影片速讀與學習助手",
-  extensionDescription: "幾分鐘判斷一部 B 站或 YouTube 長影片值不值得看、重點看哪段；決定看了，再陪你精讀。",
+  extensionDescription: "用更短的時間看懂 B 站和 YouTube 長影片。連讀章節摘要，點選時間回到原片，還能對照字幕提問、做筆記。",
   actionTitle: "打開簡幕",
 };
 // 缺省是英文；zh_TW 是繁体，zh、zh_CN 是简体。浏览器只认 zh_CN、zh_TW 两个带地区的中文区域，不认 zh_HK：

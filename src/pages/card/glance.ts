@@ -15,12 +15,12 @@ export const PANEL_REFUSED_NOTE = CARD_ZH.panelRefusedNote;
 
 const trimmed = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
-/** 没有当前章时写判断理由，缺理由就写摘要。评分无效的结论仍有摘要。 */
+/** 没有当前章时直接显示内容摘要。评分无效的结论仍有摘要。 */
 export function conclusionOf(view: { readonly analysis: LearningAnalysis | null; readonly verdictPending: boolean | string }): { readonly label: VerdictRating | ""; readonly text: string } | null {
   const verdict = view.verdictPending ? undefined : view.analysis?.verdict;
   const summary = trimmed(verdict?.summary);
   if (!summary) return null;
-  return { label: verdictLabelOf(verdict?.verdict), text: trimmed(verdict?.reason) || summary };
+  return { label: verdictLabelOf(verdict?.verdict), text: summary };
 }
 
 export interface GlanceState {

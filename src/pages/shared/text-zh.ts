@@ -13,6 +13,8 @@ export const SHARED_ZH = {
   modes: { label: "模式", skim: "速读", study: "精读" },
 
   chapters: {
+    digest: "连读摘要",
+    titles: "收起摘要",
     label: "章节",
     key: "重点",
     heading: (count: number, keyCount: number) => (keyCount > 0 ? `章节 ${count}，重点 ${keyCount}` : `章节 ${count}`),
@@ -20,6 +22,7 @@ export const SHARED_ZH = {
   },
 
   verdict: {
+    why: "评分依据",
     stars: (stars: number, name: string) => `5 星中的 ${stars} 星，${name}`,
     label: "一句话结论",
     stale: "基于旧字幕",

@@ -218,7 +218,7 @@ test("卡片：展开收起有过渡，收起时内容留到过渡走完才拿�
   assert.deepEqual(instant, { body: false, height: CARD_HEIGHT.initial });
 });
 
-test("卡片：收起的一行优先写当前章，位置不明时写理由或摘要，放不下就截断、不撑高；旁边是打开侧边栏的入口，侧边栏开着时没有", async ({ open }) => {
+test("卡片：收起的一行优先写当前章，位置不明时写摘要，放不下就截断、不撑高；旁边是打开侧边栏的入口，侧边栏开着时没有", async ({ open }) => {
   const read = async (hash) => {
     const page = await open(`${SAMPLE}${hash}`);
     await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
@@ -329,8 +329,8 @@ test("卡片：五套主题、浅色深色下，图标和判断在展开、收�
       assert.ok(shown.logo.right <= shown.stars.left, label);
       assert.equal(shown.verdicts, 1, label);
       assert.deepEqual(shown.paragraphs.map(p => [p.weight, p.size, p.clipped]), [["500", "15px", false], ["400", "15px", false]], label);
-      assert.match(shown.paragraphs[0].text, /^中段的演示/);
-      assert.match(shown.paragraphs[1].text, /^这是一段自造的样例文字/);
+      assert.match(shown.paragraphs[0].text, /^这是一段自造的样例文字/);
+      assert.match(shown.paragraphs[1].text, /^可以先看演示/);
       assert.ok(shown.headName.includes("简幕") && shown.headName.includes("挑着看"), `${label}：${shown.headName}`);
       assert.ok(!shown.head.includes("总结") && !shown.head.includes("·"), `${label}：${shown.head}`);
       assert.equal(shown.footer, false, label);
@@ -359,7 +359,7 @@ test("卡片：五套主题、浅色深色下，图标和判断在展开、收�
       assert.deepEqual(line.positions, [shown.logo, shown.stars, shown.word].map(r => [r.left, r.middle]), label);
       assert.equal(line.verdict, "挑着看", label);
       assert.equal(line.brand, "", `${label}：收起时不写名字`);
-      assert.ok(line.glance?.startsWith("中段的演示"), `${label}：${line.glance}`);
+      assert.ok(line.glance?.startsWith("这是一段自造的样例文字"), `${label}：${line.glance}`);
       assert.equal(line.oneLine, true, `${label}：判断理由截成一行`);
       assert.equal(line.height, CARD_HEIGHT.initial, label);
     }
@@ -396,19 +396,24 @@ test("卡片：五套主题、浅色深色下，收起时还没有判断档，�
       assert.equal(plain.nameColor, plain.expected, `${label}：名字的颜色`);
       // 有判断档：名字只给读屏，看得见的是判断词和后面那句话。
       const judged = await read("#collapsed-verdict");
-      assert.ok(judged.head.startsWith("挑着看中段的演示"), `${label}：${judged.head}`);
+      assert.ok(judged.head.startsWith("挑着看这是一段自造的样例文字"), `${label}：${judged.head}`);
       assert.equal(judged.name, "简幕", label);
       assert.equal(judged.height, CARD_HEIGHT.initial, label);
     }
   }
 });
 
-test("卡片：旧结论没有理由时，正文只显示常规字重的摘要", async ({ open }) => {
-  const page = await open(`${SAMPLE}?reason=none`);
-  const body = await page.evaluate(`[...document.querySelector(".verdict").children].map(node => [node.textContent, getComputedStyle(node).fontWeight])`);
-  assert.equal(body.length, 1);
-  assert.match(body[0][0], /^这是一段自造的样例文字/);
-  assert.equal(body[0][1], "400");
+test("卡片：旧结论只有摘要或收获和摘要重复时，只显示常规字重的摘要。独立的收获不需要有评分依据", async ({ open }) => {
+  for (const value of ["none", "same"]) {
+    const page = await open(`${SAMPLE}?reason=none&value=${value}`);
+    const body = await page.evaluate(`[...document.querySelector(".verdict").children].map(node => [node.textContent, getComputedStyle(node).fontWeight])`);
+    assert.equal(body.length, 1);
+    assert.match(body[0][0], /^这是一段自造的样例文字/);
+    assert.equal(body[0][1], "400");
+  }
+  const extra = await open(`${SAMPLE}?reason=none`);
+  assert.match(await extra.evaluate('document.querySelector(".verdict-value").textContent'), /^可以先看演示/);
+  assert.equal(await extra.evaluate('document.querySelectorAll(".verdict-why").length'), 0);
 });
 
 test("卡片：各档的判断词和星采用对应字色，在五套主题的深浅底色上都能辨认", async ({ open }) => {

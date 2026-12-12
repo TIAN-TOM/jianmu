@@ -166,7 +166,7 @@ function Overview({
   return (
     <section class="card-block" id="card-overview" aria-label={t.overview}>
       {!pending && summary ? (
-        <VerdictBlock label={verdict?.verdict} cardReason={trimmedOrEmpty(verdict?.reason)} text={summary} basis={basisOf(analysis)} staleTranscript={stale.verdict} incomplete={verdict?.incomplete === true} fresh={waited.current} />
+        <VerdictBlock card label={verdict?.verdict} text={summary} takeaway={trimmedOrEmpty(verdict?.value)} reason={trimmedOrEmpty(verdict?.reason)} basis={basisOf(analysis)} staleTranscript={stale.verdict} incomplete={verdict?.incomplete === true} fresh={waited.current} />
       ) : null}
       {CardComments && comments && summary && !pending ? <CardComments view={comments} open={commentsOpen} onToggle={onToggleComments} /> : null}
       {stale.chapters && chapters.length ? <StaleTranscriptLine /> : null}
@@ -187,7 +187,7 @@ function progressText(task: TaskProgress, pending: CardView["verdictPending"]): 
 }
 
 /**
- * 收起时保留星级，优先显示当前章。位置不明时才显示判断理由或摘要。
+ * 收起时保留星级，优先显示当前章。位置不明时显示摘要。
  */
 export function glanceOf(view: CardView): { readonly label: VerdictRating | ""; readonly text: string } {
   const conclusion = conclusionOf(view);

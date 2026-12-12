@@ -12,6 +12,8 @@ export const SHARED_EN: SharedText = {
   modes: { label: "Mode", skim: "Skim", study: "Study" },
 
   chapters: {
+    digest: "Read summaries",
+    titles: "Hide summaries",
     label: "Chapters",
     key: "Key chapter",
     heading: (count, keyCount) => (keyCount > 0 ? `${plural(count, "chapter", "chapters")}, ${keyCount} key` : plural(count, "chapter", "chapters")),
@@ -19,6 +21,7 @@ export const SHARED_EN: SharedText = {
   },
 
   verdict: {
+    why: "Why this rating?",
     stars: (stars: number, name: string) => `${stars} out of 5 stars, ${name}`,
     label: "One-line verdict",
     stale: "Based on old subtitles",

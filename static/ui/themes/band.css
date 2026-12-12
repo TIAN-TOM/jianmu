@@ -100,7 +100,7 @@
   line-height: 1.5625rem;
 }
 
-:root[data-accent-theme="band"] .verdict .verdict-basis {
+:root[data-accent-theme="band"] .verdict :is(.verdict-basis, .verdict-value, .verdict-why) {
   color: var(--band-say);
 }
 

@@ -1,8 +1,8 @@
-// 结论块：星级和短词、菜单、结论句和依据行。侧边栏、卡片和粗筛共用。
+// 速读先给结论和能带走的要点，再看原片的观看建议。卡片的星级已经在标题栏里。
 import type { ComponentChildren } from "preact";
 import { Badge } from "./button.tsx";
 import { verdictLabelOf, verdictName, type VerdictRating } from "../../../core/ai/verdict.ts";
-import { VerdictStars } from "./icon.tsx";
+import { Icon, VerdictStars } from "./icon.tsx";
 import { sharedText } from "../text.ts";
 import { uiLang } from "../ui-lang.ts";
 import { bandOf, basisText, type BasisSource } from "./verdict.ts";
@@ -11,8 +11,9 @@ export interface VerdictBlockProps {
   /** 结论可能来自旧记录，展示时再认出它的星数。 */
   readonly label: unknown;
   readonly text: string;
-  /** 卡片已在标题栏显示判断，正文先写理由再写摘要。旧记录缺理由时传空串。 */
-  readonly cardReason?: string;
+  readonly card?: boolean;
+  readonly takeaway?: string;
+  readonly reason?: string;
   readonly basis?: BasisSource | null;
   /** 换过字幕：这份结论基于旧字幕。 */
   readonly staleTranscript?: boolean;
@@ -45,25 +46,38 @@ export function VerdictLabel({ rating, class: className = "verdict-label" }: { r
   );
 }
 
-export function VerdictBlock({ label, text, cardReason, basis, staleTranscript = false, incomplete = false, menu, fresh = false }: VerdictBlockProps) {
+export function VerdictBlock({ label, text, card, takeaway, reason, basis, staleTranscript = false, incomplete = false, menu, fresh = false }: VerdictBlockProps) {
   const t = sharedText().verdict;
   const lang = uiLang.value;
   const rating = verdictLabelOf(label);
+  const extra = takeaway && takeaway !== text ? takeaway : "";
+  const why = reason && reason !== text && reason !== extra ? reason : "";
+  const stars = rating && !card ? <VerdictLabel rating={rating} /> : null;
   return (
     <section class="verdict" aria-label={t.label} data-band={bandOf(rating)} data-fresh={fresh ? "true" : undefined}>
-      {cardReason === undefined ? (
-        <div class="verdict-head">
-          {rating ? <VerdictLabel rating={rating} /> : <span class="verdict-label" />}
-          {menu ? <span class="verdict-menu">{menu}</span> : null}
-        </div>
-      ) : cardReason ? <p class="card-reason">{cardReason}</p> : null}
-      <p class={cardReason === undefined ? "verdict-text" : "card-summary"}>{text}</p>
+      <p class={card ? "card-summary" : "verdict-text"}>{text}</p>
+      {extra ? <p class="verdict-value">{extra}</p> : null}
       {basis || staleTranscript || incomplete ? (
         <p class="verdict-basis">
           {basis ? <span>{basisText(basis, lang)}</span> : null}
           {incomplete ? <Badge tone="warn">{t.incomplete}</Badge> : null}
           {staleTranscript ? <Badge tone="line">{t.stale}</Badge> : null}
         </p>
+      ) : null}
+      {stars || why || menu ? (
+        <div class="verdict-head">
+          {why ? (
+            <details class="verdict-why">
+              <summary>
+                {stars}
+                <span class={stars ? "sr-only" : undefined}>{t.why}</span>
+                <Icon name="chevron" />
+              </summary>
+              <p>{why}</p>
+            </details>
+          ) : stars}
+          {menu ? <span class="verdict-menu">{menu}</span> : null}
+        </div>
       ) : null}
     </section>
   );

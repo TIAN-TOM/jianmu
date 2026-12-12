@@ -118,13 +118,12 @@ function Chapters({
           keyStarts={keyChapterStarts(analysis)}
           notes={notes}
           totalSec={totalSec}
-          chapters={chapters.map((chapter) => ({ startSec: chapter.timestampSeconds, title: trimmedOrEmpty(chapter.title) || formatTimestamp(chapter.timestampSeconds) }))}
+          chapters={chapters.map((chapter) => ({ startSec: chapter.timestampSeconds, title: trimmedOrEmpty(chapter.title) || formatTimestamp(chapter.timestampSeconds), summary: trimmedOrEmpty(chapter.summary) }))}
           expanded={expanded}
           onToggle={(index) => setExpanded(expanded.includes(index) ? expanded.filter((item) => item !== index) : [...expanded, index])}
           onSeek={(at) => void panel.seek(at)}
           renderDetail={(_, index) => (
             <>
-              {trimmedOrEmpty(chapters[index]?.summary) ? <p class="chapter-summary">{trimmedOrEmpty(chapters[index]?.summary)}</p> : null}
               {groups[index]?.length ? (
                 <ul class="quotes">
                   {groups[index]?.map((quote) => <Quote key={quote.quote} panel={panel} quote={quote} />)}
@@ -186,6 +185,8 @@ function Verdict({
       <VerdictBlock
         label={verdict?.verdict}
         text={summary}
+        takeaway={trimmedOrEmpty(verdict?.value)}
+        reason={trimmedOrEmpty(verdict?.reason)}
         basis={BASIS.find((item) => item === source) ?? null}
         staleTranscript={stale}
         incomplete={failures > 0 || verdict?.incomplete === true}

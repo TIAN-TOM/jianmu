@@ -2,7 +2,7 @@
   "name": "jianmu",
   "version": "0.1.0",
   "private": true,
-  "description": "简幕：帮你在几分钟内判断一个 B 站或 YouTube 长视频值不值得看的 Chrome 扩展",
+  "description": "简幕：提炼 B 站和 YouTube 长视频的核心内容，按章节速读、对照原片精读的 Chrome 扩展",
   "license": "MIT",
   "type": "module",
   "engines": {
