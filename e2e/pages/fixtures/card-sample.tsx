@@ -16,6 +16,7 @@ import { Card, type CardActions } from "../../../src/pages/card/card.tsx";
 import { PANEL_REFUSED_NOTE } from "../../../src/pages/card/glance.ts";
 import { createCardModel, NOT_READ_TEXT, type CardView } from "../../../src/pages/card/model.ts";
 import { createPageApi, type PageRuntime } from "../../../src/pages/shared/api.ts";
+import { PersonalRating } from "../../../src/pages/shared/ui/personal-rating.tsx";
 import { cardSetupHint, type ConfigState } from "../../../src/pages/shared/config.ts";
 import { bindDocumentLang, initUiLang, setUiLanguage, uiLang } from "../../../src/pages/shared/ui-lang.ts";
 import { cardTextOf } from "../../../src/pages/card/text.ts";
@@ -141,6 +142,7 @@ const askRuntime: PageRuntime = {
   id: "card-sample",
   sendMessage: async (message) => {
     const { type, req } = message as { readonly type: string; readonly req: { readonly question?: string } };
+    if (type === "ratings.get") return { ok: true, value: { stars: 4, adjustment: 0.3, channelMatch: true, kindMatch: true } };
     if (type === "task.start") return { ok: true, value: { task: { id: "ask-1", kind: "qa", origin: "card", video: videoKey(SAMPLE_REF), state: "running", done: 0, total: 0, phase: "", message: "", createdAt: 1, updatedAt: 1 }, joined: false, token: "ask-token" } };
     if (type === "qa.ask") return { ok: true, value: { entry: { id: "qa-1", video: videoKey(SAMPLE_REF), question: "样例问题", answer: "样例回答见[1:30]。", citations: [], clickable: [90], derived: {}, createdAt: 1 }, retrievalMode: "full" } };
     return { ok: false, code: "UNKNOWN_ROUTE", req };
@@ -150,7 +152,8 @@ const askRuntime: PageRuntime = {
     throw new Error("样张不开长连接");
   },
 };
-const sampleAsk = createCardAsk({ api: createPageApi({ runtime: askRuntime }), video: () => videoKey(SAMPLE_REF), lang: () => uiLang.value });
+const sampleApi = createPageApi({ runtime: askRuntime });
+const sampleAsk = createCardAsk({ api: sampleApi, video: () => videoKey(SAMPLE_REF), lang: () => uiLang.value });
 const askActions: CardActions = {
   ...actions,
   ask: (question, event) => void sampleAsk.ask(question, event.isTrusted),
@@ -160,7 +163,10 @@ const askActions: CardActions = {
 
 function App() {
   const asking = location.hash === "#ask";
-  return <Card view={view.value} aiReady={!keyCleared} setupHint={keyCleared ? cardSetupHint(KEY_CLEARED, uiLang.value) : ""} actions={asking ? askActions : actions} ask={asking ? sampleAsk.state.value : undefined} />;
+  const personal = params.get("personal") === "yes"
+    ? <PersonalRating api={sampleApi} video={videoKey(SAMPLE_REF)} title="样例公开课" original={view.value.analysis?.verdict?.verdict} />
+    : null;
+  return <Card view={view.value} rating={personal} aiReady={!keyCleared} setupHint={keyCleared ? cardSetupHint(KEY_CLEARED, uiLang.value) : ""} actions={asking ? askActions : actions} ask={asking ? sampleAsk.state.value : undefined} />;
 }
 
 /** 官方总结晚到多久。 */

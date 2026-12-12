@@ -112,6 +112,29 @@
   background: currentColor;
 }
 
+/* 评分入口会落在不同明暗的色带上。展开后用本主题的阅读底色，星级、按钮和提示各自沿用正常配色。 */
+:root[data-accent-theme="band"] .verdict .rating-trigger {
+  background: var(--card);
+  color: var(--text);
+  padding-inline: var(--space-2);
+}
+
+:root[data-accent-theme="band"] .verdict .rating-trigger:is(:hover, [aria-expanded="true"]) {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+:root[data-accent-theme="band"] .verdict .rating-sheet {
+  box-sizing: border-box;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+:root[data-accent-theme="band"] .verdict :is(.rating-trigger, summary):focus-visible {
+  outline-color: var(--band-ink);
+}
+
 /* 色带上的小标记各自垫一块卡片色，字照旧用自己的颜色。 */
 :root[data-accent-theme="band"] .verdict .badge {
   background: var(--card);
@@ -161,6 +184,10 @@
 :root[data-accent-theme="band"] .chapter-title {
   font-size: var(--fs-ui);
   line-height: 1.25rem;
+}
+
+:root[data-accent-theme="band"] .chapter[aria-current="true"] .chapter-time {
+  color: var(--text);
 }
 
 :root[data-accent-theme="band"] .chapter[data-key] .chapter-time {
