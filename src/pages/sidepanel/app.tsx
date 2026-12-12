@@ -8,13 +8,14 @@ import { ActivationNotice } from "../shared/ui/activation-notice.tsx";
 import { carriedList, carriedNotice } from "./carried.tsx";
 import { activationSections } from "../shared/ui/activation.ts";
 import { Button, IconButton } from "../shared/ui/button.tsx";
+import { Icon } from "../shared/ui/icon.tsx";
 import { Dock } from "../shared/ui/dock.tsx";
 import { Menu, type MenuItem } from "../shared/ui/menu.tsx";
 import { ModeSwitch } from "../shared/ui/mode-switch.tsx";
 import { PersonalRating } from "../shared/ui/personal-rating.tsx";
 import { Notice } from "../shared/ui/notice.tsx";
 import { pickNotice, type NoticeEntry } from "../shared/ui/notice.ts";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { StateBlock } from "../shared/ui/state-block.tsx";
 import { stateCopy } from "../shared/ui/state.ts";
 import { Layer, Sheet } from "../shared/ui/overlay.tsx";
@@ -134,12 +135,16 @@ function PanelTop({ panel, lines }: { readonly panel: Panel; readonly lines: rea
  */
 function AskBox({ panel }: { readonly panel: Panel }) {
   const question = panel.draft.value;
+  const input = useRef<HTMLInputElement>(null);
+  const ask = cardPanelText().ask;
   const t = panelText();
   const open = (): void => {
     panel.qaOpen.value = true;
   };
   const submit = (event: Event): void => {
     event.preventDefault();
+    // 发送按钮随草稿清空而消失。先把焦点交给输入框，抽屉关闭后还能回到这里。
+    input.current?.focus({ preventScroll: true });
     if (canSend(askReason(panel), question)) {
       void panel.qa.ask(question);
       panel.draft.value = "";
@@ -149,7 +154,12 @@ function AskBox({ panel }: { readonly panel: Panel }) {
   return (
     <>
       <form class="ask-entry" onSubmit={submit}>
-        <input class="search-input" type="text" aria-label={cardPanelText().ask.label} placeholder={t.qa.placeholder} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
+        <input ref={input} class="search-input" type="text" aria-label={ask.label} placeholder={ask.placeholder} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
+        {question.trim() ? (
+          <button class="ask-send" data-ready="" type="submit" aria-label={ask.send} aria-keyshortcuts="Enter" title={ask.send}>
+            <Icon name="enter" />
+          </button>
+        ) : null}
       </form>
       <IconButton icon="task" label={t.dock.history} onClick={open} />
     </>

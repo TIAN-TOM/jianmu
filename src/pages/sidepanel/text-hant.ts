@@ -158,7 +158,6 @@ export const PANEL_HANT: PanelText = {
     deleted: "已刪除這則問答",
     copyAnswer: "複製回答",
     citations: "引用的字幕",
-    placeholder: "針對這部影片提問，按 Enter 傳送",
     ask: "提問",
     hint: "每個問題單獨回答，追問時請把問題寫完整。",
     emptyTitle: "還沒有問答",

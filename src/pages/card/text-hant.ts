@@ -39,8 +39,6 @@ export const CARD_HANT: CardText = {
   regenerateKept: "重新生成沒寫成一句話結論，原來的概覽還留著，沒有換掉。",
   regenerateStopped: "已停止，原來的概覽還留著，沒有換掉。",
   cancel: "取消",
-  send: "發送",
-  askPlaceholder: "問這部影片，按 Enter 發送",
   askTooFast: "卡片上提問得太頻繁，這次沒有傳送，不花額度。過一分鐘再問，或者打開側邊欄提問。",
   askJoined: "這個問題已經在回答了，答完可以在側邊欄的問答紀錄裡看。",
   openSettingsFailed: "沒能打開設定頁。可以打開側邊欄，點選右上角的設定按鈕。",

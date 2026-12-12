@@ -12,6 +12,8 @@ export const CARD_PANEL_HANT: CardPanelText = {
   },
   ask: {
     label: "針對這部影片提問",
+    placeholder: "輸入問題",
+    send: "傳送",
     answering: "正在字幕裡找相關內容並回答…",
     truncated: "回答被截斷了，可能不完整。",
     unsaved: "這則回答沒能存進問答紀錄。",

@@ -695,7 +695,7 @@ test("卡片：能提问时发送图标在框里，空着点只聚焦，合成�
   assert.equal(await (await open(SAMPLE)).evaluate(`Boolean(document.getElementById("card-ask-input"))`), false, "不能提问的样张不摆");
   const page = await open(`${SAMPLE}#ask`);
   await waitForChapterLayout(page);
-  assert.equal(await page.evaluate(`document.getElementById("card-ask-input").placeholder`), "问这个视频，回车发送");
+  assert.equal(await page.evaluate(`document.getElementById("card-ask-input").placeholder`), "输入问题");
   assert.equal(await page.evaluate(`document.querySelector(".card-ask-send").getAttribute("aria-label")`), "发送");
   const inside = await page.evaluate(`(() => {
     const input = document.getElementById("card-ask-input");

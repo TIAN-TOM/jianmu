@@ -97,7 +97,7 @@ export function CardAskBox({
           id="card-ask-input"
           ref={input}
           aria-label={shared.ask.label}
-          placeholder={t.askPlaceholder}
+          placeholder={shared.ask.placeholder}
           maxLength={QUESTION_MAX}
           value={draft}
           disabled={asking}
@@ -105,8 +105,10 @@ export function CardAskBox({
         />
         <button
           type="submit"
-          class="card-ask-send"
-          aria-label={t.send}
+          class="card-ask-send ask-send"
+          aria-label={shared.ask.send}
+          aria-keyshortcuts="Enter"
+          title={shared.ask.send}
           data-ready={draft.trim() ? "" : undefined}
           disabled={asking}
           onClick={(event) => {

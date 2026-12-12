@@ -39,8 +39,6 @@ export const CARD_EN: CardText = {
   regenerateKept: "Regenerating couldn't write the one-line verdict, so the original overview is still in place.",
   regenerateStopped: "Stopped. The original overview is still in place.",
   cancel: "Cancel",
-  send: "Send",
-  askPlaceholder: "Ask about this video, press Enter to send",
   askTooFast: "Too many questions from the card, so this one wasn't sent and no API credit was used. Wait a minute and ask again, or open the side panel and ask there.",
   askJoined: "This question is already being answered. When it's done, you can read it in the side panel's Q&A history.",
   openSettingsFailed: "Couldn't open settings. Open the side panel and click the settings button in the top corner.",
