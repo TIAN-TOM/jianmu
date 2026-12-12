@@ -5,6 +5,7 @@ import { fail, isErrorCode, type ErrorCode } from "../../core/errors.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
 import type { PortLike } from "../../platform/messaging.ts";
 import { isObjectLike, isTabId } from "../../shared/guards.ts";
+import { isPlatform } from "../../shared/messages.ts";
 import type { Api, Broadcast, BroadcastType, PortEvent, PortMessage, PortName, Reply, RouteName } from "../../shared/messages.ts";
 import { FRAME_BROADCAST_SHAPES, FRAME_IDEMPOTENT_ROUTES } from "./frame-api.ts";
 
@@ -91,7 +92,10 @@ const isText = (value: unknown): value is string => typeof value === "string" &&
 
 // 只核对过滤和收件方要用的字段：缺了它们的广播一律不收，免得被当成发给所有视频的。
 // 解释当前画面那一种只在构建开关打开时认。
-const BROADCAST_SHAPES = {
+type CheckBroadcast = (message: Readonly<Record<string, unknown>>) => boolean;
+type FrameEvent = keyof typeof FRAME_BROADCAST_SHAPES;
+type BroadcastChecks = Record<Exclude<BroadcastType, FrameEvent>, CheckBroadcast> & Partial<Record<FrameEvent, CheckBroadcast>>;
+const BROADCAST_SHAPES: BroadcastChecks = {
   "task.changed": ({ task }) => isObjectLike(task) && isText(task.id) && isText(task.video),
   "overview.preview": ({ video, taskId, analysis }) => isText(video) && isText(taskId) && isObjectLike(analysis),
   "overview.updated": ({ video, verdictPending }) => isText(video) && typeof verdictPending === "boolean",
@@ -104,13 +108,14 @@ const BROADCAST_SHAPES = {
   "panel.changed": ({ windowId, open }) => Number.isInteger(windowId) && typeof open === "boolean",
   "appearance.changed": ({ accentTheme, inPageCard }) => isText(accentTheme) && typeof inPageCard === "boolean",
   "activation.changed": ({ confirmed }) => typeof confirmed === "boolean",
+  "site.changed": ({ platform, enabled }) => isPlatform(platform) && typeof enabled === "boolean",
   "auto.changed": ({ paused }) => paused === null || paused === "quota" || paused === "key" || paused === "local-origin",
   ...(FEATURE_FRAME_EXPLAIN ? FRAME_BROADCAST_SHAPES : {}),
-} as Readonly<Record<BroadcastType, (message: Readonly<Record<string, unknown>>) => boolean>>;
+};
 
 function isBroadcast(message: unknown): message is Broadcast {
   if (!isObjectLike(message) || typeof message.type !== "string" || !Object.hasOwn(BROADCAST_SHAPES, message.type)) return false;
-  return BROADCAST_SHAPES[message.type as BroadcastType](message);
+  return BROADCAST_SHAPES[message.type as BroadcastType]?.(message) === true;
 }
 
 function keysOf(message: Broadcast): BroadcastKeys {

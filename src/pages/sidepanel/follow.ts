@@ -2,7 +2,7 @@
 // 侧边栏跟着本窗口当前的标签页走：切标签页、标签页换地址、后台的跟随广播都重新认一次视频。
 // 视频身份按站点规则从标签页地址解析。读不到地址就当没有视频：标签页去了简幕没有访问权限的网站（比如还没启用的 YouTube），
 // 这个标签页的观看会话记的还是之前那个视频，不能拿来认。
-import { signal, type ReadonlySignal } from "@preact/signals";
+import { effect, signal, type ReadonlySignal } from "@preact/signals";
 import { videoKey, type VideoKey } from "../../core/video-ref.ts";
 import { watchRefOf } from "../../sites/rules.ts";
 import type { PageApi } from "../shared/api.ts";
@@ -41,6 +41,7 @@ export interface FollowBrowser {
 
 export interface FollowDeps {
   readonly api: Pick<PageApi, "on">;
+  readonly enabled: ReadonlySignal<boolean>;
   readonly browser?: FollowBrowser;
 }
 
@@ -70,7 +71,7 @@ function browserFollow(): FollowBrowser {
   };
 }
 
-export function createFollow({ api, browser = browserFollow() }: FollowDeps): Follow {
+export function createFollow({ api, enabled, browser = browserFollow() }: FollowDeps): Follow {
   const target = signal<FollowTarget>(NONE);
   let windowId: number | null = null;
   /** 正在认的标签页：认的途中它换了地址，要再认一次。 */
@@ -97,59 +98,68 @@ export function createFollow({ api, browser = browserFollow() }: FollowDeps): Fo
     target.value = next;
   }
 
-  /** 每次去认标签页之前先取代数：连着切了几次时，晚回来的旧查询不改目标。accept 不收的结果重新认一次当前标签页。 */
-  async function follow(lookup: () => Promise<TabInfo | null>, accept: (tab: TabInfo | null) => boolean = () => true): Promise<void> {
+  /** 每次去认标签页之前先取代数。连着切了几次时，晚回来的旧查询不改目标。 */
+  async function follow(lookup: () => Promise<TabInfo | null>): Promise<void> {
+    if (stopped || !enabled.peek()) return;
     generation += 1;
     const asked = generation;
     const tab = await lookup();
-    if (stopped || asked !== generation) return;
-    if (!accept(tab)) return refresh();
+    if (stopped || !enabled.peek() || asked !== generation) return;
     settle(tab);
   }
 
   function refresh(): Promise<void> {
     return follow(async () => {
-      if (windowId === null) windowId = await browser.currentWindowId();
+      if (windowId === null) {
+        const asked = generation;
+        const id = await browser.currentWindowId();
+        if (stopped || !enabled.peek() || asked !== generation) return null;
+        windowId = id;
+      }
       return windowId === null ? null : browser.activeTab(windowId);
     });
   }
 
   const onActivated: ActivatedListener = ({ tabId, windowId: from }) => {
-    if (stopped || from !== windowId) return;
+    if (stopped || !enabled.peek() || from !== windowId) return;
     // 查之前就改认新标签页：查的途中旧标签页的更新不再算数，不会把这次查询作废。
     watching = tabId;
     void follow(() => browser.getTab(tabId));
   };
   const onUpdated: UpdatedListener = (tabId, change, tab) => {
-    if (stopped || tabId !== watching) return;
+    if (stopped || !enabled.peek() || tabId !== watching) return;
     // 去了没有访问权限的网站时，地址和标题都看不到，只收得到加载状态：这时也重新认一次，按没有视频处理。
     const unseen = change.status !== undefined && !tab.url;
     if (change.url === undefined && change.title === undefined && !unseen) return;
     void follow(async () => tab);
   };
-  browser.onActivated.addListener(onActivated);
-  browser.onUpdated.addListener(onUpdated);
-
-  const unsubscribe = [
-    // 卡片点开侧边栏时后台广播它所在的标签页；不在本窗口的不跟。
-    api.on("panel.follow", ({ tabId }) => {
-      void follow(
-        () => browser.getTab(tabId),
-        (tab) => tab?.windowId === windowId,
-      );
-    }),
-    // 撤了某个站的授权：那个站的标签页地址看不到了，重新认一次，按没有视频处理。
-    api.on("site.changed", () => void refresh()),
-  ];
+  // 确认后才登记监听。确认失效就撤掉监听，清掉标题和视频身份，让已经发出的查询失效。
+  const disconnect = effect(() => {
+    if (!enabled.value) return;
+    browser.onActivated.addListener(onActivated);
+    browser.onUpdated.addListener(onUpdated);
+    // 打开侧边栏的消息可能晚于切换标签页到达，只以本窗口此刻的活动页为准。
+    const offFollow = api.on("panel.follow", () => void refresh());
+    const offSite = api.on("site.changed", () => void refresh());
+    void refresh();
+    return () => {
+      generation++;
+      windowId = null;
+      watching = null;
+      browser.onActivated.removeListener(onActivated);
+      browser.onUpdated.removeListener(onUpdated);
+      offFollow();
+      offSite();
+      target.value = NONE;
+    };
+  });
 
   return {
     target,
     refresh,
     stop() {
       stopped = true;
-      browser.onActivated.removeListener(onActivated);
-      browser.onUpdated.removeListener(onUpdated);
-      for (const off of unsubscribe) off();
+      disconnect();
     },
   };
 }
