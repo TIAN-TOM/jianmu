@@ -956,6 +956,7 @@ test("侧边栏：先读结论和收获，评分依据可展开。连读各章�
     const toggle = 'document.querySelector(".chapter-digest-toggle")';
     const digests = '[...document.querySelectorAll(".chapter-list .chapter-summary")].map((el) => el.textContent)';
     await waitIn(panel, "概览读到", `Boolean(${toggle})`);
+    assert.equal(await panel.evaluate('document.querySelector(".chapter-range")'), null, "没有重点时不加筛选");
     assert.deepEqual(await panel.evaluate(`[...document.querySelectorAll(".verdict > p")].slice(0, 2).map((node) => node.textContent)`), [verdict.summary, verdict.value]);
     assert.equal(await panel.evaluate('document.querySelector(".verdict-why").open'), false);
     await panel.evaluate('document.querySelector(".verdict-why summary").click(), true');
@@ -976,6 +977,48 @@ test("侧边栏：先读结论和收获，评分依据可展开。连读各章�
     await waitIn(panel, "退出连读", `${toggle}.getAttribute("aria-expanded") === "false"`);
     assert.deepEqual(await panel.evaluate(digests), [chapters[0].summary], "已经打开的一章仍显示摘要");
     assert.equal(await panel.evaluate('Boolean(document.querySelector(".chapter-cue"))'), true);
+  } finally {
+    await editDatabase(panel, {}, { overviews: [VIDEO] });
+    for (const tabId of tabs) await closeTab(from, tabId);
+  }
+});
+
+test("侧边栏：只看重点先读这些章的摘要，合计按原章节算，切回全部保留上次展开的原文", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const panel = await ctx.openSidePanel(from);
+  const chapters = [
+    { title: "开场", timestamp: "0:00", timestampSeconds: 0, summary: "介绍问题。" },
+    { title: "测量", timestamp: "0:10", timestampSeconds: 10, summary: "先记下耗时。" },
+    { title: "补充", timestamp: "0:30", timestampSeconds: 30, summary: "检查测试环境。" },
+    { title: "复测", timestamp: "1:10", timestampSeconds: 70, summary: "多次复测。" },
+    { title: "结尾", timestamp: "1:45", timestampSeconds: 105, summary: "" },
+  ];
+  const verdict = { verdict: 4, summary: "对比两次耗时。", keyStarts: [70, 10, 10, 314] };
+  const overview = { schemaVersion: 1, videoKey: VIDEO, snapshot: { title: FIRST_TITLE, author: "" }, analysis: { chapters, keyQuotes: [], verdict }, updatedAt: 1 };
+  const tabs = [];
+  try {
+    await editDatabase(panel, { overviews: [overview] });
+    tabs.push(await openTab(panel, watchPage(FIRST_ID)));
+    const focus = 'document.querySelector(".chapter-key-filter")';
+    const all = 'document.querySelector(".chapter-all-filter")';
+    const list = '[...document.querySelectorAll(".ai-overview .chapter-list .chapter")].map((el) => Number(el.dataset.index))';
+    await waitIn(panel, "概览已读到", 'document.querySelectorAll(".ai-overview .chapter-list .chapter").length === 5');
+    assert.ok(await panel.evaluate(`Boolean(${focus})`));
+    assert.match(await panel.evaluate(`${focus}.textContent`), /重点 2.*0:55/);
+    await panel.evaluate('document.querySelector(".chapter-toggle").click(), true');
+    await waitIn(panel, "开场原文", 'Boolean(document.querySelector(".chapter-cue"))');
+    await panel.evaluate(`${focus}.click(), true`);
+    await waitIn(panel, "进入重点", `${focus}.getAttribute("aria-pressed") === "true"`);
+    assert.deepEqual(await panel.evaluate(list), [1, 3], "保持原片顺序和原下标");
+    assert.deepEqual(await panel.evaluate('[...document.querySelectorAll(".chapter-summary")].map((el) => el.textContent)'), [chapters[1].summary, chapters[3].summary]);
+    assert.deepEqual(await panel.evaluate('[...document.querySelectorAll(".ai-overview .chapter-time")].map((el) => el.textContent)'), ["0:10", "1:10"]);
+    assert.equal(await panel.evaluate('document.querySelectorAll(".chapter-cue").length'), 0);
+    await panel.evaluate('document.querySelector(".chapter-digest-toggle").click(), true');
+    await waitIn(panel, "收起重点摘要", '!document.querySelector(".chapter-summary")');
+    await panel.evaluate(`${all}.click(), true`);
+    await waitIn(panel, "恢复原文", `${all}.getAttribute("aria-pressed") === "true" && Boolean(document.querySelector(".chapter-cue"))`);
+    assert.deepEqual(await panel.evaluate(list), [0, 1, 2, 3, 4]);
+    assert.deepEqual(await panel.evaluate('[...document.querySelectorAll(".chapter-summary")].map((el) => el.textContent)'), [chapters[0].summary], "切换范围不影响另一边的展开状态");
   } finally {
     await editDatabase(panel, {}, { overviews: [VIDEO] });
     for (const tabId of tabs) await closeTab(from, tabId);

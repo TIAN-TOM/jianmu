@@ -26,7 +26,7 @@ Jianmu runs without a developer server or a separate account. You supply your ow
 ## Features
 
 - **Verdict on open**: once you switch it on, any video longer than a set length (10 minutes by default) gets an overview and a one-line verdict as soon as you open it, shown on the card beside the player with no clicking.
-- **Skim** shows the main point and the details that support it. Select Read summaries to see all the chapter summaries together. Open a chapter to check the subtitles or click its timestamp to start watching. The card beside the player follows the current chapter.
+- **Skim** shows the main point and the details that support it. Select **Summaries** to read each chapter in sequence or **Key** to focus on the highlights and see how much video they cover. Open a chapter to check the subtitles or click its timestamp to start watching. The card beside the player follows the current chapter.
 - **Study** follows the subtitles as the video plays. Ask a question, get an explanation or save the original words and timestamp in a note.
 - **Q&A with citations**: answers come with timestamps and the subtitle lines they quote. Click one to jump back to the video and check. Citations are verified, and when the evidence is thin the answer says so.
 - **Explain this frame**: click the icon on the player and Jianmu sends that frame, with a few subtitle lines either side, to a model that can read images, so it can explain the slide, formula, code or chart on screen. The screenshot is used once and never stored.

@@ -12,8 +12,11 @@ export const SHARED_EN: SharedText = {
   modes: { label: "Mode", skim: "Skim", study: "Study" },
 
   chapters: {
-    digest: "Read summaries",
-    titles: "Hide summaries",
+    all: (count) => `All (${count})`,
+    highlights: (count) => `Key (${count})`,
+    footage: (time) => `${time} of video in key chapters`,
+    digest: "Summaries",
+    titles: "Titles only",
     label: "Chapters",
     key: "Key chapter",
     heading: (count, keyCount) => (keyCount > 0 ? `${plural(count, "chapter", "chapters")}, ${keyCount} key` : plural(count, "chapter", "chapters")),

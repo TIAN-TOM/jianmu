@@ -7,7 +7,7 @@ import { useId, useState } from "preact/hooks";
 import { formatTimestamp } from "../../../core/transcript/segment.ts";
 import { sharedText } from "../text.ts";
 import { uiLang } from "../ui-lang.ts";
-import { chapterHeading, chapterLengths, keyFlags, knownLength, lengthShares, totalLengthText } from "./chapters.ts";
+import { chapterHeading, chapterLengths, keyDuration, keyFlags, knownLength, lengthShares, totalLengthText } from "./chapters.ts";
 import { Collapse } from "./collapse.tsx";
 import { Icon } from "./icon.tsx";
 
@@ -37,17 +37,27 @@ export interface ChapterListProps {
   readonly currentIndex?: number | null;
   readonly onHover?: (index: number | null) => void;
   readonly renderDetail?: (chapter: ChapterItem, index: number) => ComponentChildren;
-  /** 显示「章节 6，重点 2」这一行小标题。 */
+  /** 显示章节小标题和阅读范围。 */
   readonly heading?: boolean;
 }
 
 export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
   const id = useId();
   const t = sharedText();
-  const [digest, setDigest] = useState(false);
-  const canRead = heading && chapters.some((chapter) => chapter.summary);
+  const [onlyKeys, setOnlyKeys] = useState(false);
+  const [allDigest, setAllDigest] = useState(false);
+  const [keyDigest, setKeyDigest] = useState(true);
   const keys = keyFlags(chapters, keyStarts);
   const keyCount = keys.filter(Boolean).length;
+  // 卡片始终保留完整的播放顺序。速读只在有部分重点时提供筛选；两种阅读范围各自保留摘要开关。
+  const hasSummaries = heading && chapters.some((chapter) => chapter.summary);
+  const canFilter = hasSummaries && keyCount > 0 && keyCount < chapters.length;
+  const filtered = canFilter && onlyKeys;
+  const canRead = filtered ? chapters.some((chapter, index) => keys[index] && chapter.summary) : hasSummaries;
+  const digest = canRead && (filtered ? keyDigest : allDigest);
+  const setDigest = filtered ? setKeyDigest : setAllDigest;
+  const duration = canFilter ? keyDuration(chapters, keys, totalSec) : null;
+  const time = duration !== null && duration >= 1 ? formatTimestamp(duration) : null;
   const shares = lengthShares(chapterLengths(chapters, totalSec));
   // 时间这一列按最长的时间定宽，章节名才对得齐。
   const timeChars = Math.max(4, ...chapters.map((chapter) => formatTimestamp(chapter.startSec).length));
@@ -55,9 +65,20 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
     <section class="chapters" aria-labelledby={heading ? `${id}-heading` : undefined} aria-label={heading ? undefined : t.chapters.label}>
       {heading ? (
         <div class="chapters-head">
-          <h2 class="section-title" id={`${id}-heading`}>
+          <h2 class={canFilter ? "sr-only" : "section-title"} id={`${id}-heading`}>
             {chapterHeading(chapters.length, keyCount, uiLang.value)}
           </h2>
+          {canFilter ? (
+            <div class="chapter-range" role="group" aria-label={t.chapters.label}>
+              <button type="button" class="chapter-all-filter" aria-pressed={!filtered} aria-controls={`${id}-list`} onClick={() => setOnlyKeys(false)}>
+                {t.chapters.all(chapters.length)}
+              </button>
+              <button type="button" class="chapter-key-filter" aria-pressed={filtered} aria-controls={`${id}-list`} title={time ? t.chapters.footage(time) : undefined} onClick={() => setOnlyKeys(true)}>
+                {t.chapters.highlights(keyCount)}
+                {time ? <span aria-hidden="true">{` · ${time}`}</span> : null}
+              </button>
+            </div>
+          ) : null}
           {knownLength(totalSec) ? <span class="chapters-total">{totalLengthText(formatTimestamp(totalSec), uiLang.value)}</span> : null}
           {canRead ? (
             <button type="button" class="chapter-digest-toggle" aria-expanded={digest} aria-controls={`${id}-list`} onClick={() => setDigest(!digest)}>
@@ -68,6 +89,8 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
       ) : null}
       <ol id={`${id}-list`} class="chapter-list" style={`--time-ch:${timeChars}`} onMouseLeave={onHover ? () => onHover(null) : undefined}>
         {chapters.map((chapter, index) => {
+          // 只隐藏这一行，保留原始下标，评论、金句和原文边界仍按完整目录索引。
+          if (filtered && !keys[index]) return null;
           const open = expanded.includes(index);
           const detailId = `${id}-detail-${index}`;
           const time = formatTimestamp(chapter.startSec);

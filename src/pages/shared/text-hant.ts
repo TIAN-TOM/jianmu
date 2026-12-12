@@ -11,6 +11,9 @@ export const SHARED_HANT: SharedText = {
   modes: { label: "模式", skim: "速讀", study: "精讀" },
 
   chapters: {
+    all: (count) => `全部 ${count}`,
+    highlights: (count) => `重點 ${count}`,
+    footage: (time) => `重點章節在原片中共 ${time}`,
     digest: "連讀摘要",
     titles: "收合摘要",
     label: "章節",
