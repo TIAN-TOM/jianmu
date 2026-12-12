@@ -12,6 +12,10 @@ export const SHARED_EN: SharedText = {
   modes: { label: "Mode", skim: "Skim", study: "Study" },
 
   chapters: {
+    search: "Search all chapter titles and summaries",
+    searchHint: "Find a chapter",
+    found: (count, total) => `${count} of ${total} chapters`,
+    empty: "No matching chapters",
     all: (count) => `All (${count})`,
     highlights: (count) => `Key (${count})`,
     footage: (time) => `${time} of video in key chapters`,

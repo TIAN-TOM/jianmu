@@ -1,10 +1,22 @@
 // 章节列表的规则：哪几章是重点、章节小标题怎么写。
 // 重点按整秒匹配现有章节（章节起点不足一秒的部分舍去，和结论里记的一样），对不上的直接忽略，不猜最近的一章。
 import { sharedTextOf } from "../text.ts";
+import { hasMatch, splitMatches } from "../../../core/highlight.ts";
 import type { UiLang } from "../ui-lang.ts";
 
 export interface ChapterStart {
   readonly startSec: number;
+}
+
+/** 标题和摘要按笔记的规则查找。结果与原目录一一对应，点时间和展开原文都用原序号。 */
+export function chapterMatches(chapters: readonly { readonly title: string; readonly summary?: string }[], query: string) {
+  const needle = query.trim();
+  if (!needle) return null;
+  return chapters.map((chapter) => {
+    const title = splitMatches(chapter.title, needle);
+    const summary = splitMatches(chapter.summary, needle);
+    return hasMatch(title) || hasMatch(summary) ? { title, summary } : null;
+  });
 }
 
 type ChapterSpan = ChapterStart & { readonly endSec?: number | undefined };

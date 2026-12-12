@@ -1,7 +1,18 @@
 // 章节列表的重点规则、章节小标题。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chapterHeading, keyDuration, keyFlags, keyStartSet } from "../../../../../src/pages/shared/ui/chapters.ts";
+import { chapterHeading, chapterMatches, keyDuration, keyFlags, keyStartSet } from "../../../../../src/pages/shared/ui/chapters.ts";
+
+test("标题和摘要都能命中，保留原下标和原文字，搜索不改变目录", () => {
+  const chapters = [{ title: "简介" }, { title: "SQL 讲堂" }, { title: "补充", summary: "İstanbul 的 Sql 示例" }];
+  assert.equal(chapterMatches(chapters, "  "), null);
+  const hits = chapterMatches(chapters, " sql ");
+  assert.equal(hits?.[0], null);
+  assert.equal(hits?.[1]?.title.find((part) => part.hit)?.text, "SQL");
+  assert.equal(hits?.[2]?.summary.find((part) => part.hit)?.text, "Sql");
+  assert.equal(chapters[2]?.summary, "İstanbul 的 Sql 示例");
+  assert.deepEqual(chapterMatches(chapters, "[.]*"), [null, null, null]);
+});
 
 test("有重点时小标题写重点几章，没有重点时只写章节数", () => {
   assert.equal(chapterHeading(6, 2, "zh"), "章节 6，重点 2");

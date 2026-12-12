@@ -13,6 +13,10 @@ export const SHARED_ZH = {
   modes: { label: "模式", skim: "速读", study: "精读" },
 
   chapters: {
+    search: "搜索全部章节的标题和摘要",
+    searchHint: "搜索章节",
+    found: (count: number, total: number) => `共 ${total} 章，找到 ${count} 章`,
+    empty: "没有匹配的章节",
     all: (count: number) => `全部 ${count}`,
     highlights: (count: number) => `重点 ${count}`,
     footage: (time: string) => `重点章节在原片中共 ${time}`,
