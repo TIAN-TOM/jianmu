@@ -74,7 +74,7 @@ body {
 /* 两种状态给判断留同样的宽度：除了图标，还要留出箭头、侧边栏入口和间距。窄时先让短词换行。 */
 .card-verdict {
   display: inline-flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   column-gap: var(--space-1);
   max-width: calc(100cqi - 16px - 8.5rem);
@@ -136,9 +136,9 @@ body {
   color: var(--text);
 }
 
-/* 地方不够时这个入口先折成两行，再轮到判断词换行；字始终整个露着。 */
+/* 常规宽度为侧边栏入口保留一行。窄卡片才让入口和判断词都能换行。 */
 .card-head-panel {
-  flex: 0 1000 auto;
+  flex: none;
   min-width: min-content;
   min-height: 1.75rem;
   text-align: center;
@@ -187,6 +187,14 @@ body {
 
 /* 到最窄一档才缩小图标按钮，保留各自的点击区域。 */
 @container (max-width: 22rem) {
+  .card-verdict {
+    flex-shrink: 0;
+  }
+
+  .card-head-panel {
+    flex-shrink: 1000;
+  }
+
   .card-collapse,
   .card-head-more {
     width: 1.5rem;
