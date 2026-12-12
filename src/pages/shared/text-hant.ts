@@ -11,6 +11,10 @@ export const SHARED_HANT: SharedText = {
   modes: { label: "模式", skim: "速讀", study: "精讀" },
 
   chapters: {
+    search: "搜尋所有章節的標題和摘要",
+    searchHint: "搜尋章節",
+    found: (count, total) => `共 ${total} 章，找到 ${count} 章`,
+    empty: "沒有符合的章節",
     all: (count) => `全部 ${count}`,
     highlights: (count) => `重點 ${count}`,
     footage: (time) => `重點章節在原片中共 ${time}`,

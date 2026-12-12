@@ -32,6 +32,7 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 | --- | --- |
 | Get the gist | Open the side panel, choose **Skim** and select **Generate overview**. Read the main finding, then choose **Summaries** to read through the chapters. |
 | Pick a section | Choose **Key** when available. Jianmu adds up the footage when it knows the chapter boundaries. Select a timestamp to jump to the video or a chapter title to check the transcript. |
+| Find a chapter | For overviews with seven or more chapters, use the magnifying glass to search all chapter titles and summaries. Select a timestamp to jump to the video. Close search or press Esc to return to your previous view. |
 | Follow the speaker | In **Study**, the subtitles follow playback. Search, select a passage for an explanation or save a note with a timestamp. Jianmu checks citations against the subtitles and flags gaps in the evidence. |
 | Find your place | The card beside the player highlights the current chapter. After browsing a long list, select the chapter counter to return to your place without seeking. |
 | Translate or explain | **Explain this frame** sends the current frame and nearby subtitles to a model that can read images. You can also compare translations with the original or tidy punctuation and obvious transcription errors. |

@@ -64,6 +64,20 @@ test("中文与混合内容照常工作", () => {
   ]);
 });
 
+test("İ 小写后多一个组合点，后面的中文、英文和表情按原文位置高亮", () => {
+  const source = "İstanbul · SQL 查询 🔍 İ";
+  for (const [query, hit] of [["sql", "SQL"], ["查询", "查询"], ["🔍", "🔍"], ["i", "İ"]]) {
+    const runs = splitMatches(source, query);
+    assert.equal(texts(runs), source);
+    assert.equal(runs.filter((run) => run.hit)[0]?.text, hit);
+  }
+});
+
+test("关键字里的加号和方括号按原文匹配", () => {
+  const runs = splitMatches("C++ [A] 和 C++ [B]", "c++ [a]");
+  assert.deepEqual(runs.filter((part) => part.hit), [{ text: "C++ [A]", hit: true }]);
+});
+
 test("hasMatch 汇总是否存在命中", () => {
   assert.equal(hasMatch([{ text: "a", hit: false }]), false);
   assert.equal(hasMatch(splitMatches("有命中", "命中")), true);

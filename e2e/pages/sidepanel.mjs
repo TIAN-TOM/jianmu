@@ -1054,6 +1054,60 @@ test("侧边栏：先读结论和收获，评分依据可展开。连读各章�
   }
 });
 
+test("侧边栏：从重点搜索所有章节的标题和摘要，命中保留原下标，关闭后回到重点和原文", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const panel = await ctx.openSidePanel(from);
+  const chapters = Array.from({ length: 12 }, (_, index) => ({
+    title: index === 2 ? "C++ [A]" : `测量 ${index + 1}`,
+    timestamp: `0:${String(index * 5).padStart(2, "0")}`,
+    timestampSeconds: index * 5,
+    summary: index === 10 ? "İstanbul 的 SQL 查询耗时。" : index === 8 ? "再检查一次 c++ [a]。" : "记录耗时。",
+  }));
+  const verdict = { verdict: 4, summary: "复测对照。", keyStarts: [0, 5] };
+  const overview = { schemaVersion: 1, videoKey: VIDEO, snapshot: { title: FIRST_TITLE, author: "" }, analysis: { chapters, keyQuotes: [], verdict }, updatedAt: 1 };
+  const tabs = [];
+  try {
+    await editDatabase(panel, { overviews: [overview] });
+    tabs.push(await openTab(panel, watchPage(FIRST_ID)));
+    const button = ".chapter-search-toggle";
+    const input = ".chapter-search input";
+    const list = '[...document.querySelectorAll(".ai-overview .chapter-list .chapter")].map((el) => Number(el.dataset.index))';
+    await waitIn(panel, "长目录有搜索入口", `Boolean(document.querySelector("${button}"))`);
+    await panel.click(".ai-overview .chapter-toggle");
+    await waitIn(panel, "开场原文", 'Boolean(document.querySelector(".chapter-cue"))');
+    await panel.click(".chapter-key-filter");
+    await waitIn(panel, "只看重点", `${list}.length === 2`);
+    await panel.click(button);
+    await waitIn(panel, "搜索框有焦点", `document.activeElement.matches("${input}")`);
+    await typeSearch(panel, "c++ [a]");
+    await waitIn(panel, "找到标题和摘要", 'document.querySelectorAll(".chapter mark").length === 2');
+    assert.deepEqual(await panel.evaluate(list), [2, 8]);
+    assert.deepEqual(await panel.evaluate('[...document.querySelectorAll(".chapter mark")].map((el) => el.textContent)'), ["C++ [A]", "c++ [a]"]);
+    assert.equal(await panel.evaluate('document.querySelector(".chapter-cue")'), null);
+    await typeSearch(panel, "sql");
+    await waitIn(panel, "偏移不影响高亮", 'document.querySelector(".chapter mark")?.textContent === "SQL"');
+    assert.deepEqual(await panel.evaluate(list), [10]);
+    assert.equal(await panel.evaluate(textOf(".ai-overview .chapter-time")), "0:50");
+    assert.equal(await panel.evaluate(textOf(".chapter-search .search-count")), "1/12");
+    await typeSearch(panel, "没有这句");
+    await waitIn(panel, "找不到时给出反馈", 'document.querySelector(".chapter-search-empty")?.textContent.includes("没有匹配")');
+    assert.deepEqual(await panel.evaluate(list), []);
+    assert.equal(await pressAtFocus(panel, "Escape"), false);
+    await waitIn(panel, "回到搜索按钮", `document.activeElement.matches("${button}")`);
+    assert.deepEqual(await panel.evaluate(list), [0, 1]);
+    assert.equal(await panel.evaluate('document.querySelector(".chapter-key-filter").getAttribute("aria-pressed")'), "true");
+    await panel.click(".chapter-all-filter");
+    await waitIn(panel, "先前的原文仍在", 'Boolean(document.querySelector(".chapter-cue"))');
+    await panel.click(button);
+    await waitIn(panel, "重新搜索时没有旧内容", `document.activeElement.matches("${input}") && document.activeElement.value === ""`);
+    await panel.click(".chapter-search .button");
+    await waitIn(panel, "关闭按钮恢复完整列表", `${list}.length === 12 && !document.querySelector("${input}")`);
+  } finally {
+    await editDatabase(panel, {}, { overviews: [VIDEO] });
+    for (const tabId of tabs) await closeTab(from, tabId);
+  }
+});
+
 test("侧边栏：只看重点先读这些章的摘要，合计按原章节算，切回全部保留上次展开的原文", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const panel = await ctx.openSidePanel(from);
