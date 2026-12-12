@@ -1097,7 +1097,6 @@ test("卡片：手动翻动长目录后能点章序回到当前章，点击不�
   const jump = 'document.querySelector(".card-to-current")';
   await page.evaluate("(window.playChapter(10),true)");
   await page.waitFor("第 11 章", 'document.querySelector(".chapter[aria-current]")?.dataset.index === "10"');
-  assert.equal(await page.evaluate(`${jump}?.textContent.trim()`), "11/16");
   const visible = `(() => {
     const body = document.querySelector(".card-body").getBoundingClientRect();
     const row = document.querySelector(".chapter[aria-current]").getBoundingClientRect();
@@ -1107,14 +1106,22 @@ test("卡片：手动翻动长目录后能点章序回到当前章，点击不�
       && row.top >= Math.max(body.top, list.top) - 1 && row.bottom <= Math.min(button.top, list.bottom) + 1;
   })()`;
   await page.waitFor("当前章和返回入口同时可见", visible);
+  const named = `${jump}?.querySelector('.card-current-title')?.innerText`;
+  await page.waitFor("高亮可见时只显示进度", `${jump}?.innerText.trim() === "11/16" && !(${named})`);
   const height = await page.evaluate('document.getElementById("card").clientHeight');
   await page.evaluate('document.getElementById("card-chapters").scrollTop = 0, true');
   await page.waitFor("手动查看别的章节", `!(${visible})`);
+  await page.waitFor("离开高亮行还能在底部读到当前章名", `${named}?.startsWith("样例章节 11：")`);
+  assert.equal(await page.evaluate('document.getElementById("card-chapters").scrollTop'), 0);
+  assert.equal(await page.evaluate('document.getElementById("card").clientHeight'), height);
+  assert.equal(await page.overflowsX(), false);
   const point = await page.evaluate(`(() => { const bounds = ${jump}.getBoundingClientRect(); return [bounds.right - 22, bounds.top + bounds.height / 2]; })()`);
   await page.clickAt(point[0], point[1]);
   await page.waitFor("点章序后回到当前章", visible);
+  await page.waitFor("回到高亮行后恢复进度条", `${jump}.querySelector(".card-chapter-track") && !(${named})`);
   await page.evaluate(`${jump}.focus(), document.getElementById("card-chapters").scrollTop = 0, true`);
   await page.waitFor("再次查看别的章节", `!(${visible})`);
+  await page.waitFor("键盘操作时也能读到当前章名", `${named}?.startsWith("样例章节 11：")`);
   await page.pressEnter();
   await page.waitFor("回车也能找回当前章", visible);
   assert.equal(await page.evaluate(`document.activeElement === ${jump}`), true);
@@ -1122,9 +1129,16 @@ test("卡片：手动翻动长目录后能点章序回到当前章，点击不�
   assert.equal(await page.evaluate("window.scrollY"), 0);
   await page.evaluate("(window.playChapter(15), true)");
   await page.waitFor("继续播放到最后一章", `${jump}?.textContent.trim() === "16/16" && (${visible})`);
+  await page.setAppearance({ accentTheme: "pinkblue", themeMode: "light", uiFontScale: 100 });
+  await page.waitFor("两侧留白不裁掉当前章的标记", `(() => {
+    const row = document.querySelector(".chapter[aria-current]").getBoundingClientRect();
+    const list = document.getElementById("card-chapters").getBoundingClientRect();
+    return row.left >= list.left + 3 && row.right <= list.right && ${jump}.querySelector(".card-chapter-track");
+  })()`);
+  await page.setAppearance({ accentTheme: "marker", themeMode: "dark", uiFontScale: Math.max(...UI_FONT_SCALES) });
   await page.evaluate("(window.playChapter(null), true)");
   await page.waitFor("位置未知时恢复总章数", `!${jump} && document.querySelector(".card-chapter-count")?.textContent === "共 16 章"`);
-  assert.equal(await page.evaluate('document.getElementById("card").clientHeight'), height);
+  await page.waitFor("恢复原字号后卡片高度不变", `document.getElementById("card").clientHeight === ${height}`);
   await page.evaluate('document.querySelectorAll("#card-chapters .chapter-time")[2].click(), true');
   assert.equal(await page.evaluate("window.__seeked"), 180, "时间按钮仍能跳转");
 });
