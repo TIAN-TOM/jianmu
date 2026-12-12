@@ -677,6 +677,17 @@ body {
   mask-image: none;
 }
 
+/* 保留主题给重点章的标记。当前章另用底色和时间左边的竖线，不改变行高和文字的位置。 */
+.card .chapter[aria-current="true"] {
+  border-radius: var(--radius-sm);
+  background: var(--bg-active);
+  box-shadow: -3px 0 var(--accent-text);
+}
+
+.card .chapter[aria-current="true"] .chapter-name {
+  color: var(--text-strong);
+}
+
 .card-chapter-count {
   margin-top: var(--space-1);
   color: var(--text-muted);

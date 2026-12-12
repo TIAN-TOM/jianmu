@@ -343,3 +343,17 @@ test("标签页关掉删掉它的会话，播放进度的限频也从头算", as
   world.fake.timers.advance(2_000);
   assert.deepEqual(await world.send("playback.milestone", { video: VIDEO, playedSec: 1 }, content()), { ok: true, value: { report: true } });
 });
+
+test("收起的卡片只读自己所在标签页的本机章节，不接受指定视频、标签页或别的发送方", async () => {
+  const { send } = appOn();
+  const card = senders.card(CARD_TAB);
+  assert.deepEqual(await send("card.chapters", {}, card), { ok: false, code: "SESSION_NOT_FOUND" });
+  await send("playback.info", { video: VIDEO, durationSec: LONG }, content(CARD_TAB));
+  assert.deepEqual(await send("card.chapters", {}, card), { ok: true, value: { video: VIDEO, chapters: [] } });
+  for (const req of [{ video: OTHER }, { tabId: CONTENT_TAB }]) {
+    assert.deepEqual(await send("card.chapters", req, card), { ok: false, code: "INVALID_REQUEST" });
+  }
+  for (const other of [senders.panel(), content(), senders.options()]) {
+    assert.deepEqual(await send("card.chapters", {}, other), { ok: false, code: "FORBIDDEN" });
+  }
+});

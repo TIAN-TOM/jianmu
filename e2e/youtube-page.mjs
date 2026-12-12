@@ -96,7 +96,7 @@ function classicPageHtml(id) {
   video { width: 100%; height: 100%; }
   ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"] { display: none; }
   #columns { display: flex; gap: 24px; }
-  #secondary { width: 400px; }
+  #secondary { flex: 0 0 400px; }
 </style>
 </head>
 <body>
@@ -215,7 +215,7 @@ function modernPageHtml(id, video) {
   video { width: 100%; height: 100%; }
   ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"] { display: none; }
   #columns { display: flex; gap: 24px; }
-  #secondary { width: 400px; }
+  #secondary { flex: 0 0 400px; }
 </style>
 </head>
 <body>

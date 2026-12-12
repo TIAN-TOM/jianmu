@@ -58,7 +58,7 @@ export const ROUTE_MATRIX: readonly MatrixRow[] = [
   ...row(["playback.info", "playback.milestone"], { ...NO_PAGES, card: false, content: BOTH, beforeEnable: false }),
   ...row(["session.get"], { ...PANEL_ONLY, card: true, content: [], beforeEnable: false }),
   ...row(["session.setMode", "session.describe"], { ...PANEL_ONLY, card: false, content: [], beforeEnable: false }),
-  ...row(["card.setOverride"], { ...NO_PAGES, card: true, content: [], beforeEnable: false }),
+  ...row(["card.setOverride", "card.chapters"], { ...NO_PAGES, card: true, content: [], beforeEnable: false }),
   ...row(["channels.clear", "channels.count"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: false }),
   ...row(["channels.forget"], { ...PANEL_ONLY, card: false, content: [], beforeEnable: false }),
   ...row(["grants.release"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: true }),

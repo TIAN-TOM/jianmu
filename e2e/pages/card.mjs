@@ -218,7 +218,7 @@ test("卡片：展开收起有过渡，收起时内容留到过渡走完才拿�
   assert.deepEqual(instant, { body: false, height: CARD_HEIGHT.initial });
 });
 
-test("卡片：收起的一行优先写理由，缺理由用摘要，没有结论时写播放到的章节，放不下就截断、不撑高；旁边是打开侧边栏的入口，侧边栏开着时没有", async ({ open }) => {
+test("卡片：收起的一行优先写当前章，位置不明时写理由或摘要，放不下就截断、不撑高；旁边是打开侧边栏的入口，侧边栏开着时没有", async ({ open }) => {
   const read = async (hash) => {
     const page = await open(`${SAMPLE}${hash}`);
     await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
@@ -245,12 +245,12 @@ test("卡片：收起的一行优先写理由，缺理由用摘要，没有结�
   const plain = await read("#collapsed");
   assert.deepEqual([plain.name, plain.verdict, plain.glance, plain.panelText, plain.height], ["简幕", null, null, "侧边栏", CARD_HEIGHT.initial]);
 
-  // 有结论、也知道播到哪：判断档后面写判断理由，不写章节；很长，截断成一行，卡片不变高；箭头和入口都在卡片里、不叠在一起。
+  // 有结论、也知道播到哪：判断档后面写当前章；很长，截断成一行，卡片不变高；箭头和入口都在卡片里、不叠在一起。
   const glance = await read("#collapsed-glance");
   assert.equal(glance.verdict, "挑着看");
   assert.equal(glance.ratingText, "5 星中的 3 星，挑着看");
-  assert.ok(glance.glance?.startsWith("中段的演示"), glance.glance);
-  assert.equal(glance.cut, true, "放不下的结论截断");
+  assert.match(glance.glance, /^11\/16 样例章节 11：/);
+  assert.equal(glance.cut, true, "放不下的章节名截断");
   assert.equal(glance.height, CARD_HEIGHT.initial);
   assert.ok(glance.chevron.right <= glance.panel.left && glance.panel.right <= glance.card.right, JSON.stringify(glance));
 
@@ -985,4 +985,43 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
   } finally {
     await setLanguage(options, "zh");
   }
+});
+
+test("卡片：换章自动跟随，跨到后半段、回拖、拖到末尾都能读到当前章，重点标记不变，不移动外面的页面", async ({ open }) => {
+  const page = await open(`${SAMPLE}#follow`);
+  await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
+  await waitForChapterLayout(page);
+  const show = async (index) => {
+    await page.evaluate(`(window.playChapter(${index}), true)`);
+    await page.waitFor(`第 ${index + 1} 章完整进入列表和卡片正文`, `(() => {
+      const current = document.querySelectorAll('.chapter[aria-current="true"]');
+      if (current.length !== 1 || current[0].dataset.index !== "${index}") return false;
+      const row = current[0].getBoundingClientRect();
+      const list = document.getElementById("card-chapters");
+      const bounds = list.getBoundingClientRect();
+      const body = document.querySelector(".card-body").getBoundingClientRect();
+      const fade = list.hasAttribute("data-end") ? 0 : 2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      return row.top >= Math.max(bounds.top, body.top) - 1 && row.bottom <= Math.min(bounds.bottom - fade, body.bottom) + 1;
+    })()`);
+    const [top, keys, bg, focus, y] = await page.evaluate(`(() => {
+      const row = document.querySelector('.chapter[aria-current="true"]');
+      return [document.getElementById("card-chapters").scrollTop,
+        [...document.querySelectorAll(".chapter[data-key]")].map(el => el.dataset.index),
+        getComputedStyle(row).backgroundColor, document.activeElement === document.body, window.scrollY];
+    })()`);
+    assert.deepEqual(keys, ["1", "10"]);
+    assert.notEqual(bg, "rgba(0, 0, 0, 0)");
+    assert.equal(focus, true);
+    assert.equal(y, 0);
+    return top;
+  };
+  assert.equal(await show(0), 0);
+  assert.ok(await show(10) > 0);
+  assert.ok(await show(15) > 0);
+  assert.equal(await show(0), 0);
+  await page.setAppearance({ accentTheme: "marker", themeMode: "dark", uiFontScale: Math.max(...UI_FONT_SCALES) });
+  await page.setWidth(NARROWEST, CARD_HEIGHT.max);
+  assert.ok(await show(11) > 0);
+  await page.evaluate("(window.playChapter(null), true)");
+  await page.waitFor("位置不明不留旧高亮", '!document.querySelector(".chapter[aria-current]")');
 });

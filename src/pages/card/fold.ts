@@ -20,7 +20,7 @@ export interface FoldDeps {
   /** 卡片这会儿是不是收着。 */
   readonly collapsed: () => boolean;
   /** 定下来了：按这个摆，展开的话接着读。 */
-  readonly place: (collapsed: boolean) => void;
+  readonly place: (collapsed: boolean, provisional?: boolean) => void;
   /** 本窗口的侧边栏开了或关了。 */
   readonly panel: (open: boolean) => void;
 }
@@ -93,7 +93,7 @@ export function createFold({ api, after, video, windowId, collapsed, place, pane
     },
     /** 新视频：先收着问会话，有了就按它的模式定；一直没有就等够了按现在知道的定。 */
     wait(): void {
-      place(true);
+      place(true, true);
       const cancel = after(SESSION_WAIT_MS, () => decide());
       stopWaiting = () => {
         cancel();

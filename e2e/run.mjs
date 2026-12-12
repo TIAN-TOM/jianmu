@@ -208,10 +208,11 @@ async function panelFlow(launcher, panelUrl, videoId) {
   await keyChapterOnCard();
   await evaluate(launcher, `chrome.sidePanel.open({ windowId: ${windowId} }).then(() => true)`, true);
   await until("再打开侧边栏，卡片又让位收起", async () => (await cardCollapsed()) === "true");
-  // 让位收起的那一行：读到过结论，写着星级和判断理由，不写播放到的章节；侧边栏开着，不摆打开它的入口。
+  // 让位收起的那一行：读到过结论，写着星级和播放到的章节；侧边栏开着，不摆打开它的入口。
+  await until("让位收起时也跟着播放显示当前章", async () => (await textOf(card, "#card-glance")).includes("模拟服务写的章节"));
   const line = await evaluate(card, `JSON.stringify([document.querySelector(".card-verdict .verdict-name")?.textContent ?? "", document.getElementById("card-glance")?.textContent ?? "", document.querySelector("#card-panel, #card-more-actions") === null])`);
-  if (line !== JSON.stringify(["挑着看", "样例理由", true])) throw new Error(`让位收起的那一行不对：${line}`);
-  console.log("✓ 卡片给侧边栏让位：关上侧边栏卡片展开、重点章节标着，再打开又收起，收起的那一行写着星级和判断理由、没有打开侧边栏的入口");
+  if (line !== JSON.stringify(["挑着看", "1/1 模拟服务写的章节", true])) throw new Error(`让位收起的那一行不对：${line}`);
+  console.log("✓ 卡片给侧边栏让位：关上侧边栏卡片展开、重点章节标着，再打开又收起，收起的那一行写着星级和当前章、没有打开侧边栏的入口");
 }
 
 let failed = false;

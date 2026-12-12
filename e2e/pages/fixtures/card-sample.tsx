@@ -26,7 +26,7 @@ const REASON = "中段的演示能看清完整步骤，开头和结尾都在重�
 const params = new URLSearchParams(location.search);
 const rating = params.get("verdict") ?? "3";
 const full = location.hash === "#full";
-// 收起的一行：#collapsed 只有名字（没读过）；#collapsed-glance 有结论、也知道播到哪，写判断理由；
+// 收起的一行：#collapsed 只有名字（没读过）；#collapsed-glance 有结论、也知道播到哪，写当前章；
 // #collapsed-chapters 只有章节没有结论，写播放到的章节；#collapsed-note 带临时说的那句话（打不开侧边栏时）；
 // #collapsed-verdict 有结论、不知道播到哪，同样写理由。带 ?reason=none 时模拟没有理由的旧记录，改写摘要；
 // #collapsed-yield 是侧边栏开着、让位收起，没有打开侧边栏的入口。#open-yield 是侧边栏开着时手动点开的，头部没有「侧边栏」。
@@ -102,10 +102,15 @@ const view = signal<CardView>({
   commentsOpen: false,
   holdActions: false,
   panelOpen: location.hash === "#collapsed-yield" || location.hash === "#open-yield",
-  // 播放到第 11 章（有结论时收起那一行不写它）；#collapsed-note 时临时说一句话（打不开侧边栏时说的那句）；#collapsed-verdict 时不知道播到哪。
+  // 播放到第 11 章；#collapsed-note 时临时说一句话（打不开侧边栏时说的那句）；#collapsed-verdict 时不知道播到哪。
   chapterNow: collapsed && location.hash !== "#collapsed" && location.hash !== "#collapsed-verdict" ? 10 : null,
   headNote: location.hash === "#collapsed-note" ? PANEL_REFUSED_NOTE : "",
 });
+
+// 页面测试只切播放章，不点时间戳，不替浏览器移动焦点或滚动。
+if (location.hash === "#follow") {
+  Object.assign(window, { playChapter(index: number | null) { view.value = { ...view.value, chapterNow: index }; } });
+}
 
 const noop = (): void => undefined;
 const actions: CardActions = {

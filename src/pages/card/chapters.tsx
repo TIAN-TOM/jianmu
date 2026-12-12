@@ -9,7 +9,22 @@ import { cardText } from "./text.ts";
 /** 下一章露出它自己多高的几成：淡出的下沿落在它身上，看得出下面还有。 */
 const PEEK = 0.7;
 
-export function CardChapters({ chapters, keyStarts, onSeek }: { readonly chapters: readonly ChapterItem[]; readonly keyStarts: readonly number[]; readonly onSeek: (atSec: number) => void }) {
+// 只移动卡片内部的两层滚动区。scrollIntoView 还会移动外面的播放页，把视频滚出视口。
+function revealChapter(box: HTMLElement, row: HTMLElement, fade: number): void {
+  const area = box.getBoundingClientRect();
+  const item = row.getBoundingClientRect();
+  if (area.height <= 0 || item.height <= 0) return;
+  if (item.top >= area.top && item.bottom <= area.bottom - fade) return;
+  // 下一章落在淡出区时把它移到中间，给后面几章留出位置。过高的标题先露出开头。
+  box.scrollTop += item.top - area.top - Math.max(0, (area.height - item.height) / 2);
+}
+
+export function CardChapters({ chapters, current, keyStarts, onSeek }: {
+  readonly chapters: readonly ChapterItem[];
+  readonly current: number | null;
+  readonly keyStarts: readonly number[];
+  readonly onSeek: (atSec: number) => void;
+}) {
   const scrolls = cardRows(chapters, false).length < chapters.length;
   const box = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(null);
@@ -30,8 +45,30 @@ export function CardChapters({ chapters, keyStarts, onSeek }: { readonly chapter
     if (content) observer.observe(content);
     return () => observer.disconnect();
   }, [scrolls, chapters.length]);
-  const list = <ChapterList chapters={chapters} keyStarts={keyStarts} heading={false} onSeek={onSeek} />;
-  if (!scrolls) return list;
+  useLayoutEffect(() => {
+    const list = box.current;
+    const row = list?.querySelector<HTMLElement>('.chapter[aria-current="true"]');
+    const body = list?.closest<HTMLElement>(".card-body");
+    if (!list || !row || !body) return;
+    const follow = (): void => {
+      const focus = document.activeElement;
+      if (focus && body.contains(focus) && !row.contains(focus) && focus.matches(":focus-visible")) return;
+      if (scrolls) {
+        const fade = 2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+        revealChapter(list, row, fade);
+        setAtEnd(list.scrollTop + list.clientHeight >= list.scrollHeight - 1);
+      }
+      revealChapter(body, row, 0);
+    };
+    follow();
+    const observer = new ResizeObserver(follow);
+    observer.observe(list);
+    observer.observe(row);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [current, scrolls, height, chapters.length]);
+  const list = <ChapterList chapters={chapters} currentIndex={current} keyStarts={keyStarts} heading={false} onSeek={onSeek} />;
+  if (!scrolls) return <div ref={box}>{list}</div>;
   return (
     <div>
       <div

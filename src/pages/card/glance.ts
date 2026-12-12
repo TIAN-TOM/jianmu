@@ -1,13 +1,13 @@
-// 卡片收起的那一行上写什么：没有一句话结论时写播放到的章节（隔一会儿问一次本页的播放器），和临时说的一句话（浏览器没让卡片打开侧边栏时说怎么办）。
-// 只在收着、侧边栏关着、没有结论、已经有章节时才问播放位置，标签页不在前台时不问；那句话只在看得见时计时。
+// 卡片展开和收起共用当前章节。只问本标签页的播放器，有章节且在前台时才问。
+// 收起时还可以临时说一句话（浏览器没让卡片打开侧边栏时说怎么办），只在看得见时计时。
 import { verdictLabelOf, type VerdictRating } from "../../core/ai/verdict.ts";
 import type { LearningAnalysis } from "../../core/notes/records.ts";
 import { chapterAt, type ChapterStart } from "../shared/ui/chapters.ts";
 import { CARD_ZH } from "./text-zh.ts";
 import type { CardTimers } from "./timers.ts";
 
-/** 收着时隔多久问一次播放位置：只用来写当前章节，到章这一级就够。 */
-export const GLANCE_POLL_MS = 2_000;
+/** 只在换章时更新界面，不让整张卡片跟着播放时间重绘。 */
+export const GLANCE_POLL_MS = 500;
 /** 收起那一行上的一句话留多久。 */
 export const HEAD_NOTE_MS = 6_000;
 /** 中文的那一句；说什么由卡片模型按界面语言从文案表取。 */
@@ -15,7 +15,7 @@ export const PANEL_REFUSED_NOTE = CARD_ZH.panelRefusedNote;
 
 const trimmed = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
-/** 收起时优先写判断理由，缺理由就写摘要。评分无效的结论仍有摘要。 */
+/** 没有当前章时写判断理由，缺理由就写摘要。评分无效的结论仍有摘要。 */
 export function conclusionOf(view: { readonly analysis: LearningAnalysis | null; readonly verdictPending: boolean | string }): { readonly label: VerdictRating | ""; readonly text: string } | null {
   const verdict = view.verdictPending ? undefined : view.analysis?.verdict;
   const summary = trimmed(verdict?.summary);
@@ -36,7 +36,7 @@ export interface GlanceDeps {
   readonly visible: () => boolean;
   /** 本页的播放器播到第几秒；问不到时是 null。不给就不写当前章节。 */
   readonly position: (() => Promise<number | null>) | null;
-  /** 这会儿要不要写当前章节：收着、侧边栏关着、还没有一句话结论。 */
+  /** 卡片已启用且可见。 */
   readonly wanted: () => boolean;
   /** 按开始时间排好的章节。 */
   readonly chapters: () => readonly ChapterStart[];
@@ -46,17 +46,21 @@ export interface GlanceDeps {
 
 export function createGlance({ timers, visible, position, wanted, chapters, state, set }: GlanceDeps) {
   let stopPolling: (() => void) | null = null;
-  let asks = 0;
+  let generation = 0;
+  let reading = false;
+  let last: readonly ChapterStart[] | null = null;
   let cancelNote: (() => void) | null = null;
   // 说话时、或者到点时标签页不在前台：回到前台再从头数。
   let noteWaitsForSight = false;
 
   async function read(): Promise<void> {
-    if (!position || !visible()) return;
-    asks += 1;
-    const asked = asks;
-    const at = await position();
-    if (asked !== asks || !stopPolling) return;
+    if (!position || !visible() || reading) return;
+    reading = true;
+    const asked = generation;
+    const at = await position().catch(() => null);
+    if (asked !== generation || !stopPolling) return;
+    reading = false;
+    if (!visible()) return;
     const index = chapterAt(chapters(), at);
     const next = index >= 0 ? index : null;
     if (next !== state().chapterNow) set({ chapterNow: next });
@@ -86,17 +90,19 @@ export function createGlance({ timers, visible, position, wanted, chapters, stat
   return {
     /** 卡片的样子变了：该问播放位置就开始问，不该问了就停、把当前章节抹掉。 */
     sync(): void {
-      const want = position !== null && wanted() && chapters().length > 0;
-      if (want === (stopPolling !== null)) return;
-      if (want) {
-        stopPolling = timers.every(GLANCE_POLL_MS, () => void read());
-        void read();
-        return;
-      }
+      const rows = position !== null && wanted() ? chapters() : null;
+      const next = rows?.length ? rows : null;
+      if (last === next) return;
+      last = next;
+      generation += 1;
+      reading = false;
       stopPolling?.();
       stopPolling = null;
-      asks += 1;
       if (state().chapterNow !== null) set({ chapterNow: null });
+      if (next) {
+        stopPolling = timers.every(GLANCE_POLL_MS, () => void read());
+        void read();
+      }
     },
     /** 在收起的那一行上说一句，过一会儿自己收回；空串是马上收回。 */
     say,
@@ -106,6 +112,7 @@ export function createGlance({ timers, visible, position, wanted, chapters, stat
       if (stopPolling) void read();
     },
     stop(): void {
+      generation += 1;
       stopPolling?.();
       stopPolling = null;
       cancelNote?.();

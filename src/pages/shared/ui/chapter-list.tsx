@@ -31,13 +31,15 @@ export interface ChapterListProps {
   readonly onSeek?: (startSec: number) => void;
   /** 悬停或当前章节的序号。 */
   readonly focusIndex?: number | null;
+  /** 实际播放到的章节。鼠标悬停不改变它。 */
+  readonly currentIndex?: number | null;
   readonly onHover?: (index: number | null) => void;
   readonly renderDetail?: (chapter: ChapterItem, index: number) => ComponentChildren;
   /** 显示「章节 6，重点 2」这一行小标题。 */
   readonly heading?: boolean;
 }
 
-export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [], onToggle, onSeek, focusIndex = null, onHover, renderDetail, heading = true }: ChapterListProps) {
+export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
   const id = useId();
   const t = sharedText();
   const keys = keyFlags(chapters, keyStarts);
@@ -81,6 +83,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, expanded = [
               key={index}
               class="chapter"
               data-index={index}
+              aria-current={currentIndex === index ? "true" : undefined}
               data-key={key ? "true" : undefined}
               data-focus={focusIndex === index ? "true" : undefined}
               onMouseEnter={onHover ? () => onHover(index) : undefined}

@@ -55,7 +55,7 @@ export interface CardView {
   readonly holdActions: boolean;
   /** 本窗口的侧边栏开着：卡片上不摆打开侧边栏的入口。 */
   readonly panelOpen: boolean;
-  /** 收着时播放到的那一章，在 chaptersInOrder 里的序号；不知道时是 null。 */
+  /** 展开和收起时共用的当前章节，在 chaptersInOrder 里的序号。不知道时是 null。 */
   readonly chapterNow: number | null;
   /** 收起的那一行上临时说的一句话，没有时是空串。 */
   readonly headNote: string;
