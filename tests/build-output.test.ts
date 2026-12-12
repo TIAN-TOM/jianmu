@@ -348,6 +348,8 @@ test("评论区的界面只进日用包：日用构建的侧边栏和卡片里�
       assert.ok(!readBuild(file.replace(/^build\//, "")).includes(marker), `build/ 里的 ${file} 有 ${marker}`);
     }
   }
+  assert.ok(daily.get("build/pages/sidepanel.js")?.includes("commentTabId"));
+  assert.ok(!release.get("build/pages/sidepanel.js")?.includes("commentTabId"));
 });
 
 test("发行构建：开关记录和发行那份一样，包里没有留下没换掉的开关常量", () => {
@@ -574,8 +576,8 @@ test("读评论区只进日用包：日用构建的后台和 YouTube 内容脚�
     return new Map(built);
   };
   const markers: Readonly<Record<string, readonly string[]>> = {
-    "build/background.js": ["src/sites/bilibili/comments", "youtube.loadComments", "src/sites/youtube/comments", "src/sites/youtube/page/comment-types"],
-    "build/content/youtube.js": ["youtube.loadComments", "ytd-comment-thread-renderer", "src/sites/youtube/page/read-comments", "src/sites/youtube/page/comment-types"],
+    "build/background.js": ["src/sites/bilibili/comments", "youtube.loadComments", "youtube.stopComments", "commentTabId", "src/sites/youtube/comments", "src/sites/youtube/page/comment-types"],
+    "build/content/youtube.js": ["youtube.loadComments", "youtube.stopComments", "ytd-comment-thread-renderer", "src/sites/youtube/page/read-comments", "src/sites/youtube/page/comment-types"],
   };
   const [release, daily] = await Promise.all([pick(RELEASE_FEATURES), pick(DAILY_FEATURES)]);
   for (const [file, list] of Object.entries(markers)) {

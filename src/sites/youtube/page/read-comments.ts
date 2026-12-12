@@ -13,6 +13,8 @@ const TOP_LEVEL = "#comment-container";
 const TEXT = "#content-text";
 const LIKES = "#vote-count-middle";
 const PINNED_BADGE = "#pinned-comment-badge";
+// 站点发出的站内导航开始事件，和 page.ts 监听的结束事件配对。
+const NAVIGATING = "yt-navigate-start";
 
 /** 页面上已经加载出来的顶层评论，最多 COMMENT_LIMITS.count 条。 */
 export function loadedComments(document: Document): PageComment[] {
@@ -36,16 +38,40 @@ export interface CommentReaderDeps {
 }
 
 export interface CommentReader {
+  readonly videoChanged: () => void;
+  readonly stop: () => void;
   /** 认得的请求回 Promise，认不出的回 null。 */
   readonly handle: (message: unknown) => Promise<CommentReply> | null;
 }
 
 export function createCommentReader({ document, currentRef }: CommentReaderDeps): CommentReader {
+  // 离开前记住旧节点。换页通知可能晚于新评论，不能在通知到达时把整页都算成旧的。
+  // 只记节点首次所属的视频，不看正文，节点释放后也不再保留归属。
+  const owners = new WeakMap<Element, string>();
+  let current = currentRef()?.videoId;
+  const remember = (videoId: string): boolean => {
+    let matches = true;
+    for (const thread of document.querySelector(COMMENT_SECTION)?.querySelectorAll(THREADS) ?? []) {
+      const owner = owners.get(thread);
+      if (owner === undefined) owners.set(thread, videoId);
+      else if (owner !== videoId) matches = false;
+    }
+    return matches;
+  };
+  const leaving = (): void => { if (current) remember(current); };
+  leaving();
+  document.addEventListener(NAVIGATING, leaving, true);
   return {
+    videoChanged: () => { current = currentRef()?.videoId; },
+    stop: () => document.removeEventListener(NAVIGATING, leaving, true),
     handle(message) {
       const request = message as Partial<CommentRequest> | null;
       if (request?.type !== "youtube.comments" || typeof request.req?.videoId !== "string") return null;
       const videoId = videoOnPage(document, currentRef());
+      if (videoId && videoId === request.req.videoId) {
+        current = videoId;
+        if (!remember(videoId)) return Promise.resolve({ videoId: "", readCount: 0, comments: [] });
+      }
       // 页面上不是问的那个视频时不交评论，免得把上一个视频的评论算到这一个头上。
       // 加载判断仍看原来的页面。即使全被过滤掉，也不应再滚到评论区。
       const batch = videoId === request.req.videoId ? loadedComments(document) : [];

@@ -88,15 +88,16 @@ export function createAutoWiring(deps: AutoWiringDeps): AutoGenerate {
       if (snapshot.ok) return { durationSec: snapshot.value.view.info.durationSec };
       return stopsReading(snapshot.code) ?? null;
     },
-    async start(_ref, video, hooks) {
+    async start(ref, video, hooks, tabId) {
       // 和侧边栏、卡片点「生成概览」取定一样的配置：等价的请求接上同一个任务。
       const gen = await ai.freeze("analysis");
       const stages = [await ai.freeze("verdict")];
       const registered = await tasks.register({ kind: "overview", origin: "auto", video, gen, stages, followsPage: false }, {}, { send: hooks });
       if (!("task" in registered)) return { skipped: "conflict" };
       if (registered.joined) return { skipped: "joined" };
-      // 打开就出结论也读评论区（PRD F23）；这里不知道是哪个标签页，YouTube 上读不到就不带评论。
-      return { done: deps.overview.generate(registered.task.id, video, { fresh: false, comments: {} }) };
+      // 只向触发这次自动生成的视频页读评论。页面会复核视频身份，后台标签页不滚动。
+      const comments = FEATURE_COMMENTS && captionsInPage(ref.platform, deps.rules) ? { tabId } : {};
+      return { done: deps.overview.generate(registered.task.id, video, { fresh: false, comments }) };
     },
     storage: deps.storage,
     guard: deps.guard,

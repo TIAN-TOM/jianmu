@@ -41,6 +41,7 @@ function appOn() {
 
 test("开始生成的请求形状：任务号和令牌恰好带一个，多带字段、视频键解析不出的都不处理", async () => {
   const { ask, ai } = appOn();
+  const tube = videoKey({ platform: "youtube", videoId: "tube-sample" });
   for (const req of [
     { video: KEY },
     { video: KEY, taskId: "t", token: "k" },
@@ -49,6 +50,10 @@ test("开始生成的请求形状：任务号和令牌恰好带一个，多带�
     { video: KEY, taskId: "t", fresh: "yes" },
     { video: KEY, taskId: "t", tabId: -1 },
     { video: KEY, taskId: "t", tabId: "9" },
+    { video: KEY, taskId: "t", commentTabId: 8 },
+    { video: tube, taskId: "t", commentTabId: -1 },
+    { video: tube, taskId: "t", commentTabId: "9" },
+    { video: tube, taskId: "t", tabId: 4, commentTabId: 8 },
     { video: "不是视频键", taskId: "t" },
     null,
   ]) {
@@ -57,6 +62,34 @@ test("开始生成的请求形状：任务号和令牌恰好带一个，多带�
   assert.equal((await ask("overview.retryFailed", { video: KEY })).code, "INVALID_REQUEST");
   assert.equal((await ask("overview.get", { video: KEY, extra: 1 })).code, "INVALID_REQUEST");
   assert.equal(ai.sent.length, 0);
+});
+
+test("侧边栏已有字幕时只给评论读取传标签页，重新生成也不重读文字稿。卡片不能指定评论来自哪个标签页", async () => {
+  const tube = videoKey({ platform: "youtube", videoId: "tube-sample" });
+  const seen: unknown[] = [];
+  let redeemed = 0;
+  const start = overviewRoutes({
+    overview: {
+      async generate(_id: string, _video: string, options: unknown) {
+        seen.push(options);
+        return { ok: true, value: { fromCache: false } };
+      },
+    } as unknown as OverviewService,
+    pageTranscript: { duration: async () => null, read: async () => assert.fail("已有字幕不再打开文字稿") },
+    cardLimits: { redeemToken: (token) => (redeemed++, token), admitRegenerate: () => true },
+  })["overview.start"];
+  const panel = { sender: { kind: "panel" } } as unknown as Parameters<typeof start.handler>[1];
+  const card = { sender: { kind: "card", tabId: 5 } } as unknown as typeof panel;
+  for (const fresh of [false, true]) {
+    const req = { video: tube, taskId: "t", commentTabId: 8, fresh };
+    assert.ok(start.validate(req, panel.sender));
+    await start.handler(req, panel);
+    assert.deepEqual(seen.at(-1), { fresh, comments: { tabId: 8 } });
+  }
+  const forged = { video: tube, token: "t", commentTabId: 8 };
+  assert.deepEqual(await start.handler(forged, card), { ok: false, code: "FORBIDDEN" });
+  assert.equal(redeemed, 0);
+  assert.equal(seen.length, 2);
 });
 
 test("侧边栏凭登记的任务号开始生成；别的视频登记的任务、没登记的任务号都不认", async () => {

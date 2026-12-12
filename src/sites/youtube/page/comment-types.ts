@@ -4,10 +4,11 @@
 import { COMMENT_BATCH_LIMIT } from "../../../core/comment-text.ts";
 import { isRecord } from "../../../shared/guards.ts";
 
-/** 两种问法：只读页面上已经加载出来的评论；或者评论区还没加载时替用户滚过去一次，等页面自己加载。 */
+/** 读已加载的评论，或请页面滚动一次。只有对应的请求才能中止这次滚动。 */
 export type CommentRequest =
   | { readonly type: "youtube.comments"; readonly req: { readonly videoId: string } }
-  | { readonly type: "youtube.loadComments"; readonly req: { readonly videoId: string } };
+  | { readonly type: "youtube.loadComments"; readonly req: { readonly videoId: string; readonly loadId?: string } }
+  | { readonly type: "youtube.stopComments"; readonly req: { readonly videoId: string; readonly loadId: string } };
 
 export interface PageComment {
   readonly text: string;

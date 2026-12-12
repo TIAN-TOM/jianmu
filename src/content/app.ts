@@ -78,6 +78,7 @@ export function pageSuperseded(document: Pick<Document, "addEventListener" | "re
 }
 
 export interface SiteReader {
+  readonly videoChanged?: () => void;
   /** 认得的问话回 Promise，认不出的回 null。 */
   readonly handle: (message: unknown) => Promise<unknown> | null;
   readonly stop: () => void;
@@ -163,6 +164,7 @@ export function createContentApp(deps: ContentAppDeps): ContentApp {
     });
     cleanups.push(
       page.onVideoChange(() => {
+        siteReader?.videoChanged?.();
         current.videoChanged();
         surface?.videoChanged();
       }),

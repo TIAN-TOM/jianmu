@@ -217,6 +217,7 @@ export interface CommentLoaderDeps {
 }
 
 export interface CommentLoader {
+  readonly stop: () => void;
   /** 认得的请求回 Promise，认不出的回 null。 */
   readonly handle: (message: unknown) => Promise<LoadReply> | null;
 }
@@ -231,7 +232,8 @@ export function createCommentLoader({ document, currentRef, now = Date.now, slee
   const onPage = (videoId: string): boolean => videoOnPage(document, currentRef()) === videoId;
   const editing = (): boolean => document.activeElement?.matches(EDITABLE) === true;
 
-  async function load(videoId: string): Promise<LoadOutcome> {
+  let active: { readonly videoId: string; readonly loadId?: string } | null = null;
+  async function load(videoId: string, stopped: () => boolean): Promise<LoadOutcome> {
     if (!onPage(videoId)) return "video-changed";
     if (document.visibilityState !== "visible" || !view) return "hidden";
     if (advertising(document)) return "ad";
@@ -241,6 +243,7 @@ export function createCommentLoader({ document, currentRef, now = Date.now, slee
     if (editing()) return "busy";
     const before = { x: view.scrollX, y: view.scrollY };
     await sleep(SCROLL_SETTLE_MS);
+    if (stopped()) return "interrupted";
     // 等的这一会儿里情况可能变了：换了视频、切到后台、开始播广告、用户动了页面，都在滚之前再看一遍。
     if (!onPage(videoId)) return "video-changed";
     if (document.visibilityState !== "visible") return "hidden";
@@ -259,6 +262,7 @@ export function createCommentLoader({ document, currentRef, now = Date.now, slee
       const begun = now();
       while (now() - begun < COMMENT_WAIT_MS) {
         await sleep(COMMENT_POLL_MS);
+        if (stopped()) return "interrupted";
         if (!onPage(videoId)) {
           outcome = "video-changed";
           break;
@@ -278,11 +282,22 @@ export function createCommentLoader({ document, currentRef, now = Date.now, slee
   }
 
   return {
+    stop: () => { active = null; },
     handle(message) {
       const request = message as Partial<CommentRequest> | null;
       const videoId = request?.req?.videoId;
-      if (request?.type !== "youtube.loadComments" || typeof videoId !== "string") return null;
-      return load(videoId).then((outcome) => ({ videoId: videoOnPage(document, currentRef()), outcome }));
+      if (typeof videoId !== "string") return null;
+      if (request?.type === "youtube.stopComments") {
+        if (active?.videoId === videoId && typeof request.req?.loadId === "string" && active.loadId === request.req.loadId) active = null;
+        return Promise.resolve({ videoId, outcome: "interrupted" });
+      }
+      if (request?.type !== "youtube.loadComments" || !request.req) return null;
+      if (active) return Promise.resolve({ videoId, outcome: "busy" });
+      const pending = request.req;
+      active = pending;
+      return load(videoId, () => active !== pending)
+        .then((outcome) => ({ videoId: videoOnPage(document, currentRef()), outcome }))
+        .finally(() => { if (active === pending) active = null; });
     },
   };
 }

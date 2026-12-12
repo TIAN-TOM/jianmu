@@ -147,6 +147,92 @@ test("读评论：页面上不是问的那个视频时不交评论", async () =>
   assert.equal(reader.handle({ type: "youtube.panel", req: { videoId: ID } }), null);
 });
 
+test("站内换视频后，旧评论还在或和新评论混在一起，都不交给新视频", async () => {
+  const old = thread("旧评论", "5");
+  const fresh = thread("新评论", "6");
+  const page = fakePage({ threads: [old] });
+  let ref = REF;
+  const reader = createCommentReader({ document: page.document, currentRef: () => ref });
+  const read = () => reader.handle({ type: "youtube.comments", req: { videoId: ref.videoId } });
+  assert.equal((await read())?.readCount, 1);
+  ref = { ...REF, videoId: OTHER };
+  page.shell.attributes.set("video-id", OTHER);
+  assert.deepEqual(await read(), { videoId: "", readCount: 0, comments: [] });
+  page.section.lists.set("ytd-comment-thread-renderer", [fresh, old]);
+  assert.deepEqual(await read(), { videoId: "", readCount: 0, comments: [] });
+  page.section.lists.set("ytd-comment-thread-renderer", [fresh]);
+  assert.equal((await read())?.comments[0]?.text, "新评论");
+});
+
+test("新评论先于换页通知到达时，第一批和后续读取都属于新视频", async () => {
+  for (const started of [true, false]) {
+    const page = fakePage({ threads: [thread("上一条视频", "2")] });
+    let ref = REF;
+    const reader = createCommentReader({ document: page.document, currentRef: () => ref });
+    if (started) page.listeners.get("yt-navigate-start")?.();
+    ref = { ...REF, videoId: OTHER };
+    page.shell.attributes.set("video-id", OTHER);
+    page.section.lists.set("ytd-comment-thread-renderer", [thread("新视频首条", "7")]);
+    reader.videoChanged();
+    const read = () => reader.handle({ type: "youtube.comments", req: { videoId: OTHER } });
+    assert.equal((await read())?.videoId, OTHER);
+    assert.equal((await read())?.comments[0]?.text, "新视频首条");
+    reader.stop();
+    assert.equal(page.listeners.size, 0);
+  }
+});
+
+test("离开前才出现的评论也算旧节点，单纯记住节点时不碰正文", async () => {
+  const page = fakePage();
+  let ref = REF;
+  const reader = createCommentReader({ document: page.document, currentRef: () => ref });
+  const old = thread("晚到的旧评论", "5");
+  old.querySelector = () => assert.fail("不应该读到旧节点里面");
+  page.section.lists.set("ytd-comment-thread-renderer", [old]);
+  page.listeners.get("yt-navigate-start")?.();
+  ref = { ...REF, videoId: OTHER };
+  page.shell.attributes.set("video-id", OTHER);
+  reader.videoChanged();
+  const reply = await reader.handle({ type: "youtube.comments", req: { videoId: OTHER } });
+  assert.deepEqual(reply, { videoId: "", readCount: 0, comments: [] });
+  reader.stop();
+});
+
+test("评论还没加载就停止、撤权或切视频，未开始的滚动不再执行，已开始的轮询及时退出", async () => {
+  for (const stage of ["stop", "cancel", "during"] as const) {
+    const page = fakePage();
+    let elapsed = 0;
+    const req = { videoId: ID, loadId: "a" };
+    const loader = createCommentLoader({
+      document: page.document,
+      currentRef: () => REF,
+      now: () => elapsed,
+      sleep: async (ms) => {
+        elapsed += ms;
+        if (stage === "cancel") await loader.handle({ type: "youtube.stopComments", req });
+        else if (stage === "stop" || page.section.scrolled > 0) loader.stop();
+      },
+    });
+    const reply = await loader.handle({ type: "youtube.loadComments", req });
+    assert.equal(reply?.outcome, "interrupted", stage);
+    assert.equal(page.section.scrolled, stage === "during" ? 1 : 0);
+    assert.ok(elapsed < COMMENT_WAIT_MS);
+    assert.equal(page.listeners.size, 0);
+  }
+});
+
+test("迟到的取消只对应原来的加载请求，不打断同一视频的新请求", async () => {
+  const page = fakePage();
+  const req = { videoId: ID, loadId: "b" };
+  page.section.onScroll = () => page.section.lists.set("ytd-comment-thread-renderer", [thread("样例", "8")]);
+  const loader = createCommentLoader({
+    document: page.document,
+    currentRef: () => REF,
+    sleep: async () => { await loader.handle({ type: "youtube.stopComments", req: { ...req, loadId: "a" } }); },
+  });
+  assert.equal((await loader.handle({ type: "youtube.loadComments", req }))?.outcome, "loaded");
+});
+
 test("滚一次：前台、评论区还没加载时滚过去，等到评论就滚回原处", async () => {
   const page = fakePage();
   page.section.onScroll = () => page.section.lists.set("ytd-comment-thread-renderer", [thread("加载出来的", "1")]);
@@ -266,7 +352,7 @@ function scriptedAsk(answers: Record<string, unknown[]>): { ask: PageAsk; asked:
   return { ask, asked };
 }
 
-const CTX = { page: {} as PageChannel, signal: new AbortController().signal } as SiteCtx;
+const CTX = { page: { inForeground: async () => true } as PageChannel, signal: new AbortController().signal } as SiteCtx;
 const ONE = [{ text: "样例热评", likes: 9, pinned: false }];
 
 test("后台：页面上已有评论时直接用，不请页面滚", async () => {
@@ -274,6 +360,32 @@ test("后台：页面上已有评论时直接用，不请页面滚", async () =>
   const result = await pageCommentReader(ask)(INFO, CTX);
   assert.deepEqual(result, { ok: true, value: { readCount: 1, comments: ONE } });
   assert.deepEqual(asked, ["youtube.comments"]);
+});
+
+test("非焦点窗口里可见的标签页只用已经加载的评论，不下达滚动命令", async () => {
+  for (const comments of [[], ONE]) {
+    const { ask, asked } = scriptedAsk({ "youtube.comments": [{ videoId: ID, comments }] });
+    const result = await pageCommentReader(ask)(INFO, { ...CTX, page: { inForeground: async () => false, ask: async () => null } });
+    assert.equal(result.ok, comments.length > 0);
+    assert.deepEqual(asked, ["youtube.comments"]);
+  }
+});
+
+test("取消读取时通知原标签页停下同一次滚动，不再收取正文", async () => {
+  const task = new AbortController();
+  const sent: unknown[] = [];
+  const page = { inForeground: async () => true, ask: async (message: unknown) => void sent.push(message) };
+  const ask: PageAsk = async (_, message) => {
+    sent.push(message);
+    if (sent.length === 1) return { ok: true, answer: { videoId: ID, comments: [] } };
+    task.abort();
+    return { ok: false, failure: { ok: false, code: "TIMEOUT" } };
+  };
+  await pageCommentReader(ask)(INFO, { ...CTX, page, signal: task.signal });
+  const load = sent[1] as { type: string; req: { videoId: string; loadId: string } };
+  assert.equal(load.type, "youtube.loadComments");
+  assert.ok(load.req.loadId);
+  assert.deepEqual(sent.slice(2), [{ type: "youtube.stopComments", req: load.req }]);
 });
 
 test("后台：页面上没有时请页面滚一次，加载出来再读一遍", async () => {
