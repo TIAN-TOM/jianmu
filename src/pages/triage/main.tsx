@@ -60,6 +60,7 @@ function start(): void {
     void state.load();
   });
   api.on("data.cleared", () => state.cleared());
+  api.on("ratings.changed", () => void state.order.refresh());
   window.addEventListener("pagehide", () => state.dispose());
 
   if (root) render(<App state={state} activation={activation} optionsUrl={chrome.runtime.getURL(PAGE_PATHS.options)} />, root);

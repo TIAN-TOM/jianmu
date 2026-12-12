@@ -16,6 +16,8 @@ export interface VerdictBlockProps {
   readonly card?: boolean;
   readonly takeaway?: string;
   readonly reason?: string;
+  /** 评分依据下可以核对的材料，例如粗筛页的官方总结。 */
+  readonly evidence?: ComponentChildren;
   readonly criteria?: unknown;
   readonly basis?: BasisSource | null;
   /** 换过字幕：这份结论基于旧字幕。 */
@@ -83,7 +85,7 @@ export function VerdictLabel({ rating, class: className = "verdict-label" }: { r
   );
 }
 
-export function VerdictBlock({ label, text, card, takeaway, reason, criteria, basis, staleTranscript = false, incomplete = false, menu, personal, fresh = false }: VerdictBlockProps) {
+export function VerdictBlock({ label, text, card, takeaway, reason, criteria, basis, staleTranscript = false, incomplete = false, menu, personal, fresh = false, evidence }: VerdictBlockProps) {
   const t = sharedText().verdict;
   const lang = uiLang.value;
   const rating = verdictLabelOf(label);
@@ -102,9 +104,9 @@ export function VerdictBlock({ label, text, card, takeaway, reason, criteria, ba
           {staleTranscript ? <Badge tone="line">{t.stale}</Badge> : null}
         </p>
       ) : null}
-      {stars || why || breakdown || menu || personal ? (
+      {stars || why || breakdown || evidence || menu || personal ? (
         <div class="verdict-head">
-          {why || breakdown ? (
+          {why || breakdown || evidence ? (
             <details class="verdict-why">
               <summary>
                 {stars}
@@ -113,6 +115,7 @@ export function VerdictBlock({ label, text, card, takeaway, reason, criteria, ba
               </summary>
               {why ? <p>{why}</p> : null}
               {breakdown ? <RatingBasis criteria={breakdown} /> : null}
+              {evidence}
             </details>
           ) : stars}
           {menu ? <span class="verdict-menu">{menu}</span> : null}

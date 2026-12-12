@@ -54,9 +54,32 @@
 
 .results-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+
+.order-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--hit);
+  margin-inline-start: auto;
+  font-size: var(--fs-ui);
+  cursor: pointer;
+}
+
+.order-toggle input {
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.order-note .button {
+  min-height: var(--hit);
+  margin-inline-start: var(--space-2);
 }
 
 /* 按判断筛选：一排小标签，选中的那个用强调色的浅底和深一档的字 */
@@ -126,6 +149,26 @@
 
 .video:first-child {
   border-top: none;
+}
+
+.video[data-ranked] {
+  grid-template-columns: 5rem minmax(0, 1fr);
+}
+
+.local-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.local-score strong {
+  font-size: 1.65rem;
+  line-height: var(--lh-snug);
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
 }
 
 .cover {
@@ -217,8 +260,18 @@
 }
 
 @media (max-width: 560px) {
-  .video {
+  .video,
+  .video[data-ranked] {
     grid-template-columns: 1fr;
+  }
+
+  .local-score {
+    flex-direction: row;
+    gap: var(--space-2);
+  }
+
+  .local-score strong {
+    font-size: 1.125rem;
   }
 
   .cover {

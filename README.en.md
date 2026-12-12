@@ -36,7 +36,7 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 | Follow the speaker | In **Study**, the subtitles follow playback. Search, select a passage for an explanation or save a note with a timestamp. Jianmu checks citations against the subtitles and flags gaps in the evidence. |
 | Find your place | The card beside the player highlights the current chapter. After browsing a long list, select the chapter counter to return to your place without seeking. |
 | Translate or explain | **Explain this frame** sends the current frame and nearby subtitles to a model that can read images. You can also compare translations with the original or tidy punctuation and obvious transcription errors. |
-| Work in batches | **Generate all in this window** handles videos in the current window. On Bilibili, you can read official summaries, group videos by stars and export results without changing your Watch Later list. |
+| Work in batches | **Generate all in this window** handles videos in the current window. In Bilibili Watch Later, choose **Recommended first** to sort rated videos on this device. Filters and exports keep the original model ratings. The order on Bilibili stays the same. |
 
 For very long videos, Jianmu keeps up to 500 chapters and 250 quotes on this device. The conclusion draws on up to 100 chapters and 50 quotes spread across the video, including the beginning and end. The card, side panel and exported study notes flag material that may be incomplete.
 

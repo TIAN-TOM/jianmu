@@ -39,6 +39,16 @@ export const TRIAGE_HANT: TriageText = {
   stop: "停止",
 
   results: "結果",
+  order: {
+    toggle: "推薦優先",
+    label: "推薦分數",
+    waiting: "正在核對本機評分…",
+    note: "依本機推薦分數排序。星等篩選和匯出仍採用模型原始評分。",
+    same: "這份清單的推薦分數與模型原始評分相同，已依星等由高到低排列。",
+    stale: "本機清單有變動，請先更新。",
+    refresh: "更新本機清單",
+    failed: "暫時無法讀取本機評分，已保留原來的順序。可以再試一次。",
+  },
   exportMarkdown: "匯出 Markdown",
   filterLabel: "按判斷篩選",
   all: "全部",

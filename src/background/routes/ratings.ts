@@ -66,6 +66,18 @@ export function ratingRoutes({ ratings, messenger }: RatingRouteDeps): RatingRou
       validate: isEmptyRequest,
       handler: (_req, { since }) => ratings.summary(since),
     },
+    "ratings.triage": {
+      senders: ["page"],
+      pages: ["triage"],
+      clearRevision,
+      idempotent: true,
+      validate: isEmptyRequest,
+      async handler(_req, { since }) {
+        const started = revision;
+        const result = await ratings.forTriage(since);
+        return started === revision ? result : fail("LOCAL_DATA_CLEARED");
+      },
+    },
     "ratings.clear": {
       senders: ["page"],
       pages: ["options"],

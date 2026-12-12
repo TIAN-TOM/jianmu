@@ -38,6 +38,16 @@ export const TRIAGE_ZH = {
   stop: "停止",
 
   results: "结果",
+  order: {
+    toggle: "推荐优先",
+    label: "推荐分",
+    waiting: "正在核对本机评分…",
+    note: "按本机推荐分排序。星级筛选和导出仍按模型原分。",
+    same: "这份列表的推荐分与模型原分相同，已按星级从高到低排列。",
+    stale: "本机列表有变化，请先更新。",
+    refresh: "更新本机列表",
+    failed: "暂时无法读取本机评分，已保留原顺序。可以再试一次。",
+  },
   exportMarkdown: "导出 Markdown",
   filterLabel: "按判断筛选",
   all: "全部",

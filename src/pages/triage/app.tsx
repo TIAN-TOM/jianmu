@@ -14,6 +14,7 @@ import { VerdictBlock, VerdictLabel } from "../shared/ui/verdict-block.tsx";
 import { uiLang } from "../shared/ui-lang.ts";
 import type { OptionsSection } from "../../shared/messages/core.ts";
 import { idleText, type Filter, type Status, type TriageState } from "./state.ts";
+import { canOrder, orderedByRecommendation } from "./order.ts";
 import { officialRecordText } from "./status.ts";
 import { triageText } from "./text.ts";
 
@@ -113,19 +114,26 @@ function Steps({ state, optionsUrl }: { readonly state: TriageState; readonly op
 
 const sourceOf = (verdict: TriageVerdict) => (verdict.source === "official" ? "official-summary" : "transcript");
 
-function Row({ state, item }: { readonly state: TriageState; readonly item: TriageItem }) {
+function Row({ state, item, score }: { readonly state: TriageState; readonly item: TriageItem; readonly score?: number | null }) {
   const snapshot = state.snapshot.value;
   const record = snapshot?.official[item.videoKey];
   const verdict = snapshot?.verdicts[item.videoKey];
   const url = state.videoUrl(item);
   const error = state.errors.value[item.videoKey];
   const hasContent = hasOfficialContent(record);
+  const ranked = score !== undefined;
   const lang = uiLang.value;
   const t = triageText();
   const outline = (record?.outline ?? [])
     .map((section) => String((section as { readonly title?: unknown } | null)?.title ?? "").trim())
     .filter(Boolean)
     .join(t.outlineJoin);
+  const official = (
+    <p class="video-official" data-status={hasContent ? "ok" : "none"}>
+      {hasContent ? <><span class="label">{t.officialLabel}</span>{String(record?.summary ?? "").trim() || outline}</> : officialRecordText(record, item, lang)}
+    </p>
+  );
+  const foldOfficial = ranked && hasVerdict(verdict) && hasContent;
   const meta = [
     item.ownerName,
     item.duration ? formatDuration(item.duration) : "",
@@ -134,32 +142,31 @@ function Row({ state, item }: { readonly state: TriageState; readonly item: Tria
     item.available === false ? t.unavailable : "",
   ].filter(Boolean);
   return (
-    <li class="video" data-video={item.videoKey} data-group={groupKeyOf(verdict)}>
-      <a class="cover" href={url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
-        {item.cover ? <img src={item.cover} alt="" loading="lazy" referrerpolicy="no-referrer" /> : null}
-        {item.duration ? <span class="cover-duration">{formatDuration(item.duration)}</span> : null}
-      </a>
+    <li class="video" data-video={item.videoKey} data-group={groupKeyOf(verdict)} data-ranked={ranked ? "" : undefined}>
+      {ranked ? (
+        <div class="local-score">
+          <span>{t.order.label}</span>
+          <strong>{score?.toFixed(1) ?? "—"}</strong>
+        </div>
+      ) : (
+        <a class="cover" href={url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
+          {item.cover ? <img src={item.cover} alt="" loading="lazy" referrerpolicy="no-referrer" /> : null}
+          {item.duration ? <span class="cover-duration">{formatDuration(item.duration)}</span> : null}
+        </a>
+      )}
       <div class="video-body">
         <a class="video-title" href={url} target="_blank" rel="noopener noreferrer">
           {item.title || item.videoKey}
         </a>
         <p class="video-meta">{meta.join(" · ")}</p>
         {hasVerdict(verdict) ? (
-          <VerdictBlock label={verdict.verdict ?? ""} text={verdict.summary ?? ""} basis={sourceOf(verdict)} />
+          <VerdictBlock label={verdict.verdict ?? ""} text={verdict.summary ?? ""} basis={sourceOf(verdict)}
+            {...(ranked ? { takeaway: verdict.value ?? "", reason: verdict.reason ?? "" } : {})} evidence={foldOfficial ? official : null} />
         ) : null}
-        {hasVerdict(verdict) && (verdict.value || verdict.reason) ? (
+        {!ranked && hasVerdict(verdict) && (verdict.value || verdict.reason) ? (
           <p class="video-line">{[verdict.value ? t.value(verdict.value) : "", verdict.reason ? t.reason(verdict.reason) : ""].filter(Boolean).join(" ")}</p>
         ) : null}
-        <p class="video-official" data-status={hasContent ? "ok" : "none"}>
-          {hasContent ? (
-            <>
-              <span class="label">{t.officialLabel}</span>
-              {String(record?.summary ?? "").trim() || outline}
-            </>
-          ) : (
-            officialRecordText(record, item, lang)
-          )}
-        </p>
+        {foldOfficial ? null : official}
         {isOfficialDone(record) && !hasContent && !hasVerdict(verdict) ? (
           <p class="video-note">
             <a href={url} target="_blank" rel="noopener noreferrer">
@@ -183,10 +190,25 @@ function Results({ state }: { readonly state: TriageState }) {
   const t = triageText();
   const filters: readonly Filter[] = ["all", ...GROUPS];
   const shown = filter === "all" ? items : groups[filter];
+  const order = state.order.view.value;
+  const enabled = order.phase === "loading" || order.phase === "ready";
+  const canSort = canOrder(items, verdicts);
+  // 先按原星级筛选，只给屏幕上的结果排序。推荐视图用分数替代封面，调整顺序不会让图片跟着重新加载。
+  const ranked = order.phase === "ready" ? orderedByRecommendation(shown, verdicts, order.adjustments)
+    : order.phase === "loading" ? shown.map((item) => ({ item, score: null, changed: false })) : null;
+  const notice = order.phase === "ready"
+    ? (filter !== "all" || ranked?.some((row) => row.changed) ? t.order.note : t.order.same)
+    : order.phase === "off" ? "" : order.phase === "loading" ? t.order.waiting : t.order[order.phase];
   return (
     <section class="card" id="triage-results">
       <div class="results-head">
         <h2>{t.results}</h2>
+        {canSort || enabled ? (
+          <label class="order-toggle">
+            <input type="checkbox" checked={enabled} disabled={state.running.value === "list"} onChange={() => void state.order.toggle()} />
+            {t.order.toggle}
+          </label>
+        ) : null}
         <Button disabled={items.length === 0} onClick={() => state.exportMarkdown()}>
           {t.exportMarkdown}
         </Button>
@@ -198,11 +220,14 @@ function Results({ state }: { readonly state: TriageState }) {
           </button>
         ))}
       </div>
+      {notice ? <div class="hint order-note" role="status">{notice}
+        {order.phase === "stale" ? <Button variant="text" disabled={state.running.value !== null} onClick={() => void state.load()}>{t.order.refresh}</Button> : null}
+      </div> : null}
       {shown.length ? (
         <ul class="video-list">
-          {shown.map((item) => (
-            <Row key={item.videoKey} state={state} item={item} />
-          ))}
+          {ranked
+            ? ranked.map(({ item, score }) => <Row key={item.videoKey} state={state} item={item} score={score} />)
+            : shown.map((item) => <Row key={item.videoKey} state={state} item={item} />)}
         </ul>
       ) : (
         <p class="hint">{items.length ? t.emptyGroup : t.emptyList}</p>

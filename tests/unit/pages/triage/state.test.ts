@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
+import { orderedByRecommendation } from "../../../../src/pages/triage/order.ts";
 import { createTriageState } from "../../../../src/pages/triage/state.ts";
 import type { PortHandlers } from "../../../../src/pages/shared/api.ts";
 import type { BatchIn, TriageSnapshot } from "../../../../src/shared/messages/batch.ts";
@@ -164,6 +165,99 @@ test("确认后范围变了，刷新本机结果并让用户重新核对，不�
   state.askOfficial();
   state.confirm();
   assert.deepEqual(fake.posted.at(-1), { type: "triage.start", step: "official", videos: [KEYS[1]] });
+});
+
+test("推荐视图只在主动点击后读取，推荐分相同的沿用原顺序，材料不足的留到后面", async () => {
+  const a = videoKey({ platform: "bilibili", videoId: "BV1Sample331" });
+  const b = videoKey({ platform: "bilibili", videoId: "BV1Sample332" });
+  const c = videoKey({ platform: "bilibili", videoId: "BV1Sample333" });
+  const d = videoKey({ platform: "bilibili", videoId: "BV1Sample334" });
+  const list = [a, b, c, d].map((videoKey) => ({ videoKey }));
+  const verdicts = {
+    [a]: { summary: "材料不全", verdict: "信息不足" },
+    [b]: { summary: "第一条", verdict: 4 },
+    [c]: { summary: "第二条", verdict: 4 },
+    [d]: { summary: "第三条", verdict: 4 },
+  };
+  const rows = orderedByRecommendation(list, verdicts, { [a]: 1, [c]: 0.3, [d]: 0.3 });
+  assert.deepEqual(rows.map(({ item, score }) => [item.videoKey, score]), [[c, 4.3], [d, 4.3], [b, 4], [a, null]]);
+  assert.deepEqual(list.map((item) => item.videoKey), [a, b, c, d]);
+  assert.equal(verdicts[c]?.verdict, 4);
+
+  const fake = fakeApi({ ...LISTED, list: { items: list, fetchedAt: 5, count: 4 }, verdicts }, {
+    "ratings.triage": { ok: true, value: { fetchedAt: 5, adjustments: { [c]: 0.3 } } },
+  });
+  const exports: string[] = [];
+  const state = createTriageState({ api: fake.api as never, ...deps, download: (_, text) => void exports.push(text), lang: () => "zh", now: () => 7 });
+  await state.load();
+  state.exportMarkdown();
+  assert.deepEqual(fake.sent.map((entry) => entry.type), ["triage.state"]);
+  await state.order.toggle();
+  assert.deepEqual(fake.sent.at(-1), { type: "ratings.triage", req: {} });
+  assert.deepEqual(state.order.view.value, { phase: "ready", adjustments: { [c]: 0.3 } });
+  state.exportMarkdown();
+  assert.equal(exports.length, 2);
+  assert.ok(exports[0]?.length);
+  assert.equal(exports[1], exports[0]);
+  assert.doesNotMatch(exports[1]!, /4\.3|推荐分/);
+  await state.order.toggle();
+  assert.equal(state.order.view.value.phase, "off");
+});
+
+test("推荐排序等待时已关闭、清除、换列表或收到新评分，迟到的旧偏好不能再显示", async () => {
+  for (const action of ["exit", "cleared", "dispose", "readList", "changed"] as const) {
+    const hold = deferred();
+    let n = 0;
+    const fake = fakeApi(LISTED, { "ratings.triage": async () => {
+      const first = ++n === 1;
+      if (first) await hold.promise;
+      return { ok: true, value: { fetchedAt: 1, adjustments: first ? { [KEYS[0]!]: 0.2 } : {} } };
+    } });
+    const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+    await state.load();
+    const late = state.order.toggle();
+    if (action === "exit") await state.order.toggle();
+    else if (action === "changed") await state.order.refresh();
+    else state[action]();
+    hold.resolve();
+    await late;
+    assert.deepEqual(state.order.view.value, action === "changed" ? { phase: "ready", adjustments: {} } : { phase: "off" });
+    assert.equal(fake.posted.length, action === "readList" ? 1 : 0);
+  }
+});
+
+test("最后一条有原分的视频变为不可用，退出推荐并停止查询偏好", async () => {
+  const first = KEYS[0]!;
+  const fake = fakeApi({ ...LISTED, verdicts: { [first]: { summary: "先前的摘要", verdict: 4 } } }, {
+    "ratings.triage": { ok: true, value: { fetchedAt: 1, adjustments: { [first]: 0.2 } } },
+  });
+  const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+  await state.load();
+  await state.order.toggle();
+  assert.equal(state.order.view.value.phase, "ready");
+  state.askOfficial();
+  state.confirm();
+  fake.emit({ type: "triage.item", step: "official", video: first, done: 1, unavailable: true });
+  assert.equal(state.items.value[0]?.available, false);
+  assert.equal(state.order.view.value.phase, "off");
+  await state.order.refresh();
+  assert.equal(fake.sent.filter((row) => row.type === "ratings.triage").length, 1);
+});
+
+test("另一页换过列表或本机读取失败，保留原顺序，下一次点击可以重试", async () => {
+  const responses = [
+    { ok: true, value: { fetchedAt: 6, adjustments: { [KEYS[0]!]: 1 } } },
+    { ok: false, code: "BACKGROUND_FAILED" },
+    { ok: true, value: { fetchedAt: 1, adjustments: {} } },
+  ];
+  const fake = fakeApi(LISTED, { "ratings.triage": () => responses.shift() });
+  const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+  await state.load();
+  for (const phase of ["stale", "failed", "ready"]) {
+    await state.order.toggle();
+    assert.equal(state.order.view.value.phase, phase);
+    assert.deepEqual(state.items.value, LISTED.list!.items);
+  }
 });
 
 test("打开时没有在跑的一步：不连端口、不发消息", async () => {

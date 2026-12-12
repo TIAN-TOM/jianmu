@@ -18,10 +18,17 @@ export interface RateRequest extends RatingRequest {
   readonly stars: VerdictStars | null;
 }
 
+/** 只给已启用的粗筛页。只列本机稍后再看中有偏好差值的视频，不返回历史星级或频道标识。 */
+export interface TriageAdjustments {
+  readonly fetchedAt: number;
+  readonly adjustments: Readonly<Record<string, number>>;
+}
+
 export interface RatingsApi {
   "ratings.get": { req: RatingRequest; res: RatingView };
   "ratings.set": { req: RateRequest; res: RatingView };
   "ratings.count": { req: EmptyRequest; res: { readonly count: number } };
   "ratings.summary": { req: EmptyRequest; res: RatingSummary };
+  "ratings.triage": { req: EmptyRequest; res: TriageAdjustments };
   "ratings.clear": { req: EmptyRequest; res: EmptyRequest };
 }
