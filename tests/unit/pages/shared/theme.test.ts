@@ -280,7 +280,7 @@ test("applyAppearance 把主题和明暗落到根节点的 data 属性上", () =
 });
 
 /** 带整页淡化的页面替身：淡化的回调和动画帧都排着，测试自己决定什么时候跑。 */
-function fadingPage() {
+function fadingPage(skipped = false) {
   const localStorage = memoryLocalStorage();
   const transitions: (() => void)[] = [];
   const frames: (() => void)[] = [];
@@ -289,7 +289,13 @@ function fadingPage() {
     location: { protocol: "chrome-extension:" },
     localStorage,
     matchMedia: (_query: string) => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
-    document: { visibilityState: "visible", startViewTransition: (update: () => void) => void transitions.push(update) },
+    document: {
+      visibilityState: "visible",
+      startViewTransition(update: () => void) {
+        transitions.push(update);
+        return { ready: skipped ? Promise.reject(new DOMException("Viewport size changed", "InvalidStateError")) : Promise.resolve() };
+      },
+    },
     requestAnimationFrame: (callback: () => void) => frames.push(callback),
   };
   const root = { dataset: {} as Record<string, string | undefined>, style: { values, setProperty: (name: string, value: string) => void (values[name] = value) }, ownerDocument: { defaultView: view } };
@@ -298,6 +304,23 @@ function fadingPage() {
   };
   return { root, localStorage, transitions, flushTransitions: () => run(transitions), flushFrames: () => run(frames) };
 }
+
+test("watchAppearance：调整窗口让淡化中止，仍应用新主题，拒绝的就绪信号不会成为未处理错误", async () => {
+  const source = fakeSource({ accentTheme: "marker", themeMode: "light" });
+  const page = fadingPage(true);
+  const watch = await watchAppearance(source.deps, page.root);
+  source.emit({ [SETTINGS_STORAGE_KEY]: { newValue: { accentTheme: "band", themeMode: "dark" } } });
+  assert.equal(page.transitions.length, 1);
+  page.flushTransitions();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  page.flushFrames();
+  page.flushFrames();
+  assert.equal(page.root.dataset.accentTheme, "band");
+  assert.equal(page.root.dataset.themeMode, "dark");
+  assert.equal(page.root.dataset.themeSwitching, undefined);
+  assert.equal(JSON.parse(page.localStorage.getItem(APPEARANCE_CACHE_KEY) ?? "null")?.accentTheme, "band");
+  watch.stop();
+});
 
 test("watchAppearance：换主题时整页淡过去，换的那几帧挂着标记；淡化的回调晚到时已经又换回来了，不把旧主题写回去", async () => {
   const source = fakeSource({ accentTheme: "marker", themeMode: "light" });

@@ -29,7 +29,10 @@ interface PageView {
   readonly localStorage?: Pick<Storage, "setItem">;
   readonly matchMedia?: (query: string) => MediaQueryLike;
   /** 换主题、换明暗时整页交叉淡化用；测试的替身里没有，就当场换。 */
-  readonly document?: { readonly visibilityState?: string; startViewTransition?(update: () => void): unknown };
+  readonly document?: {
+    readonly visibilityState?: string;
+    startViewTransition?(update: () => void): { readonly ready: Promise<unknown> };
+  };
   readonly requestAnimationFrame?: (callback: () => void) => number;
 }
 
@@ -120,8 +123,11 @@ function repaint(root: AppearanceRoot, apply: () => unknown): void {
   };
   const calm = view.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
   const page = view.document;
-  if (page?.startViewTransition && page.visibilityState === "visible" && !calm) page.startViewTransition(quiet);
-  else quiet();
+  if (page?.startViewTransition && page.visibilityState === "visible" && !calm) {
+    // 调整窗口、快速换色会让浏览器跳过动画，ready 被拒绝。更新回调仍会执行，不重复写主题。
+    const transition = page.startViewTransition(quiet);
+    void transition.ready.catch(() => {});
+  } else quiet();
 }
 
 type StorageListener = (changes: { readonly [key: string]: { readonly newValue?: unknown } }, area: string) => void;
