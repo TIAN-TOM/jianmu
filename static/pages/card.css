@@ -438,30 +438,6 @@ body {
   font-size: var(--fs-meta);
 }
 
-.card-ask-send {
-  grid-area: 1 / 1;
-  justify-self: end;
-  display: grid;
-  place-items: center;
-  width: 1.5rem;
-  height: 1.5rem;
-  margin-inline-end: var(--space-1);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.card-ask-send[data-ready] {
-  color: var(--accent-text);
-}
-
-.card-ask-send:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
 .card-question {
   font-weight: var(--fw-medium);
 }

@@ -41,8 +41,6 @@ export const CARD_ZH = {
   regenerateKept: "重新生成没写成一句话结论，原来的概览还留着，没有换掉。",
   regenerateStopped: "已停止，原来的概览还留着，没有换掉。",
   cancel: "取消",
-  send: "发送",
-  askPlaceholder: "问这个视频，回车发送",
   askTooFast: "卡片上提问得太频繁，这次没有发，不花额度。过一分钟再问，或者打开侧边栏提问。",
   askJoined: "这个问题已经在回答了，答完可以在侧边栏的问答记录里看。",
   openSettingsFailed: "没能打开设置页。可以打开侧边栏，点右上角的设置按钮。",

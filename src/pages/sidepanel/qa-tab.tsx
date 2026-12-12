@@ -106,7 +106,7 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
     <div class="qa">
       <form class="qa-form" onSubmit={submit}>
         {/* 抽屉打开时焦点直接进这个框，不停在关闭按钮上。 */}
-        <input class="search-input" type="text" autoFocus placeholder={t.placeholder} aria-label={t.ask} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
+        <input class="search-input" type="text" autoFocus placeholder={cardPanelText().ask.placeholder} aria-label={t.ask} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
         {setup ? (
           <Button variant="primary" note={reason} onClick={() => panel.openSettingsAt("ai-service")}>
             {cardPanelText().openSettings}

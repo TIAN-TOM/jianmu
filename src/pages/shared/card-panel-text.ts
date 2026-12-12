@@ -14,6 +14,8 @@ const CARD_PANEL_ZH = {
   },
   ask: {
     label: "针对这个视频提问",
+    placeholder: "输入问题",
+    send: "发送",
     answering: "正在字幕里找相关内容并回答…",
     truncated: "回答被截断了，可能不完整。",
     unsaved: "这条回答没能存进问答历史。",
@@ -33,6 +35,8 @@ const CARD_PANEL_EN: CardPanelText = {
   },
   ask: {
     label: "Ask about this video",
+    placeholder: "Ask a question",
+    send: "Send",
     answering: "Searching the subtitles and answering…",
     truncated: "The answer was cut off and may be incomplete.",
     unsaved: "This answer couldn't be saved to your Q&A history.",

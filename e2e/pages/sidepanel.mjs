@@ -517,7 +517,7 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
     assert.equal(await panel.evaluate(`${qaSheet}?.open`), false);
     assert.deepEqual(await panel.evaluate(`(() => { const input = document.querySelector(${JSON.stringify(ASK_INPUT)}); return { label: input?.getAttribute("aria-label"), placeholder: input?.placeholder }; })()`), {
       label: "针对这个视频提问",
-      placeholder: "针对这个视频提问，Enter 发送",
+      placeholder: "输入问题",
     });
     const since = Date.now();
     await askFromDock(panel, "页面测试想问的问题");
@@ -538,7 +538,7 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
   });
 });
 
-test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和点「问答记录」只打开抽屉；打字回车发出问题、清空提问框，答案在抽屉里", async (ctx) => {
+test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和点「问答记录」只打开抽屉；打字后回车或点发送只发一次，清空提问框，答案在抽屉里", async (ctx) => {
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
     const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
@@ -564,6 +564,25 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
       assert.equal(await panel.evaluate(`document.querySelector(${JSON.stringify(ASK_INPUT)}).value`), "", "发出去以后清空");
       await closeQaSheet(panel);
       assert.equal(await panel.evaluate(`document.activeElement === document.querySelector(${JSON.stringify(ASK_INPUT)})`), true, "关上以后焦点回到底下的提问框");
+      assert.equal(await panel.evaluate('Boolean(document.querySelector(".ask-entry button"))'), false, "空着时只显示历史入口");
+      await panel.insertText("页面测试点发送");
+      await waitIn(panel, "输入后出现发送按钮", 'Boolean(document.querySelector(".ask-entry button"))');
+      const send = await panel.evaluate(`(() => {
+        const input = document.querySelector(".ask-entry input");
+        const button = document.querySelector(".ask-entry button");
+        const box = input.getBoundingClientRect();
+        const rect = button.getBoundingClientRect();
+        return { label: button.getAttribute("aria-label"), inside: rect.right <= box.right && rect.left >= box.right - parseFloat(getComputedStyle(input).paddingRight), size: Math.min(rect.width, rect.height) };
+      })()`);
+      assert.equal(send.label, "发送");
+      assert.ok(send.inside && send.size >= 24);
+      const answered = ctx.requests.filter((request) => request.kind === "qa").length;
+      await tap(panel, ".ask-entry button");
+      await waitIn(panel, "按钮发出的第二个问题有了回答", 'document.querySelectorAll(".qa-entry[data-id] .qa-answer").length === 2');
+      assert.equal(ctx.requests.filter((request) => request.kind === "qa").length, answered + 1);
+      assert.equal(await panel.evaluate('document.querySelector(".ask-entry input").value'), "");
+      await closeQaSheet(panel);
+      assert.ok(await panel.evaluate('document.activeElement.matches(".ask-entry input")'), "点击发送也能把焦点还给输入框");
     } finally {
       const ids = await panel.evaluate(`[...document.querySelectorAll(".qa-entry[data-id]")].map((node) => node.dataset.id)`);
       if (ids.length) await editDatabase(panel, {}, { qa: ids });
@@ -1490,7 +1509,7 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
         settings: "Open settings",
         notes: "Notes",
         ask: "Ask about this video",
-        askPlaceholder: "Ask about this video, then press Enter",
+        askPlaceholder: "Ask a question",
         history: "Q&A history",
         config: "Subtitles work without setup. Overviews and Q&A need an AI service set up first",
         configAction: "Open settings",
@@ -1511,7 +1530,7 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
         close: (${sheet}).querySelector(".overlay-head .icon-button")?.getAttribute("aria-label"),
       })`);
       assert.deepEqual(qa, {
-        placeholder: "Ask about this video, then press Enter",
+        placeholder: "Ask a question",
         button: "Open settings",
         hint: "Each question is answered on its own, so write follow-up questions out in full.",
         close: "Close",
@@ -1598,7 +1617,7 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
         close: (${sheet}).querySelector(".overlay-head .icon-button")?.getAttribute("aria-label"),
         all: (${sheet}).innerText,
       })`);
-      assert.equal(qa.placeholder, PANEL_HANT.qa.placeholder);
+      assert.equal(qa.placeholder, CARD_PANEL_HANT.ask.placeholder);
       assert.equal(qa.button, CARD_PANEL_HANT.openSettings);
       assert.equal(qa.hint, PANEL_HANT.qa.hint);
       for (const [name, text] of Object.entries(qa)) assert.deepEqual(simplifiedIn(text), [], `问答抽屉 ${name}：${text}`);

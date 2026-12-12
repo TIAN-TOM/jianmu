@@ -338,6 +338,31 @@
   user-select: text;
 }
 
+/* 卡片与侧边栏共用的提问按钮，和输入框叠在同一个网格里。 */
+.ask-send {
+  grid-area: 1 / 1;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-inline-end: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ask-send[data-ready] {
+  color: var(--accent-text);
+}
+
+.ask-send:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
 /* ---------- 底部工具条 ---------- */
 
 .dock {

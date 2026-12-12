@@ -163,7 +163,6 @@ export const PANEL_EN: PanelText = {
     deleted: "Q&A deleted",
     copyAnswer: "Copy answer",
     citations: "Quoted subtitles",
-    placeholder: "Ask about this video, then press Enter",
     ask: "Ask",
     hint: "Each question is answered on its own, so write follow-up questions out in full.",
     emptyTitle: "No Q&A yet",

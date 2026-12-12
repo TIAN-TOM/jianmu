@@ -174,7 +174,6 @@ export const PANEL_ZH = {
     deleted: "已删除这条问答",
     copyAnswer: "复制回答",
     citations: "引用的字幕",
-    placeholder: "针对这个视频提问，Enter 发送",
     ask: "提问",
     hint: "每个问题单独回答，追问时把问题写完整。",
     emptyTitle: "还没有问答",
