@@ -82,6 +82,17 @@ test("只清缓存或笔记：启用不受影响，不查标签页、不通知",
   assert.deepEqual(lostTabs(fake), []);
 });
 
+test("本机启用确认已经删除，即使会话清除没有完成也立刻通知扩展页面，不等全部清除成功", async () => {
+  const fake = createFakeChrome({ local: { [SETTINGS_STORAGE_KEY]: CONFIRMED } });
+  const app = createApp(fake.deps());
+  await fake.local.remove(SETTINGS_STORAGE_KEY);
+  const notified = app.onStorageChanged({ [SETTINGS_STORAGE_KEY]: { oldValue: CONFIRMED } }, "local");
+  assert.ok(fake.calls.broadcasts.some((message) => JSON.stringify(message) === LOST));
+  await notified;
+  assert.equal(fake.calls.broadcasts.some((message) => (message as { type: string }).type === "data.cleared"), false);
+  assert.deepEqual(fake.calls.tabQueries, []);
+});
+
 test("从没确认、原本就过期、确认没变的设置变化都不算启用失效", () => {
   const dropped = (oldValue: unknown, newValue: unknown, area = "local") => activationDropped({ [SETTINGS_STORAGE_KEY]: { oldValue, newValue } }, area);
   assert.equal(dropped(CONFIRMED, {}), true);

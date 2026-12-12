@@ -478,12 +478,15 @@ export function createApp(deps: AppDeps): App {
       void core.sessions.onTabRemoved(tabId).catch((error: unknown) => deps.log.error("删掉关闭标签页的观看会话失败", errorLabel(error)));
     },
     async onStorageChanged(changes, area) {
+      // 先停端口和页面跟随。本机确认已经删掉时，后续清会话即便失败也不能再读标签页。
+      if (activationLost(changes, area)) router.closeBusinessPorts("NOT_ENABLED");
+      const dropped = activationDropped(changes, area);
+      const lost = { type: "activation.changed", confirmed: false } as const;
+      if (dropped) void core.messenger.toPages(lost);
       // 开关一动、密钥被拒后保存了新密钥就恢复；刚打开时把已经开着的视频标签页排进来，不等下一个标签页事件。
       if (await resumesAfter(changes, area, core.auto)) await core.auto.resume().then(consider, (error: unknown) => deps.log.error("恢复自动生成失败", errorLabel(error)));
-      // 先断端口：启用失效以后，连着的页面不能再发起新的读取和模型请求。
-      if (activationLost(changes, area)) router.closeBusinessPorts("NOT_ENABLED");
-      // 启用失效只发给发过消息的内容脚本，不再按地址查标签页；启用算不算数一变，要启用确认才注册的页面脚本跟着撤掉或补上。
-      await Promise.all([activationDropped(changes, area) ? core.messenger.toTabs(core.contentTabs.list(), { type: "activation.changed", confirmed: false }) : undefined, activationFlipped(changes, area) ? core.siteSwitch?.sync() : undefined]);
+      // 内容脚本只按已登记的编号通知，不再按地址查标签页。
+      await Promise.all([dropped ? core.messenger.toTabs(core.contentTabs.list(), lost) : undefined, activationFlipped(changes, area) ? core.siteSwitch?.sync() : undefined]);
       await menu.settingsChanged(changes, area);
       const message = appearanceChange(changes, area);
       if (!message) return;

@@ -32,6 +32,7 @@ export type SenderKind = "panel" | "page" | "card" | ContentSender;
 
 // 平台表：加了平台这里不补就过不了类型检查，内容脚本的发送方跟着它生成。
 const PLATFORMS: Readonly<Record<Platform, true>> = { bilibili: true, youtube: true };
+export const isPlatform = (value: unknown): value is Platform => typeof value === "string" && Object.hasOwn(PLATFORMS, value);
 
 /** 所有站的内容脚本：放行各站内容脚本的路由用它，不逐个写站名。 */
 export const CONTENT_SENDERS: readonly ContentSender[] = (Object.keys(PLATFORMS) as Platform[]).map((platform) => `content:${platform}` as const);

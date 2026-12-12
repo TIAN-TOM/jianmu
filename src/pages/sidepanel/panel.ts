@@ -85,7 +85,7 @@ const TOAST_WITH_ACTION_MS = 6000;
 export function createPanel(api: PageApi, storageChanged?: Parameters<typeof createConfigWatch>[0]["storageChanged"]): Panel {
   const activation = createActivation({ api });
   const config = createConfigWatch({ api, enabled: activation.enabled, ...(storageChanged ? { storageChanged } : {}) });
-  const follow = createFollow({ api });
+  const follow = createFollow({ api, enabled: activation.enabled });
   const player = createPlayer();
   const mode = createModeStore({ api });
   const undoLine = createUndoLine({ mode: mode.view });
@@ -190,7 +190,7 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
     }),
   ];
 
-  void activation.load().then(() => follow.refresh());
+  void activation.load();
 
   return {
     api,

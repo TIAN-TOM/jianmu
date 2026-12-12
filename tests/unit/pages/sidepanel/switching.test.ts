@@ -3,6 +3,7 @@
 // 同一个视频换了标签页，概览和问答只重读本机、接上在跑的任务，眼下的状态不清。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { signal } from "@preact/signals";
 import type { TaskView } from "../../../../src/core/tasks.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { createPageApi } from "../../../../src/pages/shared/api.ts";
@@ -66,11 +67,94 @@ test("认视频：B 站播放页认得出，别的地址认不出", () => {
   assert.equal(videoOfUrl(undefined), null);
 });
 
+test("跟随：启用前和确认失效后都不查询标签页。重新启用时只跟当前页", async () => {
+  const { fake, api } = setup();
+  const enabled = signal(false);
+  const page = fakeBrowser(new Map([
+    [5, { windowId: 1, url: WATCH, title: "第一段" }],
+    [6, { windowId: 1, url: "https://www.bilibili.com/video/BV1Sample002" }],
+  ]), { id: 5 });
+  const reads: number[] = [];
+  const browser = {
+    ...page.browser,
+    activeTab: (win: number) => { reads.push(win); return page.browser.activeTab(win); },
+    getTab: (tab: number) => { reads.push(tab); return page.browser.getTab(tab); },
+  };
+  const follow = createFollow({ api, browser, enabled });
+  await follow.refresh();
+  fake.broadcast({ type: "panel.follow", tabId: 5 });
+  await nextTurn();
+  assert.deepEqual(reads, []);
+  assert.equal(follow.target.value.video, null);
+  enabled.value = true;
+  await nextTurn();
+  assert.deepEqual(follow.target.peek(), { tabId: 5, video: FIRST, title: "第一段" });
+  enabled.value = false;
+  assert.deepEqual(follow.target.peek(), { tabId: null, video: null, title: "" });
+  page.activate(6);
+  page.navigate(5, WATCH);
+  fake.broadcast({ type: "panel.follow", tabId: 5 });
+  fake.broadcast({ type: "site.changed", platform: "youtube", enabled: false });
+  await nextTurn();
+  assert.deepEqual(reads, [1]);
+  enabled.value = true;
+  await nextTurn();
+  assert.equal(follow.target.peek().video, SECOND);
+  follow.stop();
+  await follow.refresh();
+  assert.deepEqual(reads, [1, 1]);
+});
+
+test("跟随：还在等窗口编号时启用失效，不能接着查活动标签页", async () => {
+  const { api } = setup();
+  const enabled = signal(true);
+  const delayed = deferred();
+  const page = fakeBrowser(new Map([[5, { windowId: 1, url: WATCH }]]), { id: 5 });
+  let reads = 0;
+  const browser = {
+    ...page.browser,
+    currentWindowId: () => delayed.promise.then(() => 1),
+    activeTab: async () => { reads++; return { id: 5, url: WATCH }; },
+  };
+  const follow = createFollow({ api, browser, enabled });
+  const initial = follow.refresh();
+  enabled.value = false;
+  delayed.resolve();
+  await initial;
+  await nextTurn();
+  assert.equal(reads, 0);
+  assert.equal(follow.target.peek().video, null);
+  follow.stop();
+});
+
+test("跟随：撤销站点授权时，即使地址变化事件没来，也会重新核对当前标签页并清掉旧标题", async () => {
+  const { fake, api } = setup();
+  const url = "https://www.youtube.com/watch?v=Sample00001";
+  const key = videoKey({ platform: "youtube", videoId: "Sample00001" });
+  const tabs = new Map<number, { windowId: number; url?: string; title?: string }>([[5, { windowId: 1, url, title: "上一个视频" }]]);
+  const page = fakeBrowser(tabs, { id: 5 });
+  const follow = createFollow({ api, browser: page.browser, enabled: signal(true) });
+  await follow.refresh();
+  assert.equal(follow.target.peek().video, key);
+  tabs.set(5, { windowId: 1 });
+  fake.broadcast({ type: "site.changed", platform: "other", enabled: false });
+  fake.broadcast({ type: "site.changed", platform: "youtube", enabled: "no" });
+  await nextTurn();
+  assert.equal(follow.target.peek().video, key);
+  fake.broadcast({ type: "site.changed", platform: "youtube", enabled: false });
+  await nextTurn();
+  assert.deepEqual(follow.target.peek(), { tabId: 5, video: null, title: "" });
+  tabs.set(5, { windowId: 1, url, title: "重新授权后的标题" });
+  await follow.refresh();
+  assert.deepEqual(follow.target.peek(), { tabId: 5, video: key, title: "重新授权后的标题" });
+  follow.stop();
+});
+
 test("跟随：新开的标签页地址还没到时先当没有视频，地址到了认出视频", async () => {
   const { fake, api } = setup();
   const tabs = new Map<number, { windowId: number; url?: string }>([[5, { windowId: 1 }]]);
   const page = fakeBrowser(tabs, { id: 5 });
-  const follow = createFollow({ api, browser: page.browser });
+  const follow = createFollow({ api, browser: page.browser, enabled: signal(true) });
   await follow.refresh();
   assert.deepEqual(follow.target.value, { tabId: 5, video: null, title: "" });
   page.navigate(5, WATCH);
@@ -86,14 +170,14 @@ test("跟随：同一个标签页去了读不到地址的网站，不再显示�
   const page = fakeBrowser(tabs, { id: 5 });
   // 观看会话还记着上一个视频：后台看不到标签页去了哪里，不会替它删。
   fake.reply("session.get", { value: { ok: true, value: { session: { video: FIRST } } } });
-  const follow = createFollow({ api, browser: page.browser });
+  const follow = createFollow({ api, browser: page.browser, enabled: signal(true) });
   await follow.refresh();
   assert.equal(follow.target.value.video, FIRST);
   page.leave(5);
   await until(() => follow.target.value.video === null);
   assert.equal(follow.target.value.tabId, 5);
   follow.stop();
-  const reopened = createFollow({ api, browser: page.browser });
+  const reopened = createFollow({ api, browser: page.browser, enabled: signal(true) });
   await reopened.refresh();
   assert.deepEqual(reopened.target.value, { tabId: 5, video: null, title: "" });
   assert.equal(fake.attempts("session.get"), 0);
@@ -108,7 +192,7 @@ test("跟随：别的窗口来的跟随广播不理，本窗口切到别的标�
     [7, { windowId: 1, url: "https://www.bilibili.com/video/BV1Sample002" }],
   ]);
   const page = fakeBrowser(tabs, { id: 5 });
-  const follow = createFollow({ api, browser: page.browser });
+  const follow = createFollow({ api, browser: page.browser, enabled: signal(true) });
   await follow.refresh();
   assert.equal(follow.target.value.video, FIRST);
   fake.broadcast({ type: "panel.follow", tabId: 6 });
@@ -117,6 +201,10 @@ test("跟随：别的窗口来的跟随广播不理，本窗口切到别的标�
   page.activate(7);
   await until(() => follow.target.value.tabId === 7);
   assert.equal(follow.target.value.video, SECOND);
+  fake.broadcast({ type: "panel.follow", tabId: 5 });
+  await nextTurn();
+  assert.equal(follow.target.peek().tabId, 7, "同一窗口里，之前的打开请求晚到也不能切回原标签页");
+  assert.equal(follow.target.peek().video, SECOND);
   follow.stop();
 });
 
@@ -213,7 +301,7 @@ test("跟随：地址明确不是播放页时不退到观看会话，不把上�
   const tabs = new Map([[5, { windowId: 1, url: WATCH }]]);
   const page = fakeBrowser(tabs, { id: 5 });
   fake.reply("session.get", { value: { ok: true, value: { session: { video: FIRST } } } });
-  const follow = createFollow({ api, browser: page.browser });
+  const follow = createFollow({ api, browser: page.browser, enabled: signal(true) });
   await follow.refresh();
   assert.equal(follow.target.value.video, FIRST);
   page.navigate(5, "https://www.bilibili.com/");
@@ -239,7 +327,7 @@ test("跟随：连着切两次标签页，先发的查询晚回来也不把目�
     onActivated: { addListener: (l: Listener) => void activated.add(l), removeListener: (l: Listener) => void activated.delete(l) },
     onUpdated: { addListener: () => {}, removeListener: () => {} },
   } as unknown as FollowBrowser;
-  const follow = createFollow({ api, browser });
+  const follow = createFollow({ api, browser, enabled: signal(true) });
   await follow.refresh();
   for (const tabId of [6, 7]) for (const listener of activated) listener({ tabId, windowId: 1 });
   await until(() => follow.target.value.tabId === 7);
@@ -297,7 +385,7 @@ test("跟随：切到新标签页、还没查完时旧标签页改了标题，�
     onActivated: { addListener: (l: Activated) => void activated.add(l), removeListener: (l: Activated) => void activated.delete(l) },
     onUpdated: { addListener: (l: Updated) => void updated.add(l), removeListener: (l: Updated) => void updated.delete(l) },
   } as unknown as FollowBrowser;
-  const follow = createFollow({ api, browser });
+  const follow = createFollow({ api, browser, enabled: signal(true) });
   await follow.refresh();
   for (const listener of activated) listener({ tabId: 6, windowId: 1 });
   for (const listener of updated) listener(5, { title: "旧标签页的新标题" }, { id: 5, windowId: 1, url: WATCH, title: "旧标签页的新标题" });
@@ -311,7 +399,7 @@ test("跟随：同一个标签页、同一个视频再确认一次，目标不�
   const { fake, api } = setup();
   const tabs = new Map([[5, { windowId: 1, url: WATCH, title: "标题" }]]);
   const page = fakeBrowser(tabs, { id: 5 });
-  const follow = createFollow({ api, browser: page.browser });
+  const follow = createFollow({ api, browser: page.browser, enabled: signal(true) });
   await follow.refresh();
   const first = follow.target.value;
   let changes = 0;
