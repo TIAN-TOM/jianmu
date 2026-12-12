@@ -7,7 +7,6 @@ import { formatTimestamp } from "../../core/transcript/segment.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { OfficialSummaryView } from "../../shared/messages/transcript.ts";
 import { keyChapterStarts, type VerdictRating } from "../../core/ai/verdict.ts";
-import type { ChapterItem } from "../shared/ui/chapter-list.tsx";
 import { cardPanelText } from "../shared/card-panel-text.ts";
 import { sharedText } from "../shared/text.ts";
 import { Collapse } from "../shared/ui/collapse.tsx";
@@ -140,6 +139,7 @@ function basisOf(analysis: LearningAnalysis): BasisSource | null {
 
 function Overview({
   analysis,
+  chapterNow,
   stale,
   pending,
   commentsOpen,
@@ -147,6 +147,7 @@ function Overview({
   onSeek,
 }: {
   readonly analysis: LearningAnalysis;
+  readonly chapterNow: number | null;
   /** 换过字幕：结论块里标结论的，章节的单独一行。 */
   readonly stale: { readonly verdict: boolean; readonly chapters: boolean };
   readonly pending: boolean;
@@ -160,12 +161,7 @@ function Overview({
   // 卡片上等过它（先是「正在写结论」）：写好了进来时淡一下，标记有「有结果了」那一下。
   const waited = useRef(false);
   if (pending) waited.current = true;
-  // 每一章都到下一章为止：时长条按整份章节算。
-  const all = analysis.chapters ?? [];
-  const chapters: ChapterItem[] = all.map((chapter, index) => {
-    const next = all[index + 1]?.timestampSeconds;
-    return { startSec: chapter.timestampSeconds, title: trimmedOrEmpty(chapter.title), ...(next === undefined ? {} : { endSec: next }) };
-  });
+  const chapters = chaptersInOrder(analysis);
   const t = cardText();
   return (
     <section class="card-block" id="card-overview" aria-label={t.overview}>
@@ -174,7 +170,7 @@ function Overview({
       ) : null}
       {CardComments && comments && summary && !pending ? <CardComments view={comments} open={commentsOpen} onToggle={onToggleComments} /> : null}
       {stale.chapters && chapters.length ? <StaleTranscriptLine /> : null}
-      {chapters.length ? <CardChapters chapters={chapters} keyStarts={keyChapterStarts(analysis)} onSeek={onSeek} /> : null}
+      {chapters.length ? <CardChapters chapters={chapters} current={chapterNow} keyStarts={keyChapterStarts(analysis)} onSeek={onSeek} /> : null}
     </section>
   );
 }
@@ -191,18 +187,17 @@ function progressText(task: TaskProgress, pending: CardView["verdictPending"]): 
 }
 
 /**
- * 标题栏上的判断和收起时后面那句话。临时的一句话最优先，其次是理由或摘要；没有结论时写播放到的章节。
+ * 收起时保留星级，优先显示当前章。位置不明时才显示判断理由或摘要。
  */
 export function glanceOf(view: CardView): { readonly label: VerdictRating | ""; readonly text: string } {
   const conclusion = conclusionOf(view);
   const label = conclusion?.label ?? "";
   if (!view.collapsed) return { label, text: "" };
   if (view.headNote) return { label, text: view.headNote };
-  if (conclusion) return conclusion;
   const chapters = chaptersInOrder(view.analysis);
   const now = view.chapterNow === null ? undefined : chapters[view.chapterNow];
   if (now && view.chapterNow !== null) return { label, text: `${view.chapterNow + 1}/${chapters.length} ${now.title || formatTimestamp(now.startSec)}` };
-  return { label, text: "" };
+  return conclusion ?? { label, text: "" };
 }
 
 export interface CardActions {
@@ -436,6 +431,7 @@ export function Card({
           {analysis ? (
             <Overview
               analysis={analysis}
+              chapterNow={view.chapterNow}
               stale={staleOverviewMarks(view.transcriptBasis ?? undefined, view.transcriptFingerprint, !view.verdictPending && trimmedOrEmpty(analysis.verdict?.summary) !== "")}
               pending={Boolean(view.verdictPending || task)}
               commentsOpen={view.commentsOpen}

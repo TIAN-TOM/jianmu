@@ -19,11 +19,13 @@ import type { OpenPanels } from "../open-panels.ts";
 import type { HandlerCtx, Route } from "../router.ts";
 import type { SenderCtx } from "../senders.ts";
 import type { Sessions } from "../sessions.ts";
+import type { OverviewService } from "../services/overview/index.ts";
 import type { ChannelStore } from "../stores/channels.ts";
 import { isBoundedSeconds, isEmptyRequest, isPlainObject, isTabId, isVideoKey, keysWithin } from "./validate.ts";
 
 export interface SessionRouteDeps {
   readonly sessions: Sessions;
+  readonly overview: Pick<OverviewService, "get">;
   readonly channels: Pick<ChannelStore, "clear" | "count">;
   readonly playbackLimits: Pick<PlaybackLimits, "admitMilestone">;
   /** 内容脚本所在窗口的侧边栏开没开：开着时先不自动切到精读。 */
@@ -31,7 +33,7 @@ export interface SessionRouteDeps {
 }
 
 type SessionRoutes = {
-  readonly [K in "playback.info" | "playback.milestone" | "session.get" | "session.describe" | "session.setMode" | "card.setOverride" | "channels.clear" | "channels.forget" | "channels.count"]: Route<K>;
+  readonly [K in "playback.info" | "playback.milestone" | "session.get" | "session.describe" | "session.setMode" | "card.setOverride" | "card.chapters" | "channels.clear" | "channels.forget" | "channels.count"]: Route<K>;
 };
 
 // 频道编号只用来记偏好，按两站都可能出现的字符收，长度设上限；YouTube 的频道 @ 名开头带 @。
@@ -100,7 +102,7 @@ function contentTab({ sender }: HandlerCtx, claimed: VideoKey): ContentTab | "FO
   return actual === claimed ? { tabId: sender.tabId, site: sender.site, video: actual } : "VIDEO_CHANGED";
 }
 
-export function sessionRoutes({ sessions, channels, playbackLimits, panels }: SessionRouteDeps): SessionRoutes {
+export function sessionRoutes({ sessions, channels, playbackLimits, panels, overview }: SessionRouteDeps): SessionRoutes {
   // 内容脚本所在窗口的侧边栏开着：人可能正读着速读，先不自动切。不知道窗口时当关着。
   const panelOpen = ({ sender }: HandlerCtx): Promise<boolean> => (sender.windowId === undefined ? Promise.resolve(false) : panels.isOpen(sender.windowId));
 
@@ -167,6 +169,23 @@ export function sessionRoutes({ sessions, channels, playbackLimits, panels }: Se
             ? { intent: "manual" as const, mode: req.mode, ...(req.channel && platform ? { channel: { platform, channelId: req.channel } } : {}) }
             : { intent: "undo-auto" as const };
         return sessions.setMode(req.tabId, req.video, change);
+      },
+    },
+    "card.chapters": {
+      senders: ["card"],
+      idempotent: true,
+      validate: isEmptyRequest,
+      async handler(_req, { sender }) {
+        if (sender.tabId === undefined) return fail("FORBIDDEN");
+        const session = await sessions.get(sender.tabId);
+        if (!session) return fail("SESSION_NOT_FOUND");
+        const result = await overview.get(session.video);
+        if (!result.ok) return result;
+        const chapters = (result.value.overview?.analysis.chapters ?? []).map(({ timestampSeconds, title }) => ({
+          timestampSeconds,
+          title: typeof title === "string" ? title : "",
+        }));
+        return ok({ video: session.video, chapters });
       },
     },
     "card.setOverride": {

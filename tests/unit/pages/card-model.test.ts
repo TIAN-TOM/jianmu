@@ -1,9 +1,9 @@
 // 卡片：没启用、卡片关着时不显示也不读；读数据只用轻量读取；生成概览只认真实点击，凭登记换到的令牌开始；
 // 侧边栏为同一视频起的任务就跟着看进度，结束后重读；换了视频，迟到的结果不渲染。
-// 展开收起跟着模式（PRD 6.5）：速读展开、精读收起（播满时长自动切到的精读不算），手动展开收起过的为准；收起时不读，后台标签页第一次到前台才读。
+// 展开收起跟着模式（PRD 6.5）：速读展开、精读收起（播满时长自动切到的精读不算），手动展开收起过的为准；收起只查本机章节，后台标签页第一次到前台才读。
 // 新视频的会话还没有时先收着等它定模式，等不到才按速读展开。
 // 本窗口的侧边栏开着时让位收起，关上再回来；手动展开收起过的不跟，别的窗口的不算。
-// 收着、有章节、侧边栏关着时隔一会儿问一次播放位置，写出播到第几章；打不开侧边栏时在收起的一行上说一句，只在看得见时计时。
+// 前台有章节时隔一会儿问一次播放位置，写出播到第几章；打不开侧边栏时在收起的一行上说一句，只在看得见时计时。
 // 按钮行在每个视频第一次读完、官方总结有了结果才摆，等不到也有上限；摆出来以后不再收回。
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -644,43 +644,49 @@ test("收起卡片时优先写理由，缺理由或缺评分时仍有摘要，�
   assert.equal(conclusionOf({ analysis: null, verdictPending: false }), null);
 });
 
-test("收着、有章节、没有结论、侧边栏关着时才问播放位置，写出播到第几章；展开、侧边栏开着、没有章节时不问", async () => {
-  const { fake, model, tick, player } = setup();
+test("展开、收起和侧边栏让位时都跟着播放。进后台停问，换回前台立即更新，换视频清掉旧章节", async () => {
+  let visible = true;
+  let show = () => {};
+  const { fake, model, tick, player } = setup(READY, {
+    visible: () => visible,
+    onVisible(run) { show = run; return () => {}; },
+  });
   fake.reply("session.get", { value: { ok: true, value: { session: session() } } });
-  fake.reply("transcript.get", { value: guides(KEY, { overview: { analysis: CHAPTERS_ONLY, analysisFailures: [] } }) });
+  fake.reply("transcript.get", { value: guides(KEY, { overview: { analysis: THREE, analysisFailures: [] } }) });
   fake.reply("card.setOverride", { value: { ok: true, value: { session: {} } } });
+  player.at = 130;
   model.configChanged();
   await model.start();
-  assert.ok(await until(() => model.view.value.phase === "loaded"));
-  tick();
-  assert.equal(player.asked, 0, "展开着不问");
-
-  player.at = 130;
-  await model.toggle();
-  assert.ok(await until(() => model.view.value.chapterNow === 1), "收起就问一次，播到第二章");
+  assert.ok(await until(() => model.view.value.chapterNow === 1), "展开时按时间顺序找第二章");
+  assert.equal(model.view.value.collapsed, false);
   assert.equal(player.asked, 1);
-  player.at = 301;
+  player.at = 300;
   tick();
-  assert.ok(await until(() => model.view.value.chapterNow === 2));
-  // 问不到（没连上、在播广告）时不写。
-  player.at = null;
-  tick();
-  assert.ok(await until(() => model.view.value.chapterNow === null));
-
-  // 侧边栏开着：那边有当前章节，这边不问，也不留着旧的。
+  assert.ok(await until(() => model.view.value.chapterNow === 2), "恰好到第三章起点");
+  await model.toggle();
+  assert.equal(model.view.value.chapterNow, 2);
   player.at = 10;
   tick();
-  assert.ok(await until(() => model.view.value.chapterNow === 0));
+  assert.ok(await until(() => model.view.value.chapterNow === 0), "回拖到第一章");
+  player.at = null;
+  tick();
+  assert.ok(await until(() => model.view.value.chapterNow === null), "广告或换视频时不标旧章节");
   fake.broadcast({ type: "panel.changed", windowId: WINDOW, open: true });
-  assert.ok(await until(() => model.view.value.panelOpen && model.view.value.chapterNow === null));
+  assert.ok(await until(() => model.view.value.panelOpen));
+  visible = false;
+  player.at = 120;
   const asked = player.asked;
   tick();
-  assert.equal(player.asked, asked, "侧边栏开着不问");
-  fake.broadcast({ type: "panel.changed", windowId: WINDOW, open: false });
-  assert.ok(await until(() => model.view.value.chapterNow === 0), "关上接着问");
-
-  await model.toggle();
-  assert.equal(model.view.value.chapterNow, null, "展开了就不写了");
+  assert.equal(player.asked, asked);
+  visible = true;
+  show();
+  assert.ok(await until(() => model.view.value.chapterNow === 1));
+  model.urlChanged("https://www.bilibili.com/video/BV1Sample002");
+  assert.equal(model.view.value.chapterNow, null);
+  model.stop();
+  const stopped = player.asked;
+  tick();
+  assert.equal(player.asked, stopped);
 
   // 没有章节的（只有官方总结）：收着也不问。
   const bare = setup();
@@ -694,24 +700,24 @@ test("收着、有章节、没有结论、侧边栏关着时才问播放位置�
   assert.equal(bare.player.asked, 0);
 });
 
-test("本机有一句话结论时收着也不问播放位置：收起那一行写结论，不写章节", async () => {
-  const { fake, model, tick, player } = setup();
-  fake.reply("session.get", { value: { ok: true, value: { session: session() } } });
-  fake.reply("transcript.get", { value: guides(KEY, { overview: { analysis: THREE, analysisFailures: [] } }) });
+test("第一次打开就收起，仅读取本机缓存章节，展开后再正常轻读", async () => {
+  const { fake, model, player } = setup();
+  player.at = 132;
+  fake.reply("session.get", { value: { ok: true, value: { session: session({mode: "study"}) } } });
+  fake.reply("card.chapters", { value: { ok: true, value: { video: KEY, chapters: THREE.chapters } } });
   fake.reply("card.setOverride", { value: { ok: true, value: { session: {} } } });
   model.configChanged();
   await model.start();
-  assert.ok(await until(() => model.view.value.phase === "loaded"));
-  player.at = 130;
+  assert.ok(await until(() => model.view.value.chapterNow === 1));
+  assert.equal(model.view.value.collapsed, true);
+  assert.equal(fake.attempts("transcript.get"), 0);
   await model.toggle();
-  assert.ok(await until(() => model.view.value.collapsed));
-  tick();
-  tick();
-  assert.ok(await stillFalse(() => player.asked > 0), "有结论不问");
+  assert.ok(await until(() => model.view.value.phase === "loaded"));
+  assert.equal(fake.attempts("transcript.get"), 1);
   assert.equal(model.view.value.chapterNow, null);
 });
 
-test("收着时结论写好了：不再问播放位置，抹掉当前章节", async () => {
+test("章节先到、结论随后写好，继续显示当前章", async () => {
   const { fake, model, tick, player } = setup();
   fake.reply("session.get", { value: { ok: true, value: { session: session() } } });
   fake.reply("card.setOverride", { value: { ok: true, value: { session: {} } } });
@@ -726,14 +732,15 @@ test("收着时结论写好了：不再问播放位置，抹掉当前章节", as
   fake.broadcast({ type: "overview.preview", taskId: "t1", video: KEY, analysis: CHAPTERS_ONLY, done: 1, total: 2 });
   assert.ok(await until(() => model.view.value.verdictPending !== false));
   player.at = 130;
+  tick();
   await model.toggle();
   assert.ok(await until(() => model.view.value.chapterNow === 1), "章节先到、结论还在写：照旧问");
 
   finish({ ok: true, value: { video: KEY, analysis: THREE, analysisFailures: [], fromCache: false, failedChunks: 0 } });
-  assert.ok(await until(() => conclusionOf(model.view.value) !== null && model.view.value.chapterNow === null));
-  const asked = player.asked;
+  assert.ok(await until(() => conclusionOf(model.view.value) !== null && model.view.value.chapterNow === 1));
+  player.at = 315;
   tick();
-  assert.ok(await stillFalse(() => player.asked > asked), "结论到了就不问");
+  assert.ok(await until(() => model.view.value.chapterNow === 2));
 });
 
 test("播满时长自动切到的精读不收卡片：照速读摆，侧边栏开了让位、关上又展开；自己选的精读照样收；刷新时已经是自动切过的精读也展开着", async () => {

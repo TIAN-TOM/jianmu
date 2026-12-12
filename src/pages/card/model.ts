@@ -1,7 +1,7 @@
 // 卡片的状态和操作。认哪个视频只看所在标签页的地址；读数据只用轻量读取（官方总结和本机已有的概览，YouTube 只有后者）；
 // 生成概览只认真实点击，登记时换到一次性令牌才开始；侧边栏为同一视频起的、打开就出结论自动起的任务就跟着看进度。
 // 没启用、卡片关着时什么都不显示。展开收起的规则在 fold.ts（跟会话的模式、本窗口的侧边栏和手动展开收起）；
-// 收起时不读，后台打开的标签页第一次到前台才读。收起的那一行写什么在 glance.ts（没有结论时播放到的章节、打不开侧边栏时临时说的一句话）。
+// 收起时只查本机章节，后台打开的标签页第一次到前台才读。当前章和收起时的临时提示在 glance.ts。
 import { computed, signal, type ReadonlySignal } from "@preact/signals";
 import { describe, type ErrorCode } from "../../core/errors.ts";
 import { fixedInSettings } from "../../core/errors/settings-codes.ts";
@@ -18,7 +18,7 @@ import { createFold } from "./fold.ts";
 import { INITIAL, type CardView, type TaskProgress, type Tone } from "./view.ts";
 import { canWriteFromOfficial, writeFromOfficial } from "./official-verdict.ts";
 import { chaptersInOrder, hasOverview } from "./rows.ts";
-import { conclusionOf, createGlance } from "./glance.ts";
+import { createGlance } from "./glance.ts";
 import { cardTextOf } from "./text.ts";
 import { CARD_ZH } from "./text-zh.ts";
 import { createActionHold, realTimers, type CardTimers } from "./timers.ts";
@@ -101,12 +101,15 @@ export function createCardModel(deps: CardDeps) {
     view.value = { ...view.peek(), ...next };
     glance.sync();
   };
+  // 章节不变时复用同一份有序列表。提示、任务进度和当前章变化都不需要重新排序。
+  const chapterSource = computed(() => view.value.analysis?.chapters ?? null);
+  const ordered = computed(() => chaptersInOrder({ chapters: chapterSource.value }));
   const glance = createGlance({
     timers,
     visible: () => deps.page?.visible() ?? true,
     position: position ? () => (tab && video ? position(tab.id, video) : Promise.resolve(null)) : null,
-    wanted: () => view.peek().visible && view.peek().collapsed && !view.peek().panelOpen && conclusionOf(view.peek()) === null,
-    chapters: () => chaptersInOrder(view.peek().analysis),
+    wanted: () => view.peek().visible,
+    chapters: () => ordered.peek(),
     state: () => view.peek(),
     set: (next) => patch(next),
   });
@@ -118,11 +121,11 @@ export function createCardModel(deps: CardDeps) {
     video: () => video,
     windowId: () => tab?.windowId ?? null,
     collapsed: () => view.peek().collapsed,
-    place(collapsed) {
+    place(collapsed, provisional) {
       patch({ collapsed, more: collapsed ? "closed" : view.peek().more });
       // 重新摆过，收起那一行上之前说的那句话就不留了。
       glance.say("");
-      if (!collapsed) void load();
+      if (!provisional) void load();
     },
     panel: (open) => patch({ panelOpen: open }),
   });
@@ -162,11 +165,21 @@ export function createCardModel(deps: CardDeps) {
     else void load();
   }
 
+  let chapterRequest = 0;
   async function load(quiet = false): Promise<void> {
     const v = view.peek();
-    if (!visible.peek() || !seen || v.collapsed || !video || (!quiet && loadedTicket === ticket)) return;
+    if (!visible.peek() || !seen || !video || (!quiet && loadedTicket === ticket)) return;
     const asked = ticket;
     const current = video;
+    const sequence = ++chapterRequest;
+    if (v.collapsed) {
+      // 初次打开就收着，或者别处生成了新概览。只取本机章节，展开后再轻读完整信息。
+      if (quiet) loadedTicket = -1;
+      const result = await api.send("card.chapters", {});
+      if (asked !== ticket || sequence !== chapterRequest || !view.peek().collapsed || !result.ok || result.value.video !== current) return;
+      if (result.value.chapters.length && !view.peek().task) patch({ analysis: { ...view.peek().analysis, chapters: result.value.chapters } });
+      return;
+    }
     loadedTicket = asked;
     if (!quiet) {
       actionHold.hold();

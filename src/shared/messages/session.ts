@@ -84,6 +84,8 @@ export interface SessionApi {
   "session.describe": { req: SessionDescribeRequest; res: SessionChangedReply };
   "session.setMode": { req: SessionSetModeRequest; res: SessionSetModeReply };
   "card.setOverride": { req: CardOverrideRequest; res: SessionChangedReply };
+  /** 收起的卡片只读自己所在标签页的本机章节，不用读取站点。 */
+  "card.chapters": { req: EmptyRequest; res: { readonly video: VideoKey; readonly chapters: readonly { readonly title: string; readonly timestampSeconds: number }[] } };
   "channels.clear": { req: EmptyRequest; res: EmptyRequest };
   "channels.forget": { req: ChannelForgetRequest; res: ChannelForgetReply };
   "channels.count": { req: EmptyRequest; res: ChannelCountReply };
