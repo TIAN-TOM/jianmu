@@ -77,6 +77,39 @@ export function withRating(ratings: readonly Rating[], subject: RatingSubject, s
   return stars === null ? rest : [{ ...subject, stars }, ...rest.slice(0, RATING_LIMIT - 1)];
 }
 
+/** 设置页按需读取的汇总，不含单条星级、视频或频道标识。 */
+export interface RatingSummary {
+  readonly count: number;
+  readonly channels: number;
+  readonly types: readonly { readonly kind: VideoKind; readonly count: number; readonly adjustment: number }[];
+}
+
+const ratingSignal = (stars: VerdictStars): number => (stars - 3) / 2;
+const kindWeight = (total: number, count: number): number => 0.55 * total / (count + 4);
+
+function roundedAdjustment(delta: number): number {
+  const tenths = Math.min(10, Math.round(Math.abs(delta) * 10));
+  return tenths ? Math.sign(delta) * tenths / 10 : 0;
+}
+
+/** 新视频只匹配类型时的调整。按条数和类型排序，不泄露最近评分的先后顺序。 */
+export function ratingSummary(ratings: readonly Rating[]): RatingSummary {
+  const channels = new Set<string>();
+  const groups = new Map<VideoKind, { count: number; total: number }>();
+  for (const { channel, kind, stars } of ratings) {
+    if (channel) channels.add(channel);
+    if (!kind) continue;
+    const group = groups.get(kind) ?? { count: 0, total: 0 };
+    group.count++;
+    group.total += ratingSignal(stars);
+    groups.set(kind, group);
+  }
+  const types = Array.from(groups, ([kind, { count, total }]) => ({
+    kind, count, adjustment: roundedAdjustment(kindWeight(total, count)),
+  })).sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind, "en"));
+  return { count: ratings.length, channels: channels.size, types };
+}
+
 /** 同频道权重略高，类型覆盖面较宽，需要更多样本。每项加入中性先验，评分少时只做小幅调整。 */
 export function personalRating(ratings: readonly Rating[], subject: RatingSubject): RatingView {
   let stars: VerdictStars | null = null;
@@ -86,7 +119,7 @@ export function personalRating(ratings: readonly Rating[], subject: RatingSubjec
       stars = rating.stars;
       continue;
     }
-    const signal = (rating.stars - 3) / 2;
+    const signal = ratingSignal(rating.stars);
     if (subject.channel && rating.channel === subject.channel) {
       byChannel += signal;
       channels++;
@@ -96,9 +129,8 @@ export function personalRating(ratings: readonly Rating[], subject: RatingSubjec
       kinds++;
     }
   }
-  const delta = 0.7 * byChannel / (channels + 2) + 0.55 * byKind / (kinds + 4);
-  const tenths = Math.min(10, Math.round(Math.abs(delta) * 10));
-  const adjustment = tenths ? Math.sign(delta) * tenths / 10 : 0;
+  const delta = 0.7 * byChannel / (channels + 2) + kindWeight(byKind, kinds);
+  const adjustment = roundedAdjustment(delta);
   return { stars, adjustment, channelMatch: byChannel !== 0, kindMatch: byKind !== 0 };
 }
 

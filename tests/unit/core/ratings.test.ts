@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classifyVideo, isStars, personalRating, RATING_LIMIT, ratingSubject, recommendation, storedRatings, withRating, type Rating, type RatingSubject } from "../../../src/core/ratings.ts";
+import { classifyVideo, isStars, personalRating, RATING_LIMIT, ratingSubject, ratingSummary, recommendation, storedRatings, withRating, type Rating, type RatingSubject } from "../../../src/core/ratings.ts";
 import { videoKey } from "../../../src/core/video-ref.ts";
 import { SAMPLE_VIDEO_ID } from "../../helpers/sample-videos.ts";
 
@@ -22,6 +22,34 @@ test("标题只取明确的类型，识别中英文、全角字和繁体中文�
     ["今天谈谈我的选择", null],
     ["", null],
   ] as const) assert.equal(classifyVideo(title), kind, title);
+});
+
+test("偏好只返回频道数和可识别类型的影响，混合类型按数量排序，分值和新视频一致", () => {
+  const sample: Rating[] = [
+    { ...video, video: hash(5), kind: null, stars: 1 },
+    { ...other, channel: null, stars: 1 },
+    { ...video, video: hash(3), stars: 5 },
+    { ...video, video: hash(4), channel: other.channel, stars: 4 },
+    liked,
+  ];
+  const actual = ratingSummary(sample);
+  assert.deepEqual(actual, {
+    count: 5, channels: 2,
+    types: [{ kind: "course", count: 3, adjustment: 0.2 }, { kind: "review", count: 1, adjustment: -0.1 }],
+  });
+  for (const row of actual.types) {
+    const upcoming = personalRating(sample, { video: hash(33), channel: null, kind: row.kind });
+    assert.equal(row.adjustment, upcoming.adjustment);
+  }
+  assert.deepEqual(ratingSummary([]), { count: 0, channels: 0, types: [] });
+  assert.deepEqual(ratingSummary([{ ...liked, kind: null }]), { count: 1, channels: 1, types: [] });
+});
+
+test("偏好反映改分和撤销，同频道只计一次，正负抵消时不夸大影响", () => {
+  const initial = [liked, { ...liked, video: hash(8), stars: 1 as const }];
+  assert.deepEqual(ratingSummary(initial), { count: 2, channels: 1, types: [{ kind: "course", count: 2, adjustment: 0 }] });
+  assert.equal(ratingSummary(withRating(initial, video, 1)).types[0]?.adjustment, -0.2);
+  assert.equal(ratingSummary(withRating(initial, video, null)).types[0]?.adjustment, -0.1);
 });
 
 test("只保留视频和频道的摘要值，同一编号在不同站不相认，分 P 分开记", async () => {

@@ -40,6 +40,129 @@
   color: var(--text-strong);
 }
 
+/* 个人评分：中线表示不调整，左减右增。数值自带符号，不依靠颜色区分。 */
+#personal-ratings {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-4);
+}
+
+#personal-ratings h3 {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  color: var(--text-strong);
+}
+
+#personal-ratings details {
+  width: 100%;
+  min-width: 0;
+}
+
+#personal-ratings summary {
+  width: fit-content;
+  min-height: 1.5rem;
+  cursor: pointer;
+  color: var(--accent-text);
+  font-weight: var(--fw-medium);
+}
+
+#personal-ratings summary:hover {
+  text-decoration: underline;
+}
+
+.rating-impact {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+  font-size: var(--fs-meta);
+}
+
+.rating-impact ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.rating-impact li {
+  display: grid;
+  grid-template-columns: minmax(12em, 1fr) minmax(2em, 1.4fr) 3.25em;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rating-impact li > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: space-between;
+}
+
+.rating-impact li > div span:first-child::first-letter {
+  text-transform: uppercase;
+}
+
+.rating-impact li > div span:nth-child(2) {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.rating-impact li > span {
+  text-align: end;
+  font-weight: var(--fw-semibold);
+}
+
+@container (max-width: 24rem) {
+  .rating-impact li {
+    grid-template-columns: minmax(0, 1fr) 3.25em;
+    row-gap: var(--space-1);
+  }
+
+  .rating-impact li > div {
+    grid-column: 1 / -1;
+  }
+}
+
+.rating-impact i {
+  display: block;
+  position: relative;
+  height: 0.375rem;
+  border-radius: var(--radius-pill);
+  background: var(--bg-hover);
+}
+
+.rating-impact i::before,
+.rating-impact i::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+}
+
+.rating-impact i::before {
+  top: -0.1875rem;
+  bottom: -0.1875rem;
+  width: 1px;
+  background: var(--text-muted);
+}
+
+.rating-impact i::after {
+  height: 100%;
+  width: var(--weight);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  background: var(--accent-text);
+}
+
+.rating-impact i[data-negative]::after {
+  transform-origin: left;
+  transform: scaleX(-1);
+  background: var(--text-muted);
+}
+
 .subhead {
   margin-top: var(--space-2);
   font-size: var(--fs-heading);

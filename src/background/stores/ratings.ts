@@ -2,7 +2,7 @@
 import type { ClearEpoch, ClearGuard } from "../../core/clear-guard.ts";
 import { fail, ok, type Result } from "../../core/errors.ts";
 import { channelKey, parseVideoKey, type VideoKey } from "../../core/video-ref.ts";
-import { personalRating, ratingSubject, storedRatings, withRating, type RatingView } from "../../core/ratings.ts";
+import { personalRating, ratingSubject, ratingSummary, storedRatings, withRating, type RatingSummary, type RatingView } from "../../core/ratings.ts";
 import { readItem, type StorageArea } from "../../platform/storage.ts";
 import type { RateRequest, RatingRequest } from "../../shared/messages/ratings.ts";
 import { RATINGS_STORAGE_KEY } from "../../shared/names.ts";
@@ -12,6 +12,7 @@ import { createWriteGate } from "./write-gate.ts";
 export interface RatingsStore {
   forVideo(tab: number, request: RatingRequest | RateRequest, since: ClearEpoch | undefined): Promise<Result<RatingView>>;
   count(): Promise<number>;
+  summary(since: ClearEpoch | undefined): Promise<Result<RatingSummary>>;
   clear(since: ClearEpoch | undefined): Promise<boolean>;
 }
 
@@ -50,6 +51,13 @@ export function createRatingsStore({ storage, guard, sessions, videoIn, enabled 
     },
     async count() {
       return (await gate(undefined, async () => (await enabled()) ? (await read()).length : 0)) ?? 0;
+    },
+    async summary(since) {
+      const result = await gate(since, async () => {
+        if (!(await enabled())) return fail("NOT_ENABLED");
+        return ok(ratingSummary(await read()));
+      });
+      return result ?? fail("LOCAL_DATA_CLEARED");
     },
     async clear(since) {
       return (await gate(since, async () => {

@@ -76,7 +76,7 @@ const realRoutes = (): Readonly<Record<string, AnyRoute>> =>
       forgetChannel: async () => assert.fail(),
     },
     channels: { clear: async () => assert.fail(), count: async () => assert.fail() },
-    ratings: { clear: async () => assert.fail(), count: async () => assert.fail(), forVideo: async () => assert.fail() },
+    ratings: { clear: async () => assert.fail(), count: async () => assert.fail(), summary: async () => assert.fail(), forVideo: async () => assert.fail() },
     playbackLimits: { admitMilestone: () => assert.fail() },
     sessionStorage: memoryStorage(),
     clearGuard: NO_CLEAR_GUARD,

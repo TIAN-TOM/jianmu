@@ -72,6 +72,19 @@ export const OPTIONS_HANT: OptionsText = {
     issues: "回報問題",
   },
 
+  preferences: {
+    heading: "我的評分",
+    notice: "僅在這台裝置保留最近 500 部影片的評分，不會上傳或備份。",
+    empty: "在播放頁或側邊欄點選星星評分，簡幕會在這台裝置調整推薦分數。",
+    title: "評分如何影響推薦",
+    explain: "下圖依類型估算新影片的推薦分數變化，單位是星。頻道和模型原始分數也會影響結果。",
+    unknown: "未辨識出影片類型。",
+    verifyFailed: "評分已清空，暫時無法確認最新數量。",
+    channels: (n) => `可比對 ${n} 個頻道。`,
+    videos: (n) => `${n} 部`,
+    adjustment: (n) => n === 0 ? "不變" : `${n > 0 ? "增加" : "減少"} ${Math.abs(n).toFixed(1)} 星`,
+  },
+
   modes: {
     title: "速讀和精讀",
     hint: "不到 5 分鐘的影片進精讀，其餘進速讀；長影片在速讀裡播滿 1 分鐘會切到精讀，可以復原。在側邊欄頂端手動切換一次，就會記住這位 UP 主。",

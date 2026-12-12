@@ -73,6 +73,19 @@ export const OPTIONS_EN: OptionsText = {
     issues: "Report a problem",
   },
 
+  preferences: {
+    heading: "My ratings",
+    notice: "Your last 500 video ratings stay on this device. They’re never uploaded or backed up.",
+    empty: "Rate a video on the player card or in the side panel to personalise recommendations on this device.",
+    title: "How ratings affect recommendations",
+    explain: "The chart estimates the change in stars for new videos by genre. The channel and original score also affect the result.",
+    unknown: "No genres recognised yet.",
+    verifyFailed: "Ratings cleared. The latest count is unavailable.",
+    channels: (n) => `Jianmu can match ${plural(n, "channel", "channels")}.`,
+    videos: (n) => plural(n, "video", "videos"),
+    adjustment: (n) => n === 0 ? "No change" : `${n > 0 ? "Up" : "Down"} ${Math.abs(n).toFixed(1)} stars`,
+  },
+
   modes: {
     title: "Skim and Study",
     hint: "Videos under 5 minutes open in Study and the rest in Skim. A long video that plays for a full minute in Skim moves to Study, and you can undo that. Switch modes once at the top of the side panel and Jianmu remembers the choice for that creator.",

@@ -265,12 +265,64 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     });
     const options = await ctx.open("pages/options.html");
     await options.waitFor("评分数量", `${textOf("#personal-ratings .hint")}.includes("已评 1 个视频")`);
+    assert.equal(await options.evaluate('document.querySelector("#personal-ratings details")?.open'), false, "只看设置不先展开偏好");
+    assert.equal(await options.evaluate('document.querySelector(".rating-impact")'), null);
+    await options.click("#personal-ratings summary");
+    await options.waitFor("未识别类型时只提示频道", `${textOf("#personal-ratings details")}.includes("未识别出视频类型")`);
+    const course = { ...((await options.evaluate(stored))[0]), kind: "course", stars: 5 };
+    const others = [
+      { ...course, video: "a".repeat(64) },
+      { ...course, video: "b".repeat(64), kind: "review", stars: 1 },
+      { ...course, video: "c".repeat(64), kind: "music", stars: 3, channel: null },
+    ];
+    await options.evaluate(`chrome.storage.local.set({ [${JSON.stringify(RATINGS_STORAGE_KEY)}]: ${JSON.stringify([course, ...others])} }).then(() => true)`);
+    await options.click("#personal-ratings summary");
+    await options.waitFor("收起不保留分项", '!document.querySelector("#personal-ratings details").open && !document.querySelector(".rating-impact")');
+    await options.click("#personal-ratings summary");
+    await options.waitFor("按类型读取本机偏好", 'document.querySelectorAll(".rating-impact li").length === 3');
+    const impacts = '[...document.querySelectorAll(".rating-impact li")].map(node => [...node.querySelectorAll("span")].map(part=>part.textContent))';
+    assert.deepEqual(await options.evaluate(impacts), [["课程", "2 个", "+0.2"], ["音乐", "1 个", "0.0"], ["评测", "1 个", "−0.1"]]);
+    assert.match(await options.evaluate(textOf("#personal-ratings details")), /1 个频道/);
+    assert.equal((await options.evaluate(stored)).length, 4, "读汇总没有写入");
+    const previous = await setLanguage(options, "en");
+    try {
+      await options.waitFor("偏好英文", `${textOf("#personal-ratings details")}.includes("courses")`);
+      assert.equal((await options.evaluate(impacts))[1][1], "1 video");
+      await setLanguage(options, "zh-Hant");
+      await options.waitFor("偏好繁体", `${textOf("#personal-ratings details")}.includes("課程")`);
+    } finally {
+      await restoreSettings(options, previous);
+    }
+    await options.waitFor("偏好简体", `${textOf("#personal-ratings details")}.includes("课程")`);
+    await options.waitFor("偏好图完整展开后再点下方按钮", `(() => {
+      const details = document.querySelector("#personal-ratings details");
+      return details.open && details.getBoundingClientRect().bottom + 1 >= details.querySelector(".rating-impact").getBoundingClientRect().bottom;
+    })()`);
     await options.click("#personal-ratings button");
     await options.waitFor("评分清空要确认", 'Boolean(document.querySelector("#personal-ratings .confirm"))');
-    assert.equal((await options.evaluate(stored)).length, 1);
-    await options.click("#personal-ratings .confirm .actions button");
+    assert.equal((await options.evaluate(stored)).length, 4);
+    // 只中断本次汇总刷新。后台仍按正常流程清空本机样例评分。
+    await options.evaluate(`(() => {
+      const original = chrome.runtime.sendMessage;
+      chrome.runtime.sendMessage = (message, ...args) => ["ratings.count", "ratings.summary"].includes(message?.type)
+        ? Promise.resolve({ ok: false, code: "UNREACHABLE" })
+        : original.call(chrome.runtime, message, ...args);
+      window.restoreRatingRead = () => { chrome.runtime.sendMessage = original; };
+      return true;
+    })()`);
+    try {
+      await options.click("#personal-ratings .confirm .actions button");
+      await options.waitFor("清空成功但读取最新数量失败", `${textOf("#personal-ratings [role=alert]")}.includes("无法核对最新数量")`);
+      assert.deepEqual(await options.evaluate(stored), []);
+      assert.doesNotMatch(await options.evaluate(textOf("#personal-ratings")), /已评 4 个视频|清空个人评分/);
+      assert.equal(await options.evaluate('document.querySelector("#personal-ratings details")'), null);
+    } finally {
+      await options.evaluate("window.restoreRatingRead(), delete window.restoreRatingRead");
+    }
+    await options.click("#personal-ratings [role=alert] button");
     await options.waitFor("评分清空", `${textOf("#personal-ratings .hint")}.includes("已评 0 个视频")`);
     assert.deepEqual(await options.evaluate(stored), []);
+    assert.equal(await options.evaluate('document.querySelector("#personal-ratings details")'), null, "清空后不留旧偏好");
   } finally {
     await from.evaluate(`chrome.storage.local.remove("${RATINGS_STORAGE_KEY}").then(() => true)`);
   }

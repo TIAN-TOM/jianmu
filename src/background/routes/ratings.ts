@@ -1,4 +1,4 @@
-// 卡片和侧边栏只读写自己正在看的视频。只有设置页能查询数量和清空。
+// 卡片和侧边栏只读写自己正在看的视频。只有设置页能查询数量、查看汇总和清空。
 import { fail, ok } from "../../core/errors.ts";
 import { isRatingChannel, isStars, isVideoKind } from "../../core/ratings.ts";
 import type { Messenger } from "../../platform/messaging.ts";
@@ -57,6 +57,14 @@ export function ratingRoutes({ ratings, messenger }: RatingRouteDeps): RatingRou
       idempotent: true,
       validate: isEmptyRequest,
       handler: async () => ok({ count: await ratings.count() }),
+    },
+    "ratings.summary": {
+      senders: ["page"],
+      pages: ["options"],
+      clearRevision,
+      idempotent: true,
+      validate: isEmptyRequest,
+      handler: (_req, { since }) => ratings.summary(since),
     },
     "ratings.clear": {
       senders: ["page"],

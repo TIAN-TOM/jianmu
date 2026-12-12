@@ -87,6 +87,19 @@ export const OPTIONS_ZH = {
     issues: "反馈问题",
   },
 
+  preferences: {
+    heading: "我的评分",
+    notice: "仅在本机保留最近 500 个视频的评分，不上传，不进备份。",
+    empty: "在播放页或侧边栏点星星打分，简幕会在本机调整推荐分。",
+    title: "评分如何影响推荐",
+    explain: "下图按类型估算新视频的推荐分变化，单位是星。频道和模型原分也会影响最终结果。",
+    unknown: "未识别出视频类型。",
+    verifyFailed: "评分已清空，暂时无法核对最新数量。",
+    channels: (n: number) => `可匹配 ${n} 个频道。`,
+    videos: (n: number) => `${n} 个`,
+    adjustment: (n: number) => n === 0 ? "不变" : `${n > 0 ? "增加" : "减少"} ${Math.abs(n).toFixed(1)} 星`,
+  },
+
   modes: {
     title: "速读和精读",
     hint: "不到 5 分钟的视频进精读，其余进速读；长视频在速读里播满 1 分钟会切到精读，可以撤销。在侧边栏顶上手动切一次，就记住这个 UP 主。",
