@@ -2,6 +2,7 @@
 import type { ComponentChildren } from "preact";
 import { Badge } from "./button.tsx";
 import { verdictLabelOf, verdictName, type VerdictRating } from "../../../core/ai/verdict.ts";
+import { CRITERIA, watchCriteria, type WatchCriteria } from "../../../core/ai/watch-criteria.ts";
 import { Icon, VerdictStars } from "./icon.tsx";
 import { sharedText } from "../text.ts";
 import { uiLang } from "../ui-lang.ts";
@@ -14,6 +15,7 @@ export interface VerdictBlockProps {
   readonly card?: boolean;
   readonly takeaway?: string;
   readonly reason?: string;
+  readonly criteria?: unknown;
   readonly basis?: BasisSource | null;
   /** 换过字幕：这份结论基于旧字幕。 */
   readonly staleTranscript?: boolean;
@@ -24,6 +26,33 @@ export interface VerdictBlockProps {
   readonly personal?: ComponentChildren;
   /** 这一屏上看着它写出来的（先是「正在写结论」）：进来时有「有结果了」那一下。打开页面时已经有的不算。 */
   readonly fresh?: boolean;
+}
+
+function RatingBasis({ criteria }: { readonly criteria: WatchCriteria }) {
+  const t = sharedText().verdict;
+  return (
+    <>
+      <dl class="watch-criteria">
+        {CRITERIA.map((key) => {
+          const level = criteria[key];
+          if (!level) return null;
+          const terms = t.criteria[key];
+          return (
+            <>
+              <dt>{terms[0]}</dt>
+              <dd>
+                <span class="criterion-meter" aria-hidden="true">
+                  {[1, 2, 3].map((step) => <i key={step} data-filled={step <= level ? "true" : undefined} />)}
+                </span>
+                <span>{terms[level]}</span>
+              </dd>
+            </>
+          );
+        })}
+      </dl>
+      {criteria.evidence ? <p class="criteria-note">{t.evidenceNote}</p> : null}
+    </>
+  );
 }
 
 /** 不在结论块里的结果（章节、问答）基于旧字幕时，单独标一行。 */
@@ -47,12 +76,13 @@ export function VerdictLabel({ rating, class: className = "verdict-label" }: { r
   );
 }
 
-export function VerdictBlock({ label, text, card, takeaway, reason, basis, staleTranscript = false, incomplete = false, menu, personal, fresh = false }: VerdictBlockProps) {
+export function VerdictBlock({ label, text, card, takeaway, reason, criteria, basis, staleTranscript = false, incomplete = false, menu, personal, fresh = false }: VerdictBlockProps) {
   const t = sharedText().verdict;
   const lang = uiLang.value;
   const rating = verdictLabelOf(label);
   const extra = takeaway && takeaway !== text ? takeaway : "";
   const why = reason && reason !== text && reason !== extra ? reason : "";
+  const breakdown = typeof rating === "number" ? watchCriteria(criteria) : null;
   const stars = rating && !card ? <VerdictLabel rating={rating} /> : null;
   return (
     <section class="verdict" aria-label={t.label} data-band={bandOf(rating)} data-fresh={fresh ? "true" : undefined}>
@@ -65,16 +95,17 @@ export function VerdictBlock({ label, text, card, takeaway, reason, basis, stale
           {staleTranscript ? <Badge tone="line">{t.stale}</Badge> : null}
         </p>
       ) : null}
-      {stars || why || menu || personal ? (
+      {stars || why || breakdown || menu || personal ? (
         <div class="verdict-head">
-          {why ? (
+          {why || breakdown ? (
             <details class="verdict-why">
               <summary>
                 {stars}
                 <span class={stars ? "sr-only" : undefined}>{t.why}</span>
                 <Icon name="chevron" />
               </summary>
-              <p>{why}</p>
+              {why ? <p>{why}</p> : null}
+              {breakdown ? <RatingBasis criteria={breakdown} /> : null}
             </details>
           ) : stars}
           {menu ? <span class="verdict-menu">{menu}</span> : null}

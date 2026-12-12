@@ -100,8 +100,16 @@
   line-height: 1.5625rem;
 }
 
-:root[data-accent-theme="band"] .verdict :is(.verdict-basis, .verdict-value, .verdict-why) {
+:root[data-accent-theme="band"] .verdict :is(.verdict-basis, .verdict-value, .verdict-why, .watch-criteria dd) {
   color: var(--band-say);
+}
+
+:root[data-accent-theme="band"] .verdict .criterion-meter i {
+  background: color-mix(in srgb, currentColor 20%, transparent);
+}
+
+:root[data-accent-theme="band"] .verdict .criterion-meter i[data-filled] {
+  background: currentColor;
 }
 
 /* 色带上的小标记各自垫一块卡片色，字照旧用自己的颜色。 */

@@ -21,6 +21,13 @@ export const SHARED_HANT: SharedText = {
 
   verdict: {
     why: "評分依據",
+    criteria: {
+      detail: ["原片補充", "很少", "有例子", "有完整過程"],
+      evidence: ["論據支持", "較少", "部分", "較充分"],
+      density: ["資訊密度", "較低", "適中", "較高"],
+      spread: ["回看範圍", "集中在一兩處", "分布在幾段", "貫穿全片"],
+    },
+    evidenceNote: "僅依據提供的資料，未經獨立查證。",
     stars: (stars: number, name: string) => `5 星中的 ${stars} 星，${name}`,
     label: "一句話結論",
     stale: "根據舊字幕",

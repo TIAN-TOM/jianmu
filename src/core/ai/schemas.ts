@@ -11,6 +11,7 @@
  * 字数、条数、时间范围由提示词约束，再由校验函数兜底。
  */
 import { VERDICT_STARS } from "./verdict.ts";
+import { CRITERIA_SCHEMA } from "./watch-criteria.ts";
 
 export interface StringSchema {
   readonly type: "string";
@@ -91,6 +92,7 @@ export const VERDICT = describe(
   object({
     summary: string,
     value: string,
+    criteria: CRITERIA_SCHEMA,
     reason: string,
     verdict: { anyOf: [{ type: "integer", enum: VERDICT_STARS }, { type: "string", enum: ["信息不足"] }] },
     keyChapters: { type: "array", items: string },

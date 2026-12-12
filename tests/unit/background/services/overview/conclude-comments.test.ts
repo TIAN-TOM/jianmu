@@ -128,6 +128,18 @@ test("带评论区的提示词：三种语言都填得上，tag 和 kind 照抄�
   for (const tag of ["好评居多", "有争议", "有人指出错误", "说是标题党", "评论还少", "有误", "可跳过", "精彩"]) assert.ok(COMMENT_PROMPT.includes(tag), tag);
 });
 
+test("有无评论都在原来的单次请求中获得四项依据，分项不改变模型原分和评论读取数", async () => {
+  const criteria = { detail: 3, evidence: 2, density: 1, spread: 1 };
+  for (const comments of [undefined, COMMENTS]) {
+    const sent: Sent[] = [];
+    const verdict = await requestVerdict(deps({ ...BASE, verdict: 3, criteria }, sent), request(comments ? { comments } : {}));
+    assert.equal(sent.length, 1);
+    assert.equal(verdict?.verdict, 3);
+    assert.deepEqual(verdict?.criteria, criteria);
+    assert.equal(verdict?.comments?.readCount, comments ? 3 : undefined);
+  }
+});
+
 test("读取数按过滤前的首批算。不能信模型报的数，也不能从发送量和引用量倒推", async () => {
   const sent: Sent[] = [];
   const input = commentMaterial([...COMMENTS.kept, { text: "跳过 sample@example.com", likes: 3, pinned: false }], 8);

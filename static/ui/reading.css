@@ -88,6 +88,54 @@
   font-size: var(--fs-ui);
 }
 
+.verdict-head:has(.verdict-why[open]) {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.verdict-why[open] {
+  flex-basis: 100%;
+}
+
+.watch-criteria {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  margin: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+
+.watch-criteria dd {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text);
+}
+
+.criterion-meter {
+  flex: 0 0 3.25rem;
+  display: flex;
+  gap: 0.125rem;
+}
+
+.criterion-meter i {
+  flex: 1;
+  height: 0.3125rem;
+  border-radius: var(--radius-sm);
+  background: var(--border);
+}
+
+.criterion-meter i[data-filled] {
+  background: var(--accent-text);
+}
+
+.verdict-why .criteria-note {
+  font-size: var(--fs-meta);
+}
+
 .verdict-basis {
   display: flex;
   flex-wrap: wrap;
