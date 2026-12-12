@@ -205,6 +205,7 @@
 .chapter-time {
   flex: none;
   box-sizing: border-box;
+  min-height: 1.5rem;
   /* 按最长时间的字符数定宽，给粗体数字留余量，重点章节的标题也从同一处起。 */
   width: max(var(--chapter-time-min, 3rem), calc(var(--time-ch, 4) * 0.75em));
   min-width: 0;
@@ -240,6 +241,7 @@
 }
 
 .chapter-toggle {
+  min-height: 1.5rem;
   cursor: pointer;
 }
 

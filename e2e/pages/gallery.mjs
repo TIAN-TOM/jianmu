@@ -109,6 +109,7 @@ test("组件样张：五套主题显示判断星和重点章节", async ({ open 
           })),
           total: shown(document.querySelector("#rail-key .chapters-total")) ? document.querySelector("#rail-key .chapters-total").textContent : null,
           rows: [...document.querySelectorAll("#rail-key .chapter")].map((row) => ({
+            hit: Math.min(...[...row.querySelectorAll("button")].map((button) => button.getBoundingClientRect().height)),
             key: row.dataset.key === "true",
             play: shown(row.querySelector(".key-play svg")),
             tag: shown(row.querySelector(".key-tag")),
@@ -126,6 +127,7 @@ test("组件样张：五套主题显示判断星和重点章节", async ({ open 
         assert.ok(Math.abs(height - fontSize) < 0.1 && Math.abs(width - 5 * fontSize) < 0.1, `${label}：每颗星和旁边的短词同字号`);
       }
       assert.equal(state.total !== null, accentTheme === "timecode", `${label}：全长只在时间码里写`);
+      for (const row of state.rows) assert.ok(row.hit >= 24, `${label} 章节按钮高 ${row.hit}`);
       if (accentTheme === "timecode") assert.equal(state.total, "全长 10:00", label);
       const keys = state.rows.filter((row) => row.key);
       const plain = state.rows.filter((row) => !row.key);

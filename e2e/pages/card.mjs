@@ -429,6 +429,33 @@ test("卡片：评分依据点开才显示分项说明。未知评分不显示�
   }
 });
 
+test("卡片：个人评分和当前章时间在各档色带、五套主题下能辨认，操作区不小于 24 像素", async ({ open }) => {
+  for (const rating of ["1", "3", "4", "unknown"]) {
+    const page = await open(`${SAMPLE}?verdict=${rating}&criteria=yes&personal=yes#follow`);
+    await page.setWidth(360, CARD_HEIGHT.max);
+    await page.setReducedMotion(true);
+    await page.evaluate('window.playChapter(0), true');
+    await page.click(".rating-trigger");
+    await page.waitFor("当前章和评分控件出现", 'Boolean(document.querySelector(".chapter[aria-current]") && document.querySelector(".rating-option input:checked"))');
+    for (const theme of rating === "4" ? Object.keys(ACCENT_THEMES) : ["band"]) {
+      for (const mode of ["light", "dark"]) {
+        const label = `${theme} ${mode} ${rating}`;
+        await page.setAppearance({ accentTheme: theme, themeMode: mode, uiFontScale: 100 });
+        const selectors = [".rating-trigger", ".rating-sheet > p", ".rating-mine", ".rating-controls .button", ".chapter[aria-current] .chapter-time"];
+        if (rating !== "unknown") selectors.push(".rating-score");
+        for (const [selector, ratio] of await page.contrastAll(selectors)) assert.ok(ratio >= 4.5, `${label} ${selector} 对比度 ${ratio}`);
+        assert.ok(await page.contrastOf(".rating-option") >= 3, `${label} 星形`);
+        const targets = await page.evaluate(`[".chapter-time", ".rating-trigger", ".rating-option input", ".card-head-panel"].map(selector => {
+          const { width, height } = document.querySelector(selector).getBoundingClientRect();
+          return [selector, width, height];
+        })`);
+        for (const [selector, width, height] of targets) assert.ok(width >= 24 && height >= 24, `${label} ${selector} ${width} × ${height}`);
+        assert.equal(await page.overflowsX(), false, label);
+      }
+    }
+  }
+});
+
 test("卡片：各档的判断词和星采用对应字色，在五套主题的深浅底色上都能辨认", async ({ open }) => {
   for (const rating of [1, 2, 3, 4, 5, "unknown"]) {
     const page = await open(`${SAMPLE}?verdict=${rating}`);
