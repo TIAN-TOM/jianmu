@@ -50,7 +50,7 @@ const stale = location.hash === "#stale";
 const withComments = location.hash.startsWith("#comments");
 const SAMPLE_COMMENTS = {
   ...(!location.hash.includes("legacy") ? { readCount: location.hash.includes("few") ? 2 : 17 } : {}),
-  tag: location.hash.includes("few") ? "评论还少" : "有争议",
+  tag: location.hash.includes("few") ? "评论还少" : location.hash === "#comments-errors" ? "有人指出错误" : "有争议",
   line: "样例评论区的一句话",
   points: location.hash.endsWith("-only") ? [] : [
     { text: "样例要点一", quotes: [{ text: "样例原评论一", likes: 120, pinned: true }] },

@@ -297,6 +297,7 @@ body {
   font-size: var(--fs-body);
   line-height: var(--lh-snug);
   font-weight: var(--fw-regular);
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
@@ -358,7 +359,13 @@ body {
   font-size: var(--fs-meta);
   font-weight: var(--fw-regular);
   line-height: var(--lh-snug);
+  text-wrap: balance;
   overflow-wrap: anywhere;
+}
+
+.card-comment-line .comment-tag,
+.card-comment-start {
+  white-space: nowrap;
 }
 
 .comment-tag {

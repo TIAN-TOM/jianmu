@@ -74,11 +74,13 @@ export function CommentFold({ view, open, onToggle }: { readonly view: CommentVi
   if (view.readCount === undefined && view.tag === FEW_COMMENTS && !view.points.length) return null;
   const text = commentText();
   const show = showTag(view);
+  // 标签后面只够排一个汉字时，让短评的开头一起换到下一行。长句其余部分照常折行。
+  const opening = view.line.match(/^\p{Script=Han}{2,3}/u)?.[0];
   const line = (
     <span class="comment-line card-comment-line">
       {view.readCount === undefined ? text.cardLabel : text.read(view.readCount)}
       {show ? <> <span class="comment-tag" data-tone={TAG_TONES[view.tag]}>{tagName(view.tag, text)}</span></> : null}
-      {show && view.line && ` ${view.line}`}
+      {show && view.line ? <> {opening ? <span class="card-comment-start">{opening}</span> : null}{view.line.slice(opening?.length ?? 0)}</> : null}
     </span>
   );
   if (!view.points.length) return <p>{line}</p>;
