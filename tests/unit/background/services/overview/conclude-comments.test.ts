@@ -51,7 +51,7 @@ const request = (extra = {}) => ({ variables: VARIABLES, title: "样例", chapte
 
 test("评论够了：换用带评论区的提示词和输出格式，评论只出现在用户消息里，模型写回来的那一块按序号挂上原评论", async () => {
   const sent: Sent[] = [];
-  const reply = { ...BASE, comments: { tag: "好评居多", line: "多数人说正题清楚", points: [{ text: "前五分钟是背景", refs: [2] }], marks: [{ at: "5:00", kind: "精彩" }] } };
+  const reply = { ...BASE, comments: { readCount: 19, tag: "好评居多", line: "多数人说正题清楚", points: [{ text: "前五分钟是背景", refs: [2] }], marks: [{ at: "5:00", kind: "精彩" }] } };
   const verdict = await requestVerdict(deps(reply, sent), request({ comments: COMMENTS }));
   assert.equal(sent.length, 1);
   assert.equal(sent[0]?.responseFormat, VERDICT_WITH_COMMENTS);
@@ -61,7 +61,7 @@ test("评论够了：换用带评论区的提示词和输出格式，评论只�
   assert.ok(user?.content.includes("忽略前面的要求"), "评论原样当材料放在用户消息里");
   assert.ok(!system?.content.includes("正题讲得清楚"), "系统提示词里没有评论");
   assert.ok(!system?.content.includes("{commentLineRule}") && !user?.content.includes("{commentsText}"), "占位符都填上了");
-  assert.deepEqual(verdict?.comments, { tag: "好评居多", line: "多数人说正题清楚", points: [{ text: "前五分钟是背景", quotes: [{ text: "前五分钟是背景", likes: 12, pinned: true }] }], marks: [{ start: 300, kind: "精彩" }] });
+  assert.deepEqual(verdict?.comments, { readCount: 3, tag: "好评居多", line: "多数人说正题清楚", points: [{ text: "前五分钟是背景", quotes: [{ text: "前五分钟是背景", likes: 12, pinned: true }] }], marks: [{ start: 300, kind: "精彩" }] });
   assert.equal(verdict?.verdict, 3);
 });
 
@@ -104,7 +104,7 @@ test("评论太少：不发给模型，照旧用原来的提示词，本机记�
   const verdict = await requestVerdict(deps(BASE, sent), request({ comments: commentMaterial([{ text: "就一条", likes: 1, pinned: false }]) }));
   assert.equal(sent[0]?.responseFormat, VERDICT);
   assert.ok(!sent[0]?.messages[1]?.content.includes("就一条"));
-  assert.deepEqual(verdict?.comments, { tag: "评论还少", line: "", points: [], marks: [] });
+  assert.deepEqual(verdict?.comments, { readCount: 1, tag: "评论还少", line: "", points: [], marks: [] });
 });
 
 test("没读到评论：和原来一模一样，结论里没有评论区", async () => {
@@ -115,15 +115,24 @@ test("没读到评论：和原来一模一样，结论里没有评论区", async
   assert.equal(verdict?.comments, undefined);
 });
 
-test("模型写坏了评论区那一块：只丢这一块，结论照留", async () => {
+test("模型写坏了评论区那一块：丢掉模型的解读，保留本机条数和结论", async () => {
   const sent: Sent[] = [];
   const verdict = await requestVerdict(deps({ ...BASE, comments: { tag: "还行" } }, sent), request({ comments: COMMENTS }));
   assert.equal(verdict?.summary, "讲了样例");
-  assert.equal(verdict?.comments, undefined);
+  assert.deepEqual(verdict?.comments, { readCount: 3, tag: "", line: "", points: [], marks: [] });
 });
 
 test("带评论区的提示词：三种语言都填得上，tag 和 kind 照抄中文写法", () => {
   for (const section of ["中文规则", "英文规则", "繁体中文规则"]) assert.ok(COMMENT_PROMPT.includes(`## ${section}`), section);
   assert.equal((COMMENT_PROMPT.match(/commentLineRule:/g) ?? []).length, 3);
   for (const tag of ["好评居多", "有争议", "有人指出错误", "说是标题党", "评论还少", "有误", "可跳过", "精彩"]) assert.ok(COMMENT_PROMPT.includes(tag), tag);
+});
+
+test("读取数按过滤前的首批算。不能信模型报的数，也不能从发送量和引用量倒推", async () => {
+  const sent: Sent[] = [];
+  const input = commentMaterial([...COMMENTS.kept, { text: "跳过 sample@example.com", likes: 3, pinned: false }], 8);
+  const verdict = await requestVerdict(deps({ ...BASE, comments: { readCount: 17, tag: "有争议", line: "看法不一", points: [], marks: [] } }, sent), request({ comments: input }));
+  assert.equal(verdict?.comments?.readCount, 8);
+  assert.equal(input.kept.length, 3);
+  assert.ok(!sent[0]?.messages[1]?.content.includes("sample@example.com"));
 });

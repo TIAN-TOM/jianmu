@@ -246,6 +246,7 @@ export function createCommentLoader({ document, currentRef, now = Date.now, slee
     if (document.visibilityState !== "visible") return "hidden";
     if (advertising(document)) return "ad";
     if (view.scrollX !== before.x || view.scrollY !== before.y || editing()) return "busy";
+    if (loadedComments(document).length > 0) return "loaded";
 
     let interrupted = false;
     const mark = (): void => {

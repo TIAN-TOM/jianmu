@@ -1,7 +1,8 @@
 // 评论区怎么说：准备发给模型的评论、核对模型写回来的那一块、读存着的那一块。样例都是自造的。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { commentMaterial, commentViewOf, COMMENT_SEND_CHARS, COMMENT_SEND_MAX, hasContact, storedCommentView } from "../../../../src/core/ai/comments.ts";
+import { commentMaterial, commentViewOf, COMMENT_SEND_CHARS, COMMENT_SEND_MAX, storedCommentView } from "../../../../src/core/ai/comments.ts";
+import { hasContact } from "../../../../src/core/comment-text.ts";
 import { validateVerdict } from "../../../../src/core/ai/verdict.ts";
 
 const sample = (text: string, likes = 1, pinned = false) => ({ text, likes, pinned });
@@ -81,4 +82,26 @@ test("存着的那一块：照形状核一遍；读存着的结论时留下，�
   assert.deepEqual(validateVerdict(verdict, { stored: true, lang: "zh" })?.comments, view);
   assert.equal(validateVerdict(verdict, { lang: "zh" })?.comments, undefined, "模型新写的由调用方按发出去的评论另外核对");
   assert.equal(validateVerdict({ ...verdict, comments: { tag: "还行" } }, { stored: true, lang: "zh" })?.comments, undefined);
+});
+
+test("旧记录没有数量就不补，异常数量忽略，成功读取的零条和纯计数都能读回", () => {
+  const old = { tag: "有争议", line: "样例", points: [], marks: [] };
+  assert.deepEqual(storedCommentView(old), old);
+  for (const readCount of ["9", -1, 21, 1.5]) assert.deepEqual(storedCommentView({ ...old, readCount }), old);
+  assert.equal(storedCommentView({ ...old, readCount: 0 })?.readCount, 0);
+  assert.deepEqual(storedCommentView({ ...old, tag: "", readCount: 12 }), { tag: "", readCount: 12, line: "", points: [], marks: [] });
+});
+
+test("联系方式里有号、全角冒号、空格和分隔符时也整条跳过", () => {
+  const contacts = ["微信号：sample_id01", "QQ号：1234567", "电话：138-1234-5678", "微信號：sample_id01", "電報：sample_id01", "138 1234 5678", "测试＠example.com"];
+  for (const text of contacts) assert.equal(hasContact(text), true, text);
+  assert.deepEqual(commentMaterial(contacts.map((text) => sample(text))).kept, []);
+  assert.equal(hasContact("1:38 到 12:34 重点是 5678"), false);
+});
+
+test("读回来的原评论在截短前重新过滤，保留同一要点里的其他引用", () => {
+  const quotes = [sample("测试 sample@example.com"), sample(`${"长".repeat(400)} 微信号：sample_id01`), sample("这条没有联系方式")];
+  const read = storedCommentView({ readCount: 3, tag: "好评居多", points: [{ text: "样例", quotes }] });
+  assert.deepEqual(read?.points[0]?.quotes, quotes.slice(2));
+  assert.equal(read?.readCount, 3);
 });

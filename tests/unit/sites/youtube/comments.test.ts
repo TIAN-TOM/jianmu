@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { VideoRef } from "../../../../src/core/video-ref.ts";
 import type { PageChannel, SiteCtx, SiteFailure, VideoInfo } from "../../../../src/sites/types.ts";
 import { pageCommentReader, type PageAsk } from "../../../../src/sites/youtube/comments.ts";
-import { commentReplyOf, likesOf, loadReplyOf } from "../../../../src/sites/youtube/page/comment-types.ts";
+import { COMMENT_LIMITS, commentReplyOf, likesOf, loadReplyOf } from "../../../../src/sites/youtube/page/comment-types.ts";
 import { COMMENT_WAIT_MS, createCommentLoader } from "../../../../src/sites/youtube/page/commands.ts";
 import { createCommentReader, loadedComments } from "../../../../src/sites/youtube/page/read-comments.ts";
 
@@ -142,8 +142,8 @@ test("页面上已加载的评论：读正文、点赞数和置顶，不读昵�
 test("读评论：页面上不是问的那个视频时不交评论", async () => {
   const page = fakePage({ threads: [thread("样例热评", "5")] });
   const reader = createCommentReader({ document: page.document, currentRef: () => REF });
-  assert.deepEqual(await reader.handle({ type: "youtube.comments", req: { videoId: ID } }), { videoId: ID, comments: [{ text: "样例热评", likes: 5, pinned: false }] });
-  assert.deepEqual(await reader.handle({ type: "youtube.comments", req: { videoId: OTHER } }), { videoId: ID, comments: [] });
+  assert.deepEqual(await reader.handle({ type: "youtube.comments", req: { videoId: ID } }), { videoId: ID, readCount: 1, comments: [{ text: "样例热评", likes: 5, pinned: false }] });
+  assert.deepEqual(await reader.handle({ type: "youtube.comments", req: { videoId: OTHER } }), { videoId: ID, readCount: 0, comments: [] });
   assert.equal(reader.handle({ type: "youtube.panel", req: { videoId: ID } }), null);
 });
 
@@ -241,11 +241,12 @@ test("滚一次：等的时候用户自己动了页面，不滚回去；换了�
 });
 
 test("核对页面回的结果：字段、类型、条数和视频编号不对的整份不用", () => {
-  const good = { videoId: ID, comments: [{ text: "一条", likes: 3, pinned: false }] };
+  const good = { videoId: ID, readCount: 1, comments: [{ text: "一条", likes: 3, pinned: false }] };
   assert.deepEqual(commentReplyOf(good), good);
+  for (const readCount of [0, -1, 0.5, 21, NaN, "3"]) assert.equal(commentReplyOf({ ...good, readCount }), null);
   assert.equal(commentReplyOf({ ...good, comments: [{ text: "一条", likes: -1, pinned: false }] }), null);
   assert.equal(commentReplyOf({ ...good, comments: [{ text: "一条", likes: 1, pinned: "yes" }] }), null);
-  assert.deepEqual(commentReplyOf({ ...good, comments: [{ text: "一条", likes: 1, pinned: false, author: "x" }] }), { videoId: ID, comments: [{ text: "一条", likes: 1, pinned: false }] }, "多出来的字段不往下传");
+  assert.deepEqual(commentReplyOf({ ...good, comments: [{ text: "一条", likes: 1, pinned: false, author: "x" }] }), { videoId: ID, readCount: 1, comments: [{ text: "一条", likes: 1, pinned: false }] }, "多出来的字段不往下传");
   assert.equal(commentReplyOf({ ...good, comments: Array.from({ length: 21 }, () => good.comments[0]) }), null);
   assert.equal(commentReplyOf({ ...good, videoId: "bad id!" }), null);
   assert.deepEqual(loadReplyOf({ videoId: ID, outcome: "loaded" }), { videoId: ID, outcome: "loaded" });
@@ -271,7 +272,7 @@ const ONE = [{ text: "样例热评", likes: 9, pinned: false }];
 test("后台：页面上已有评论时直接用，不请页面滚", async () => {
   const { ask, asked } = scriptedAsk({ "youtube.comments": [{ videoId: ID, comments: ONE }] });
   const result = await pageCommentReader(ask)(INFO, CTX);
-  assert.deepEqual(result, { ok: true, value: ONE });
+  assert.deepEqual(result, { ok: true, value: { readCount: 1, comments: ONE } });
   assert.deepEqual(asked, ["youtube.comments"]);
 });
 
@@ -280,7 +281,7 @@ test("后台：页面上没有时请页面滚一次，加载出来再读一遍",
     "youtube.comments": [{ videoId: ID, comments: [] }, { videoId: ID, comments: ONE }],
     "youtube.loadComments": [{ videoId: ID, outcome: "loaded" }],
   });
-  assert.deepEqual(await pageCommentReader(ask)(INFO, CTX), { ok: true, value: ONE });
+  assert.deepEqual(await pageCommentReader(ask)(INFO, CTX), { ok: true, value: { readCount: 1, comments: ONE } });
   assert.deepEqual(asked, ["youtube.comments", "youtube.loadComments", "youtube.comments"]);
 });
 
@@ -298,4 +299,60 @@ test("后台：滚不成时报读不到并写明原因，不再试；视频对�
   assert.equal(result.ok ? "" : result.code, "MALFORMED");
 
   assert.deepEqual(await pageCommentReader(scriptedAsk({}).ask)(INFO, { ...CTX, page: undefined } as unknown as SiteCtx), { ok: false, code: "UNAVAILABLE", detail: "no-page" });
+});
+
+test("长评的联系方式跨过截断处时整条跳过，干净长评照常截短，不从下一批补位", async () => {
+  const prefix = "样".repeat(COMMENT_LIMITS.text - 6);
+  const contact = thread(`${prefix} sample@example.com`, "8");
+  const clean = thread(`${prefix}这是没有联系方式的长评`, "7");
+  const page = fakePage({ threads: [contact, clean, ...Array.from({ length: COMMENT_LIMITS.count - 1 }, (_, i) => thread(`样例${i}`, "1"))] });
+  const reader = createCommentReader({ document: page.document, currentRef: () => REF });
+  const reply = await reader.handle({ type: "youtube.comments", req: { videoId: ID } });
+  assert.equal(reply?.readCount, COMMENT_LIMITS.count);
+  assert.equal(reply?.comments.length, COMMENT_LIMITS.count - 1);
+  assert.equal(reply?.comments[0]?.likes, 7);
+  assert.equal(reply?.comments[0]?.text.length, COMMENT_LIMITS.text);
+  assert.equal(reply?.comments.at(-1)?.text, `样例${COMMENT_LIMITS.count - 3}`);
+  assert.deepEqual(commentReplyOf(reply), reply);
+});
+
+test("评论都因联系方式被过滤时，页面已经加载了评论，不再滚动", async () => {
+  const page = fakePage({ threads: [thread(`${"长".repeat(COMMENT_LIMITS.text)} sample@example.com`, "4")] });
+  const deps = { document: page.document, currentRef: () => REF };
+  const reply = await createCommentReader(deps).handle({ type: "youtube.comments", req: { videoId: ID } });
+  assert.deepEqual(reply?.comments, []);
+  const loader = createCommentLoader({ ...deps, ...clock() });
+  assert.equal((await loader.handle({ type: "youtube.loadComments", req: { videoId: ID } }))?.outcome, "loaded");
+  assert.equal(page.section.scrolled, 0);
+});
+
+test("首批评论全部被过滤也不重读，保留实际读到的条数", async () => {
+  const { ask, asked } = scriptedAsk({ "youtube.comments": [{ videoId: ID, comments: [], readCount: 4 }] });
+  assert.deepEqual(await pageCommentReader(ask)(INFO, CTX), { ok: true, value: { comments: [], readCount: 4 } });
+  assert.deepEqual(asked, ["youtube.comments"]);
+});
+
+test("旧页面截到上限时看不到长评尾部，只算条数，不采用截断的评论", async () => {
+  const cut = { text: "尾".repeat(COMMENT_LIMITS.text), likes: 10, pinned: false };
+  const { ask, asked } = scriptedAsk({ "youtube.comments": [{ videoId: ID, comments: [cut] }] });
+  assert.deepEqual(await pageCommentReader(ask)(INFO, CTX), { ok: true, value: { readCount: 1, comments: [] } });
+  assert.deepEqual(asked, ["youtube.comments"]);
+  assert.deepEqual(commentReplyOf({ videoId: ID, comments: [cut], readCount: 1 })?.comments, [cut]);
+});
+
+test("滚动前等页面稳定期间评论已加载，就地读取，不再挪动页面", async () => {
+  const page = fakePage();
+  const time = clock();
+  const loader = createCommentLoader({
+    document: page.document,
+    currentRef: () => REF,
+    now: time.now,
+    sleep: async (ms) => {
+      page.section.lists.set("ytd-comment-thread-renderer", [thread("刚加载的", "5")]);
+      await time.sleep(ms);
+    },
+  });
+  assert.equal((await loader.handle({ type: "youtube.loadComments", req: { videoId: ID } }))?.outcome, "loaded");
+  assert.equal(page.section.scrolled, 0);
+  assert.equal(page.view.restored, 0);
 });

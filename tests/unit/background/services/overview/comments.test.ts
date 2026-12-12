@@ -2,11 +2,11 @@
 // 评论和模型的回复都是自造的。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { CommentInput } from "../../../../../src/core/ai/comments.ts";
+import type { CommentInput } from "../../../../../src/core/comment-text.ts";
 import { commentStage } from "../../../../../src/background/services/overview/comment-stage.ts";
 import type { SiteAccess } from "../../../../../src/background/services/transcript/index.ts";
 import { videoKey } from "../../../../../src/core/video-ref.ts";
-import type { SiteCtx, SiteResult, SiteService, TopComment, VideoInfo } from "../../../../../src/sites/types.ts";
+import type { SiteCtx, SiteResult, SiteService, CommentBatch, VideoInfo } from "../../../../../src/sites/types.ts";
 import { overviewHarness, twoSegments, value, VIDEO, type Ask } from "../../../../helpers/overview-service.ts";
 
 const COMMENTS: readonly CommentInput[] = [
@@ -21,9 +21,9 @@ function reader(answer: readonly CommentInput[] | null) {
   const sites: SiteAccess = {
     service: () =>
       ({
-        readTopComments: async (info: VideoInfo, ctx: SiteCtx & { readonly tabId?: number }): Promise<SiteResult<TopComment[]>> => {
+        readTopComments: async (info: VideoInfo, ctx: SiteCtx & { readonly tabId?: number }): Promise<SiteResult<CommentBatch>> => {
           calls.push({ video: videoKey(info.ref), tabId: ctx.tabId });
-          return answer ? { ok: true, value: [...answer] } : { ok: false, code: "NEED_LOGIN" };
+          return answer ? { ok: true, value: { comments: answer, readCount: answer.length } } : { ok: false, code: "NEED_LOGIN" };
         },
       }) as unknown as SiteService,
     ctx: (_platform, { signal, tabId }) => ({ signal, tabId }) as unknown as SiteCtx,
@@ -56,6 +56,7 @@ test("卡片、侧边栏点的生成：读这个标签页的评论，写结论�
   assert.equal(harness.chunkAsks().some((ask) => ask.user.includes("前面是背景")), false, "评论不进分块请求");
   const stored = (await harness.record())?.analysis.verdict as { comments?: unknown } | undefined;
   assert.deepEqual(stored?.comments, {
+    readCount: 3,
     tag: "有人指出错误",
     line: "多数人说后半段好",
     points: [{ text: "有评论指出 2:30 的数字写错了", quotes: [COMMENTS[2]] }],

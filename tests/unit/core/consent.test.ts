@@ -327,6 +327,23 @@ test("评论区只在日用包里：两份说明各多一版，只有评论这�
   assert.ok(shown?.text.includes("不含昵称"));
 });
 
+test("三种语言的启用说明都交代 YouTube 何时滚动、只滚一次并返回，数据说明承诺整条跳过联系方式", () => {
+  const read = ACTIVATION_TABLE.flatMap((row) => row.items);
+  const send = DATA_CONSENT_TABLE.flatMap((row) => row.items);
+  const expected = {
+    zh: ["评论区还没加载", "标签页又在前台", "滚到评论区一次", "读完滚回原处", "明显带联系方式的整条不发"],
+    "zh-Hant": ["留言區還沒載入", "分頁又在前景", "捲到留言區一次", "讀完捲回原處", "明顯帶聯絡方式的整則不傳送"],
+    en: ["comments haven't loaded", "tab is in front", "comments once", "and back again", "clearly contains contact details isn't sent at all"],
+  } as const;
+  for (const lang of ["zh", "zh-Hant", "en"] as const) {
+    const activation = noticeLines(read, lang).find((line) => line.ids.includes("top-comments"));
+    const consent = noticeLines(send, lang).find((line) => line.ids.includes("top-comments"));
+    const [unloaded, foreground, once, back, contact] = expected[lang];
+    for (const phrase of [unloaded, foreground, once, back]) assert.ok(activation?.text.includes(phrase), phrase);
+    assert.ok(consent?.text.includes(contact), contact);
+  }
+});
+
 test("解释当前画面首发带上：两份说明的第 1 版各多几条；截图这一条和划词解释那些功能并成一行显示", () => {
   const frameItems = (table: NoticeTable<string>): string[] =>
     table.flatMap((row) => row.items.filter(({ id }) => ["current-frame", "frame-explain"].includes(id)).map(({ kind, id }) => `${row.version} ${kind}:${id}`));

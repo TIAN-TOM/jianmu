@@ -8,7 +8,7 @@ import { createSiteBackoff } from "../../../../src/platform/site-backoff.ts";
 import { PLAYER_URL, REPLY_URL, SUMMARY_URL, VIEW_URL, WATCH_LATER_URL } from "../../../../src/sites/bilibili/http.ts";
 import { createBilibiliService, type BilibiliService } from "../../../../src/sites/bilibili/service.ts";
 import { signedUrl } from "../../../../src/sites/bilibili/sign.ts";
-import type { CaptionTrack, SiteCtx, SiteResult, TopComment, VideoInfo } from "../../../../src/sites/types.ts";
+import type { CaptionTrack, SiteCtx, SiteResult, CommentBatch, VideoInfo } from "../../../../src/sites/types.ts";
 import { failure, testClock, value } from "../../../helpers/bilibili-fetch.ts";
 import { memoryStorage } from "../../../helpers/memory-storage.ts";
 
@@ -99,7 +99,7 @@ function assertNoStray(state: World): void {
 type Read = (state: World) => Promise<SiteResult<unknown>>;
 
 /** 测试构建打开了读评论，B 站服务一定有这一项。 */
-function readComments(state: World, info: VideoInfo = INFO): Promise<SiteResult<TopComment[]>> {
+function readComments(state: World, info: VideoInfo = INFO): Promise<SiteResult<CommentBatch>> {
   const read = state.service.readTopComments;
   assert.ok(read, "测试构建里 B 站服务应该能读评论");
   return read(info, state.ctx);
@@ -155,7 +155,8 @@ test("走完登录、视频信息、字幕、分段、官方总结、稍后再�
 
 test("评论区：置顶排前面，只交正文、点赞数和是否置顶，只发一次请求", async () => {
   const state = loggedInWorld();
-  const comments = value(await readComments(state));
+  const { comments, readCount } = value(await readComments(state));
+  assert.equal(readCount, 3);
   assert.deepEqual(comments, [
     { text: "样例置顶：前五分钟是背景介绍。", likes: 12, pinned: true },
     { text: "样例热评：后半段的对比讲得很清楚。", likes: 230, pinned: false },
@@ -168,7 +169,7 @@ test("评论区：置顶排前面，只交正文、点赞数和是否置顶，�
 test("评论区：手上的视频信息没有 av 号时先读一次视频信息，再读评论", async () => {
   const state = loggedInWorld();
   const { siteRef: _dropped, ...withoutNumber } = INFO;
-  assert.equal(value(await readComments(state, withoutNumber)).length, 3);
+  assert.equal(value(await readComments(state, withoutNumber)).readCount, 3);
   assert.equal(pathCount(state, VIEW_URL), 1);
   assert.equal(pathCount(state, REPLY_URL), 1);
   assertNoStray(state);
@@ -177,7 +178,7 @@ test("评论区：手上的视频信息没有 av 号时先读一次视频信息�
 test("评论区是空的：交回空列表，不报错", async () => {
   const state = loggedInWorld();
   const info: VideoInfo = { ...INFO, ref: { ...REF, videoId: FOURTH_VIDEO.bvid }, siteRef: String(FOURTH_VIDEO.aid) };
-  assert.deepEqual(value(await readComments(state, info)), []);
+  assert.deepEqual(value(await readComments(state, info)), { readCount: 0, comments: [] });
   assertNoStray(state);
 });
 

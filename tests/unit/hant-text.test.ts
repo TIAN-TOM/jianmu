@@ -18,6 +18,8 @@ const ALLOWED_TRADITIONAL: Readonly<Record<string, string>> = {
   "src/sites/youtube/service.ts": "動產",
   // 认 YouTube 评论区上缩写过的点赞数，繁体界面的单位要一起认。
   "src/sites/youtube/page/comment-types.ts": "萬億",
+  // 两站的评论原文和备份都可能写繁体的账号和联系方式，三种界面语言同样过滤。
+  "src/core/comment-text.ts": "號電報",
 };
 
 const FILES = listSourceFiles(join(ROOT, "src"), { relativeTo: ROOT });
