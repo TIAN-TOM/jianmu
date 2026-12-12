@@ -7,6 +7,8 @@ export interface ChapterStart {
   readonly startSec: number;
 }
 
+type ChapterSpan = ChapterStart & { readonly endSec?: number | undefined };
+
 /** 合法的重点起始秒。没有这个字段、或者里面混着不是数的值，都按没有处理。 */
 export function keyStartSet(keyStarts: readonly number[] | null | undefined): ReadonlySet<number> {
   return new Set((keyStarts ?? []).filter((start) => typeof start === "number" && Number.isFinite(start) && start >= 0));
@@ -35,13 +37,30 @@ const validLength = (seconds: number | null | undefined): seconds is number => t
  * 每一章有多长：到下一章开始为止，最后一章到 endSec（给了的话）或视频结束；章节要按开始时间排好。
  * 某一章给了自己的 endSec 就用它（卡片只摆前几章时，最后摆出来的那一章照样到下一章为止）。算不出来的是 null。
  */
-export function chapterLengths(chapters: readonly (ChapterStart & { readonly endSec?: number | undefined })[], totalSec: number | null | undefined): (number | null)[] {
+export function chapterLengths(chapters: readonly ChapterSpan[], totalSec: number | null | undefined): (number | null)[] {
   return chapters.map((chapter, index) => {
     const end = chapter.endSec ?? chapters[index + 1]?.startSec ?? (validLength(totalSec) ? totalSec : undefined);
     if (end === undefined) return null;
     const length = end - chapter.startSec;
     return validLength(length) ? length : null;
   });
+}
+
+/** 只把重点章本身的原片时长相加。缺少重点章的终点，或目录顺序与边界冲突时不报时长。 */
+export function keyDuration(chapters: readonly ChapterSpan[], keys: readonly boolean[], totalSec: number | null | undefined): number | null {
+  const lengths = chapterLengths(chapters, totalSec);
+  let total = 0;
+  for (const [index, chapter] of chapters.entries()) {
+    const next = chapters[index + 1]?.startSec;
+    const limit = next ?? (validLength(totalSec) ? totalSec : undefined);
+    if (!Number.isFinite(chapter.startSec) || chapter.startSec < 0 || (limit !== undefined && chapter.startSec >= limit)) return null;
+    if (chapter.endSec !== undefined && (lengths[index] === null || (limit !== undefined && chapter.endSec > limit))) return null;
+    if (!keys[index]) continue;
+    const length = lengths[index];
+    if (!validLength(length)) return null;
+    total += length;
+  }
+  return validLength(total) ? total : null;
 }
 
 /** 每一章的时长占最长一章的几成（0 到 1），时长条按它画宽；算不出时长的是 0。 */

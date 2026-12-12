@@ -1,7 +1,7 @@
 // 章节列表的重点规则、章节小标题。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chapterHeading, keyFlags, keyStartSet } from "../../../../../src/pages/shared/ui/chapters.ts";
+import { chapterHeading, keyDuration, keyFlags, keyStartSet } from "../../../../../src/pages/shared/ui/chapters.ts";
 
 test("有重点时小标题写重点几章，没有重点时只写章节数", () => {
   assert.equal(chapterHeading(6, 2, "zh"), "章节 6，重点 2");
@@ -16,6 +16,26 @@ test("重点按整秒匹配，每一章对应一个标记；没有字段、空�
   assert.deepEqual(keyFlags(chapters, []), [false, false, false]);
   const junk = [Number.NaN, -1, "95", null] as unknown as number[];
   assert.deepEqual([...keyStartSet(junk)], []);
+});
+
+test("重点合计按原章节的边界算，非重点的片段不算进去", () => {
+  const chapters = [{ startSec: 0 }, { startSec: 20 }, { startSec: 70 }, { startSec: 100 }];
+  assert.equal(keyDuration(chapters, [true, false, true, false], undefined), 50);
+  assert.equal(keyDuration(chapters, [false, true, false, true], 180), 130);
+  assert.equal(keyDuration([{ startSec: 9, endSec: 19 }, { startSec: 25 }], [true, false], null), 10);
+  assert.equal(keyDuration([{ startSec: 0.7 }, { startSec: 5.3 }, { startSec: 8 }], [true, false, true], 10.6)?.toFixed(1), "7.2");
+});
+
+test("无重点、结尾未知、乱序、重叠或越界时不报合计时长", () => {
+  const chapters = [{ startSec: 0 }, { startSec: 50 }];
+  assert.equal(keyDuration(chapters, [], 60), null);
+  assert.equal(keyDuration(chapters, [false, true], null), null);
+  assert.equal(keyDuration(chapters, [true, false], 30), null);
+  for (const startSec of [-2, 0, NaN, Infinity]) {
+    assert.equal(keyDuration([{ startSec: 0 }, { startSec }], [false, true], 60), null);
+  }
+  assert.equal(keyDuration([{ startSec: 0, endSec: 22 }, { startSec: 20 }], [true, true], 60), null);
+  assert.equal(keyDuration([{ startSec: 30, endSec: 70 }], [true], 60), null);
 });
 
 test("章节起点带小数时按整秒对：结论里记的是舍去小数的秒数", () => {
