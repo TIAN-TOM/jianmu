@@ -30,7 +30,7 @@ const WITH_CUES: OfficialSummary = { ...SUMMARY, cues: OFFICIAL_CUES };
 const ANALYSIS: LearningAnalysis = {
   chapters: [{ timestamp: "0:00", timestampSeconds: 0, title: "开场", summary: "摘要" }],
   keyQuotes: [],
-  verdict: { verdict: "看概览就够", summary: "一句话结论" },
+  verdict: { verdict: "看概览就够", summary: "核心结论" },
 };
 // 只用官方总结写过结论的视频：本机只有结论，没有章节。
 const VERDICT_ONLY: LearningAnalysis = { chapters: [], keyQuotes: [], verdict: { verdict: "可以跳过", summary: "用官方总结写的结论" } };

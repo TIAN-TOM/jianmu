@@ -1,4 +1,4 @@
-// 批次的错误码：粗筛列表有变化或不在了，另一步或另一批还在跑，确认之前没清点过。
+// 批次的错误码：速览列表有变化或不在了，另一步或另一批还在跑，确认之前没清点过。
 import type { ErrorCopy } from "./copy.ts";
 
 export type BatchErrorCode = "TRIAGE_LIST_CLEARED" | "TRIAGE_LIST_CHANGED" | "BATCH_RUNNING" | "BATCH_NOT_COUNTED";
@@ -10,7 +10,7 @@ export const BATCH_ERROR_TEXT: Readonly<Record<BatchErrorCode, ErrorCopy>> = {
     next: "请核对更新后的列表，再点开始。",
   },
   TRIAGE_LIST_CLEARED: {
-    cause: "粗筛的列表不在了：没读过、已经清除，或者过了 30 天。",
+    cause: "速览的列表不在了：没读过、已经清除，或者过了 30 天。",
     impact: "这一步没有开始，不花额度。",
     next: "先点「读取我的稍后再看」重新读一遍。",
   },
@@ -29,7 +29,7 @@ export const BATCH_ERROR_TEXT_EN: Readonly<Record<BatchErrorCode, ErrorCopy>> = 
     next: "Check the updated list before starting again.",
   },
   TRIAGE_LIST_CLEARED: {
-    cause: "The triage list is gone. It was never loaded, has been cleared, or is more than 30 days old.",
+    cause: "The Watch Later list is unavailable. It was never loaded, has been cleared, or is more than 30 days old.",
     impact: "This step didn't start, so it didn't use any API credit.",
     next: "Click “Load my Watch Later” to load it again first.",
   },

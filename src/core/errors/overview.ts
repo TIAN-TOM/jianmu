@@ -60,10 +60,10 @@ export const OVERVIEW_ERROR_TEXT_EN: Readonly<Record<OverviewErrorCode, ErrorCop
   },
   NO_OFFICIAL_SUMMARY: {
     cause: "This video has no official summary.",
-    impact: "Jianmu can't write a verdict from it, and no API credit was used.",
-    next: "Click “Generate overview” in the side panel to write a verdict from the subtitles.",
+    impact: "Jianmu can't write a takeaway from it, and no API credit was used.",
+    next: "Click “Generate overview” in the side panel to write a takeaway from the subtitles.",
   },
-  EMPTY_VERDICT: { cause: "The model didn't write a usable verdict.", impact: MAYBE_BILLED_EN, next: "Try again." },
+  EMPTY_VERDICT: { cause: "The model didn't write a usable takeaway.", impact: MAYBE_BILLED_EN, next: "Try again." },
   WHOLE_CHUNK_TOO_BIG: {
     cause: "“Whole video where possible” sends all the subtitles to the model at once. This time it timed out, or the model couldn't fit them all.",
     impact: MAYBE_BILLED_EN,

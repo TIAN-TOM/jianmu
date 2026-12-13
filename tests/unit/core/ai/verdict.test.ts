@@ -209,6 +209,15 @@ test("结论带重点章节：只在给了章节时收，坏了只丢重点、�
   assert.equal(validateVerdict({ keyChapters: ["0:00"] }, { chapterStarts: [0], lang: "zh" }), null, "重点救不了没有结论的输出");
 });
 
+test("重点取决于章节内容，各档回看评分都允许有或没有重点", () => {
+  for (const verdict of [1, 2, 3, 4, 5, "信息不足"]) {
+    const record = { summary: "先检查索引列序", verdict, reason: "执行计划已说明顺序" };
+    const options = { chapterStarts: [0, 150, 480], lang: "zh" } as const;
+    assert.deepEqual(validateVerdict({ ...record, keyChapters: ["2:30", "2:31"] }, options)?.keyStarts, [150]);
+    assert.equal(validateVerdict({ ...record, keyChapters: [] }, options)?.keyStarts, undefined);
+  }
+});
+
 test("交给页面的重点再和当前章节核对：章节换过以后对不上的不标", () => {
   const analysis = { chapters: [{ timestampSeconds: 0 }, { timestampSeconds: 200 }], verdict: { keyStarts: [0, 150] } };
   assert.deepEqual(keyChapterStarts(analysis), [0]);

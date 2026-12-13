@@ -1,12 +1,12 @@
-// 稍后再看粗筛页的界面文案，繁体这份。形状由简体那份（text-zh.ts）定，少一条、多一条或者函数签名不一样，类型检查就报错。
+// 稍后再看速览页的界面文案，繁体这份。形状由简体那份（text-zh.ts）定，少一条、多一条或者函数签名不一样，类型检查就报错。
 // 模块顶层只放字面量和函数。
 import type { TriageText } from "./text-zh.ts";
 
 export const TRIAGE_HANT: TriageText = {
-  title: "稍後再看粗篩 · 簡幕",
-  heading: "稍後再看粗篩",
+  title: "稍後再看速覽 · 簡幕",
+  heading: "稍後再看速覽",
   back: "設定",
-  lede: "先用 B 站官方總結看每部影片講了什麼，再決定要不要花 API 額度寫一句話結論。只讀取你自己的稍後再看清單，不會改動 B 站上的任何資料。",
+  lede: "先用 B 站官方總結看每部影片講了什麼，再決定是否花 API 額度擷取重點。只讀取你自己的稍後再看清單，不會改動 B 站上的任何資料。",
   activationLoading: "正在讀取啟用狀態……",
   retry: "重試",
   notEnabledTitle: "還沒啟用簡幕",
@@ -27,7 +27,7 @@ export const TRIAGE_HANT: TriageText = {
     start: "開始取得官方總結",
   },
   verdict: {
-    title: "第二步：寫一句話結論",
+    title: "第二步：擷取核心結論",
     hint: "會花 API 額度。只替有官方總結、還沒有結論的影片寫；傳給模型服務的是標題、簡介、UP 主名稱、長度和官方總結，不傳送字幕和觀看進度。",
     start: "開始寫結論",
   },
@@ -50,13 +50,13 @@ export const TRIAGE_HANT: TriageText = {
     failed: "暫時無法讀取本機評分，已保留原來的順序。可以再試一次。",
   },
   exportMarkdown: "匯出 Markdown",
-  filterLabel: "按判斷篩選",
+  filterLabel: "依星等篩選",
   all: "全部",
   emptyGroup: "這一組還沒有影片。",
   emptyList: "稍後再看是空的。",
   pages: (count) => `共 ${count} P，只看第 1 P`,
   unavailable: "已失效",
-  value: (text) => `核心價值：${text}`,
+  value: (text) => `具體收穫：${text}`,
   reason: (text) => `理由：${text}`,
   officialLabel: "B 站官方總結：",
   outlineJoin: "；",
@@ -115,10 +115,10 @@ export const TRIAGE_HANT: TriageText = {
   },
   allWritten: "有官方總結的影片都已經有結論了。",
   noneToWrite: "還沒有可以寫結論的影片：先做第一步取得官方總結。",
-  noneAvailable: "這些影片都沒有官方總結，寫不了一句話結論；可以到影片頁生成概覽。",
+  noneAvailable: "這些影片都沒有官方總結，寫不了核心結論；可以到影片頁生成概覽。",
   notConfigured: "還沒設定好 AI 服務。",
   askVerdict: {
-    count: (count) => `要替 ${count} 部有官方總結的影片寫一句話結論。`,
+    count: (count) => `要替 ${count} 部有官方總結的影片擷取核心結論。`,
     cost: (concurrency) => `會用到你的 API 額度：每部影片傳送一次小請求，把標題、簡介、UP 主名稱、長度和官方總結傳給你設定的模型服務，不含字幕，同時最多 ${concurrency} 部。`,
     skipWritten: (count) => `已經有結論的 ${count} 部會略過。`,
     skipNoOfficial: (count) => `沒有官方總結的 ${count} 部不在這裡寫。`,

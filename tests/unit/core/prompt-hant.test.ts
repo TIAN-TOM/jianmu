@@ -26,6 +26,19 @@ function sectionsIn(file: string, lang: "zh" | "zh-Hant" | "en", headings: reado
   return Object.fromEntries(headings.map((heading) => [heading, extractPromptSection(localized, heading, {})]));
 }
 
+test("有无评论、三种输出语言都先选阅读重点，独立于回看评分", () => {
+  for (const file of ["skim/verdict.md", "skim/verdict-comments.md"]) {
+    for (const lang of ["zh", "zh-Hant", "en"] as const) {
+      const system = sectionsIn(file, lang, ["系统提示词"])["系统提示词"] ?? "";
+      const rule = system.split("\n").find((line) => line.startsWith("keyChapters：")) ?? "";
+      assert.match(rule, /1 或 2 星，也要保留有用的重点/);
+      assert.match(rule, /高星不必凑数/);
+      assert.match(rule, /官方提纲时给空数组/);
+      assert.ok(system.indexOf(rule) < system.indexOf("criteria "));
+    }
+  }
+});
+
 test("简体和英文：六份提示词拼出来的每个小节和黄金样本逐字相同", () => {
   for (const lang of ["zh", "en"] as const) {
     const files = BEFORE[lang];

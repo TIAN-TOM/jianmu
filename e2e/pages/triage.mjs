@@ -1,4 +1,4 @@
-// 粗筛页：读稍后再看、读完直接摆出第一步的确认、第一步取官方总结、没设置模型服务时第二步不开始并给「打开设置」（设置页停在 AI 服务那一节）、
+// 速览页：读稍后再看、读完直接摆出第一步的确认、第一步取官方总结、没设置模型服务时第二步不开始并给「打开设置」（设置页停在 AI 服务那一节）、
 // 「关掉这个页面……」只在进行中或等确认时显示、按判断筛选，重新打开时直接显示读过的、不自动弹确认；
 // 语言选 English 以后页面上的字是英文，读列表失败时的说明也是英文，切回中文马上恢复；选繁体时读列表失败的说明是繁体。
 // 排在侧边栏之后：那时已经确认启用、登录了模拟的 B 站；页面测试里没有设置模型服务的密钥。
@@ -52,7 +52,7 @@ const aiSectionTop = `(() => { const view = ${optionsView}; const top = view?.do
 const closeOptions = `chrome.runtime.getContexts({ contextTypes: ["TAB"] }).then((list) => Promise.all(list.filter((item) => new URL(item.documentUrl).pathname === ${JSON.stringify(OPTIONS_PATH)}).map((item) => chrome.tabs.remove(item.tabId)))).then(() => true)`;
 const hasCloseNote = `document.querySelector("#triage-steps .note") !== null`;
 
-test("粗筛页：读列表、读完直接确认第一步、取官方总结、没设置模型服务时第二步不开始、按判断筛选", async ({ open }) => {
+test("速览页：读列表、读完直接确认第一步、取官方总结、没设置模型服务时第二步不开始、按判断筛选", async ({ open }) => {
   const page = await open(PAGE_PATHS.triage, { width: WIDTH });
   await page.waitFor("读取按钮出来", `[...document.querySelectorAll("button")].some((button) => button.textContent.includes("读取我的稍后再看"))`);
   assert.equal(await page.evaluate(`document.querySelector("#triage-steps") === null`), true, "读列表之前没有两步");
@@ -95,14 +95,14 @@ test("粗筛页：读列表、读完直接确认第一步、取官方总结、�
   assert.deepEqual(counts, [
     ["all", TITLES.length], ["5", 0], ["4", 0], ["3", 0], ["2", 0], ["1", 0], ["pending", TITLES.length], ["unknown", 0],
   ]);
-  await clickButton(page, "还没判断");
+  await clickButton(page, "尚无结论");
   assert.equal((await rows(page)).length, TITLES.length);
-  await clickButton(page, "可跳过");
+  await clickButton(page, "原片补充少");
   await page.waitFor("这一组是空的", `document.querySelector("#triage-results")?.innerText.includes("这一组还没有视频")`);
   assert.equal(await page.overflowsX(), false);
 });
 
-test("粗筛页：重新打开时直接显示读过的列表和官方总结；设置页有打开它的入口", async ({ open }) => {
+test("速览页：重新打开时直接显示读过的列表和官方总结；设置页有打开它的入口", async ({ open }) => {
   const page = await open(PAGE_PATHS.triage, { width: WIDTH });
   await page.waitFor("直接列出读过的", `document.querySelectorAll(".video").length === ${TITLES.length}`);
   assert.match(await statusOf(page, "triage-list"), /要看最新的列表就再读取一次/);
@@ -111,7 +111,7 @@ test("粗筛页：重新打开时直接显示读过的列表和官方总结；�
   assert.equal(await page.evaluate(hasCloseNote), false);
 
   const options = await open(PAGE_PATHS.options, { width: WIDTH });
-  await options.waitFor("设置页有粗筛入口", `document.getElementById("openTriage") !== null`);
+  await options.waitFor("设置页有速览入口", `document.getElementById("openTriage") !== null`);
   assert.equal(await options.evaluate(`new URL(document.getElementById("openTriage").href).pathname`), `/${PAGE_PATHS.triage}`);
 });
 
@@ -121,7 +121,7 @@ const setLanguage = (page, language) =>
     `chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => chrome.storage.local.set({ ${JSON.stringify(SETTINGS_STORAGE_KEY)}: { ...(items[${JSON.stringify(SETTINGS_STORAGE_KEY)}] ?? {}), language: ${JSON.stringify(language)} } })).then(() => true)`,
   );
 
-test("粗筛页：语言选 English 以后标题、各步、按钮、分组和视频行都换成英文，<html lang> 是 en，重新打开第一屏就是英文；切回中文马上恢复", async ({ open }) => {
+test("速览页：语言选 English 以后标题、各步、按钮、分组和视频行都换成英文，<html lang> 是 en，重新打开第一屏就是英文；切回中文马上恢复", async ({ open }) => {
   const page = await open(PAGE_PATHS.triage, { width: WIDTH });
   await page.waitFor("直接列出读过的", `document.querySelectorAll(".video").length === ${TITLES.length}`);
   const view = `({
@@ -140,12 +140,12 @@ test("粗筛页：语言选 English 以后标题、各步、按钮、分组和�
     const english = await page.evaluate(view);
     assert.deepEqual({ ...english, status: undefined }, {
       lang: "en",
-      title: "Watch Later triage · Jianmu",
-      heading: "Watch Later triage",
+      title: "Watch Later overview · Jianmu",
+      heading: "Watch Later overview",
       back: "Settings",
-      sections: ["Read the list", "Step 1: Fetch Bilibili official summaries", "Step 2: Write one-line verdicts", "Results"],
-      buttons: ["Load my Watch Later", "Fetch official summaries", "Write verdicts", "Export Markdown"],
-      filters: ["All", "Must watch", "Worth watching", "Watch the key parts", "Mostly skippable", "Skip", "Not judged yet", "Not enough info"],
+      sections: ["Read the list", "Step 1: Fetch Bilibili official summaries", "Step 2: Write key takeaways", "Results"],
+      buttons: ["Load my Watch Later", "Fetch official summaries", "Write takeaways", "Export Markdown"],
+      filters: ["All", "Watch in full", "Revisit several parts", "Revisit key moments", "Summary is enough", "Little extra detail", "No takeaway yet", "Not enough info"],
       status: undefined,
     });
     const fourth = (await rows(page)).find((row) => row.text.includes(FOURTH_VIDEO.title));
@@ -155,7 +155,7 @@ test("粗筛页：语言选 English 以后标题、各步、按钮、分组和�
     // 首帧缓存记下了英文：重新打开时一出内容就是英文。
     const reopened = await open(PAGE_PATHS.triage, { width: WIDTH });
     await reopened.waitFor("重新打开后出现标题", `document.querySelector("h1") !== null`);
-    assert.equal(await reopened.evaluate(`document.querySelector("h1").textContent`), "Watch Later triage");
+    assert.equal(await reopened.evaluate(`document.querySelector("h1").textContent`), "Watch Later overview");
     await reopened.waitFor("读出列表的状态行是英文", `(document.querySelector("#triage-list .status")?.textContent ?? "").includes("Read it again to get the latest list.")`);
 
     await setLanguage(page, "zh");
@@ -163,12 +163,12 @@ test("粗筛页：语言选 English 以后标题、各步、按钮、分组和�
     const chinese = await page.evaluate(view);
     assert.deepEqual({ ...chinese, status: undefined }, {
       lang: "zh-CN",
-      title: "稍后再看粗筛 · 简幕",
-      heading: "稍后再看粗筛",
+      title: "稍后再看速览 · 简幕",
+      heading: "稍后再看速览",
       back: "设置",
-      sections: ["读取列表", "第一步：取 B 站官方总结", "第二步：写一句话结论", "结果"],
+      sections: ["读取列表", "第一步：取 B 站官方总结", "第二步：提炼核心结论", "结果"],
       buttons: ["读取我的稍后再看", "开始取官方总结", "开始写结论", "导出 Markdown"],
-      filters: ["全部", "推荐看", "值得看", "挑着看", "可略过", "可跳过", "还没判断", "信息不足"],
+      filters: ["全部", "建议通看", "多处可回看", "按章回看", "读摘要即可", "原片补充少", "尚无结论", "信息不足"],
       status: undefined,
     });
   } finally {
@@ -176,7 +176,7 @@ test("粗筛页：语言选 English 以后标题、各步、按钮、分组和�
   }
 });
 
-test("粗筛页：English 下读列表失败时，说明的原因、影响和下一步是英文", async ({ open, openPage }) => {
+test("速览页：English 下读列表失败时，说明的原因、影响和下一步是英文", async ({ open, openPage }) => {
   const page = await open(PAGE_PATHS.triage, { width: WIDTH });
   await page.waitFor("直接列出读过的", `document.querySelectorAll(".video").length === ${TITLES.length}`);
   // 在模拟的 B 站页面上把登录的 Cookie 清掉，读列表就说要先登录；做完重新登录，后面的测试照旧。
@@ -196,7 +196,7 @@ test("粗筛页：English 下读列表失败时，说明的原因、影响和下
   }
 });
 
-test("粗筛页：繁体下读列表失败时，说明的原因、影响和下一步是繁体，页面自己的字没有简体专用字", async ({ open, openPage }) => {
+test("速览页：繁体下读列表失败时，说明的原因、影响和下一步是繁体，页面自己的字没有简体专用字", async ({ open, openPage }) => {
   const page = await open(PAGE_PATHS.triage, { width: WIDTH });
   await page.waitFor("直接列出读过的", `document.querySelectorAll(".video").length === ${TITLES.length}`);
   const site = await openPage(PROBE.login);

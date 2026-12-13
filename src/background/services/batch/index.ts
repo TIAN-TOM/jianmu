@@ -1,5 +1,5 @@
-// 批次服务：稍后再看粗筛和本窗口全部生成都在后台跑，页面经端口连着；本窗口全部生成的部分在 window.ts。
-// 粗筛同一时间只跑一步，别的页面发来同一步就接上，发来别的一步就回正在跑。
+// 批次服务：稍后再看速览和本窗口全部生成都在后台跑，页面经端口连着；本窗口全部生成的部分在 window.ts。
+// 速览同一时间只跑一步，别的页面发来同一步就接上，发来别的一步就回正在跑。
 // 第一步按 OFFICIAL_INTERVAL_MS 逐个读，被限流、连着要登录、这条读取路线读不了就整批停下；第二步与概览共用并发上限。
 // 订阅的页面都断开了、或者用户点了停止：不再开始新的条目，正在读的读完，已经发给模型的照常回来、存下，钱已经花了。
 import type { ClearEpoch, ClearGuard } from "../../../core/clear-guard.ts";
@@ -42,9 +42,9 @@ export interface BatchService {
   handle(message: BatchIn, listener: BatchListener): Promise<void>;
   /** 页面断开了：退订；订阅的页面都走了，正在跑的那一步不再开始新的条目。 */
   leave(listenerId: string): void;
-  /** 粗筛页要显示的：列表、官方总结、已经写好的结论和正在跑的那一步。 */
+  /** 速览页要显示的：列表、官方总结、已经写好的结论和正在跑的那一步。 */
   state(): Promise<TriageSnapshot>;
-  /** 粗筛或本窗口全部生成还有没跑完的：条目之间的间隔里也算。 */
+  /** 速览或本窗口全部生成还有没跑完的：条目之间的间隔里也算。 */
   busy(): boolean;
 }
 
@@ -151,7 +151,7 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
       try {
         listener.post(event);
       } catch (error) {
-        log.warn("粗筛的消息没送到页面", errorLabel(error));
+        log.warn("速览的消息没送到页面", errorLabel(error));
       }
     }
   }
@@ -187,7 +187,7 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
   function itemEvent(run: Run, step: "official" | "verdict", item: TriageItem, outcome: Outcome<ItemOutcome>, done: number): void {
     run.done = done;
     if ("error" in outcome) {
-      log.error("粗筛处理一个视频失败", errorLabel(outcome.error));
+      log.error("速览处理一个视频失败", errorLabel(outcome.error));
       return emit(run, { type: "triage.item", step, video: item.videoKey, done, failure: { code: unexpected(outcome.error) } });
     }
     if (outcome.listGone && !run.gone) {
@@ -296,7 +296,7 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
       else if (step === "official") await runOfficial(run, message.videos);
       else await runVerdicts(run, message.videos);
     } catch (error) {
-      log.error("粗筛这一步没做完", errorLabel(error));
+      log.error("速览这一步没做完", errorLabel(error));
       emit(run, { type: "triage.done", step, done: run.done, total: run.total, failure: { code: unexpected(error) } });
     } finally {
       if (current === run) current = null;

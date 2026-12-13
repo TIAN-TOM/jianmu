@@ -10,7 +10,7 @@ export const PROGRESS_HANT: ProgressText = {
   translateBatch: (done, total) => `正在處理 ${done}/${total}`,
   translateRetry: "正在重試沒成功的部分",
   chunkRetry: "正在重試沒成功的部分",
-  verdict: "正在寫一句話結論…",
+  verdict: "正在擷取核心結論…",
   overviewChunk: (done, total) => `正在生成 ${done}/${total}`,
   merging: "正在合併概覽…",
   refillChunk: (done, total) => `正在補 ${done}/${total}`,

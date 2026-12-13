@@ -5,8 +5,8 @@ import { YOUTUBE_HANT } from "./youtube-text-hant.ts";
 
 const YOUTUBE_ZH = {
   title: "打开一个 B 站或 YouTube 视频",
-  ready: "在视频播放页打开侧边栏，就能读字幕、生成概览、提问和记笔记。",
-  impact: "B 站视频页直接能用。YouTube 要先启用，简幕才读得到它的页面。",
+  ready: "生成概览后，先读结论和章节摘要，点时间回看原片。",
+  impact: "在 B 站打开长视频，生成概览后先读结论，点时间回看原片。YouTube 需要先启用。",
   enable: "在 YouTube 上启用",
   toSettings: "到设置页启用",
   declined: "没有授权，YouTube 上暂时用不了。授权框没弹出来的话，到设置页启用。",
@@ -17,8 +17,8 @@ export type YoutubeText = typeof YOUTUBE_ZH;
 
 const YOUTUBE_EN: YoutubeText = {
   title: "Open a Bilibili or YouTube video",
-  ready: "Open the side panel on a video page to read subtitles, generate an overview, ask questions and take notes.",
-  impact: "Bilibili video pages work straight away. YouTube needs to be turned on first so Jianmu can read its pages.",
+  ready: "Generate an overview, read the key points and select a timestamp to revisit the video.",
+  impact: "On Bilibili, generate an overview and select a timestamp to revisit a key point. Turn on YouTube access first to do the same there.",
   enable: "Turn on for YouTube",
   toSettings: "Turn on in settings",
   declined: "Access wasn't granted, so Jianmu can't be used on YouTube for now. If the permission prompt didn't appear, turn it on in settings.",

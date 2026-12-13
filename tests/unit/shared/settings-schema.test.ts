@@ -506,7 +506,7 @@ test("主题有五套，按设置页的顺序排，默认荧光笔", () => {
   assert.equal(SETTINGS.DEFAULTS.accentTheme, "marker");
   assert.deepEqual(
     (Object.keys(SETTINGS.ACCENT_THEMES) as SETTINGS.AccentTheme[]).map((theme) => OPTIONS_ZH.appearance.themes[theme].name),
-    ["时间码", "荧光笔", "看不看", "粉蓝", "红黑"],
+    ["时间码", "荧光笔", "色带", "粉蓝", "红黑"],
   );
 });
 
@@ -747,7 +747,7 @@ test("功能列表就是设置页那七项，构建开关打开时多一项画�
     SETTINGS.FEATURE_MODEL_SLOTS.map((slot) => [slot.id, slotLabel(slot.id, "zh")]),
     [
       ["analysis", "概览"],
-      ["verdict", "一句话结论"],
+      ["verdict", "核心结论"],
       ["rewrite", "翻译"],
       ["tidy", "整理字幕"],
       ["qa", "问答"],

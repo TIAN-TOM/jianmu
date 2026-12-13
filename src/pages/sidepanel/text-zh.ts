@@ -41,7 +41,7 @@ export const PANEL_ZH = {
 
   noVideo: {
     title: "打开一个 B 站视频",
-    impact: "在 B 站的视频播放页打开侧边栏，就能读字幕、生成概览、提问和记笔记。",
+    impact: "在播放页生成概览，先读结论和章节摘要，点时间回看原片。",
   },
 
   dock: {
@@ -122,7 +122,7 @@ export const PANEL_ZH = {
     savedNote: "已保存",
     chapterCues: "这一段的字幕",
     quotes: "金句",
-    verdictFromOfficial: "用官方总结写结论",
+    verdictFromOfficial: "从官方总结提炼要点",
     verdictFromOfficialNote: "只发一次小请求，不通读字幕",
     nothingToExport: "还没有可以导出的内容",
     generating: (done: number, total: number) => `正在生成概览 ${done}/${total}`,

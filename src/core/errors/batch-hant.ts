@@ -9,7 +9,7 @@ export const BATCH_ERROR_TEXT_HANT: Readonly<Record<BatchErrorCode, ErrorCopy>> 
     next: "請先確認更新後的清單，再點選開始。",
   },
   TRIAGE_LIST_CLEARED: {
-    cause: "粗篩的清單不在了：沒讀取過、已經清除，或者超過了 30 天。",
+    cause: "速覽的清單不在了：沒讀取過、已經清除，或者超過了 30 天。",
     impact: "這一步沒有開始，不花額度。",
     next: "先點選「讀取我的稍後再看」重新讀一遍。",
   },

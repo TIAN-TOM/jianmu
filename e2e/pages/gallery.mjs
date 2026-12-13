@@ -74,7 +74,7 @@ test("组件样张：每种星数配短词，读屏只读一次星数和短词�
       basis: block.querySelector(".verdict-basis")?.textContent ?? null,
     })),
   }))()`);
-  const expected = ["推荐看", "值得看", "挑着看", "可略过", "可跳过", "信息不足", null];
+  const expected = ["建议通看", "多处可回看", "按章回看", "读摘要即可", "原片补充少", "信息不足", null];
   assert.deepEqual(state.verdicts.map(({ name }) => name), expected);
   assert.deepEqual(state.verdicts.map(({ band }) => band), ["go", "go", "fair", "skip", "skip", "unknown", null]);
   for (const [index, verdict] of state.verdicts.entries()) {
@@ -83,7 +83,7 @@ test("组件样张：每种星数配短词，读屏只读一次星数和短词�
     assert.equal(verdict.hidden, stars > 0 ? "true" : null);
     assert.equal(verdict.spoken, stars > 0 ? `5 星中的 ${stars} 星，${expected[index]}` : null);
   }
-  assert.ok(state.verdicts.every((verdict) => verdict.label === "一句话结论"));
+  assert.ok(state.verdicts.every((verdict) => verdict.label === "核心结论"));
   assert.deepEqual(
     state.verdicts.map((verdict) => verdict.basis),
     ["依据字幕", null, "依据 B 站官方总结，没有通读字幕", null, "依据标题和简介基于旧字幕", "依据未知（旧版）不完整", null],
@@ -141,7 +141,7 @@ test("组件样张：五套主题显示判断星和重点章节", async ({ open 
       // 荧光笔：重点章节名划下半截。
       assert.equal(keys.every((row) => row.stroke.includes("linear-gradient")), accentTheme === "marker", `${label}：荧光笔`);
       assert.ok(plain.every((row) => row.stroke === "none"), `${label}：不是重点的不划`);
-      // 看不看：重点章节时间前一个小播放键；判断放在色带里。
+      // 色带：重点章节时间前一个小播放键；判断放在色带里。
       assert.deepEqual([keys.every((row) => row.play), plain.some((row) => row.play)], [accentTheme === "band", false], `${label}：小播放键`);
       if (accentTheme === "band") {
         assert.equal(state.band.go, state.colors.bandGo, `${label}：推荐看的色带`);

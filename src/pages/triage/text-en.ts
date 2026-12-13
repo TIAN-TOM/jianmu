@@ -1,4 +1,4 @@
-// 稍后再看粗筛页的界面文案，英文这份。形状由简体那份（text-zh.ts）定，少一条、多一条或者函数签名不一样，类型检查就报错。
+// 稍后再看速览页的界面文案，英文这份。形状由简体那份（text-zh.ts）定，少一条、多一条或者函数签名不一样，类型检查就报错。
 // 模块顶层只放字面量和函数。
 import { plural } from "../../core/output-lang.ts";
 import type { TriageText } from "./text-zh.ts";
@@ -6,10 +6,10 @@ import type { TriageText } from "./text-zh.ts";
 const videos = (count: number): string => plural(count, "video", "videos");
 
 export const TRIAGE_EN: TriageText = {
-  title: "Watch Later triage · Jianmu",
-  heading: "Watch Later triage",
+  title: "Watch Later overview · Jianmu",
+  heading: "Watch Later overview",
   back: "Settings",
-  lede: "Use Bilibili's official summaries to see what each video covers, then decide whether to spend API credit on a one-line verdict. Jianmu only reads your own Watch Later list and doesn't change anything on Bilibili.",
+  lede: "Use Bilibili's official summaries to see what each video covers, then decide whether to spend API credit on a key takeaway. Jianmu only reads your own Watch Later list and doesn't change anything on Bilibili.",
   activationLoading: "Checking whether Jianmu is turned on…",
   retry: "Try again",
   notEnabledTitle: "Jianmu isn't turned on yet",
@@ -30,9 +30,9 @@ export const TRIAGE_EN: TriageText = {
     start: "Fetch official summaries",
   },
   verdict: {
-    title: "Step 2: Write one-line verdicts",
-    hint: "Uses API credit. Only videos with an official summary and no verdict yet get one. The model service receives the title, description, creator name, length and official summary. Subtitles and watch progress aren't sent.",
-    start: "Write verdicts",
+    title: "Step 2: Write key takeaways",
+    hint: "Uses API credit. Only videos with an official summary and no takeaway yet get one. The model service receives the title, description, creator name, length and official summary. Subtitles and watch progress aren't sent.",
+    start: "Write takeaways",
   },
   closeNote: "Closing this page stops new videos from starting, and requests already sent may still be charged. Finished work is saved, and starting again skips it.",
   confirmLabel: "Confirm before starting",
@@ -53,14 +53,14 @@ export const TRIAGE_EN: TriageText = {
     failed: "Couldn’t read your ratings. The original order is unchanged. Try again.",
   },
   exportMarkdown: "Export Markdown",
-  filterLabel: "Filter by verdict",
+  filterLabel: "Filter by rating",
   all: "All",
   emptyGroup: "No videos in this group yet.",
   emptyList: "Your Watch Later list is empty.",
   pages: (count) => `${count} parts, only part 1 is used`,
   unavailable: "Unavailable",
-  value: (text) => `Core value: ${text}`,
-  reason: (text) => `Reasoning: ${text}`,
+  value: (text) => `Key detail: ${text}`,
+  reason: (text) => `Revisiting the video: ${text}`,
   officialLabel: "Bilibili official summary: ",
   outlineJoin: "; ",
   goGenerate: "Generate an overview on the video page ↗",
@@ -96,7 +96,7 @@ export const TRIAGE_EN: TriageText = {
     stopped: (tally, again) => `Stopped${tally}. Click start again and ${again.charAt(0).toLowerCase()}${again.slice(1)}`,
     officialAgain: "It picks up the rest. ",
   },
-  verdictFailed: (cause) => `Verdict not written: ${cause}`,
+  verdictFailed: (cause) => `Takeaway not written: ${cause}`,
   fetching: "Fetching",
   writing: "Writing",
   progress: (verb, done, total) => `${verb} ${done} / ${total}…`,
@@ -116,14 +116,14 @@ export const TRIAGE_EN: TriageText = {
     cost: (minutes) => `Doesn't use the model or any API credit. One at a time, at least 1 second apart, so it takes about ${plural(minutes, "minute", "minutes")} or more.`,
     stop: "You can stop at any time. Closing this page stops it too.",
   },
-  allWritten: "Every video with an official summary already has a verdict.",
-  noneToWrite: "No videos are ready for a verdict yet. Do step 1 first to fetch official summaries.",
-  noneAvailable: "None of these videos has an official summary, so there's nothing to write a verdict from. You can generate an overview on the video page instead.",
+  allWritten: "Every video with an official summary already has a takeaway.",
+  noneToWrite: "No videos are ready for a takeaway yet. Do step 1 first to fetch official summaries.",
+  noneAvailable: "None of these videos has an official summary, so there's nothing to write a takeaway from. You can generate an overview on the video page instead.",
   notConfigured: "The AI service isn't set up yet.",
   askVerdict: {
-    count: (count) => `Jianmu will write a one-line verdict for ${videos(count)} with an official summary.`,
+    count: (count) => `Jianmu will write a key takeaway for ${videos(count)} with an official summary.`,
     cost: (concurrency) => `This uses your API credit. Each video is one small request that sends the title, description, creator name, length and official summary to the model service you set up, without subtitles. Up to ${concurrency} run at once.`,
-    skipWritten: (count) => `${count} that already ${count === 1 ? "has a verdict is" : "have verdicts are"} skipped.`,
+    skipWritten: (count) => `${count} that already ${count === 1 ? "has a takeaway is" : "have takeaways are"} skipped.`,
     skipNoOfficial: (count) => `${count} without an official summary ${count === 1 ? "isn't" : "aren't"} included here.`,
   },
   verdictStopping: "Stopping. No new requests will start. Waiting for the ones already sent…",

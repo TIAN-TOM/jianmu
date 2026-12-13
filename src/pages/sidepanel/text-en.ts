@@ -28,7 +28,7 @@ export const PANEL_EN: PanelText = {
 
   noVideo: {
     title: "Open a Bilibili video",
-    impact: "Open the side panel on a Bilibili video page to read subtitles, generate an overview, ask questions and take notes.",
+    impact: "Generate an overview, read the key points and select a timestamp to revisit the video.",
   },
 
   dock: {
@@ -111,7 +111,7 @@ export const PANEL_EN: PanelText = {
     savedNote: "Saved",
     chapterCues: "Subtitles for this part",
     quotes: "Key quotes",
-    verdictFromOfficial: "Write a verdict from the official summary",
+    verdictFromOfficial: "Get key points from the official summary",
     verdictFromOfficialNote: "Sends one small request without reading the subtitles",
     nothingToExport: "There's nothing to export yet",
     generating: (done, total) => `Generating overview, part ${done} of ${total}`,

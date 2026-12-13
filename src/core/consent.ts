@@ -113,13 +113,13 @@ const DATA_CONSENT_V1 = [
   { kind: "category", id: "question", text: "你的问题", en: "Your questions" },
   { kind: "category", id: "video-title", text: "视频标题", en: "Video title" },
   { kind: "category", id: "uploader-and-description", text: "UP 主名或频道名，和简介", en: "Creator or channel name, and the video description" },
-  { kind: "category", id: "official-summary", text: "「用官方总结写结论」和粗筛用到的 B 站官方总结", en: "Bilibili official summaries used by “Write a verdict from the official summary” and Watch Later triage" },
+  { kind: "category", id: "official-summary", text: "「从官方总结提炼要点」和速览用到的 B 站官方总结", en: "Bilibili official summaries used by “Get key points from the official summary” and Watch Later overview" },
   { kind: "category", id: "api-key", text: "你的 API 密钥", en: "Your API key" },
   {
     kind: "purpose",
     id: "ai-features",
-    text: "翻译、概览、一句话结论、划词解释、笔记润色、问答和粗筛写结论",
-    en: "Translation, overviews, one-line verdicts, selection explanation, note polishing, Q&A, and verdicts in Watch Later triage",
+    text: "翻译、概览、核心结论、划词解释、笔记润色、问答和速览写结论",
+    en: "Translation, overviews, key takeaways, selection explanation, note polishing, Q&A, and takeaways for your Watch Later overview",
   },
   {
     kind: "recipient",
@@ -139,14 +139,14 @@ const DATA_CONSENT_V1 = [
   {
     kind: "trigger",
     id: "auto-on-open-tabs",
-    text: "打开「打开就出结论」以后，在 B 站和已启用的 YouTube 上打开超过设定时长的视频，包括在后台打开、还没切过去看的标签页和打开开关时已经开着的，会自动发送字幕、视频标题和时长、UP 主名或频道名和简介，生成概览和一句话结论",
-    en: "With “Verdict on open” turned on, opening a video longer than the set length on Bilibili, or on YouTube once it's turned on, automatically sends its subtitles, title and length, creator or channel name, and description to generate an overview and a one-line verdict. This includes tabs opened in the background that you haven't switched to yet, and tabs already open when you turn it on",
+    text: "启用「打开时生成概览」以后，在 B 站和已启用的 YouTube 上打开超过设定时长的视频，包括在后台打开、还没切过去看的标签页和打开开关时已经开着的，会自动发送字幕、视频标题和时长、UP 主名或频道名和简介，生成概览和核心结论",
+    en: "With “Summarise on open” turned on, opening a video longer than the set length on Bilibili, or on YouTube once it's turned on, automatically sends its subtitles, title and length, creator or channel name, and description to generate an overview and a key takeaway. This includes tabs opened in the background that you haven't switched to yet, and tabs already open when you turn it on",
     shownWith: {
       id: "on-click",
       combined:
-        "平时只在你点按钮时发出；打开「打开就出结论」以后，在 B 站和已启用的 YouTube 上打开超过设定时长的视频，包括在后台打开、还没切过去看的标签页和打开开关时已经开着的，会自动发送字幕、视频标题和时长、UP 主名或频道名和简介，生成概览和一句话结论",
+        "平时只在你点按钮时发出；启用「打开时生成概览」以后，在 B 站和已启用的 YouTube 上打开超过设定时长的视频，包括在后台打开、还没切过去看的标签页和打开开关时已经开着的，会自动发送字幕、视频标题和时长、UP 主名或频道名和简介，生成概览和核心结论",
       combinedEn:
-        "Normally only when you click a button. With “Verdict on open” turned on, opening a video longer than the set length on Bilibili, or on YouTube once it's turned on, automatically sends its subtitles, title and length, creator or channel name, and description to generate an overview and a one-line verdict. This includes tabs opened in the background that you haven't switched to yet, and tabs already open when you turn it on",
+        "Normally only when you click a button. With “Summarise on open” turned on, opening a video longer than the set length on Bilibili, or on YouTube once it's turned on, automatically sends its subtitles, title and length, creator or channel name, and description to generate an overview and a key takeaway. This includes tabs opened in the background that you haven't switched to yet, and tabs already open when you turn it on",
     },
   },
   {
@@ -156,8 +156,8 @@ const DATA_CONSENT_V1 = [
     en: "Subtitle tidy-up: clicking “Tidy up subtitles” sends the subtitles and video title to add punctuation and fix obviously misheard words",
     shownWith: {
       id: "ai-features",
-      combined: "翻译、整理字幕（补标点、改同音错字）、概览、一句话结论、划词解释、笔记润色、问答和粗筛写结论",
-      combinedEn: "Translation, subtitle tidy-up (adding punctuation and fixing misheard words), overviews, one-line verdicts, selection explanation, note polishing, Q&A, and verdicts in Watch Later triage",
+      combined: "翻译、整理字幕（补标点、改同音错字）、概览、核心结论、划词解释、笔记润色、问答和速览写结论",
+      combinedEn: "Translation, subtitle tidy-up (adding punctuation and fixing misheard words), overviews, key takeaways, selection explanation, note polishing, Q&A, and takeaways for your Watch Later overview",
     },
   },
   {
@@ -180,26 +180,26 @@ const ACTIVATION_V1 = [
   {
     kind: "read",
     id: "transcript",
-    text: "字幕。YouTube 上读观看页文字稿面板里显示的内容，面板没开时替你点开，打开就出结论、本窗口全部生成和卡片、侧边栏上的「生成概览」点开的读完替你关上；页面上没有文字稿时，改用播放器取回的字幕（页面里的脚本留着播放器最近取回的两份），需要时替你打开字幕、读完关上；另读播放器上已有的字幕轨列表，标出语言和是不是自动生成",
-    en: "Subtitles. On YouTube, Jianmu reads what's shown in the transcript panel on the watch page and opens the panel for you if it's closed. If Verdict on open, Generate all in this window or “Generate overview” on the card or in the side panel opened it, Jianmu closes it again after reading. If the page has no transcript, Jianmu uses the subtitles the player has loaded (a script in the page keeps the two most recent ones), turning subtitles on for you if needed and off again after reading. It also reads the list of subtitle tracks the player already has, noting each track's language and whether it's auto-generated",
+    text: "字幕。YouTube 上读观看页文字稿面板里显示的内容，面板没开时替你点开，打开时生成概览、本窗口全部生成和卡片、侧边栏上的「生成概览」点开的读完替你关上；页面上没有文字稿时，改用播放器取回的字幕（页面里的脚本留着播放器最近取回的两份），需要时替你打开字幕、读完关上；另读播放器上已有的字幕轨列表，标出语言和是不是自动生成",
+    en: "Subtitles. On YouTube, Jianmu reads what's shown in the transcript panel on the watch page and opens the panel for you if it's closed. If Summarise on open, Generate all in this window or “Generate overview” on the card or in the side panel opened it, Jianmu closes it again after reading. If the page has no transcript, Jianmu uses the subtitles the player has loaded (a script in the page keeps the two most recent ones), turning subtitles on for you if needed and off again after reading. It also reads the list of subtitle tracks the player already has, noting each track's language and whether it's auto-generated",
   },
   { kind: "read", id: "official-summary", text: "B 站官方总结和 UP 主分段", en: "Bilibili official summaries and the creator's own chapters" },
   { kind: "read", id: "watch-state", text: "观看状态：播放、暂停、累计播放时长", en: "Viewing status: playing, paused, and total time played" },
   { kind: "read", id: "window-tabs", text: "本窗口全部生成时，已授权网站标签页的地址和标题", en: "When you use Generate all in this window, the addresses and titles of tabs on sites you've authorised" },
-  { kind: "read", id: "watch-later", text: "打开粗筛并点读取时，B 站稍后再看列表", en: "Your Bilibili Watch Later list, when you open triage and click to load it" },
+  { kind: "read", id: "watch-later", text: "打开速览并点读取时，B 站稍后再看列表", en: "Your Bilibili Watch Later list, when you open Watch Later overview and click to load it" },
   { kind: "purpose", id: "display", text: "在侧边栏和卡片里显示", en: "Showing it in the side panel and on the card" },
   { kind: "purpose", id: "pick-mode", text: "按时长、频道和播放情况选模式", en: "Choosing a mode based on length, channel and playback" },
   { kind: "purpose", id: "material", text: "作为之后生成和问答的材料", en: "Material for later generation and Q&A" },
   { kind: "store", id: "cache", text: "字幕和视频信息的缓存，有期限和条数上限，可以在设置页清除", en: "A cache of subtitles and video details, with a time limit and a cap on the number of entries. You can clear it in settings" },
-  { kind: "store", id: "triage", text: "粗筛读到的列表和官方总结，有期限，可以在设置页清除", en: "The list and official summaries loaded by triage, with a time limit. You can clear them in settings" },
+  { kind: "store", id: "triage", text: "速览读到的列表和官方总结，有期限，可以在设置页清除", en: "The list and official summaries loaded in Watch Later overview, with a time limit. You can clear them in settings" },
   { kind: "store", id: "saved", text: "你保存的概览、问答、笔记和译文长期留在本机，保存到你删除为止", en: "Overviews, Q&A, notes and translations you save stay on this computer until you delete them" },
   { kind: "read", id: "bili-login-state", text: "B 站登录状态：只看是否已登录，不读 Cookie 内容", en: "Your Bilibili sign-in status: only whether you're signed in. Cookie contents aren't read" },
-  { kind: "read", id: "watch-later-progress", text: "粗筛读到的稍后再看列表里，每个视频看到哪里", en: "How far you've watched each video in the Watch Later list loaded by triage" },
+  { kind: "read", id: "watch-later-progress", text: "速览读到的稍后再看列表里，每个视频看到哪里", en: "How far you've watched each video in the Watch Later list loaded in Watch Later overview" },
   {
     kind: "read",
     id: "open-tabs",
-    text: "打开「打开就出结论」以后，已授权网站各标签页的地址，用来认出打开的 B 站视频和已启用的 YouTube 上的视频，包括在后台打开的",
-    en: "With “Verdict on open” turned on, the address of each tab on sites you've authorised, used to recognise videos you open on Bilibili, or on YouTube once it's turned on, including ones opened in the background",
+    text: "启用「打开时生成概览」以后，已授权网站各标签页的地址，用来认出打开的 B 站视频和已启用的 YouTube 上的视频，包括在后台打开的",
+    en: "With “Summarise on open” turned on, the address of each tab on sites you've authorised, used to recognise videos you open on Bilibili, or on YouTube once it's turned on, including ones opened in the background",
   },
 ] as const satisfies readonly NoticeItem<ActivationKind>[];
 

@@ -13,6 +13,6 @@ export const COMMENT_ACTIVATION_HANT: HantFor<typeof COMMENT_ACTIVATION_ITEMS> =
 /** 数据说明的条目。 */
 export const COMMENT_DATA_HANT: HantFor<typeof COMMENT_DATA_ITEMS> = {
   "category:top-comments": {
-    text: "產生概覽時目前影片的第一批熱門留言：內文和按讚數，不含暱稱；內文裡明顯帶聯絡方式的整則不傳送。開著「打開就出結論」時隨概覽自動傳送",
+    text: "產生概覽時目前影片的第一批熱門留言：內文和按讚數，不含暱稱；內文裡明顯帶聯絡方式的整則不傳送。開著「開啟時產生概覽」時隨概覽自動傳送",
   },
 };

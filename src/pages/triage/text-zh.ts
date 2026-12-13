@@ -1,11 +1,11 @@
-// 稍后再看粗筛页的界面文案，简体这份。它定下文案表的形状（TriageText），英文那份（text-en.ts）和繁体那份（text-hant.ts）必须满足同一个类型。
+// 稍后再看速览页的界面文案，简体这份。它定下文案表的形状（TriageText），英文那份（text-en.ts）和繁体那份（text-hant.ts）必须满足同一个类型。
 // 模块顶层只放字面量和函数。带变量的文案写成函数。视频标题、UP 主名、官方总结和模型写的结论不在这里，原样显示。
 
 export const TRIAGE_ZH = {
-  title: "稍后再看粗筛 · 简幕",
-  heading: "稍后再看粗筛",
+  title: "稍后再看速览 · 简幕",
+  heading: "稍后再看速览",
   back: "设置",
-  lede: "先用 B 站官方总结看每个视频讲了什么，再决定要不要花 API 额度写一句话结论。只读你自己的稍后再看，不改动 B 站上的任何数据。",
+  lede: "先用 B 站官方总结看每个视频讲了什么，再决定是否花 API 额度提炼要点。只读你自己的稍后再看，不改动 B 站上的任何数据。",
   activationLoading: "正在读取启用状态……",
   retry: "重试",
   notEnabledTitle: "还没启用简幕",
@@ -26,7 +26,7 @@ export const TRIAGE_ZH = {
     start: "开始取官方总结",
   },
   verdict: {
-    title: "第二步：写一句话结论",
+    title: "第二步：提炼核心结论",
     hint: "会花 API 额度。只给有官方总结、还没有结论的视频写；发给模型服务的是标题、简介、UP 主名、时长和官方总结，不发字幕和观看进度。",
     start: "开始写结论",
   },
@@ -49,13 +49,13 @@ export const TRIAGE_ZH = {
     failed: "暂时无法读取本机评分，已保留原顺序。可以再试一次。",
   },
   exportMarkdown: "导出 Markdown",
-  filterLabel: "按判断筛选",
+  filterLabel: "按星级筛选",
   all: "全部",
   emptyGroup: "这一组还没有视频。",
   emptyList: "稍后再看是空的。",
   pages: (count: number) => `共 ${count} P，只看第 1 P`,
   unavailable: "已失效",
-  value: (text: string) => `核心价值：${text}`,
+  value: (text: string) => `具体收获：${text}`,
   reason: (text: string) => `理由：${text}`,
   officialLabel: "B 站官方总结：",
   outlineJoin: "；",
@@ -115,10 +115,10 @@ export const TRIAGE_ZH = {
   },
   allWritten: "有官方总结的视频都已经有结论了。",
   noneToWrite: "还没有可以写结论的视频：先做第一步取官方总结。",
-  noneAvailable: "这些视频都没有官方总结，写不了一句话结论；可以到视频页生成概览。",
+  noneAvailable: "这些视频都没有官方总结，写不了核心结论；可以到视频页生成概览。",
   notConfigured: "还没设置好 AI 服务。",
   askVerdict: {
-    count: (count: number) => `要给 ${count} 个有官方总结的视频写一句话结论。`,
+    count: (count: number) => `要给 ${count} 个有官方总结的视频提炼核心结论。`,
     cost: (concurrency: number) => `会用到你的 API 额度：每个视频发一次小请求，把标题、简介、UP 主名、时长和官方总结发给你设置的模型服务，不含字幕，同时最多 ${concurrency} 个。`,
     skipWritten: (count: number) => `已经有结论的 ${count} 个会跳过。`,
     skipNoOfficial: (count: number) => `没有官方总结的 ${count} 个不在这里写。`,

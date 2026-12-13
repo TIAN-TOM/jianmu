@@ -1059,7 +1059,7 @@ test("部分概览分块失败会保存失败区间，补失败块只请求失�
   const first = value(await h.generate().result);
   assert.equal(first.failedChunks, 1);
   assert.deepEqual(titles(first), ["章@0"]);
-  assert.equal(first.analysis.verdict?.verdict, 3, "合并后附上一句话结论");
+  assert.equal(first.analysis.verdict?.verdict, 3, "合并后附上核心结论");
   assert.ok((first.analysisFailures[0]?.startSeconds ?? 0) > 0);
   assert.equal((await h.record())?.analysisFailures?.length, 1);
 

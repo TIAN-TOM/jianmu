@@ -18,6 +18,7 @@ export const SHARED_EN: SharedText = {
     empty: "No matching chapters",
     all: (count) => `All (${count})`,
     highlights: (count) => `Key (${count})`,
+    original: "Video",
     footage: (time) => `${time} of video in key chapters`,
     digest: "Summaries",
     titles: "Titles only",
@@ -37,7 +38,7 @@ export const SHARED_EN: SharedText = {
     },
     evidenceNote: "Based on the material provided. Claims haven’t been independently verified.",
     stars: (stars: number, name: string) => `${stars} out of 5 stars, ${name}`,
-    label: "One-line verdict",
+    label: "Key takeaway",
     stale: "Based on old subtitles",
     incomplete: "Incomplete",
     basis: {
@@ -68,9 +69,9 @@ export const SHARED_EN: SharedText = {
 
   autoPaused: {
     reasons: {
-      quota: "Out of API credit, so Verdict on open is paused.",
-      key: "Your API key was rejected, so Verdict on open is paused.",
-      "local-origin": "The local service refused the extension's requests, so Verdict on open is paused.",
+      quota: "Out of API credit, so Summarise on open is paused.",
+      key: "Your API key was rejected, so Summarise on open is paused.",
+      "local-origin": "The local service refused the extension's requests, so Summarise on open is paused.",
     },
     resume: "Resume",
   },

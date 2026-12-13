@@ -106,7 +106,7 @@ export const PANEL_HANT: PanelText = {
     savedNote: "已儲存",
     chapterCues: "這一段的字幕",
     quotes: "金句",
-    verdictFromOfficial: "用官方總結寫結論",
+    verdictFromOfficial: "從官方總結擷取重點",
     verdictFromOfficialNote: "只傳送一次小請求，不通讀字幕",
     nothingToExport: "還沒有可以匯出的內容",
     generating: (done, total) => `正在生成概覽 ${done}/${total}`,

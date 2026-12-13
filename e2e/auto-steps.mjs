@@ -66,7 +66,7 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
   const focused = await evaluate(launcher, `chrome.windows.create({ url: ${JSON.stringify(watchPage(AUTO_SHORT.id))}, focused: true }).then((win) => win.id)`);
   await cardShows(AUTO_SHORT, "生成概览");
   await quiet("不到门槛的视频发了模型请求", () => anyCallFor(AUTO_SHORT));
-  console.log("✓ 打开就出结论：没到设定时长的视频不生成");
+  console.log("✓ 打开时生成概览：没到设定时长的视频不生成");
 
   const siteReadFor = (video) => mock.requests.some((entry) => entry.video === video.id);
 
@@ -75,7 +75,7 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
   mock.models.hold(AUTO_LONG.id);
   const background = await newTab(focused, AUTO_BACKGROUND, false);
   await until("后台打开的长视频开始生成", () => mock.models.held(AUTO_BACKGROUND.id) > 0);
-  console.log("✓ 打开就出结论：后台打开的长视频不用切过去就开始生成");
+  console.log("✓ 打开时生成概览：后台打开的长视频不用切过去就开始生成");
   await evaluate(launcher, `chrome.windows.create({ url: ${JSON.stringify(watchPage(AUTO_LONG.id))}, focused: false }).then(() => true)`);
   await until("没有焦点的窗口里的长视频同时生成", () => mock.models.held(AUTO_LONG.id) > 0);
 
@@ -86,7 +86,7 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
   await quiet("两个在跑时又生成了一个", () => anyCallFor(AUTO_QUEUED) || anyCallFor(AUTO_DROPPED));
   await evaluate(launcher, `chrome.tabs.remove(${dropped}).then(() => true)`);
   await until("排着的标签页关掉", async () => (await pages(AUTO_DROPPED)) === 0);
-  console.log("✓ 打开就出结论：同时最多生成两个，再开的排着不发请求");
+  console.log("✓ 打开时生成概览：同时最多生成两个，再开的排着不发请求");
 
   // 一个收尾：排着的那个接着生成；关掉的那个不读也不发。
   mock.models.release(AUTO_BACKGROUND.id);
@@ -94,16 +94,16 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
   mock.models.release(AUTO_LONG.id);
   await until("另一个也生成完", () => callsFor(AUTO_LONG, "verdict") === 1);
   await quiet("关掉的标签页还被读取或生成", () => anyCallFor(AUTO_DROPPED) || siteReadFor(AUTO_DROPPED));
-  console.log("✓ 打开就出结论：一个收尾后排着的接着生成，排着时关掉的撤掉了，不读也不发");
+  console.log("✓ 打开时生成概览：一个收尾后排着的接着生成，排着时关掉的撤掉了，不读也不发");
 
   // 切到后台生成好的那个：卡片直接显示结论，概览请求各只发过一次。
   await evaluate(launcher, `chrome.tabs.update(${background}, { active: true }).then(() => true)`);
-  await cardShows(AUTO_BACKGROUND, "模拟服务写的一句话结论");
+  await cardShows(AUTO_BACKGROUND, "模拟服务写的核心结论");
   for (const video of [AUTO_BACKGROUND, AUTO_LONG, AUTO_QUEUED]) {
     const counts = { analysis: callsFor(video, "analysis"), verdict: callsFor(video, "verdict") };
     if (counts.analysis !== 1 || counts.verdict !== 1) throw new Error(`「${video.title}」的概览请求应该各发一次：${JSON.stringify(counts)}`);
   }
-  console.log("✓ 打开就出结论：切到后台生成好的那个，卡片上直接是结论，概览请求只发了一次");
+  console.log("✓ 打开时生成概览：切到后台生成好的那个，卡片上直接是结论，概览请求只发了一次");
 
   // 切走再切回来：不再生成。
   await evaluate(
@@ -111,7 +111,7 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
     `chrome.tabs.query({ windowId: ${focused}, url: ${JSON.stringify(watchPage(AUTO_SHORT.id))} }).then(([tab]) => chrome.tabs.update(tab.id, { active: true })).then(() => chrome.tabs.update(${background}, { active: true })).then(() => true)`,
   );
   await quiet("切回来又发了模型请求", () => callsFor(AUTO_BACKGROUND, "analysis") + callsFor(AUTO_BACKGROUND, "verdict") > 2 || anyCallFor(AUTO_SHORT));
-  console.log("✓ 打开就出结论：同一个视频切走再切回来不再生成");
+  console.log("✓ 打开时生成概览：同一个视频切走再切回来不再生成");
 
   // 关掉开关：在获得焦点的窗口前台打开长视频，卡片读完也不发模型请求。后面的步骤照旧是关着的。
   await writeSettings(undefined);
@@ -120,7 +120,7 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
   await cardShows(LIMITED_A, "生成概览");
   await quiet("开关关着时为长视频发模型请求", () => anyCallFor(LIMITED_A));
   await evaluate(launcher, `chrome.tabs.remove(${offTab}).then(() => true)`);
-  console.log("✓ 打开就出结论：开关关着时，前台打开长视频不发模型请求");
+  console.log("✓ 打开时生成概览：开关关着时，前台打开长视频不发模型请求");
 
   // 再打开开关、让平台限流，在后台同时开两个长视频：读到限流就整批停下，另一个不再去读，谁都不发模型请求。
   mock.setScenario("code-limited");
@@ -135,5 +135,5 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
   mock.setScenario("");
   await writeSettings(undefined);
   for (const tab of limited) await evaluate(launcher, `chrome.tabs.remove(${tab}).then(() => true)`);
-  console.log("✓ 打开就出结论：读平台被限流就整批停下，同时开的另一个不再去读");
+  console.log("✓ 打开时生成概览：读平台被限流就整批停下，同时开的另一个不再去读");
 }

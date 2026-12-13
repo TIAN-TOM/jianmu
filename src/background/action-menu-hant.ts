@@ -3,7 +3,7 @@
 import type { ActionMenuText } from "./action-menu.ts";
 
 export const MENU_HANT: ActionMenuText = {
-  triage: "稍後再看粗篩",
+  triage: "稍後再看速覽",
   inPageCard: "在影片右側顯示總結卡片",
-  autoOverview: "打開影片就出結論（花 API 額度）",
+  autoOverview: "開啟時產生概覽（花 API 額度）",
 };

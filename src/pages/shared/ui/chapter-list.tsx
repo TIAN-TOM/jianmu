@@ -136,7 +136,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
                 onClick={() => chooseRange(true)}
               >
                 {t.chapters.highlights(keyCount)}
-                {time ? <span aria-hidden="true">{` · ${time}`}</span> : null}
+                {time ? <span aria-hidden="true">{` · ${t.chapters.original} ${time}`}</span> : null}
               </button>
             </div>
           ) : null}

@@ -85,17 +85,17 @@ export const ANALYSIS_CHUNK = describe(
   }),
 );
 
-// 一句话结论：先写理由再下判断，星数和信息不足分开写；重点章节写成章节的时间点，由本机对回现有章节。
+// 先写核心结论和阅读重点，再评回看原片的价值。重点时间点由本机对回现有章节。
 // 标题不是结论的语言时顺带给出译名，是的话给空串。
 export const VERDICT = describe(
   "verdict",
   object({
     summary: string,
     value: string,
+    keyChapters: { type: "array", items: string },
     criteria: CRITERIA_SCHEMA,
     reason: string,
     verdict: { anyOf: [{ type: "integer", enum: VERDICT_STARS }, { type: "string", enum: ["信息不足"] }] },
-    keyChapters: { type: "array", items: string },
     translatedTitle: string,
   }),
 );

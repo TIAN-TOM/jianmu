@@ -308,9 +308,9 @@ async function flow(launcher, panelUrl, worker) {
 
   await until("生成概览可以点", () => clickIn(panel, "button", "生成概览"));
   await until("概览生成完", async () => (await textOf(panel, ".chapter-name")).includes("模拟服务写的章节"));
-  await until("结论写好", async () => (await textOf(panel, ".verdict-text")).includes("模拟服务写的一句话结论"));
-  console.log("✓ 生成概览：章节和一句话结论都显示出来");
-  await until("卡片跟着摆出结论", async () => (await cardText(card)).includes("模拟服务写的一句话结论"));
+  await until("结论写好", async () => (await textOf(panel, ".verdict-text")).includes("模拟服务写的核心结论"));
+  console.log("✓ 生成概览：章节和核心结论都显示出来");
+  await until("卡片跟着摆出结论", async () => (await cardText(card)).includes("模拟服务写的核心结论"));
   await until("卡片上也有章节", async () => (await cardText(card)).includes("模拟服务写的章节"));
   if ((await cardCollapsed(card)) !== "false") throw new Error("卡片该展开着");
   console.log("✓ 侧边栏生成的概览，卡片跟着摆出结论和章节");
@@ -371,7 +371,7 @@ async function flow(launcher, panelUrl, worker) {
   await userClicks(video, "e2e-narrow");
   await until("卡片回到右栏", () => placedAt(video, "secondary-inner"));
   const moved = await until("挪过的卡片", () => cardOf(firstUrl));
-  await until("挪过以后结论还在", async () => (await cardText(moved)).includes("模拟服务写的一句话结论"));
+  await until("挪过以后结论还在", async () => (await cardText(moved)).includes("模拟服务写的核心结论"));
   console.log("✓ 窗口变窄时卡片跟着推荐视频挪到播放器下面，变宽回到右栏，结论照样在");
 
   // 站内换到另一个视频：面板还留着上一个视频的内容，读取时不认；用户重新打开以后读到新视频的。
@@ -527,7 +527,7 @@ async function cardGenerateFlow(launcher, panel, worker, windowId) {
   });
   await mouseClick(page, frame.x + button.x, frame.y + button.y);
   const video = videoKey({ platform: "youtube", videoId: CARD_ID });
-  await until("卡片上摆出结论", async () => (await cardText(card)).includes("模拟服务写的一句话结论")).catch(async (error) => {
+  await until("卡片上摆出结论", async () => (await cardText(card)).includes("模拟服务写的核心结论")).catch(async (error) => {
     const panelState = await evaluate(page, `document.getElementById("e2e-open-panel")?.getAttribute("visibility") ?? ""`);
     const hit = await evaluate(page, `(() => { const node = document.elementFromPoint(${frame.x + button.x}, ${frame.y + button.y}); return node ? node.tagName + "#" + node.id : "无"; })()`);
     const now = await evaluate(page, `JSON.stringify(document.getElementById(${JSON.stringify(INJECTED.cardFrame)})?.getBoundingClientRect())`);
@@ -563,7 +563,7 @@ async function caughtCaptionsFlow(launcher, panel, worker, windowId) {
   if (mock.requests.slice(-50).some((entry) => entry.host === TUBE_HOST && entry.unexpected)) throw new Error("YouTube 上有意外请求");
   console.log("✓ 页面上没有文字稿：简幕替用户开一下播放器的字幕，接住播放器自己取回的那份，读完关上；标成人工英文，播放器只取了一次");
   await until("生成概览可以点", () => clickIn(panel, "button", "生成概览"));
-  await until("结论写好", async () => (await textOf(panel, ".verdict-text")).includes("模拟服务写的一句话结论"));
+  await until("结论写好", async () => (await textOf(panel, ".verdict-text")).includes("模拟服务写的核心结论"));
   console.log("✓ 用播放器字幕生成了概览");
 }
 
@@ -595,7 +595,7 @@ async function autoFlow(launcher, panel, worker, windowId) {
   const page = await until(`观看页 ${AUTO_ID} 打开`, () => findSession("page", url));
   const video = videoKey({ platform: "youtube", videoId: AUTO_ID });
   const verdict = () => evaluate(panel, `chrome.runtime.sendMessage(${JSON.stringify({ type: "overview.get", req: { video } })}).then((reply) => reply?.value?.overview?.analysis?.verdict?.summary ?? "")`);
-  await until("不用点就生成了结论", async () => (await verdict()).includes("模拟服务写的一句话结论"));
+  await until("不用点就生成了结论", async () => (await verdict()).includes("模拟服务写的核心结论"));
   const count = await evaluate(panel, `chrome.runtime.sendMessage(${JSON.stringify({ type: "overview.get", req: { video } })}).then((reply) => reply?.value?.overview?.analysis?.verdict?.comments?.readCount)`);
   if (count !== 2) throw new Error(`自动生成应读到本视频的两条顶层评论，实际为 ${count}`);
   await until("简幕读完关上了文字稿", () => evaluate(page, `document.body.hasAttribute("data-e2e-panel-closed")`));
@@ -603,7 +603,7 @@ async function autoFlow(launcher, panel, worker, windowId) {
   if (visibility !== "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN") throw new Error(`读完面板还开着：${visibility}`);
   const cached = await evaluate(panel, `chrome.runtime.sendMessage(${JSON.stringify({ type: "transcript.get", req: { video, mode: "cache-only" } })})`);
   if (!cached?.ok || !cached.value.transcript.cues.some((cue) => cue.text === TUBE_VIDEOS[AUTO_ID]?.lines.at(-1))) throw new Error(`字幕没读对：${JSON.stringify(cached)}`);
-  console.log("✓ 打开就出结论：新开的 YouTube 视频不用点，简幕替用户点开文字稿读完、关上，生成了结论");
+  console.log("✓ 打开时生成概览：新开的 YouTube 视频不用点，简幕替用户点开文字稿读完、关上，生成了结论");
 }
 
 let failed = false;
