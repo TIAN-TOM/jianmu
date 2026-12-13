@@ -8,3 +8,5 @@ export const TEN_THOUSAND_HANT = "萬";
 export const HUNDRED_MILLION_HANT = "億";
 export const POINTS_HANT = "個百分點";
 export const SCOPE_HANT = /(?:如果|若|當).{1,60}(?:則|時[，,])|否則|並非所有|不等於/;
+export const MODAL_HANT = "無法|不能夠|能夠";
+export const NEGATIVE_HANT = "無法";

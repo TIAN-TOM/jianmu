@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chapterChecks, missingPercent } from "../../../../src/pages/sidepanel/reading-checks.ts";
+import { chapterChecks, contrastingChapter, missingPercent } from "../../../../src/pages/sidepanel/reading-checks.ts";
 import { readingPlan } from "../../../../src/pages/sidepanel/reading-time.ts";
 
 const chapters = [
@@ -69,4 +69,18 @@ test("三分钟档给相关前提留位置，同时保留课程的原理和例�
   const medium = readingPlan(rows, lead, 180, "数据库公开课");
   assert.ok([0, 1, 2, 3].every(i => medium.selected.has(i)));
   assert.equal(medium.sections.get(1), "limits");
+});
+
+test("同一对象和动作在结论与章名里肯否相反时可回看，其他对象、问句和推测不报", () => {
+  const compare = (summary: string, title: string) => contrastingChapter({
+    verdict: { summary }, chapters: [{ title, timestampSeconds: 27 }],
+  });
+  assert.equal(compare("缓存预热可以消除请求延迟。", "缓存预热无法消除请求延迟")?.at, 27);
+  assert.equal(compare("快取無法消除請求延遲", "快取可以消除請求延遲")?.at, 27);
+  assert.equal(compare("Caching can prevent duplicate reads.", "Caching cannot prevent duplicate reads")?.at, 27);
+  assert.equal(compare("缓存可以消除请求延迟", "索引不能消除请求延迟"), undefined);
+  assert.equal(compare("缓存可以消除请求延迟", "缓存不能减少网络流量"), undefined);
+  assert.equal(compare("缓存可能消除请求延迟", "缓存不能消除请求延迟"), undefined);
+  assert.equal(compare("缓存是否可以消除请求延迟", "缓存不能消除请求延迟"), undefined);
+  assert.equal(compare("Caching can prevent duplicate reads.", "Caching can prevent duplicate reads"), undefined);
 });

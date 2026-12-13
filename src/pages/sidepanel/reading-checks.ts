@@ -1,3 +1,5 @@
+import { MODAL_HANT, NEGATIVE_HANT } from "../../core/ai/evidence-hant.ts";
+import { readingTerms } from "./reading-excerpts.ts";
 import { isOfficialVerdict } from "../../core/ai/verdict.ts";
 import type { LearningAnalysis } from "../../core/notes/records.ts";
 import { quantities, unmatchedQuantity } from "../../core/ai/quantities.ts";
@@ -64,4 +66,40 @@ export function missingPercent(analysis: LearningAnalysis, segments: readonly So
     match => Number(match[0])).filter(value => decimals.has(value)));
   return claims.find(q => !supported.has(q.kind + ":" + q.value)
     && !(q.kind === "percent" && explained.has(Math.abs(q.value))))?.label ?? "";
+}
+
+// 只对照同一短句中的对象和动作。肯否不同也可能因为条件不同，提供回看点，不判断正误。
+function statements(text: string) {
+  const result: { subject: Set<string>; action: string; negative: boolean }[] = [];
+  for (const part of text.normalize("NFKC").toLowerCase().split(/[。；，！？,;.!?\n]/)) {
+    if (/是否|能否|可否|不一定|未必|不代表|\b(?:whether|unless|might)\b/.test(part)) continue;
+    const modal = part.match(modals);
+    if (!modal || !modal.index) continue;
+    const subject = readingTerms(part.slice(0, modal.index).trim().slice(-24));
+    const rest = part.slice(modal.index + modal[0].length).trim();
+    if (!subject.size || /^(?:不|以外|性|能|够|\bnot\b)/.test(rest)) continue;
+    const action = rest.match(/^\p{Script=Han}{4}|^[a-z]{3,}\s+(?:(?:the|an?)\s+)?[a-z]{3,}\b/u)?.[0];
+    if (action) result.push({ subject, action, negative: negativeModal.test(modal[0]) });
+  }
+  return result;
+}
+
+const modals = new RegExp(MODAL_HANT + "|不能够|无法|不能|不可以|不可|能够|可以|能|可|\\b(?:cannot|can not|can['’]t|can)\\b");
+const negativeModal = new RegExp("^(?:不|无法|" + NEGATIVE_HANT + "|cannot|can not|can['’]t)");
+
+export function contrastingChapter(analysis: LearningAnalysis) {
+  const verdict = analysis.verdict;
+  if (!verdict || isOfficialVerdict(verdict.source)) return;
+  const lead = [verdict.summary, verdict.value].filter(v => typeof v === "string").join("\n");
+  const claims = statements(lead);
+  if (!claims.length) return;
+  for (const chapter of analysis.chapters ?? []) {
+    if (typeof chapter.title !== "string" || !Number.isFinite(chapter.timestampSeconds) || chapter.timestampSeconds < 0) continue;
+    for (const row of statements(chapter.title)) {
+      if (claims.some(claim => row.negative !== claim.negative && row.action === claim.action &&
+        [...row.subject].some(word => claim.subject.has(word)))) {
+        return { title: chapter.title, at: chapter.timestampSeconds };
+      }
+    }
+  }
 }

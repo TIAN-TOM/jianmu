@@ -16,7 +16,7 @@ import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CueView } from "../../shared/messages/transcript.ts";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
-import { chapterChecks, missingPercent } from "./reading-checks.ts";
+import { chapterChecks, contrastingChapter, missingPercent } from "./reading-checks.ts";
 import { readingExcerpts } from "./reading-excerpts.ts";
 import { readingLead, readingPlan, type ReadingTime } from "./reading-time.ts";
 import { Icon } from "../shared/ui/icon.tsx";
@@ -337,6 +337,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const checkLead = Boolean(matching && basis?.verdict === fingerprint && !partial && !running && !state.verdictTask);
   const percent = useMemo(() => analysis && view && checkLead ? missingPercent(analysis, view.transcript.segments, true) : "",
     [analysis, view?.transcript.segments, checkLead]);
+  const contrast = useMemo(() => analysis && checkLead ? contrastingChapter(analysis) : undefined, [analysis, checkLead]);
   const seek = (at: number): void => void panel.seek(at);
   const guides = (
     <>
@@ -370,6 +371,14 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       <BatchBar panel={panel} ready={ready} />
       {canChooseTime ? <ReadingPicker time={time} choose={setReadingTime} /> : null}
       <Verdict panel={panel} analysis={state.saved?.analysis ?? null} canOffer={ready && official?.status === "ok" && !running} failures={failures} stale={stale.verdict} />
+      {contrast ? (
+        <p class="coverage-note">
+          {t.checkConclusion}{" "}
+          <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(contrast.at))} onClick={() => seek(contrast.at)}>
+            {formatDuration(contrast.at)}
+          </button>{" "}{contrast.title}
+        </p>
+      ) : null}
       {percent ? <p class="coverage-note">{t.checkPercent(percent)}</p> : null}
       {!running && analysis ? <CoverageLine analysis={analysis} /> : null}
       {running ? (
