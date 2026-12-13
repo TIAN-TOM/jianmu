@@ -27,8 +27,8 @@ export const FRAME_DATA_ITEMS = [
     en: "Explaining the current frame",
     shownWith: {
       id: "ai-features",
-      combined: "翻译、整理字幕（补标点、改同音错字）、概览、一句话结论、划词解释、笔记润色、问答、粗筛写结论和解释当前画面",
-      combinedEn: "Translation, subtitle tidy-up (adding punctuation and fixing misheard words), overviews, one-line verdicts, selection explanation, note polishing, Q&A, verdicts in Watch Later triage, and explaining the current frame",
+      combined: "翻译、整理字幕（补标点、改同音错字）、概览、核心结论、划词解释、笔记润色、问答、速览写结论和解释当前画面",
+      combinedEn: "Translation, subtitle tidy-up (adding punctuation and fixing misheard words), overviews, key takeaways, selection explanation, note polishing, Q&A, takeaways for your Watch Later overview, and explaining the current frame",
     },
   },
 ] as const satisfies readonly NoticeItem<DataConsentKind>[];

@@ -1,11 +1,11 @@
-/* 看不看（band）的版面：判断放在贴边的整条色带里，判断词特粗，前面是星级；四到五星绿、三星黄、一到二星灰、信息不足斜纹。
+/* 色带（band）的版面：判断放在贴边的整条色带里，判断词特粗，前面是星级；四到五星绿、三星黄、一到二星灰、信息不足斜纹。
  * 重点章节时间前面一个小播放键；当前句整行铺分隔线那一档灰；模式切换是下划线标签；精读顶上是一条同色的色带。 */
 
 :root[data-accent-theme="band"] {
   --hit: 2rem;
 }
 
-/* 每一档的色带：底、判断词和记号、结论句。认不出的判断用凹下去那一层灰。播放页卡片的头部和收起的一行也铺这条色带。 */
+/* 每一档的色带：底、判断词和记号、结论句。认不出的判断用凹下去那一层灰。播放页卡片只在正文里显示色带。 */
 :root[data-accent-theme="band"] :is(.verdict, .chapter-bar, .card) {
   --band-bg: var(--bg-subtle);
   --band-ink: var(--text);
@@ -61,7 +61,7 @@
 /* ---------- 判断：贴边的色带 ---------- */
 
 /* 色带贴着内容区的两边：侧边栏和卡片各自告诉它两边留了多宽（--bleed）。 */
-/* 别的页面（粗筛页）里不贴边，是一块圆角的色块。 */
+/* 别的页面（速览页）里不贴边，是一块圆角的色块。 */
 :root[data-accent-theme="band"] .panel .verdict {
   --bleed: var(--panel-pad);
   border-radius: 0;
@@ -88,9 +88,9 @@
 :root[data-accent-theme="band"] .verdict .verdict-label {
   column-gap: 0.625rem;
   color: var(--band-ink);
-  font-size: 1.75rem;
-  font-weight: 800;
-  line-height: 2.25rem;
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-tight);
 }
 
 :root[data-accent-theme="band"] .verdict .verdict-text {

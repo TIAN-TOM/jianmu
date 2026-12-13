@@ -17,6 +17,7 @@
 }
 
 .verdict-label {
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   column-gap: var(--space-2);
@@ -26,8 +27,7 @@
 
 /* 最窄的栏里先让短词按词换行，连一个整词也放不下时，短词排到星的下一行。 */
 .verdict-label,
-.chapter-bar-verdict,
-.card-verdict {
+.chapter-bar-verdict {
   flex-wrap: wrap;
 }
 

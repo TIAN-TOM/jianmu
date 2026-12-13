@@ -17,7 +17,7 @@ export const OPTIONS_HANT: OptionsText = {
     themes: {
       timecode: { name: "時間碼", note: "冷灰底，一道紅" },
       marker: { name: "螢光筆", note: "白紙藍筆，重點劃黃" },
-      band: { name: "看不看", note: "判斷放在整條色帶裡" },
+      band: { name: "色帶", note: "用色帶襯托結論" },
       pinkblue: { name: "粉藍", note: "粉色重點，藍色時間" },
       redblack: { name: "紅黑", note: "黑白底，紅色記號" },
     },
@@ -38,9 +38,9 @@ export const OPTIONS_HANT: OptionsText = {
   },
 
   triage: {
-    title: "稍後再看粗篩",
-    hint: "讀取你的 B 站稍後再看清單，按值不值得看分組、匯出清單。讀取清單和官方總結不花 API 額度。",
-    open: "打開稍後再看粗篩",
+    title: "稍後再看速覽",
+    hint: "先看每部影片的重點，再依需要篩選和匯出。讀取 B 站清單和官方總結不花 API 額度。",
+    open: "打開稍後再看速覽",
   },
 
   data: {
@@ -53,7 +53,7 @@ export const OPTIONS_HANT: OptionsText = {
     clearTitle: "清除本機資料",
     clearHint: "清除快取會保留學習資料、個人評分和設定。刪除前可以先備份學習資料。個人評分無法從備份還原。",
     clearCache: "清除快取",
-    clearCacheQuestion: "要清除字幕和影片資訊的快取，以及粗篩讀到的清單嗎？筆記、概覽、問答和設定都會保留。",
+    clearCacheQuestion: "要清除字幕和影片資訊的快取，以及速覽讀到的清單嗎？筆記、概覽、問答和設定都會保留。",
     clearCacheConfirm: "清除快取",
     clearNotes: "刪除全部筆記",
     clearNotesQuestion: "要刪除這台電腦上所有影片的筆記嗎？刪了就找不回來。",
@@ -90,7 +90,7 @@ export const OPTIONS_HANT: OptionsText = {
 
   modes: {
     title: "速讀和精讀",
-    hint: "不到 5 分鐘的影片進精讀，其餘進速讀；長影片在速讀裡播滿 1 分鐘會切到精讀，可以復原。在側邊欄頂端手動切換一次，就會記住這位 UP 主。",
+    hint: "不到 5 分鐘的影片預設進入精讀，其餘進入速讀。播放滿 1 分鐘可自動切換到精讀，也能復原。簡幕偵測到側邊欄開著時會保留速讀。手動切換後會記住這位 UP 主的模式。",
     clear: "清除記住的 UP 主",
     clearQuestion: "清除以後，這些 UP 主的影片會回到按長度選模式。",
     clearConfirm: "清除",
@@ -147,11 +147,11 @@ export const OPTIONS_HANT: OptionsText = {
     fetch: "取得模型清單",
     modelHint: "取得前會先儲存上面填的內容。",
     featureModels: "按功能選模型（選填）",
-    featureHint: "留空就用上面的預設模型。一句話結論、翻譯、選字解釋可以選更快更便宜的。換服務商時這裡會清空。",
+    featureHint: "留空就用上面的預設模型。核心結論、翻譯、選字解釋可以選更快更便宜的。換服務商時這裡會清空。",
     featurePick: (feature) => `${feature}：從清單裡選`,
     slots: {
       analysis: "概覽",
-      verdict: "一句話結論",
+      verdict: "核心結論",
       rewrite: "翻譯",
       tidy: "整理字幕",
       qa: "問答",
@@ -208,10 +208,10 @@ export const OPTIONS_HANT: OptionsText = {
   },
 
   auto: {
-    title: "打開就出結論",
-    hint: "開啟時，超過設定長度的影片一打開就自動生成概覽和一句話結論，顯示在播放頁卡片上。在背景打開的分頁也會排隊生成，開啟這個選項時已經開著的也算。每部影片都會用掉你的 API 額度，分頁開得越多花得越多；同時最多生成兩部，10 分鐘最多 40 部。外語影片不會自動翻譯。",
+    title: "開啟時產生概覽",
+    hint: "開啟時，超過設定長度的影片一打開就自動生成概覽和核心結論，顯示在播放頁卡片上。在背景打開的分頁也會排隊生成，開啟這個選項時已經開著的也算。每部影片都會用掉你的 API 額度，分頁開得越多花得越多；同時最多生成兩部，10 分鐘最多 40 部。外語影片不會自動翻譯。",
     instant: "改了馬上生效。",
-    toggle: "打開影片就出結論（花 API 額度）",
+    toggle: "開啟時產生概覽（花 API 額度）",
     askLabel: "開啟前先同意資料說明",
     askUpdated: "資料說明有更新，開啟前要先同意新增的內容：",
     ask: "開啟前要先同意資料說明：",

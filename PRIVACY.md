@@ -31,8 +31,8 @@
 - 观看状态：播放、暂停、累计播放时长。
 - B 站登录状态：只看是否已登录，见下一节。
 - 用「本窗口全部生成」时，当前窗口里已授权网站的标签页的地址和标题。
-- 打开「打开就出结论」以后，已授权网站各标签页的地址，用来认出打开的视频，包括在后台打开、还没切过去看的。
-- 在粗筛页点读取时，你的 B 站稍后再看列表，以及每个视频看到了哪里。
+- 启用「打开时生成概览」以后，已授权网站各标签页的地址，用来认出打开的视频，包括在后台打开、还没切过去看的。
+- 在速览页点读取时，你的 B 站稍后再看列表，以及每个视频看到了哪里。
 - 你点播放器上「解释当前画面」的图标，或者侧边栏里的按钮时，视频当前的一帧画面。只截视频本身，不截整个网页。加密播放（比如番剧、电影）、确认是付费的视频、正在播广告、视频页不在前台时不截。确认不了是不是付费的照截。
 
 这些内容用来在侧边栏和播放页卡片里显示，按时长、频道和播放情况选速读或精读，以及作为之后生成概览和回答问题的材料。
@@ -48,7 +48,7 @@
 
 ### 什么时候发给模型服务
 
-前提是你先读数据说明并同意：在设置页「AI 服务」一节勾选，或者在「打开就出结论」一节点「同意并打开」。没同意时，简幕不发任何 AI 请求，拉取模型列表和测试连接也不发。取消勾选马上生效：还没发出的请求不再发，已经发出的那一次照常等它回来。
+前提是你先读数据说明并同意：在设置页「AI 服务」一节勾选，或者在「打开时生成概览」一节点「同意并打开」。没同意时，简幕不发任何 AI 请求，拉取模型列表和测试连接也不发。取消勾选马上生效：还没发出的请求不再发，已经发出的那一次照常等它回来。
 
 **会发送的内容**，只发当前功能用得到的：
 
@@ -57,19 +57,19 @@
 - 你的问题
 - 视频标题和时长
 - UP 主名和简介
-- 「用官方总结写结论」和粗筛写结论时用到的 B 站官方总结
-- 写一句话结论时，这次已经生成的章节标题、摘要和金句
+- 「从官方总结提炼要点」和速览写结论时用到的 B 站官方总结
+- 提炼核心结论时，这次已经生成的章节标题、摘要和金句
 - 点「解释当前画面」时视频当前的一帧画面，连同这一刻前后几句字幕和视频标题，发给你在设置页「按功能选模型」里给画面解释选的模型
 - 你的 API 密钥：每个请求都带着，服务商靠它认出是你的账户
 
-**用来做什么**：翻译、整理字幕（补标点、改明显的同音错字）、概览、一句话结论、划词解释、笔记润色、问答、粗筛时写一句话结论，以及解释当前画面。
+**用来做什么**：翻译、整理字幕（补标点、改明显的同音错字）、概览、核心结论、划词解释、笔记润色、问答、速览时提炼核心结论，以及解释当前画面。
 
 **什么时候发**：
 
 - 平时只在你操作时发，比如点「生成概览」、提问、点「解释」、点「整理字幕」、点「解释当前画面」，或者记笔记（笔记存下以后，会请模型润色那一刻的字幕）。翻译和整理字幕点了以后在后台分批发完，关掉侧边栏也继续，直到做完、你点停止，或者视频所在的标签页换了视频或关掉。
-- 「本窗口全部生成」和粗筛，你先确认数量，之后逐个发送。
+- 「本窗口全部生成」和速览，你先确认数量，之后逐个发送。
 - 简幕要知道画面解释的模型能不能看图。认不出这个模型时，会发一张 64×64 的红色小图问它是什么颜色（不是视频画面），答得出才算能看。
-- 打开「打开就出结论」以后：在 B 站打开超过设定时长的视频，简幕会自动发送这个视频的字幕、标题和时长、UP 主名和简介，生成概览和一句话结论。这个开关新安装时是关的，打开前要先同意数据说明；设定时长默认 10 分钟，可以在 0 到 180 分钟之间调。在后台打开、还没切过去看的标签页也算，打开开关时已经开着的也算；它们排队生成，正在看的那个先生成，同时最多生成两个，10 分钟最多 40 个。一次开的标签页越多，花的 API 额度越多。已有概览的视频不再生成，同一个视频在一次浏览器会话里只自动试一次。外文字幕不自动翻译。服务商说额度用完或密钥不对时，或者本机的服务拒绝了来自浏览器扩展的请求时，自动生成会停下，等你手动生成成功一次，或者重新开一下开关，才恢复。
+- 启用「打开时生成概览」以后：在 B 站打开超过设定时长的视频，简幕会自动发送这个视频的字幕、标题和时长、UP 主名和简介，生成概览和核心结论。这个开关新安装时是关的，打开前要先同意数据说明；设定时长默认 10 分钟，可以在 0 到 180 分钟之间调。在后台打开、还没切过去看的标签页也算，打开开关时已经开着的也算；它们排队生成，正在看的那个先生成，同时最多生成两个，10 分钟最多 40 个。一次开的标签页越多，花的 API 额度越多。已有概览的视频不再生成，同一个视频在一次浏览器会话里只自动试一次。外文字幕不自动翻译。服务商说额度用完或密钥不对时，或者本机的服务拒绝了来自浏览器扩展的请求时，自动生成会停下，等你手动生成成功一次，或者重新开一下开关，才恢复。
 
 **不会发送的**：B 站的 Cookie 和其他登录凭证，平台返回的字幕文件地址。
 
@@ -98,10 +98,10 @@
 
 所有资料都存在这台电脑上、这个 Chrome 个人资料的扩展存储里，不随浏览器账号同步。简幕不另外加密这些资料。每一项的名称见文末的「存储明细」。
 
-- **长期保存，直到你删掉**：概览和一句话结论、问答、笔记、译文、导入的字幕、按频道记住的模式、设置。
+- **长期保存，直到你删掉**：概览和核心结论、问答、笔记、译文、导入的字幕、按频道记住的模式、设置。
 - **个人评分**只在你主动给视频打分后记录。简幕在本机保留最近评过的 500 个视频的星级、视频标识的摘要值，以及能识别出的频道标识摘要值和视频类型。同一视频改分会替换原记录。简幕用这些记录在本机按频道和类型调整后续推荐分，保留模型原分。评分记录不会上传，也不会发给模型服务。
-- **缓存**：字幕、视频信息、B 站官方总结和 UP 主分段最多留 500 个视频，超过 90 天或超出条数的，在下次存新内容时删掉。粗筛读到的稍后再看列表和官方总结、各个模型能做什么（比如能不能看图）、画面解释的模型能不能看图的检测结果，过了有效期就不再使用，但要等重新读取或你清除缓存时才从存储里删掉。字幕文件的地址不存。
-- **只留到浏览器关闭**：正在看的视频用哪个模式、播放了多久，「打开就出结论」试过哪些视频，最近几次画面解释的文字（超过半小时就不再显示，下次打开侧边栏或解释画面时删掉），每项功能最近一次模型请求用了多少 token，以及默认方式下的 API 密钥（见「API 密钥」一节）。B 站限流以后要等多久，也只留到浏览器关闭。
+- **缓存**：字幕、视频信息、B 站官方总结和 UP 主分段最多留 500 个视频，超过 90 天或超出条数的，在下次存新内容时删掉。速览读到的稍后再看列表和官方总结、各个模型能做什么（比如能不能看图）、画面解释的模型能不能看图的检测结果，过了有效期就不再使用，但要等重新读取或你清除缓存时才从存储里删掉。字幕文件的地址不存。
+- **只留到浏览器关闭**：正在看的视频用哪个模式、播放了多久，「打开时生成概览」试过哪些视频，最近几次画面解释的文字（超过半小时就不再显示，下次打开侧边栏或解释画面时删掉），每项功能最近一次模型请求用了多少 token，以及默认方式下的 API 密钥（见「API 密钥」一节）。B 站限流以后要等多久，也只留到浏览器关闭。
 - **不存**：解释当前画面截下的画面只用于这一次请求，哪里都不存，也不进备份。
 
 ### 删除和备份
@@ -169,7 +169,7 @@ IndexedDB 数据库 `jianmu` 里的仓库：
 | 名称 | 存什么 | 清除缓存 | 清除全部数据 | 进备份 |
 | --- | --- | --- | --- | --- |
 | `notes` | 笔记 | 留 | 删 | 是 |
-| `overviews` | 概览和一句话结论 | 留 | 删 | 是 |
+| `overviews` | 概览和核心结论 | 留 | 删 | 是 |
 | `qa` | 问答 | 留 | 删 | 是 |
 | `translations` | 译文和整理后的字幕 | 留 | 删 | 是 |
 | `imports` | 导入的字幕 | 留 | 删 | 否 |
@@ -183,7 +183,7 @@ IndexedDB 数据库 `jianmu` 里的仓库：
 | `jianmu_settings` | 设置，不含密钥；包括启用确认和数据同意 | 本机 | 留 | 删 |
 | `jianmu_api_key` | 默认方式下的 API 密钥 | 会话 | 留 | 删 |
 | `jianmu_api_key_local` | 选了记住时的 API 密钥，没有加密 | 本机 | 留 | 删 |
-| `jianmu_triage` | 粗筛读到的稍后再看列表和官方总结 | 本机 | 删 | 删 |
+| `jianmu_triage` | 速览读到的稍后再看列表和官方总结 | 本机 | 删 | 删 |
 | `jianmu_ratings` | 最近 500 个主动评分的视频的星级、视频和频道标识摘要值、识别到的视频类型 | 本机 | 留 | 删 |
 | `jianmu_model_caps` | 各个模型能做什么 | 本机 | 删 | 删 |
 | `jianmu_relaxed_params` | 模型服务不接受某些请求参数时的记录 | 会话 | 删 | 删 |
@@ -192,7 +192,7 @@ IndexedDB 数据库 `jianmu` 里的仓库：
 | `jianmu_frame_results` | 最近几次画面解释的文字，没有截图；超过半小时不再显示，下次用到时删掉 | 会话 | 删 | 删 |
 | `jianmu_transcript_modes` | 最近 50 个手动选过字幕显示方式的视频编号和所选方式 | 会话 | 留 | 删 |
 | `jianmu_watch_sessions` | 每个标签页正在看的视频用哪个模式、播放了多久、卡片展开没有 | 会话 | 留 | 删 |
-| `jianmu_auto_ledger` | 「打开就出结论」试过哪些视频、最近几次的时间、暂停的原因 | 会话 | 留 | 删 |
+| `jianmu_auto_ledger` | 「打开时生成概览」试过哪些视频、最近几次的时间、暂停的原因 | 会话 | 留 | 删 |
 | `jianmu_settings_revision` | 设置的修订号，是个随机值，防止过时的设置页写回旧设置 | 本机 | 留 | 换成新值 |
 | `jianmu_appearance` | 外观设置的副本，页面打开时先用它，免得闪一下 | 页面的本地存储 | 留 | 恢复默认 |
 | `jianmu_site_backoff` | B 站限流以后要等多久，只有站点、到期时间和次数 | 会话 | 留 | 留 |
@@ -204,12 +204,12 @@ IndexedDB 数据库 `jianmu` 里的仓库：
 上面各节按 B 站写，简幕在 YouTube 上不同的地方是这些：
 
 - **怎么启用**：装好以后简幕不碰 YouTube。你在侧边栏或设置页点「在 YouTube 上启用」，浏览器会问你是否允许简幕访问 `www.youtube.com`，允许以后简幕才在 YouTube 的页面上运行。设置页可以停用，停用就是收回这项授权，已经开着的 YouTube 页面里简幕会撤下，本机存的笔记和概览不删。
-- **读什么**：启用以后，在 YouTube 观看页上读视频信息（标题、频道名、时长、简介）和观看状态。字幕在你点「读取字幕」，或者卡片、侧边栏上的「生成概览」时读；打开「打开就出结论」以后，打开超过设定时长的视频也会读；用「本窗口全部生成」时，确认以后逐个读本窗口里的 YouTube 视频。读的是页面上文字稿里已经显示的内容；页面上没有文字稿的视频，改读播放器自己取回来的那条字幕（见下面「没有文字稿时」）。为了标出是哪种语言、是不是自动生成的，同时读播放器在页面上已有的字幕轨列表（每条轨的语言、名字和是不是自动生成），只用来认出读到的字幕是哪一条，不读字幕的地址；认不出时标成「来源未确认」。
-- **替你点开文字稿**：读字幕时文字稿面板没开的话，简幕替你点一下视频简介里打开文字稿的按钮；面板开着但停在章节那一页时，替你点文字稿那一页。只点这一下，点开以后字幕是页面自己取的。卡片和侧边栏上的「生成概览」、「打开就出结论」和「本窗口全部生成」点开的，读完替你点收起按钮关上；你自己开着的不关。正在播广告、文字稿的搜索框里有字时不点。
+- **读什么**：启用以后，在 YouTube 观看页上读视频信息（标题、频道名、时长、简介）和观看状态。字幕在你点「读取字幕」，或者卡片、侧边栏上的「生成概览」时读；启用「打开时生成概览」以后，打开超过设定时长的视频也会读；用「本窗口全部生成」时，确认以后逐个读本窗口里的 YouTube 视频。读的是页面上文字稿里已经显示的内容；页面上没有文字稿的视频，改读播放器自己取回来的那条字幕（见下面「没有文字稿时」）。为了标出是哪种语言、是不是自动生成的，同时读播放器在页面上已有的字幕轨列表（每条轨的语言、名字和是不是自动生成），只用来认出读到的字幕是哪一条，不读字幕的地址；认不出时标成「来源未确认」。
+- **替你点开文字稿**：读字幕时文字稿面板没开的话，简幕替你点一下视频简介里打开文字稿的按钮；面板开着但停在章节那一页时，替你点文字稿那一页。只点这一下，点开以后字幕是页面自己取的。卡片和侧边栏上的「生成概览」、「打开时生成概览」和「本窗口全部生成」点开的，读完替你点收起按钮关上；你自己开着的不关。正在播广告、文字稿的搜索框里有字时不点。
 - **没有文字稿时**：有的视频播放器里有字幕，页面上却没有文字稿，这时简幕改用播放器自己取回来的字幕。页面里那一小段脚本看着播放器取字幕的请求，把最近取回的两份字幕留在这个页面的内存里，除了字幕正文只记下是哪个视频、哪种语言、是不是自动生成、是不是机器翻译和译成哪种语言；请求的地址和别的参数不存，也不自己发请求，页面关掉或刷新就没了。这段脚本只在你启用简幕以后才装进页面，装上以后页面一打开就开始留；清除全部数据以后，新打开的页面里不再装，已经开着的页面里由简幕的内容脚本叫它清掉、停下。只有页面上没有文字稿、要读字幕时，简幕才拿这个视频最近的那一份来用，用上的字幕和文字稿读到的一样进缓存。还没取回、字幕又关着时，简幕替你点一下播放器上的字幕按钮，等播放器取回来，读完再点一下关上；你自己开着的不关。正在播广告、播放器标着没有字幕时不点。简幕不选字幕语言，用的是播放器最近取回的那一条，播放器自己选了机器翻译的也照用，记下的语言按译成的那种。
 - **解释当前画面**：播放器上同样有「解释当前画面」的图标，侧边栏里的按钮也能用。点了截视频当前的一帧，连同视频标题发给你给画面解释选的模型；已经读过这个视频的字幕时带上这一刻前后几句，没读过就只发画面，不会为此去读字幕或点开文字稿，标题这时用标签页的标题。截图只用这一次，不存。正在播广告、加密播放、视频页不在前台时不截。
 - **不做的事**：简幕在 YouTube 上不向平台发任何请求，不换语言、不滚动，不读 Cookie。读字幕时不动播放器，只有没有文字稿时会替你开关一下字幕。不用平台自带的机器翻译字幕，只有一个例外：没有文字稿时，播放器自己选了机器翻译的那一条，简幕照用。
-- **发什么**：和 B 站一样，要先同意数据说明：字幕、视频标题和时长、频道名和简介，以及你的问题和选中的文字。平时只在你点按钮时发；打开「打开就出结论」以后，打开超过设定时长的 YouTube 视频也自动发，规矩和 B 站一样。
+- **发什么**：和 B 站一样，要先同意数据说明：字幕、视频标题和时长、频道名和简介，以及你的问题和选中的文字。平时只在你点按钮时发；启用「打开时生成概览」以后，打开超过设定时长的 YouTube 视频也自动发，规矩和 B 站一样。
 - **存什么**：读到的字幕和视频信息和 B 站视频一样进缓存，你生成、保存的概览、问答、笔记和译文一样留在本机。
 - **权限**：可选的主机权限 `https://www.youtube.com/*`，只在你点启用时申请；授权以后，简幕用 `scripting` 在 YouTube 页面上注册自己的页面脚本，另有一小段脚本跑在页面自己的环境里（启用简幕以后才注册），只用来读上面说的字幕轨列表，以及接住播放器取回的字幕（页面上没有文字稿、要读字幕时才拿来用）；撤销授权时两份一起注销，已经开着的页面里也停下、清掉留着的字幕。
 
@@ -233,7 +233,7 @@ IndexedDB 数据库 `jianmu` 里的仓库：
 
 - **Bilibili**: the video page you are watching, plus the video details, subtitles, official summaries and Watch Later list that Jianmu reads from Bilibili for you. When a video has no subtitle track, or its subtitle list or subtitle file cannot be read, Jianmu uses the automatically generated subtitles that come with the official summary and labels where they came from. Before each request for subtitles, official summaries or the Watch Later list it checks that you are signed in. While you are signed out it reads only the video details (public information such as the title, uploader and length), to show which video you are on and to pick the reading mode, and nothing else. Content already stored on this computer and subtitles you imported still show when you are signed out. Playback state on the video page (playing, paused, duration) comes from the page itself and is read whether or not you are signed in. It does not read paid or supporter-only content. When it cannot tell whether a video is paid, it reads it anyway and only skips videos confirmed as paid. It never downloads audio or video.
 - **You**: the questions you type, text you select, notes you take, subtitle files and backups you import, your API key and your settings.
-- **The model service**: the overviews, verdicts, translations, answers and explanations the service sends back.
+- **The model service**: the overviews, key takeaways, translations, answers and explanations the service sends back.
 
 ### What Jianmu reads on your computer
 
@@ -245,8 +245,8 @@ After installation, Jianmu reads no video data at all. The first time you open t
 - Playback state: playing, paused and total time played.
 - Your Bilibili sign-in state: only whether you are signed in. See the next section.
 - When you use "Generate all in this window": the address and title of each tab in the current window that is on a site Jianmu is allowed to access.
-- With "Verdict on open" switched on: the address of each tab on a site Jianmu is allowed to access, so Jianmu can recognise the videos you open, including tabs opened in the background that you haven't looked at yet.
-- When you click to read on the triage page: your Bilibili Watch Later list and how far you have watched each video.
+- With "Summarise on open" switched on: the address of each tab on a site Jianmu is allowed to access, so Jianmu can recognise the videos you open, including tabs opened in the background that you haven't looked at yet.
+- When you click to read on the Watch Later overview page: your Bilibili Watch Later list and how far you have watched each video.
 - When you click the "Explain this frame" icon on the player, or the button in the side panel: the current frame of the video. It captures only the video itself, never the whole page. It does not capture encrypted playback (anime series and films, for example), videos confirmed as paid, ads, or a video page that is not in the foreground. Videos whose payment status cannot be confirmed are captured.
 
 This is used to show content in the side panel and in the card on the video page, to pick Skim or Study mode from the video's length, the channel and how you are watching, and as material for overviews and answers later on.
@@ -262,7 +262,7 @@ These are two separate things:
 
 ### When content is sent to a model service
 
-First you need to read the data notice and agree, either by ticking the box in the "AI service" section of Settings or by clicking "Agree and turn on" in the "Verdict on open" section. Until you do, Jianmu sends no AI requests at all, including fetching the model list and testing the connection. Unticking the box takes effect straight away: requests not yet sent are not sent, and a request already on its way is allowed to finish.
+First you need to read the data notice and agree, either by ticking the box in the "AI service" section of Settings or by clicking "Agree and turn on" in the "Summarise on open" section. Until you do, Jianmu sends no AI requests at all, including fetching the model list and testing the connection. Unticking the box takes effect straight away: requests not yet sent are not sent, and a request already on its way is allowed to finish.
 
 **What may be sent**, limited to what the current feature needs:
 
@@ -271,19 +271,19 @@ First you need to read the data notice and agree, either by ticking the box in t
 - Your questions
 - Video title and duration
 - Uploader name and video description
-- Bilibili's official summary, used by "Write a verdict from the official summary" and when triage writes verdicts
-- When writing the one-line verdict, the chapter titles, summaries and key quotes already generated for that video
+- Bilibili's official summary, used by "Get key points from the official summary" and when generating Watch Later takeaways
+- When writing the key takeaway, the chapter titles, summaries and key quotes already generated for that video
 - When you click "Explain this frame", the current frame of the video with a few subtitle lines either side of that moment and the video title, sent to the model you chose for "Frame explanation" under "Models per feature" in Settings
 - Your API key, which goes with every request so the service knows it is your account
 
-**What it is used for**: translation, tidying subtitles (adding punctuation and fixing obvious sound-alike mistakes), overviews, one-line verdicts, explaining selected text, tidying up notes, answering questions, writing one-line verdicts during triage, and explaining the current frame.
+**What it is used for**: translation, tidying subtitles (adding punctuation and fixing obvious sound-alike mistakes), overviews, key takeaways, explaining selected text, tidying up notes, answering questions, writing key takeaways for Watch Later, and explaining the current frame.
 
 **When it is sent**:
 
 - Normally only when you do something, such as clicking "Generate overview", asking a question, clicking "Explain", clicking "Tidy up subtitles", clicking "Explain this frame", or taking a note (once a note is saved, the model is asked to tidy up the subtitle line from that moment). Once you start a translation or subtitle tidy-up, it keeps sending batches in the background, even after you close the side panel, until it finishes, you click stop, or the tab with that video moves to another video or is closed.
-- For "Generate all in this window" and triage, you confirm how many videos first, and they are then sent one at a time.
+- For "Generate all in this window" and Watch Later overview, you confirm how many videos first, and they are then sent one at a time.
 - Jianmu needs to know whether the frame-analysis model can read images. When it does not recognise the model, it sends one 64×64 red image (not a frame from the video) and asks what colour it is. Only a correct answer counts.
-- With "Verdict on open" switched on: when you open a Bilibili video longer than the set length, Jianmu automatically sends that video's subtitles, title and duration, uploader name and description to generate an overview and a one-line verdict. The switch is off on a new install, and you have to agree to the data notice before turning it on. The set length is 10 minutes by default and can be anywhere from 0 to 180 minutes. Tabs opened in the background that you haven't looked at yet count too, and so do tabs that were already open when you switched it on. They are queued, with the video you are watching going first. At most two are generated at a time, and at most 40 in any 10 minutes. The more tabs you open at once, the more of your API quota it uses. Videos that already have an overview are skipped, and each video is tried automatically at most once per browser session. Foreign-language subtitles are not translated automatically. If the service says your quota has run out or your key is wrong, or a service on your computer refuses requests from the browser extension, automatic generation pauses until you generate an overview by hand successfully or switch the setting off and on again.
+- With "Summarise on open" switched on: when you open a Bilibili video longer than the set length, Jianmu automatically sends that video's subtitles, title and duration, uploader name and description to generate an overview and a key takeaway. The switch is off on a new install, and you have to agree to the data notice before turning it on. The set length is 10 minutes by default and can be anywhere from 0 to 180 minutes. Tabs opened in the background that you haven't looked at yet count too, and so do tabs that were already open when you switched it on. They are queued, with the video you are watching going first. At most two are generated at a time, and at most 40 in any 10 minutes. The more tabs you open at once, the more of your API quota it uses. Videos that already have an overview are skipped, and each video is tried automatically at most once per browser session. Foreign-language subtitles are not translated automatically. If the service says your quota has run out or your key is wrong, or a service on your computer refuses requests from the browser extension, automatic generation pauses until you generate an overview by hand successfully or switch the setting off and on again.
 
 **Never sent**: your Bilibili cookies or other sign-in credentials, and the subtitle file addresses the platform returns.
 
@@ -312,10 +312,10 @@ Privacy policies of the preset services:
 
 Everything is kept in the extension storage of this Chrome profile on this computer, and none of it is synced with your browser account. Jianmu does not add its own encryption to this data. The name of each item is listed under "Storage details" at the end.
 
-- **Kept until you delete it**: overviews and one-line verdicts, Q&A, notes, translations, imported subtitles, the mode remembered for each channel, and settings.
+- **Kept until you delete it**: overviews and key takeaways, Q&A, notes, translations, imported subtitles, the mode remembered for each channel, and settings.
 - **Personal ratings** are recorded only when you choose a star rating. For the last 500 videos you rated, Jianmu keeps the star rating and a hash of the video ID on this device. It also keeps a hash of the channel ID and the video genre when available. Rating a video again replaces the previous entry. Jianmu uses these records locally to adjust future recommendations by channel and genre. It keeps the original model score. Your ratings are never uploaded or sent to a model provider.
-- **Caches**: subtitles, video details, Bilibili official summaries and chapter markers are kept for up to 500 videos. Entries older than 90 days, or beyond that number, are deleted the next time something new is cached. The Watch Later list and official summaries read for triage, what each model can do (for example whether it accepts images), and the result of checking whether the frame-analysis model accepts images, stop being used once they expire, but stay in storage until they are read again or you clear the cache. Subtitle file addresses are not stored.
-- **Kept only until the browser closes**: which mode each video you are watching uses and how long it has played, which videos "Verdict on open" has already tried, the text of recent frame explanations (no longer shown after half an hour, and deleted the next time you open the side panel or explain a frame), how many tokens each feature's most recent model request used, and your API key in the default setup (see "API key"). How long to wait after Bilibili rate-limits requests is also kept only until the browser closes.
+- **Caches**: subtitles, video details, Bilibili official summaries and chapter markers are kept for up to 500 videos. Entries older than 90 days, or beyond that number, are deleted the next time something new is cached. The Watch Later list and official summaries read for Watch Later, what each model can do (for example whether it accepts images), and the result of checking whether the frame-analysis model accepts images, stop being used once they expire, but stay in storage until they are read again or you clear the cache. Subtitle file addresses are not stored.
+- **Kept only until the browser closes**: which mode each video you are watching uses and how long it has played, which videos "Summarise on open" has already tried, the text of recent frame explanations (no longer shown after half an hour, and deleted the next time you open the side panel or explain a frame), how many tokens each feature's most recent model request used, and your API key in the default setup (see "API key"). How long to wait after Bilibili rate-limits requests is also kept only until the browser closes.
 - **Not stored**: a frame captured for "Explain this frame" is used for that one request only. It is not stored anywhere and never goes into backups.
 
 ### Deleting data and backups
@@ -383,7 +383,7 @@ Object stores in the IndexedDB database `jianmu`:
 | Name | What it holds | Clear cache | Clear all data | In backups |
 | --- | --- | --- | --- | --- |
 | `notes` | Notes | Kept | Deleted | Yes |
-| `overviews` | Overviews and one-line verdicts | Kept | Deleted | Yes |
+| `overviews` | Overviews and key takeaways | Kept | Deleted | Yes |
 | `qa` | Q&A | Kept | Deleted | Yes |
 | `translations` | Translations and tidied subtitles | Kept | Deleted | Yes |
 | `imports` | Imported subtitles | Kept | Deleted | No |
@@ -397,7 +397,7 @@ Keys in extension storage, none of which go into backups. "Local" is written to 
 | `jianmu_settings` | Settings, without the key; includes your enable confirmation and data consent | Local | Kept | Deleted |
 | `jianmu_api_key` | The API key in the default setup | Session | Kept | Deleted |
 | `jianmu_api_key_local` | The API key when you chose to remember it, not encrypted | Local | Kept | Deleted |
-| `jianmu_triage` | The Watch Later list and official summaries read for triage | Local | Deleted | Deleted |
+| `jianmu_triage` | The Watch Later list and official summaries read for Watch Later | Local | Deleted | Deleted |
 | `jianmu_ratings` | Star ratings, hashed video and channel IDs and detected genres for up to 500 videos you rated | Local | Kept | Deleted |
 | `jianmu_model_caps` | What each model can do | Local | Deleted | Deleted |
 | `jianmu_relaxed_params` | A note of request parameters a model service would not accept | Session | Deleted | Deleted |
@@ -406,7 +406,7 @@ Keys in extension storage, none of which go into backups. "Local" is written to 
 | `jianmu_frame_results` | The text of recent frame explanations, without the frames; no longer shown after half an hour and deleted the next time it is used | Session | Deleted | Deleted |
 | `jianmu_transcript_modes` | The video ID and subtitle display mode for the last 50 videos where you chose a mode | Session | Kept | Deleted |
 | `jianmu_watch_sessions` | For each tab, the mode of the video being watched, how long it has played and whether the card is expanded | Session | Kept | Deleted |
-| `jianmu_auto_ledger` | Which videos "Verdict on open" has tried, the times of recent attempts and why it is paused | Session | Kept | Deleted |
+| `jianmu_auto_ledger` | Which videos "Summarise on open" has tried, the times of recent attempts and why it is paused | Session | Kept | Deleted |
 | `jianmu_settings_revision` | A random revision number for settings, so an out-of-date Settings page cannot write old settings back | Local | Kept | Replaced with a new value |
 | `jianmu_appearance` | A copy of the appearance settings, used first when a page opens so it doesn't flicker | The page's local storage | Kept | Reset to default |
 | `jianmu_site_backoff` | How long to wait after Bilibili rate-limits requests: only the site, an expiry time and a count | Session | Kept | Kept |
@@ -418,12 +418,12 @@ Keys in extension storage, none of which go into backups. "Local" is written to 
 The sections above describe Bilibili. On YouTube, Jianmu differs in these ways:
 
 - **How it is turned on**: after installation Jianmu leaves YouTube alone. When you click "Turn on for YouTube" in the side panel or in Settings, the browser asks whether Jianmu may access `www.youtube.com`. Only after you allow it does Jianmu run on YouTube pages. You can turn it off in Settings, which withdraws that access. Jianmu then removes itself from YouTube pages that are already open. Notes and overviews kept on your computer stay.
-- **What it reads**: once turned on, it reads the video details on a YouTube watch page (title, channel name, length, description) and the playback state. Subtitles are read when you click "Read subtitles", or "Generate overview" on the card or in the side panel. With "Verdict on open" switched on, they are also read when you open a video longer than the set length, and when you use "Generate all in this window", the YouTube videos in the window are read one by one after you confirm. Subtitles come from the transcript as it is already shown on the page. For a video whose page has no transcript, Jianmu reads the subtitles the player loads itself instead (see "When there is no transcript" below). To record which language it is and whether it was auto-generated, Jianmu also reads the list of subtitle tracks the player already has on the page (each track's language, name and whether it was auto-generated). It uses that list only to work out which track the subtitles it read come from, and does not read subtitle addresses. When it cannot tell, it marks the source as unconfirmed.
-- **Opening the transcript for you**: when it reads subtitles and the transcript panel is not open, Jianmu clicks the button in the video description that opens the transcript. If the panel is open but showing chapters, it clicks the transcript tab. It clicks only that once, and the page itself then loads the subtitles. When "Generate overview" on the card or in the side panel, "Verdict on open" or "Generate all in this window" opened the panel, Jianmu clicks its close button once it has read it. A panel you opened yourself stays open. It does not click anything while an ad is playing or while there is text in the transcript's search box.
+- **What it reads**: once turned on, it reads the video details on a YouTube watch page (title, channel name, length, description) and the playback state. Subtitles are read when you click "Read subtitles", or "Generate overview" on the card or in the side panel. With "Summarise on open" switched on, they are also read when you open a video longer than the set length, and when you use "Generate all in this window", the YouTube videos in the window are read one by one after you confirm. Subtitles come from the transcript as it is already shown on the page. For a video whose page has no transcript, Jianmu reads the subtitles the player loads itself instead (see "When there is no transcript" below). To record which language it is and whether it was auto-generated, Jianmu also reads the list of subtitle tracks the player already has on the page (each track's language, name and whether it was auto-generated). It uses that list only to work out which track the subtitles it read come from, and does not read subtitle addresses. When it cannot tell, it marks the source as unconfirmed.
+- **Opening the transcript for you**: when it reads subtitles and the transcript panel is not open, Jianmu clicks the button in the video description that opens the transcript. If the panel is open but showing chapters, it clicks the transcript tab. It clicks only that once, and the page itself then loads the subtitles. When "Generate overview" on the card or in the side panel, "Summarise on open" or "Generate all in this window" opened the panel, Jianmu clicks its close button once it has read it. A panel you opened yourself stays open. It does not click anything while an ad is playing or while there is text in the transcript's search box.
 - **When there is no transcript**: some videos have subtitles in the player but no transcript on the page. For these, Jianmu uses the subtitles the player has loaded itself. The small script in the page watches the player's subtitle requests and keeps the two most recent subtitle responses in that page's memory. Apart from the subtitle text, it notes only which video they belong to, the language, whether they were auto-generated, and whether and into which language they were machine-translated. It does not keep the request address or any other parameters, sends no requests of its own, and the copies are gone when the page is closed or reloaded. Jianmu only adds this script to pages after you turn Jianmu on, and from then on it starts keeping subtitles as soon as a page opens. After you clear all data it is no longer added to new pages, and on pages already open Jianmu's content script tells it to clear what it holds and stop. Jianmu takes the latest copy for a video only when the page has no transcript and it is reading subtitles. Subtitles it uses go into the same cache as subtitles read from a transcript. If nothing has been loaded yet and subtitles are off, Jianmu clicks the player's subtitles button once, waits for the player to load them, then clicks again after reading to turn them off. If you turned subtitles on yourself, they stay on. It does not click while an ad is playing or when the player shows that the video has no subtitles. Jianmu does not choose the subtitle language. It uses the track the player loaded most recently, including a machine-translated one if the player picked it, and records the language it was translated into.
 - **Explaining the current frame**: the "Explain this frame" icon on the player and the button in the side panel work on YouTube too. Clicking captures the current frame of the video and sends it, with the video title, to the model you chose for "Frame explanation". If Jianmu has already read this video's subtitles, it adds the few lines either side of that moment. If not, it sends the frame on its own and does not read subtitles or open the transcript to get them, and the title comes from the tab. The frame is used for that one request and is not stored. Nothing is captured while an ad is playing, during encrypted playback, or when the video page is not in the foreground.
 - **What it does not do**: on YouTube, Jianmu sends no requests to the platform. It does not change the language or scroll, and does not read cookies. While reading subtitles it leaves the player alone, except for turning subtitles on and off when there is no transcript, as described above. It does not use the platform's machine-translated subtitles, with one exception: when there is no transcript and the player itself picks a machine-translated track, Jianmu uses that track.
-- **What it sends**: as on Bilibili, only after you agree to the data notice: the subtitles, the video title and length, the channel name and description, and your question or selected text. Normally this is sent when you click a button. With "Verdict on open" switched on, it is also sent automatically for YouTube videos longer than the set length, under the same rules as on Bilibili.
+- **What it sends**: as on Bilibili, only after you agree to the data notice: the subtitles, the video title and length, the channel name and description, and your question or selected text. Normally this is sent when you click a button. With "Summarise on open" switched on, it is also sent automatically for YouTube videos longer than the set length, under the same rules as on Bilibili.
 - **What it keeps**: subtitles and video details go into the same cache as Bilibili videos. Overviews, Q&A, notes and translations you create stay on your computer in the same way.
 - **Permissions**: the optional host permission `https://www.youtube.com/*`, requested only when you click to turn it on. Once granted, Jianmu uses `scripting` to register its page script on YouTube pages, plus a small script that runs in the page's own environment (registered only after you turn Jianmu on), only to read the track list described above and to keep the subtitles the player loads (they are used only when the page has no transcript and Jianmu is reading subtitles). Both scripts are unregistered when access is withdrawn, and on pages that are already open Jianmu stops and clears any subtitles it was holding.
 

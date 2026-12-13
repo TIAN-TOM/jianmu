@@ -195,14 +195,14 @@ function progressText(task: TaskProgress, pending: CardView["verdictPending"]): 
 /**
  * 收起时保留星级，优先显示当前章。位置不明时显示摘要。
  */
-export function glanceOf(view: CardView): { readonly label: VerdictRating | ""; readonly text: string } {
+export function glanceOf(view: CardView): { readonly label: VerdictRating | ""; readonly text: string; readonly position?: string } {
   const conclusion = conclusionOf(view);
   const label = conclusion?.label ?? "";
   if (!view.collapsed) return { label, text: "" };
   if (view.headNote) return { label, text: view.headNote };
   const chapters = chaptersInOrder(view.analysis);
   const now = view.chapterNow === null ? undefined : chapters[view.chapterNow];
-  if (now && view.chapterNow !== null) return { label, text: `${view.chapterNow + 1}/${chapters.length} ${now.title || formatDuration(now.startSec)}` };
+  if (now && view.chapterNow !== null) return { label, position: `${view.chapterNow + 1}/${chapters.length}`, text: now.title || formatDuration(now.startSec) };
   return conclusion ?? { label, text: "" };
 }
 
@@ -360,13 +360,14 @@ export function Card({
       <div class="card-head-row">
         <button type="button" class="card-head" id="card-toggle" aria-expanded={!view.collapsed} aria-controls="card-body" title={view.collapsed ? t.expand : t.collapse} onClick={actions.toggle}>
           <img class="card-logo" src="../icons/icon-32.png" width="16" height="16" alt="" aria-hidden="true" />
-          <span class={glance.label ? "card-name sr-only" : "card-name"}>{t.name}</span>
-          {glance.label ? <VerdictLabel class="card-verdict" rating={glance.label} /> : null}
+          <span class={glance.text ? "card-name sr-only" : "card-name"}>{t.name}</span>
           {glance.text ? (
-            <span class="card-glance" id="card-glance" role={view.headNote ? "status" : undefined}>
-              {glance.text}
+            <span class="card-glance" id="card-glance" role={view.headNote ? "status" : undefined} title={glance.text}>
+              {glance.position ? <span class="card-position">{glance.position} </span> : null}
+              <span class="card-glance-text">{glance.text}</span>
             </span>
           ) : null}
+          {view.collapsed && glance.label ? <VerdictLabel class="card-score" rating={glance.label} compact /> : null}
           <span class="card-collapse" aria-hidden="true">
             <Icon name="chevron" />
           </span>

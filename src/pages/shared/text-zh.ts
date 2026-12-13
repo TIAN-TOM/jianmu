@@ -19,6 +19,7 @@ export const SHARED_ZH = {
     empty: "没有匹配的章节",
     all: (count: number) => `全部 ${count}`,
     highlights: (count: number) => `重点 ${count}`,
+    original: "原片",
     footage: (time: string) => `重点章节在原片中共 ${time}`,
     digest: "连读摘要",
     titles: "收起摘要",
@@ -38,7 +39,7 @@ export const SHARED_ZH = {
     },
     evidenceNote: "只看材料里给出的依据，未独立核实。",
     stars: (stars: number, name: string) => `5 星中的 ${stars} 星，${name}`,
-    label: "一句话结论",
+    label: "核心结论",
     stale: "基于旧字幕",
     incomplete: "不完整",
     basis: {
@@ -67,12 +68,12 @@ export const SHARED_ZH = {
     note: "开着的简幕页面会关掉，再打开就好",
   },
 
-  // 打开就出结论停着时的说法：侧边栏顶上那一行和设置页那一节都用。额度用完、本机服务拒绝的给「恢复」，密钥被拒的去设置页改。
+  // 打开时生成概览停着时的说法：侧边栏顶上那一行和设置页那一节都用。额度用完、本机服务拒绝的给「恢复」，密钥被拒的去设置页改。
   autoPaused: {
     reasons: {
-      quota: "额度用完了，「打开就出结论」先停了",
-      key: "密钥被拒，「打开就出结论」先停了",
-      "local-origin": "本机的服务不接浏览器扩展的请求，「打开就出结论」先停了",
+      quota: "额度用完了，「打开时生成概览」先停了",
+      key: "密钥被拒，「打开时生成概览」先停了",
+      "local-origin": "本机的服务不接浏览器扩展的请求，「打开时生成概览」先停了",
     } satisfies Readonly<Record<AutoPauseReason, string>>,
     resume: "恢复",
   },

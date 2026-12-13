@@ -43,7 +43,7 @@ test("简体时状态行、确认和导出都是中文", async () => {
   assert.equal(state.pending.value?.lines[0], "要逐个请求 1 个视频的 B 站官方总结。");
   state.exportMarkdown();
   assert.match(downloads[0]?.filename ?? "", /^简幕-稍后再看-\d{12}\.md$/);
-  assert.ok(downloads[0]?.text.startsWith("# 稍后再看粗筛\n"));
+  assert.ok(downloads[0]?.text.startsWith("# 稍后再看速览\n"));
 });
 
 test("选英文时状态行、确认和导出都是英文", async () => {
@@ -59,7 +59,7 @@ test("选英文时状态行、确认和导出都是英文", async () => {
   ]);
   state.exportMarkdown();
   assert.match(downloads[0]?.filename ?? "", /^jianmu-watch-later-\d{12}\.md$/);
-  assert.ok(downloads[0]?.text.startsWith("# Watch Later triage\n"));
+  assert.ok(downloads[0]?.text.startsWith("# Watch Later overview\n"));
 });
 
 test("视频行上官方总结的状态按语言写", () => {

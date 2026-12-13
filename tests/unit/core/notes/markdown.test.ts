@@ -119,7 +119,7 @@ test("学习稿没有章节、笔记和字幕时导出为空", () => {
   assert.equal(learning({ notes: [], analysis: { chapters: [] } }), "");
 });
 
-test("学习稿把一句话结论放在最前面", () => {
+test("学习稿先读结论和收获，回看建议放在最后", () => {
   const markdown = learning({
     title: "标题",
     videoKey: KEY_A,
@@ -130,10 +130,23 @@ test("学习稿把一句话结论放在最前面", () => {
     },
     notes: [],
   });
-  const verdictAt = markdown.indexOf("## 一句话结论");
+  const verdictAt = markdown.indexOf("## 核心结论");
   assert.ok(verdictAt > 0);
   assert.ok(verdictAt < markdown.indexOf("## 视频概览"), "结论在章节之前");
-  assert.match(markdown, /\*\*★★☆☆☆ 可略过\*\*\n\n讲了 A\n\n- 核心价值：得到 B\n- 判断理由：要点都在章节里/);
+  assert.match(markdown, /## 核心结论\n\n讲了 A\n\n- 具体收获：得到 B/);
+  assert.match(markdown, /## 原片回看建议\n\n\*\*★★☆☆☆ 读摘要即可\*\*\n\n- 回看说明：要点都在章节里\n$/);
+  assert.ok(markdown.indexOf("## 原片回看建议") > markdown.indexOf("## 章节"));
+});
+
+test("学习稿不重复结论，也不把官方提纲里碰巧相同的时间当作阅读重点", () => {
+  for (const source of ["official", "official-summary"]) {
+    const verdict = { source, summary: "调整列序", value: "调整列序 ", reason: " 调整列序", keyStarts: [0] };
+    const chapters = [{ timestampSeconds: 0, title: "开头" }, { timestampSeconds: 30, title: "例子" }];
+    const doc = learning({ analysis: { verdict, chapters } });
+    assert.match(doc, /根据 B站官方总结写成/);
+    assert.equal(doc.split("调整列序").length, 2);
+    assert.doesNotMatch(doc, /重点|原片回看建议/);
+  }
 });
 
 test("长目录导出全部章节，写明结论的取材上限；材料截断和依据官方总结分开说明", () => {
@@ -158,7 +171,7 @@ test("没有结论的旧概览，学习稿不出现结论小节", () => {
     analysis: { chapters: [{ timestamp: "0:10", timestampSeconds: 10, title: "章" }], keyQuotes: [] },
     notes: [],
   });
-  assert.doesNotMatch(markdown, /一句话结论/);
+  assert.doesNotMatch(markdown, /核心结论/);
 });
 
 test("多行文本嵌进行内结构时，续行必须留在原结构里", () => {
@@ -274,9 +287,9 @@ test("概览缺块时学习稿注明内容不完整，列出缺失时段和原�
   });
   const noticeAt = markdown.indexOf("概览内容不完整");
   assert.ok(noticeAt > 0, markdown);
-  assert.ok(noticeAt < markdown.indexOf("## 一句话结论"), "不完整的提示放在最前面");
+  assert.ok(noticeAt < markdown.indexOf("## 核心结论"), "不完整的提示放在最前面");
   assert.match(markdown, /> - 10:00–19:30：服务限流了/);
-  assert.match(markdown, /\*\*信息不足\*\*\n\n\*这条结论只基于概览里已有的部分/);
+  assert.match(markdown, /\*这条结论只基于概览里已有的部分[\s\S]+## 原片回看建议\n\n\*\*信息不足\*\*/);
 
   const complete = learning({
     videoKey: KEY_A,
@@ -335,9 +348,9 @@ test("官方总结和用户模型的概览同时导出时，两边都标明来�
   });
   const officialAt = markdown.indexOf("## B站官方总结");
   const noteAt = markdown.indexOf("> 以下结论、章节和金句由你配置的 AI 模型根据字幕生成。");
-  assert.ok(officialAt > 0 && noteAt > officialAt);
-  assert.ok(noteAt < markdown.indexOf("## 一句话结论"));
-  assert.ok(markdown.indexOf("## 一句话结论") < markdown.indexOf("## 视频概览"));
+  assert.ok(noteAt > 0 && officialAt > markdown.indexOf("## 章节"));
+  assert.ok(noteAt < markdown.indexOf("## 核心结论"));
+  assert.ok(markdown.indexOf("## 核心结论") < markdown.indexOf("## 视频概览"));
 });
 
 test("用官方总结写的结论导出时注明来源，不说成根据字幕生成", () => {
@@ -350,7 +363,7 @@ test("用官方总结写的结论导出时注明来源，不说成根据字幕�
   });
   assert.match(
     only,
-    /## 一句话结论\n\n\*\*★★☆☆☆ 可略过\*\*\n\n\*这条结论由你配置的 AI 模型根据 B站官方总结写成，不是根据字幕。\*\n\n官方说讲了 A/,
+    /## 核心结论\n\n\*这条结论由你配置的 AI 模型根据 B站官方总结写成，不是根据字幕。\*\n\n官方说讲了 A/,
   );
   assert.doesNotMatch(only, /根据字幕生成/);
 
@@ -406,7 +419,8 @@ test("UP 主分段写进学习稿：跟在官方总结后面，带跳转链接�
   const officialAt = markdown.indexOf("## B站官方总结");
   const upAt = markdown.indexOf("## UP 主分段");
   assert.ok(officialAt > 0 && upAt > officialAt);
-  assert.ok(upAt < markdown.indexOf("> 以下结论、章节和金句由你配置的 AI 模型根据字幕生成。"));
+  assert.ok(markdown.indexOf("## 章节") < officialAt);
+  assert.match(markdown, /> 以下章节和金句由你配置的 AI 模型根据字幕生成。/);
   assert.ok(
     markdown.includes(
       [
@@ -416,7 +430,6 @@ test("UP 主分段写进学习稿：跟在官方总结后面，带跳转链接�
         "",
         `- [0:00](${VIDEO_BASE}${ID_A}) 开场`,
         `- [1:35](${VIDEO_BASE}${ID_A}?t=95) 第 2 段`,
-        "",
         "",
       ].join("\n"),
     ),
@@ -596,5 +609,7 @@ test("学习稿在重点章节的标题后注明「重点」，和当前章节�
   assert.match(markdown, /^- \[2:30\]\(.+\) 做法（重点）$/m);
   assert.match(markdown, /^### \[2:30\]\(.+\) 做法（重点）$/m);
   assert.match(markdown, /^- \[0:00\]\(.+\) 开场$/m);
+  assert.match(markdown, /## 重点速读\n\n- \[2:30\]\(.+\) 三步\n\n## 视频概览/);
+  assert.ok(markdown.indexOf("## 原片回看建议") > markdown.indexOf("## 章节"));
   assert.equal((markdown.match(/（重点）/g) ?? []).length, 2, "对不上的 400 秒不出现");
 });

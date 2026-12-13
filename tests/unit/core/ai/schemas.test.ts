@@ -207,6 +207,7 @@ test("五份输出结构的名字、字段和顺序逐字节固定", () => {
           properties: {
             summary: text,
             value: text,
+            keyChapters: { type: "array", items: text },
             criteria: {
               type: "object",
               properties: {
@@ -220,10 +221,9 @@ test("五份输出结构的名字、字段和顺序逐字节固定", () => {
             },
             reason: text,
             verdict: { anyOf: [{ type: "integer", enum: [5, 4, 3, 2, 1] }, { type: "string", enum: ["信息不足"] }] },
-            keyChapters: { type: "array", items: text },
             translatedTitle: text,
           },
-          required: ["summary", "value", "criteria", "reason", "verdict", "keyChapters", "translatedTitle"],
+          required: ["summary", "value", "keyChapters", "criteria", "reason", "verdict", "translatedTitle"],
           additionalProperties: false,
         },
       },

@@ -13,6 +13,6 @@ export const FRAME_DATA_HANT: HantFor<typeof FRAME_DATA_ITEMS> = {
   "category:current-frame": { text: "點選「解釋目前畫面」時影片目前的一個影格，只用於這一次，不儲存" },
   "purpose:frame-explain": {
     text: "解釋目前畫面",
-    combined: "翻譯、整理字幕（補標點、改同音錯字）、概覽、一句話結論、選字解釋、筆記潤飾、問答、粗篩寫結論和解釋目前畫面",
+    combined: "翻譯、整理字幕（補標點、改同音錯字）、概覽、核心結論、選字解釋、筆記潤飾、問答、速覽寫結論和解釋目前畫面",
   },
 };

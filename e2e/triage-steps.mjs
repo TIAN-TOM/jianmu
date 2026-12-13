@@ -58,7 +58,7 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
   await click("开始写结论");
   const confirm = await until("第二步的确认", () => text(".confirm"));
   // 之前生成过概览的两个视频已经有结论。
-  if (!confirm.includes("要给 1 个有官方总结的视频写一句话结论") || !confirm.includes("已经有结论的 2 个会跳过")) throw new Error(`第二步的确认不对：${confirm}`);
+  if (!confirm.includes("要给 1 个有官方总结的视频提炼核心结论") || !confirm.includes("已经有结论的 2 个会跳过")) throw new Error(`第二步的确认不对：${confirm}`);
   // 第二步花额度：等确认时摆着「关掉页面……可能照样计费」。
   if (!(await text("#triage-steps .note")).includes("可能照样计费")) throw new Error("第二步等确认时没有计费提示");
   await click("现在开始");
@@ -94,7 +94,7 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
   assert.deepEqual(personal.map((row) => row.group), ["3", "3", "1", "pending"]);
   assert.equal(await evaluate(page, 'document.querySelectorAll(".video .cover").length'), 0, "排序后不按推荐顺序加载封面");
   assert.equal(mock.requests.slice(beforeOrder).some((request) => request.provider), false, "本机排序不请求模型");
-  await click("可跳过");
+  await click("原片补充少");
   await until("筛选后只剩可跳过的", async () => {
     const list = await rows();
     return list.length === 1 && list[0].text.includes(THIRD_VIDEO.title);
@@ -108,9 +108,9 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
     const block = sections[heading];
     if (!block || videos.some((video) => !block.includes(video.title))) throw new Error(`导出的「${heading}」不对：${block ?? "没有这一组"}`);
   };
-  expectSection("★★★☆☆ 挑着看（2）", [FIRST_VIDEO, SECOND_VIDEO]);
-  expectSection("★☆☆☆☆ 可跳过（1）", [THIRD_VIDEO]);
-  expectSection("还没判断（1）", [FOURTH_VIDEO]);
+  expectSection("★★★☆☆ 按章回看（2）", [FIRST_VIDEO, SECOND_VIDEO]);
+  expectSection("★☆☆☆☆ 原片补充少（1）", [THIRD_VIDEO]);
+  expectSection("尚无结论（1）", [FOURTH_VIDEO]);
   assert.doesNotMatch(markdown, /推荐分|3\.2/);
   await click("全部");
   await until("返回全部推荐结果", async () => (await rows()).length === LISTED.length);

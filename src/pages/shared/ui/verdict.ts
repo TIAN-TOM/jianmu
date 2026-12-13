@@ -4,7 +4,7 @@ import { onOldTranscript, type Basis, type OverviewTranscriptBasis } from "../..
 import { sharedTextOf } from "../text.ts";
 import type { UiLang } from "../ui-lang.ts";
 
-/** 「看不看」主题里，星数相近的判断用同一条色带。 */
+/** 「色带」主题里，星数相近的判断用同一条色带。 */
 export function bandOf(rating: VerdictRating | ""): "go" | "fair" | "skip" | "unknown" | undefined {
   if (rating === "") return undefined;
   if (rating === "信息不足") return "unknown";

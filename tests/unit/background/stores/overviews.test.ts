@@ -276,7 +276,7 @@ test("只改概览：基于现读的记录写回，其余字段照旧，更新�
     { videoKey: KEY, title: "不该用上的标题", analysisFailures: [] },
     (current) => {
       seen.push(current);
-      return { ...current, verdict: { summary: "一句话结论" } };
+      return { ...current, verdict: { summary: "核心结论" } };
     },
   );
 

@@ -109,7 +109,7 @@ test("日用包：首发前存下的确认和同意照旧沿用，只把多出�
   assert.deepEqual(daily.legacy, { state: "current", carried: ["top-comments", "top-comments"] }, "启用照旧算数，侧边栏顶上只列评论区那一条");
   assert.deepEqual(daily.consentLegacy, { state: "current", carried: ["top-comments"] });
   assert.equal(daily.givenLegacy, true, "模型请求照常发");
-  assert.equal(daily.autoLegacy, true, "打开就出结论照常跑");
+  assert.equal(daily.autoLegacy, true, "打开时生成概览照常跑");
   assert.equal(daily.validLegacy, false, "设置校验不报没同意");
   assert.deepEqual(daily.legacyStored, daily.legacy, "经设置仓库读出来一样");
   assert.deepEqual(daily.routeLegacy, { calls: [], state: "current", unreachable: [] }, "本来就算启用：不广播、不补注入");
@@ -121,7 +121,7 @@ test("发行包：首发前存下的确认和同意不算数，按第一次处�
   assert.deepEqual(release.legacy, { state: "needed", updated: false });
   assert.deepEqual(release.consentLegacy, { state: "needed", updated: false });
   assert.equal(release.givenLegacy, false, "不发给模型");
-  assert.equal(release.autoLegacy, false, "打开就出结论停着");
+  assert.equal(release.autoLegacy, false, "打开时生成概览停着");
   assert.equal(release.validLegacy, true, "设置校验报没同意");
   assert.deepEqual(release.legacyStored, release.legacy);
   assert.deepEqual(release.routeLegacy, { calls: ["toPages", "toTabs", "reinject"], state: "current", unreachable: [7] }, "确认以后照第一次启用广播、补注入");
@@ -140,7 +140,7 @@ test("日用包：确认过、同意过的照旧算数，多出来的条目交�
   assert.deepEqual(daily.consentNever, { state: "needed", updated: false });
   assert.equal(daily.givenStale, true);
   assert.equal(daily.givenNever, false);
-  assert.equal(daily.autoStale, true, "打开就出结论照常跑");
+  assert.equal(daily.autoStale, true, "打开时生成概览照常跑");
   assert.equal(daily.validStale, false, "设置校验不再报没同意");
   assert.deepEqual(daily.storeBefore, daily.stale);
   assert.deepEqual(daily.acknowledged, { activation: true, consent: true });

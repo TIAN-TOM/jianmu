@@ -1,4 +1,4 @@
-// 一句话结论：观看星级、给模型的输入和结果校验。
+// 核心结论：观看星级、给模型的输入和结果校验。
 import { inLang, type OutputLang } from "../output-lang.ts";
 import { overviewWasShortened, type LearningAnalysis } from "../notes/records.ts";
 import { exceedsLimits, REQUEST_LIMITS } from "./coverage.ts";
@@ -36,8 +36,8 @@ export function verdictLabelOf(raw: unknown): VerdictRating | "" {
   return Object.hasOwn(LEGACY_RATINGS, label) ? LEGACY_RATINGS[label] ?? "" : "";
 }
 
-const VERDICT_ZH = { 5: "推荐看", 4: "值得看", 3: "挑着看", 2: "可略过", 1: "可跳过", unknown: "信息不足" };
-const VERDICT_EN = { 5: "Must watch", 4: "Worth watching", 3: "Watch the key parts", 2: "Mostly skippable", 1: "Skip", unknown: "Not enough info" };
+const VERDICT_ZH = { 5: "建议通看", 4: "多处可回看", 3: "按章回看", 2: "读摘要即可", 1: "原片补充少", unknown: "信息不足" };
+const VERDICT_EN = { 5: "Watch in full", 4: "Revisit several parts", 3: "Revisit key moments", 2: "Summary is enough", 1: "Little extra detail", unknown: "Not enough info" };
 
 /** 页面和导出共用的星级短词。 */
 export function verdictName(raw: unknown, lang: OutputLang): string {
@@ -62,13 +62,18 @@ export interface CoverageGap {
   readonly reason?: unknown;
 }
 
+/** 旧记录和现行记录对官方总结有两种写法。 */
+export function isOfficialVerdict(source: unknown): boolean {
+  return source === "official" || source === "official-summary";
+}
+
 /** 页面和学习稿共用。只说明超长目录的取材规则，不把截断过的内容当成完整概览。 */
 export function coverageNotice(analysis: LearningAnalysis | null | undefined, lang: OutputLang): string {
   if (!analysis) return "";
   const verdict = analysis.verdict;
   if (verdict?.truncated === true) return inLang(lang, "结论被截断了，可能不完整。", "The conclusion was cut off and may be incomplete.", COVERAGE_HANT.verdict);
   if (overviewWasShortened(analysis)) return inLang(lang, "部分章节或金句可能不完整。", "Some chapters or quotes may be incomplete.", COVERAGE_HANT.chapters);
-  if (!verdict?.summary || verdict.source === "official" || verdict.source === "official-summary" || !exceedsLimits(analysis, REQUEST_LIMITS)) return "";
+  if (!verdict?.summary || isOfficialVerdict(verdict.source) || !exceedsLimits(analysis, REQUEST_LIMITS)) return "";
   const { chapters, keyQuotes } = REQUEST_LIMITS;
   return inLang(lang,
     `写结论时，简幕从全片选取最多 ${chapters} 章和 ${keyQuotes} 条金句。`,
@@ -273,7 +278,7 @@ export function validKeyStarts(raw: unknown, chapterStarts: readonly unknown[] |
 
 interface KeyedAnalysis {
   readonly chapters?: readonly ({ readonly timestampSeconds?: unknown } | null | undefined)[] | null;
-  readonly verdict?: { readonly keyStarts?: unknown } | null;
+  readonly verdict?: { readonly keyStarts?: unknown; readonly source?: unknown } | null;
 }
 
 /**
@@ -281,6 +286,7 @@ interface KeyedAnalysis {
  * 章节被重新生成过、结论还是旧的时，对不上的那几个不标。
  */
 export function keyChapterStarts(analysis: KeyedAnalysis | null | undefined): number[] {
+  if (isOfficialVerdict(analysis?.verdict?.source)) return [];
   const chapters = Array.isArray(analysis?.chapters) ? analysis.chapters : [];
   return validKeyStarts(analysis?.verdict?.keyStarts, chapters.map((chapter) => chapter?.timestampSeconds));
 }

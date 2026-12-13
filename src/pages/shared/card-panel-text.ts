@@ -10,7 +10,7 @@ const CARD_PANEL_ZH = {
     regenerate: "重新生成",
     retryFailed: "补上缺的部分",
     failedParts: "有一部分没生成出来，可以只补这部分。",
-    writingVerdict: "正在写一句话结论…",
+    writingVerdict: "正在提炼核心结论…",
   },
   ask: {
     label: "针对这个视频提问",
@@ -31,7 +31,7 @@ const CARD_PANEL_EN: CardPanelText = {
     regenerate: "Regenerate",
     retryFailed: "Redo failed parts",
     failedParts: "Some parts didn't generate. You can redo just those.",
-    writingVerdict: "Writing the one-line verdict…",
+    writingVerdict: "Writing the key takeaway…",
   },
   ask: {
     label: "Ask about this video",

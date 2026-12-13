@@ -39,7 +39,7 @@ test("导出：概览写的结论注明来源，没有理由时不写空行", ()
     VIDEO_BASE,
     "zh",
   );
-  assert.match(markdown, /## ★☆☆☆☆ 可跳过（1）/);
+  assert.match(markdown, /## ★☆☆☆☆ 原片补充少（1）/);
   assert.match(markdown, /结论：讲了 可跳过（基于概览）\n$/);
   assert.doesNotMatch(markdown, /理由|核心价值/);
 });
@@ -82,5 +82,5 @@ test("导出：旧版的「看概览就够」归入二星，两种推荐看的�
     "zh",
   );
   const headings = [...markdown.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
-  assert.deepEqual(headings, ["★★★★★ 推荐看（2）", "★★☆☆☆ 可略过（1）"]);
+  assert.deepEqual(headings, ["★★★★★ 建议通看（2）", "★★☆☆☆ 读摘要即可（1）"]);
 });

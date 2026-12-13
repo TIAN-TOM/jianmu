@@ -144,9 +144,9 @@ async function panelFlow(launcher, panelUrl, videoId) {
   await until("长视频进速读", async () => (await evaluate(panel, `document.querySelector(".mode-view")?.getAttribute("aria-label")`)) === "速读");
   await until("生成概览可以点", () => clickIn(panel, "button", "生成概览"));
   await until("概览生成完", async () => (await textOf(panel, ".chapter-name")).includes("模拟服务写的章节"));
-  await until("结论写好", async () => (await textOf(panel, ".verdict-text")).includes("模拟服务写的一句话结论"));
+  await until("结论写好", async () => (await textOf(panel, ".verdict-text")).includes("模拟服务写的核心结论"));
   await until("结论标的重点章节读屏读得出「重点」", () => evaluate(panel, `[...document.querySelectorAll(".skim .chapter[data-key] .sr-only")].some((node) => node.textContent.trim() === "重点")`));
-  console.log("✓ 生成概览：章节和一句话结论都显示出来，重点章节标出来");
+  console.log("✓ 生成概览：章节和核心结论都显示出来，重点章节标出来");
 
   await until("展开章节", () => clickIn(panel, ".chapter-toggle"));
   await until("展开的这一章里字幕按原始的行分开", async () => (await evaluate(panel, `[...document.querySelectorAll(".chapter-cue .cue-line")].map((line) => line.textContent).join("|")`)) === "样例台词一|样例台词二");
@@ -210,8 +210,8 @@ async function panelFlow(launcher, panelUrl, videoId) {
   await until("再打开侧边栏，卡片又让位收起", async () => (await cardCollapsed()) === "true");
   // 让位收起的那一行：读到过结论，写着星级和播放到的章节；侧边栏开着，不摆打开它的入口。
   await until("让位收起时也跟着播放显示当前章", async () => (await textOf(card, "#card-glance")).includes("模拟服务写的章节"));
-  const line = await evaluate(card, `JSON.stringify([document.querySelector(".card-verdict .verdict-name")?.textContent ?? "", document.getElementById("card-glance")?.textContent ?? "", document.querySelector("#card-panel, #card-more-actions") === null])`);
-  if (line !== JSON.stringify(["挑着看", "1/1 模拟服务写的章节", true])) throw new Error(`让位收起的那一行不对：${line}`);
+  const line = await evaluate(card, `JSON.stringify([document.querySelector(".card-score")?.textContent ?? "", document.getElementById("card-glance")?.textContent ?? "", document.querySelector("#card-panel, #card-more-actions") === null])`);
+  if (line !== JSON.stringify(["★3", "1/1 模拟服务写的章节", true])) throw new Error(`让位收起的那一行不对：${line}`);
   console.log("✓ 卡片给侧边栏让位：关上侧边栏卡片展开、重点章节标着，再打开又收起，收起的那一行写着星级和当前章、没有打开侧边栏的入口");
 }
 

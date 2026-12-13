@@ -1,6 +1,6 @@
-// 工具栏图标的右键菜单：稍后再看粗筛的入口，和播放页卡片、打开就出结论两个开关。
+// 工具栏图标的右键菜单：稍后再看速览的入口，和播放页卡片、打开时生成概览两个开关。
 // 勾选状态跟着设置走，设置在别处变了也跟着变。浏览器点击时自己先翻转勾选，改不成就改回设置里的值。
-// 没确认启用时两个开关都不改设置，改为打开设置页；打开就出结论还要数据说明的同意齐全，不齐全也改为打开设置页，滚到那一节去同意。
+// 没确认启用时两个开关都不改设置，改为打开设置页；打开时生成概览还要数据说明的同意齐全，不齐全也改为打开设置页，滚到那一节去同意。
 // 菜单项的文字跟着设置里的语言（和界面、模型写的内容同一个设置）：语言改了就按新语言重建。
 import { inLang, resolveOutputLang, type OutputLang } from "../core/output-lang.ts";
 import { MENU_HANT } from "./action-menu-hant.ts";
@@ -16,17 +16,17 @@ import type { StorageChange } from "./routes/appearance.ts";
 
 // 菜单项的文字，中文那份定形状，繁体那份在 action-menu-hant.ts。菜单里放不下设置页那段说明，后果写在标题里：花额度的开关旁要写明。
 const MENU_ZH = {
-  triage: "稍后再看粗筛",
+  triage: "稍后再看速览",
   inPageCard: "在视频右侧显示总结卡片",
-  autoOverview: "打开视频就出结论（花 API 额度）",
+  autoOverview: "打开时生成概览（花 API 额度）",
 };
 
 export type ActionMenuText = typeof MENU_ZH;
 
 const MENU_EN: ActionMenuText = {
-  triage: "Watch Later triage",
+  triage: "Watch Later overview",
   inPageCard: "Show summary card beside video",
-  autoOverview: "Verdict on open (uses API credit)",
+  autoOverview: "Summarise on open (uses API credit)",
 };
 
 /** 指定语言的菜单文字。 */
@@ -97,7 +97,7 @@ export function createActionMenu({ settings, tabs, log, uiLanguage, ...deps }: A
     const saved = await settings.loadPublic().catch(() => null);
     const enabled = await settings.activation().then(({ state }) => state === "current", () => false);
     if (!saved || !enabled) return refuse(item, saved);
-    // 打开就出结论和设置页一样：数据说明还要同意或重新同意时不打开。关掉随时可以。
+    // 打开时生成概览和设置页一样：数据说明还要同意或重新同意时不打开。关掉随时可以。
     if (field === "autoOverview" && wanted && dataConsentStatus(saved).state === "needed") return refuse(item, saved);
     try {
       await settings.update({ [field]: wanted });

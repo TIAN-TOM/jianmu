@@ -17,6 +17,7 @@ export const SHARED_HANT: SharedText = {
     empty: "沒有符合的章節",
     all: (count) => `全部 ${count}`,
     highlights: (count) => `重點 ${count}`,
+    original: "原片",
     footage: (time) => `重點章節在原片中共 ${time}`,
     digest: "連讀摘要",
     titles: "收合摘要",
@@ -36,7 +37,7 @@ export const SHARED_HANT: SharedText = {
     },
     evidenceNote: "僅依據提供的資料，未經獨立查證。",
     stars: (stars: number, name: string) => `5 星中的 ${stars} 星，${name}`,
-    label: "一句話結論",
+    label: "核心結論",
     stale: "根據舊字幕",
     incomplete: "不完整",
     basis: {
@@ -67,9 +68,9 @@ export const SHARED_HANT: SharedText = {
 
   autoPaused: {
     reasons: {
-      quota: "額度用完了，「打開就出結論」先停了",
-      key: "金鑰被拒，「打開就出結論」先停了",
-      "local-origin": "本機的服務不接受瀏覽器擴充功能的請求，「打開就出結論」先停了",
+      quota: "額度用完了，「開啟時產生概覽」先停了",
+      key: "金鑰被拒，「開啟時產生概覽」先停了",
+      "local-origin": "本機的服務不接受瀏覽器擴充功能的請求，「開啟時產生概覽」先停了",
     },
     resume: "恢復",
   },

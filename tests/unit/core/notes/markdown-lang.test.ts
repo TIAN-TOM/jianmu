@@ -30,10 +30,24 @@ const INPUT: LearningInput = {
   notes: [{ id: "n1", kind: "note", origin: "user", video: KEY, snapshot: { title: "", author: "" }, atSec: 5, text: "样例笔记", createdAt: 1, updatedAt: 1 } as NoteRecord],
 };
 
+test("章节来自字幕时，三种语言都能先读重点，再读全目录和回看建议", () => {
+  const verdict = { summary: "核心发现", verdict: 2, keyStarts: [60] };
+  for (const [lang, heading, mark, last] of [
+    ["zh", "## 重点速读", "样例章节二（重点）", "## 原片回看建议"],
+    ["zh-Hant", "## 重點速讀", "样例章节二（重點）", "## 原片回看建議"],
+    ["en", "## Key chapters", "样例章节二 (key)", "## What to revisit"],
+  ] as const) {
+    const doc = learningAsMarkdown({ ...INPUT, analysis: { ...INPUT.analysis, verdict } }, LINK, lang);
+    const positions = ["核心发现", heading, mark, last].map((line) => doc.indexOf(line));
+    assert.ok(positions.every((at, i) => at > (positions[i - 1] ?? -1)), doc);
+    assert.doesNotMatch(learningAsMarkdown(INPUT, LINK, lang), new RegExp(heading));
+  }
+});
+
 test("学习稿：不传语言和传中文逐字一样", () => {
   const zh = learningAsMarkdown(INPUT, LINK, "zh");
   assert.equal(learningAsMarkdown(INPUT, LINK, "zh"), zh);
-  for (const line of ["## B站官方总结", "## UP 主分段", "## 一句话结论", "**★☆☆☆☆ 可跳过**", "## 视频概览", "## 章节", "## 我的时间戳笔记", "  - 简幕", "title: BV1Sample000"]) {
+  for (const line of ["## B站官方总结", "## UP 主分段", "## 核心结论", "**★☆☆☆☆ 原片补充少**", "## 视频概览", "## 章节", "## 我的时间戳笔记", "  - 简幕", "title: BV1Sample000"]) {
     assert.ok(zh.includes(line), line);
   }
 });
@@ -49,12 +63,12 @@ test("学习稿：英文时固定文字是英文，档位写英文名，内容�
     "> The chapters and key quotes below were generated from the subtitles by the AI model you set up.",
     "> **Incomplete overview**: these time ranges failed to generate, so the chapters and key quotes don't cover them.",
     "> - 2:00–3:00: 样例原因",
-    "## One-line verdict",
-    "**★☆☆☆☆ Skip**",
-    "- Core value: 样例价值",
-    "- Reasoning: 样例理由",
+    "## Key takeaway",
+    "**★☆☆☆☆ Little extra detail**",
+    "- Key detail: 样例价值",
+    "- Revisiting the video: 样例理由",
     "## Video overview",
-    "样例章节二 (key)",
+    "样例章节二",
     "## Chapters",
     "## My timestamped notes",
     "  - jianmu",
@@ -91,12 +105,12 @@ test("学习稿和笔记：繁体时固定文字是繁体，档位写繁体名�
     "- [0:30](https://video.example/BV1Sample000?t=30) 第 1 段",
     "> 以下章節和金句由你設定的 AI 模型根據字幕生成。",
     "> **概覽內容不完整**：以下時間段生成失敗，章節和金句裡沒有這幾段的內容。",
-    "## 一句話結論",
-    "**★☆☆☆☆ 可跳過**",
-    "- 核心價值：样例价值",
-    "- 判斷理由：样例理由",
+    "## 核心結論",
+    "**★☆☆☆☆ 原片補充少**",
+    "- 具體收穫：样例价值",
+    "- 回看說明：样例理由",
     "## 影片概覽",
-    "样例章节二（重點）",
+    "样例章节二",
     "## 章節",
     "## 我的時間戳記筆記",
     "  - 簡幕",

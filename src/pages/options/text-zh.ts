@@ -31,7 +31,7 @@ export const OPTIONS_ZH = {
     themes: {
       timecode: { name: "时间码", note: "冷灰底，一道红" },
       marker: { name: "荧光笔", note: "白纸蓝笔，重点划黄" },
-      band: { name: "看不看", note: "判断放在整条色带里" },
+      band: { name: "色带", note: "用色带衬托结论" },
       pinkblue: { name: "粉蓝", note: "粉色重点，蓝色时间" },
       redblack: { name: "红黑", note: "黑白底，红色记号" },
     } satisfies Readonly<Record<AccentTheme, { name: string; note: string }>>,
@@ -53,9 +53,9 @@ export const OPTIONS_ZH = {
   },
 
   triage: {
-    title: "稍后再看粗筛",
-    hint: "读你的 B 站稍后再看，按值不值得看分组、导出清单。读列表和官方总结不花 API 额度。",
-    open: "打开稍后再看粗筛",
+    title: "稍后再看速览",
+    hint: "先看每条视频讲了什么，再按需要筛选和导出。读取 B 站列表和官方总结不花 API 额度。",
+    open: "打开稍后再看速览",
   },
 
   data: {
@@ -68,7 +68,7 @@ export const OPTIONS_ZH = {
     clearTitle: "清除本机数据",
     clearHint: "清除缓存会保留学习资料、个人评分和设置。删除前可先备份学习资料。个人评分无法从备份中恢复。",
     clearCache: "清除缓存",
-    clearCacheQuestion: "清除字幕和视频信息的缓存，以及粗筛读到的列表？笔记、概览、问答和设置都留着。",
+    clearCacheQuestion: "清除字幕和视频信息的缓存，以及速览读到的列表？笔记、概览、问答和设置都留着。",
     clearCacheConfirm: "清除缓存",
     clearNotes: "删除全部笔记",
     clearNotesQuestion: "删除这台电脑上所有视频的笔记？删了找不回来。",
@@ -105,7 +105,7 @@ export const OPTIONS_ZH = {
 
   modes: {
     title: "速读和精读",
-    hint: "不到 5 分钟的视频进精读，其余进速读；长视频在速读里播满 1 分钟会切到精读，可以撤销。在侧边栏顶上手动切一次，就记住这个 UP 主。",
+    hint: "不到 5 分钟的视频默认进精读，其余进速读。播放满 1 分钟可自动切到精读，也能撤销。简幕检测到侧边栏开着时会保留速读。手动切换后会记住这个 UP 主的模式。",
     clear: "清除记住的 UP 主",
     clearQuestion: "清除以后，这些 UP 主的视频回到按时长选模式。",
     clearConfirm: "清除",
@@ -165,11 +165,11 @@ export const OPTIONS_ZH = {
     fetch: "获取模型列表",
     modelHint: "获取前会先保存上面填的内容。",
     featureModels: "按功能选模型（可选）",
-    featureHint: "留空就用上面的默认模型。一句话结论、翻译、划词解释可以选更快更便宜的。换服务商时这里会清空。",
+    featureHint: "留空就用上面的默认模型。核心结论、翻译、划词解释可以选更快更便宜的。换服务商时这里会清空。",
     featurePick: (feature: string) => `${feature}：从列表里选`,
     slots: {
       analysis: "概览",
-      verdict: "一句话结论",
+      verdict: "核心结论",
       rewrite: "翻译",
       tidy: "整理字幕",
       qa: "问答",
@@ -226,10 +226,10 @@ export const OPTIONS_ZH = {
   },
 
   auto: {
-    title: "打开就出结论",
-    hint: "开着时，超过设定时长的视频一打开就自动生成概览和一句话结论，显示在播放页卡片上。后台打开的标签页也排队生成，打开开关时已经开着的也算。每个视频都花你的 API 额度，标签页开得越多花得越多；同时最多生成两个，10 分钟最多 40 个。外文视频不自动翻译。",
+    title: "打开时生成概览",
+    hint: "开着时，超过设定时长的视频一打开就自动生成概览和核心结论，显示在播放页卡片上。后台打开的标签页也排队生成，打开开关时已经开着的也算。每个视频都花你的 API 额度，标签页开得越多花得越多；同时最多生成两个，10 分钟最多 40 个。外文视频不自动翻译。",
     instant: "改了马上生效。",
-    toggle: "打开视频就出结论（花 API 额度）",
+    toggle: "打开时生成概览（花 API 额度）",
     askLabel: "打开前先同意数据说明",
     askUpdated: "数据说明有更新，打开前要先同意新增的内容：",
     ask: "打开前要先同意数据说明：",

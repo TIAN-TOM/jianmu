@@ -1,4 +1,4 @@
-// 速读先给结论和能带走的要点，再看原片的观看建议。卡片的星级已经在标题栏里。
+// 卡片、侧边栏和列表先给结论和能带走的要点，再说明回看原片的价值。
 import type { ComponentChildren } from "preact";
 import { Badge } from "./button.tsx";
 import { coverageNotice, verdictLabelOf, verdictName, type VerdictRating } from "../../../core/ai/verdict.ts";
@@ -16,7 +16,7 @@ export interface VerdictBlockProps {
   readonly card?: boolean;
   readonly takeaway?: string;
   readonly reason?: string;
-  /** 评分依据下可以核对的材料，例如粗筛页的官方总结。 */
+  /** 评分依据下可以核对的材料，例如速览页的官方总结。 */
   readonly evidence?: ComponentChildren;
   readonly criteria?: unknown;
   readonly basis?: BasisSource | null;
@@ -74,8 +74,13 @@ export function StaleTranscriptLine() {
 }
 
 /** 星级和短词只有一个读屏名称；信息不足直接读出短词。 */
-export function VerdictLabel({ rating, class: className = "verdict-label" }: { readonly rating: VerdictRating; readonly class?: string }) {
+export function VerdictLabel({ rating, class: className = "verdict-label", compact = false }: { readonly rating: VerdictRating; readonly class?: string; readonly compact?: boolean }) {
   const name = verdictName(rating, uiLang.value);
+  if (compact) {
+    if (typeof rating !== "number") return <span class="sr-only">{name}</span>;
+    const label = sharedText().verdict.stars(rating, name);
+    return <span class={className} role="img" aria-label={label} title={label}>★{rating}</span>;
+  }
   if (typeof rating !== "number") return <span class={className}><span class="verdict-name">{name}</span></span>;
   return (
     <span class={className} role="img" aria-label={sharedText().verdict.stars(rating, name)}>
@@ -92,7 +97,7 @@ export function VerdictBlock({ label, text, card, takeaway, reason, criteria, ba
   const extra = takeaway && takeaway !== text ? takeaway : "";
   const why = reason && reason !== text && reason !== extra ? reason : "";
   const breakdown = typeof rating === "number" ? watchCriteria(criteria) : null;
-  const stars = rating && !card ? <VerdictLabel rating={rating} /> : null;
+  const stars = rating ? <VerdictLabel rating={rating} /> : null;
   return (
     <section class="verdict" aria-label={t.label} data-band={bandOf(rating)} data-fresh={fresh ? "true" : undefined}>
       <p class={card ? "card-summary" : "verdict-text"}>{text}</p>
@@ -108,7 +113,7 @@ export function VerdictBlock({ label, text, card, takeaway, reason, criteria, ba
         <div class="verdict-head">
           {why || breakdown || evidence ? (
             <details class="verdict-why">
-              <summary>
+              <summary title={stars ? t.why : undefined}>
                 {stars}
                 <span class={stars ? "sr-only" : undefined}>{t.why}</span>
                 <Icon name="chevron" />

@@ -41,9 +41,9 @@ test("安装时建三项，只放在工具栏图标的菜单里，勾选按当�
   assert.deepEqual(
     [...fake.menuItems].map(([id, item]) => [id, item.title, item.type, item.contexts]),
     [
-      [ACTION_MENU.triage, "稍后再看粗筛", "normal", ["action"]],
+      [ACTION_MENU.triage, "稍后再看速览", "normal", ["action"]],
       [ACTION_MENU.inPageCard, "在视频右侧显示总结卡片", "checkbox", ["action"]],
-      [ACTION_MENU.autoOverview, "打开视频就出结论（花 API 额度）", "checkbox", ["action"]],
+      [ACTION_MENU.autoOverview, "打开时生成概览（花 API 额度）", "checkbox", ["action"]],
     ],
   );
   for (const id of Object.values(ACTION_MENU)) assert.match(id, /^jianmu-/);
@@ -200,8 +200,8 @@ function setupIn(settings: Record<string, unknown>, uiLanguage: string) {
   return { fake, app, titles };
 }
 
-const ZH_TITLES = ["稍后再看粗筛", "在视频右侧显示总结卡片", "打开视频就出结论（花 API 额度）"];
-const HANT_TITLES = ["稍後再看粗篩", "在影片右側顯示總結卡片", "打開影片就出結論（花 API 額度）"];
+const ZH_TITLES = ["稍后再看速览", "在视频右侧显示总结卡片", "打开时生成概览（花 API 额度）"];
+const HANT_TITLES = ["稍後再看速覽", "在影片右側顯示總結卡片", "開啟時產生概覽（花 API 額度）"];
 
 test("菜单的文字：选英文就是英文，选繁体或跟随繁体的浏览器是繁体，跟随浏览器时看浏览器的界面语言，没给界面语言按中文", async () => {
   for (const [language, uiLanguage, expected] of [["zh-Hant", "en-AU", HANT_TITLES], ["auto", "zh-TW", HANT_TITLES], ["auto", "zh-HK", HANT_TITLES]] as const) {
@@ -215,7 +215,7 @@ test("菜单的文字：选英文就是英文，选繁体或跟随繁体的浏�
     const shown = titles();
     assert.equal(shown.length, 3);
     if (english) {
-      assert.deepEqual(shown, ["Watch Later triage", "Show summary card beside video", "Verdict on open (uses API credit)"]);
+      assert.deepEqual(shown, ["Watch Later overview", "Show summary card beside video", "Summarise on open (uses API credit)"]);
       for (const title of shown) assert.doesNotMatch(title, /[\u4e00-\u9fff]/, `${language}/${uiLanguage}`);
       // 浏览器会截断过长的菜单项，最长的一项还决定整个菜单的宽度。
       for (const title of shown) assert.ok(title.length <= 60, `菜单项太长：${title}`);
@@ -235,8 +235,8 @@ test("设置里的语言改了，菜单按新语言重建，勾选照旧；别�
   const current = () => fake.local.data[SETTINGS_STORAGE_KEY] as Record<string, unknown>;
   await fake.local.set({ [SETTINGS_STORAGE_KEY]: { ...current(), language: "en" } });
   // 重建是先清掉再逐项建，等三项都建好。
-  assert.ok(await until(() => titles().length === 3 && titles()[2]?.startsWith("Verdict on open") === true));
-  assert.equal(titles()[0], "Watch Later triage");
+  assert.ok(await until(() => titles().length === 3 && titles()[2]?.startsWith("Summarise on open") === true));
+  assert.equal(titles()[0], "Watch Later overview");
   assert.equal(fake.menuItems.get(ACTION_MENU.inPageCard)?.checked, false);
   assert.equal(fake.menuItems.get(ACTION_MENU.autoOverview)?.checked, true);
 

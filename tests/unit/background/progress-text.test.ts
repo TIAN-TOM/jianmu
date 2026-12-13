@@ -37,5 +37,5 @@ test("进度的说法：繁体和简体一样多，每一句都是繁体那份�
   }
   assert.equal(hant.translateBatch(2, 5), "正在處理 2/5");
   assert.equal(hant.unclaimed, "沒有收到生成請求，已停止");
-  assert.equal(hant.verdict, "正在寫一句話結論…");
+  assert.equal(hant.verdict, "正在擷取核心結論…");
 });

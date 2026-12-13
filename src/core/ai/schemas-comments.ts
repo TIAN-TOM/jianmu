@@ -1,5 +1,5 @@
 // 带评论区的结论（prompts/skim/verdict-comments.md）的输出格式：只在构建开关 FEATURE_COMMENTS 打开时进包，只从开关分支引用。
-// 顶层只放字面量：前几项和一句话结论一样，多一个 comments 对象；标签和章节标记的种类限定在本机认得的几种里。
+// 顶层只放字面量：前几项和核心结论一样，多一个 comments 对象；标签和章节标记的种类限定在本机认得的几种里。
 import type { ResponseSchema } from "./schemas.ts";
 import { VERDICT_STARS } from "./verdict.ts";
 import { CRITERIA_SCHEMA } from "./watch-criteria.ts";
@@ -14,10 +14,10 @@ export const VERDICT_WITH_COMMENTS: ResponseSchema = {
     properties: {
       summary: text,
       value: text,
+      keyChapters: { type: "array", items: text },
       criteria: CRITERIA_SCHEMA,
       reason: text,
       verdict: { anyOf: [{ type: "integer", enum: VERDICT_STARS }, { type: "string", enum: ["信息不足"] }] },
-      keyChapters: { type: "array", items: text },
       translatedTitle: text,
       comments: {
         type: "object",
@@ -37,7 +37,7 @@ export const VERDICT_WITH_COMMENTS: ResponseSchema = {
         additionalProperties: false,
       },
     },
-    required: ["summary", "value", "criteria", "reason", "verdict", "keyChapters", "translatedTitle", "comments"],
+    required: ["summary", "value", "keyChapters", "criteria", "reason", "verdict", "translatedTitle", "comments"],
     additionalProperties: false,
   },
 };

@@ -535,7 +535,7 @@ details.field[open] {
   min-height: 0;
 }
 
-/* 打开就出结论停着：原因和「恢复」排在一行。 */
+/* 打开时生成概览停着：原因和「恢复」排在一行。 */
 .auto-paused {
   align-items: center;
 }
@@ -609,7 +609,7 @@ details.field[open] {
   color: var(--accent-text);
 }
 
-/* 打开粗筛页的入口是链接，长得和按钮一样。 */
+/* 打开速览页的入口是链接，长得和按钮一样。 */
 a.button {
   text-decoration: none;
 }

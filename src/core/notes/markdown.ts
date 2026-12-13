@@ -1,7 +1,7 @@
 // 笔记和学习稿的 Markdown 导出。视频链接由调用方给的函数按视频身份现生成。
 // 标题、小标题、来源说明这些固定文字按语言出；模型写的内容、平台来的内容和用户自己的笔记原样写。
 import { groupQuotesIntoChapters, type ChapterPart, type QuotePart } from "../ai/chunking.ts";
-import { coverageNotice, keyChapterStarts, verdictText, type OfficialSummary } from "../ai/verdict.ts";
+import { coverageNotice, isOfficialVerdict, keyChapterStarts, verdictText, type OfficialSummary } from "../ai/verdict.ts";
 import { inLang, type OutputLang } from "../output-lang.ts";
 import { MARKDOWN_HANT } from "./markdown-hant.ts";
 import { formatTimestamp } from "../transcript/segment.ts";
@@ -36,12 +36,14 @@ const MARKDOWN_ZH = {
   modelWroteAll: "> 以下结论、章节和金句由你配置的 AI 模型根据字幕生成。",
   incomplete: "> **概览内容不完整**：以下时间段生成失败，章节和金句里没有这几段的内容。",
   failureReason: (reason: string) => `：${reason}`,
-  verdictHeading: "## 一句话结论",
+  verdictHeading: "## 核心结论",
   verdictFromOfficial: "*这条结论由你配置的 AI 模型根据 B站官方总结写成，不是根据字幕。*",
   verdictIncomplete: "*这条结论只基于概览里已有的部分，缺失时间段的内容没有算进去。*",
-  value: (text: string) => `- 核心价值：${text}`,
-  reason: (text: string) => `- 判断理由：${text}`,
+  value: (text: string) => `- 具体收获：${text}`,
+  reason: (text: string) => `- 回看说明：${text}`,
   keyMark: "（重点）",
+  highlightsHeading: "## 重点速读",
+  revisitHeading: "## 原片回看建议",
   overviewHeading: "## 视频概览",
   chaptersHeading: "## 章节",
   quotesHeading: "## 金句",
@@ -62,15 +64,17 @@ const MARKDOWN_EN: MarkdownText = {
   creatorSource: "> Source: chapters the creator marked on Bilibili.",
   section: (index) => `Section ${index}`,
   modelWroteChapters: "> The chapters and key quotes below were generated from the subtitles by the AI model you set up.",
-  modelWroteAll: "> The verdict, chapters and key quotes below were generated from the subtitles by the AI model you set up.",
+  modelWroteAll: "> The takeaway, chapters and key quotes below were generated from the subtitles by the AI model you set up.",
   incomplete: "> **Incomplete overview**: these time ranges failed to generate, so the chapters and key quotes don't cover them.",
   failureReason: (reason) => `: ${reason}`,
-  verdictHeading: "## One-line verdict",
-  verdictFromOfficial: "*The AI model you set up wrote this verdict from the Bilibili official summary, not from the subtitles.*",
-  verdictIncomplete: "*This verdict only covers the parts of the overview that were generated. Missing time ranges aren't included.*",
-  value: (text) => `- Core value: ${text}`,
-  reason: (text) => `- Reasoning: ${text}`,
+  verdictHeading: "## Key takeaway",
+  verdictFromOfficial: "*The AI model you set up wrote this takeaway from the Bilibili official summary, not from the subtitles.*",
+  verdictIncomplete: "*This takeaway only covers the parts of the overview that were generated. Missing time ranges aren't included.*",
+  value: (text) => `- Key detail: ${text}`,
+  reason: (text) => `- Revisiting the video: ${text}`,
   keyMark: " (key)",
+  highlightsHeading: "## Key chapters",
+  revisitHeading: "## What to revisit",
   overviewHeading: "## Video overview",
   chaptersHeading: "## Chapters",
   quotesHeading: "## Key quotes",
@@ -357,15 +361,15 @@ export function learningAsMarkdown(
     "",
   ];
 
-  // 和侧边栏一样，B站官方总结和 UP 主分段放在最前面。
-  lines.push(...guideLines);
+  // 有提炼内容时先读要点，平台资料单独列出，保留各自的来源。
   const verdict = analysis?.verdict;
   const verdictSummary = String(verdict?.summary || "").trim();
+  const value = String(verdict?.value || "").trim();
   // 用官方总结写的结论没看过字幕，来源单独注明。
-  const officialVerdict = Boolean(verdictSummary) && verdict?.source === "official";
+  const officialVerdict = Boolean(verdictSummary) && isOfficialVerdict(verdict?.source);
   if (guideLines.length && (chapters.length || quotes.length)) {
     lines.push(
-      officialVerdict ? t.modelWroteChapters : t.modelWroteAll,
+      officialVerdict || !verdictSummary ? t.modelWroteChapters : t.modelWroteAll,
       "",
     );
   } else if (guideLines.length && verdictSummary && !officialVerdict) {
@@ -387,19 +391,13 @@ export function learningAsMarkdown(
   const coverage = coverageNotice(analysis, lang);
   if (coverage && (verdictSummary || chapters.length || quotes.length)) lines.push(`> ${coverage}`, "");
 
-  // 一句话结论放在最前面，和侧边栏一样先回答「讲了什么、要不要看」。
+  // 结论和收获置前，回看建议放在正文后面。
   if (verdictSummary) {
-    const verdictLabel = verdictText(verdict?.verdict, lang);
-    const verdictValue = escapeMarkdown(String(verdict?.value || "").trim());
-    const verdictReason = escapeMarkdown(String(verdict?.reason || "").trim());
     lines.push(t.verdictHeading, "");
-    if (verdictLabel) lines.push(`**${verdictLabel}**`, "");
     if (officialVerdict) lines.push(t.verdictFromOfficial, "");
     if (verdict?.incomplete && (failures.length || !overviewWasShortened(analysis))) lines.push(t.verdictIncomplete, "");
     lines.push(escapeMarkdown(verdictSummary), "");
-    if (verdictValue) lines.push(t.value(verdictValue));
-    if (verdictReason) lines.push(t.reason(verdictReason));
-    if (verdictValue || verdictReason) lines.push("");
+    if (value && value !== verdictSummary) lines.push(t.value(escapeMarkdown(value)), "");
   }
 
   const chapterLink = (chapter: ChapterPart): string =>
@@ -414,6 +412,15 @@ export function learningAsMarkdown(
     mdLink(escapeMarkdown(formatStamp(quote.timestampSeconds, quote.timestamp)), hrefOf(quote.timestampSeconds));
 
   if (grouped.length) {
+    const highlights = grouped.filter(({ chapter }) => keyMark(chapter));
+    if (highlights.length && highlights.length < grouped.length) {
+      lines.push(t.highlightsHeading, "");
+      for (const { chapter } of highlights) {
+        const point = String(chapter.summary || "").trim() || String(chapter.title || "").trim();
+        lines.push(`- ${chapterLink(chapter)} ${inlineMultiline(escapeMarkdown(point), "  ")}`);
+      }
+      lines.push("");
+    }
     lines.push(t.overviewHeading, "");
     for (const { chapter } of grouped) lines.push(`- ${chapterLink(chapter)} ${chapterHeading(chapter)}`);
     lines.push("");
@@ -440,10 +447,22 @@ export function learningAsMarkdown(
     lines.push("");
   }
 
+  lines.push(...guideLines);
   if (noteItems.length) {
     lines.push(t.notesHeading, "");
     for (const note of [...noteItems].sort(byTime)) lines.push(formatNoteItem(note, linkOf));
     lines.push("");
+  }
+
+  if (verdictSummary) {
+    const label = verdictText(verdict?.verdict, lang);
+    const why = String(verdict?.reason || "").trim();
+    const reason = why !== verdictSummary && why !== value ? escapeMarkdown(why) : "";
+    if (label || reason) {
+      lines.push(t.revisitHeading, "");
+      if (label) lines.push(`**${label}**`, "");
+      if (reason) lines.push(t.reason(reason), "");
+    }
   }
 
   return `${lines.join("\n").trimEnd()}\n`;

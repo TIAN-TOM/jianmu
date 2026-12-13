@@ -471,7 +471,7 @@ test("完整说明里的并显示：自动发送和「只在你点按钮时发�
   assert.ok(full.state === "needed");
   const trigger = noticeLines(full.items, "zh").filter((line) => line.kind === "trigger");
   assert.deepEqual(trigger.map((line) => line.ids), [["on-click", "auto-on-open-tabs"], ["keep-running"]]);
-  assert.match(trigger[0]?.text ?? "", /^平时只在你点按钮时发出；打开「打开就出结论」以后/);
+  assert.match(trigger[0]?.text ?? "", /^平时只在你点按钮时发出；启用「打开时生成概览」以后/);
   for (const word of ["字幕", "视频标题和时长", "UP 主名或频道名和简介", "超过设定时长", "B 站和已启用的 YouTube"]) assert.ok(trigger[0]?.text.includes(word), word);
   for (const word of ["关掉侧边栏也继续", "API 额度", "点停止", "标签页换了视频或关掉"]) assert.ok(trigger[1]?.text.includes(word), word);
   const purpose = noticeLines(full.items, "zh").find((line) => line.ids.includes("ai-features"));

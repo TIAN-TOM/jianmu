@@ -12,12 +12,12 @@ export const COMMENT_ACTIVATION_ITEMS = [
   },
 ] as const satisfies readonly NoticeItem<ActivationKind>[];
 
-/** 数据说明：多发第一批热评，用途仍是概览和一句话结论。 */
+/** 数据说明：多发第一批热评，用途仍是概览和核心结论。 */
 export const COMMENT_DATA_ITEMS = [
   {
     kind: "category",
     id: "top-comments",
-    text: "生成概览时当前视频的第一批热评：正文和点赞数，不含昵称；正文里明显带联系方式的整条不发。开着「打开就出结论」时随概览自动发送",
-    en: "When an overview is generated, the first batch of top comments on the current video: text and like counts, without names. A comment that clearly contains contact details isn't sent at all. With “Verdict on open” turned on, these are sent automatically with the overview",
+    text: "生成概览时当前视频的第一批热评：正文和点赞数，不含昵称；正文里明显带联系方式的整条不发。开着「打开时生成概览」时随概览自动发送",
+    en: "When an overview is generated, the first batch of top comments on the current video: text and like counts, without names. A comment that clearly contains contact details isn't sent at all. With “Summarise on open” turned on, these are sent automatically with the overview",
   },
 ] as const satisfies readonly NoticeItem<DataConsentKind>[];

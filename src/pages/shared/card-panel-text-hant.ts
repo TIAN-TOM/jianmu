@@ -8,7 +8,7 @@ export const CARD_PANEL_HANT: CardPanelText = {
     regenerate: "重新生成",
     retryFailed: "補上缺的部分",
     failedParts: "有一部分沒有生成出來，可以只補這部分。",
-    writingVerdict: "正在寫一句話結論…",
+    writingVerdict: "正在擷取核心結論…",
   },
   ask: {
     label: "針對這部影片提問",

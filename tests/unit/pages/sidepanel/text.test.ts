@@ -44,10 +44,10 @@ test("共用组件的纯逻辑：缺省中文，传 en 写英文", () => {
   assert.equal(chapterHeading(6, 2, "en"), "6 chapters, 2 key");
   assert.equal(chapterHeading(1, 0, "en"), "1 chapter");
   assert.equal(chapterHeading(6, 2, "zh"), "章节 6，重点 2");
-  assert.equal(verdictName("推荐看", "en"), "Must watch");
-  assert.equal(verdictName("值得看完整视频", "en"), "Must watch", "旧版改了名的按新名字显示");
-  assert.equal(verdictName("看概览就够", "en"), "Mostly skippable");
-  assert.equal(verdictName("可以跳过", "zh"), "可跳过");
+  assert.equal(verdictName("推荐看", "en"), "Watch in full");
+  assert.equal(verdictName("值得看完整视频", "en"), "Watch in full", "旧版改了名的按新名字显示");
+  assert.equal(verdictName("看概览就够", "en"), "Summary is enough");
+  assert.equal(verdictName("可以跳过", "zh"), "原片补充少");
   assert.equal(basisText("transcript", "en"), "Based on the subtitles");
   assert.equal(activationCopy(false, "en").confirm, "Turn on Jianmu");
   assert.equal(activationCopy(true, "en").confirm, "Keep using Jianmu");

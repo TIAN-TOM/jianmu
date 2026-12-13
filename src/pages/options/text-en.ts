@@ -18,7 +18,7 @@ export const OPTIONS_EN: OptionsText = {
     themes: {
       timecode: { name: "Timecode", note: "Cool grey with a single red line" },
       marker: { name: "Highlighter", note: "Blue pen on white, key points in yellow" },
-      band: { name: "Watch or skip", note: "The verdict sits in a full-width band" },
+      band: { name: "Colour band", note: "A colour band highlights the takeaway" },
       pinkblue: { name: "Pink & blue", note: "Pink for key points, blue for times" },
       redblack: { name: "Red & black", note: "Black and white, marked in red" },
     },
@@ -39,9 +39,9 @@ export const OPTIONS_EN: OptionsText = {
   },
 
   triage: {
-    title: "Watch Later triage",
-    hint: "Reads your Bilibili Watch Later list, groups videos by verdict and exports the list. Loading the list and the official summaries doesn't use API credit.",
-    open: "Open Watch Later triage",
+    title: "Watch Later overview",
+    hint: "Read what each video covers, then filter and export your list. Loading your Bilibili list and the official summaries uses no API credit.",
+    open: "Open Watch Later overview",
   },
 
   data: {
@@ -54,7 +54,7 @@ export const OPTIONS_EN: OptionsText = {
     clearTitle: "Clear local data",
     clearHint: "Clearing the cache keeps your study material, ratings and settings. You can back up your study material before deleting it. Backups can’t restore personal ratings.",
     clearCache: "Clear cache",
-    clearCacheQuestion: "Clear cached subtitles and video details, plus the Watch Later triage list? Notes, overviews, Q&A and settings are kept.",
+    clearCacheQuestion: "Clear cached subtitles and video details, plus the Watch Later overview list? Notes, overviews, Q&A and settings are kept.",
     clearCacheConfirm: "Clear cache",
     clearNotes: "Delete all notes",
     clearNotesQuestion: "Delete notes for every video on this computer? This can't be undone.",
@@ -91,7 +91,7 @@ export const OPTIONS_EN: OptionsText = {
 
   modes: {
     title: "Skim and Study",
-    hint: "Videos under 5 minutes open in Study and the rest in Skim. A long video that plays for a full minute in Skim moves to Study, and you can undo that. Switch modes once at the top of the side panel and Jianmu remembers the choice for that creator.",
+    hint: "Videos under 5 minutes open in Study. Longer videos start in Skim and can switch to Study after a minute of playback. You can undo the switch. Skim stays open when Jianmu detects the side panel is open. Switch manually to remember your choice for that creator.",
     clear: "Forget saved creators",
     clearQuestion: "Videos from these creators will go back to picking the mode by length.",
     clearConfirm: "Forget",
@@ -148,11 +148,11 @@ export const OPTIONS_EN: OptionsText = {
     fetch: "Fetch model list",
     modelHint: "Fetching saves the form first.",
     featureModels: "Models per feature (optional)",
-    featureHint: "Leave a field blank to use the default model above. One-line verdicts, translation and selection explanations can use a faster, cheaper model. These are cleared when you change provider.",
+    featureHint: "Leave a field blank to use the default model above. Key takeaways, translation and selection explanations can use a faster, cheaper model. These are cleared when you change provider.",
     featurePick: (feature) => `${feature}: choose from fetched models`,
     slots: {
       analysis: "Overview",
-      verdict: "One-line verdict",
+      verdict: "Key takeaway",
       rewrite: "Translation",
       tidy: "Subtitle tidy-up",
       qa: "Q&A",
@@ -209,10 +209,10 @@ export const OPTIONS_EN: OptionsText = {
   },
 
   auto: {
-    title: "Verdict on open",
-    hint: "When this is on, a video longer than the set length gets an overview and a one-line verdict as soon as you open it, shown on the video page card. Tabs opened in the background are queued too, including ones already open when you turn this on. Each video uses your API credit, so the more tabs you open, the more you spend. Up to two are generated at a time, and no more than 40 every 10 minutes. Videos in other languages aren't translated automatically.",
+    title: "Summarise on open",
+    hint: "When this is on, a video longer than the set length gets an overview and a key takeaway as soon as you open it, shown on the video page card. Tabs opened in the background are queued too, including ones already open when you turn this on. Each video uses your API credit, so the more tabs you open, the more you spend. Up to two are generated at a time, and no more than 40 every 10 minutes. Videos in other languages aren't translated automatically.",
     instant: "Changes take effect straight away.",
-    toggle: "Verdict on open (uses API credit)",
+    toggle: "Summarise on open (uses API credit)",
     askLabel: "Agree to the data notice before turning this on",
     askUpdated: "The data notice has changed. Agree to what's new before turning this on:",
     ask: "Agree to the data notice before turning this on:",

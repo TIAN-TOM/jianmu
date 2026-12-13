@@ -1,5 +1,5 @@
-// 一句话结论的请求：概览合并好以后再归纳一次，讲清内容和价值，判断要不要看完整视频。只喂章节和金句，请求很小。
-// 完整概览之后的这一步和用官方总结写结论共用同一份提示词、同一道并发闸门和同一套校验。
+// 核心结论的请求：概览合并好以后再归纳一次，提炼要点、选出重点章节，再说明回看原片的价值。只喂章节和金句，请求很小。
+// 完整概览之后的这一步和从官方总结提炼要点共用同一份提示词、同一道并发闸门和同一套校验。
 import type { CommentMaterial } from "../../../core/ai/comments.ts";
 import { acrossTimeline, exceedsLimits, REQUEST_LIMITS } from "../../../core/ai/coverage.ts";
 import { parseLooseJson } from "../../../core/ai/parse.ts";
@@ -87,7 +87,7 @@ export async function requestVerdict(deps: VerdictRequestDeps, request: VerdictR
   try {
     parsed = parseLooseJson(text);
   } catch (error) {
-    deps.log.error("一句话结论读不出来", errorLabel(error));
+    deps.log.error("核心结论读不出来", errorLabel(error));
   }
   const checked = validateVerdict(parsed, { incomplete: request.incomplete ?? false, chapterStarts: request.chapterStarts, lang, title: request.title });
   const verdict = checked && plan ? plan.attach(parsed, checked, request.chapterStarts ?? [], lang, truncated === true) : checked;
@@ -144,7 +144,7 @@ export async function concludeOverview(
     return verdict ? { verdict } : { failed: true };
   } catch (error) {
     if ((error as { readonly code?: unknown } | null)?.code === "TASK_CANCELED" || stage.signal.aborted) return { canceled: true };
-    deps.log.error("一句话结论生成失败", errorLabel(error));
+    deps.log.error("核心结论生成失败", errorLabel(error));
     return { failed: true };
   }
 }

@@ -215,7 +215,7 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
       try {
         await until("卡片显示生成的概览和结论", async () => {
           const value = await cardText(card);
-          return value.includes("模拟服务写的一句话结论") && value.includes("模拟服务写的章节") ? value : null;
+          return value.includes("模拟服务写的核心结论") && value.includes("模拟服务写的章节") ? value : null;
         });
         await clickInCard(card, "#card-more-actions");
         await clickInCard(card, "#card-toggle-official");

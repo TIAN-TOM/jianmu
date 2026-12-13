@@ -1,4 +1,4 @@
-// 粗筛的展示文字和 Markdown 清单导出。视频地址的前缀由调用方传入。固定文字按语言出；
+// 速览的展示文字和 Markdown 清单导出。视频地址的前缀由调用方传入。固定文字按语言出；
 // 标题、UP 主名、官方总结和模型写的结论原样写。
 import { inLang, plural, type OutputLang } from "../output-lang.ts";
 import { formatDuration } from "../transcript/seconds.ts";
@@ -33,11 +33,11 @@ const EXPORT_ZH = {
   watchedTo: (at: string, percent: string) => `看到 ${at}${percent}`,
   fromOfficial: "基于 B站官方总结",
   fromOverview: "基于概览",
-  heading: "# 稍后再看粗筛",
+  heading: "# 稍后再看速览",
   exported: (at: string, count: number) => `导出于 ${at}，共 ${count} 个视频。`,
   group: (name: string, count: number) => `## ${name}（${count}）`,
   verdict: (summary: string, source: string) => `  - 结论：${summary}（${source}）`,
-  value: (text: string) => `  - 核心价值：${text}`,
+  value: (text: string) => `  - 具体收获：${text}`,
   reason: (text: string) => `  - 理由：${text}`,
   official: (text: string) => `  - 官方总结：${text}`,
   fileName: (stamp: string) => `简幕-稍后再看-${stamp}.md`,
@@ -63,12 +63,12 @@ const EXPORT_EN: ExportText = {
   watchedTo: (at, percent) => `Watched to ${at}${percent}`,
   fromOfficial: "based on the Bilibili official summary",
   fromOverview: "based on the overview",
-  heading: "# Watch Later triage",
+  heading: "# Watch Later overview",
   exported: (at, count) => `Exported ${at}. ${plural(count, "video", "videos")} in total.`,
   group: (name, count) => `## ${name} (${count})`,
-  verdict: (summary, source) => `  - Verdict: ${summary} (${source})`,
-  value: (text) => `  - Core value: ${text}`,
-  reason: (text) => `  - Reasoning: ${text}`,
+  verdict: (summary, source) => `  - Takeaway: ${summary} (${source})`,
+  value: (text) => `  - Key detail: ${text}`,
+  reason: (text) => `  - Revisiting the video: ${text}`,
   official: (text) => `  - Official summary: ${text}`,
   fileName: (stamp) => `jianmu-watch-later-${stamp}.md`,
 };

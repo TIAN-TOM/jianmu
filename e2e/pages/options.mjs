@@ -117,7 +117,7 @@ test("设置页：确认启用之前只有启用说明和资料一节，确认�
   assert.deepEqual(before.buttons, ["导出备份", "清除缓存", "删除全部笔记", "清除全部数据"], "确认前不能恢复备份");
   await enable(page);
   const after = await page.evaluate(`[...document.querySelectorAll(".card > h2")].map((node) => node.textContent)`);
-  assert.deepEqual(after, ["AI 服务", "YouTube", "打开就出结论", "速读和精读", "播放页", "外观", "稍后再看粗筛", "学习资料", "关于"]);
+  assert.deepEqual(after, ["AI 服务", "YouTube", "打开时生成概览", "速读和精读", "播放页", "外观", "稍后再看速览", "学习资料", "关于"]);
   // 测试构建里 YouTube 开关打开；没给过授权，这一节只有启用按钮。
   await page.waitFor("YouTube 的启用按钮", `[...document.querySelectorAll("#youtube button")].map((node) => node.textContent.trim()).join() === "在 YouTube 上启用"`);
   assert.equal(await page.overflowsX(), false);
@@ -584,7 +584,7 @@ test("设置页：本机服务回 403 时，拉模型列表和测试连接都说
   }
 });
 
-test("设置页：打开就出结论默认关；没同意时勾开关先列出说明，同意并打开后才开；停着时开关下面写明原因、点「恢复」接着做；关掉、改时长不用同意；时长写明范围，填的数被改了就地说一句", async ({ open }) => {
+test("设置页：打开时生成概览默认关；没同意时勾开关先列出说明，同意并打开后才开；停着时开关下面写明原因、点「恢复」接着做；关掉、改时长不用同意；时长写明范围，填的数被改了就地说一句", async ({ open }) => {
   const { AUTO_OVERVIEW_MINUTES } = await import("../../src/shared/settings-schema.ts");
   const page = await freshOptions(open);
   await enable(page);
@@ -598,7 +598,7 @@ test("设置页：打开就出结论默认关；没同意时勾开关先列出�
   await page.click("#autoOverview");
   await page.waitFor("列出数据说明", `document.querySelector("#auto-overview .consent-lines") !== null`);
   const listed = await page.evaluate(`document.querySelector("#auto-overview .consent-lines").textContent`);
-  assert.match(listed, /打开「打开就出结论」以后/);
+  assert.match(listed, /启用「打开时生成概览」以后/);
   assert.equal(await page.evaluate(`document.getElementById("autoOverview").checked`), false, "同意之前不打开");
   assert.equal((await stored()).autoOverview, false);
 
@@ -612,7 +612,7 @@ test("设置页：打开就出结论默认关；没同意时勾开关先列出�
   const paused = { tried: [], sent: [], paused: { reason: "quota", at: Date.now() } };
   await page.evaluate(`chrome.storage.session.set(${JSON.stringify({ [AUTO_LEDGER_KEY]: paused })}).then(() => true)`);
   await page.reload();
-  await page.waitFor("停着的那一行", `document.querySelector("#auto-overview .auto-paused .status")?.textContent === "额度用完了，「打开就出结论」先停了"`);
+  await page.waitFor("停着的那一行", `document.querySelector("#auto-overview .auto-paused .status")?.textContent === "额度用完了，「打开时生成概览」先停了"`);
   await clickButton(page, "恢复", "#auto-overview");
   await page.waitFor("恢复以后这一行消失", `!document.querySelector("#auto-overview .auto-paused")`);
   assert.equal((await page.evaluate(`chrome.storage.session.get(${JSON.stringify(AUTO_LEDGER_KEY)})`))[AUTO_LEDGER_KEY]?.paused, undefined);
@@ -851,7 +851,7 @@ test("设置页：语言选 English 以后，标题、各节标题和按钮马�
     lang: "en",
     title: "Jianmu settings",
     heading: "Jianmu settings",
-    sections: ["AI service", "YouTube", "Verdict on open", "Skim and Study", "Video page", "Appearance", "Watch Later triage", "Saved data", "About"],
+    sections: ["AI service", "YouTube", "Summarise on open", "Skim and Study", "Video page", "Appearance", "Watch Later overview", "Saved data", "About"],
     buttons: ["Save", "Test connection", "Export backup", "Restore backup", "Clear cache", "Delete all notes", "Clear all data"],
     languages: ["Match browser", "简体中文", "繁體中文", "English"],
   };
@@ -859,7 +859,7 @@ test("设置页：语言选 English 以后，标题、各节标题和按钮马�
     lang: "zh-CN",
     title: "简幕设置",
     heading: "简幕设置",
-    sections: ["AI 服务", "YouTube", "打开就出结论", "速读和精读", "播放页", "外观", "稍后再看粗筛", "学习资料", "关于"],
+    sections: ["AI 服务", "YouTube", "打开时生成概览", "速读和精读", "播放页", "外观", "稍后再看速览", "学习资料", "关于"],
     buttons: ["保存", "测试连接", "导出备份", "恢复备份", "清除缓存", "删除全部笔记", "清除全部数据"],
     languages: ["跟随浏览器", "简体中文", "繁體中文", "English"],
   };
@@ -898,7 +898,7 @@ test("设置页：语言选「繁體中文」以后，标题、各节标题和�
     lang: "zh-Hant",
     title: "簡幕設定",
     heading: "簡幕設定",
-    sections: ["AI 服務", "YouTube", "打開就出結論", "速讀和精讀", "播放頁", "外觀", "稍後再看粗篩", "學習資料", "關於"],
+    sections: ["AI 服務", "YouTube", "開啟時產生概覽", "速讀和精讀", "播放頁", "外觀", "稍後再看速覽", "學習資料", "關於"],
     buttons: ["儲存", "測試連線", "匯出備份", "還原備份", "清除快取", "刪除全部筆記", "清除全部資料"],
     languages: ["跟隨瀏覽器", "简体中文", "繁體中文", "English"],
   };
@@ -906,7 +906,7 @@ test("设置页：语言选「繁體中文」以后，标题、各节标题和�
     lang: "zh-CN",
     title: "简幕设置",
     heading: "简幕设置",
-    sections: ["AI 服务", "YouTube", "打开就出结论", "速读和精读", "播放页", "外观", "稍后再看粗筛", "学习资料", "关于"],
+    sections: ["AI 服务", "YouTube", "打开时生成概览", "速读和精读", "播放页", "外观", "稍后再看速览", "学习资料", "关于"],
     buttons: ["保存", "测试连接", "导出备份", "恢复备份", "清除缓存", "删除全部笔记", "清除全部数据"],
     languages: ["跟随浏览器", "简体中文", "繁體中文", "English"],
   };
@@ -935,7 +935,7 @@ test("设置页：语言选「繁體中文」以后，标题、各节标题和�
   assert.deepEqual(await reopened.evaluate(view), chinese);
 });
 
-test("设置页：繁体下数据说明的条目、勾选框、校验提示和测试连接的结果都是繁体，打开就出结论列出的说明也是繁体；整页可见文字里没有简体专用字，语言下拉里的「简体中文」除外", async ({ open }) => {
+test("设置页：繁体下数据说明的条目、勾选框、校验提示和测试连接的结果都是繁体，打开时生成概览列出的说明也是繁体；整页可见文字里没有简体专用字，语言下拉里的「简体中文」除外", async ({ open }) => {
   const page = await freshOptions(open);
   await enable(page);
   await fill(page, "#language", "zh-Hant");
@@ -1001,7 +1001,7 @@ test("设置页：外观里的五个主题卡片一样高，单选圆点、色�
   }
 });
 
-test("设置页：English 下数据说明的条目、勾选框和校验提示都是英文，打开就出结论列出的说明也是英文；整页可见文字里没有汉字，语言下拉里的「简体中文」「繁體中文」除外", async ({ open }) => {
+test("设置页：English 下数据说明的条目、勾选框和校验提示都是英文，打开时生成概览列出的说明也是英文；整页可见文字里没有汉字，语言下拉里的「简体中文」「繁體中文」除外", async ({ open }) => {
   const page = await freshOptions(open);
   await enable(page);
   await fill(page, "#language", "en");
@@ -1026,7 +1026,7 @@ test("设置页：English 下数据说明的条目、勾选框和校验提示都
   const notReady = await statusStarts(page, "ai-service", "Saved, but");
   assert.ok(notReady.includes(dataConsentErrorText("en")), notReady);
 
-  // 打开就出结论：没同意时勾开关，就地列出的说明是英文。
+  // 打开时生成概览：没同意时勾开关，就地列出的说明是英文。
   await page.click("#autoOverview");
   await page.waitFor("列出数据说明", `document.querySelector("#auto-overview .consent-lines") !== null`);
   const listed = await page.evaluate(`document.querySelector("#auto-overview .consent-lines").innerText`);

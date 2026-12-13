@@ -1363,7 +1363,7 @@ test("侧边栏：没设置 AI 服务时不摆本窗口全部生成；设置好�
   });
 });
 
-test("侧边栏：打开就出结论因为额度用完停着时，顶上一行说停了、给「恢复」，点了就恢复；再停一次，关掉开关以后这一行也消失", async (ctx) => {
+test("侧边栏：打开时生成概览因为额度用完停着时，顶上一行说停了、给「恢复」，点了就恢复；再停一次，关掉开关以后这一行也消失", async (ctx) => {
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
     const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
@@ -1384,7 +1384,7 @@ test("侧边栏：打开就出结论因为额度用完停着时，顶上一行�
       await pause();
       await setLocal({ ...settings, analysisChunkMode: "short" });
       const pausedLine = `.notice[data-id="auto-paused"]`;
-      await waitIn(panel, "暂停的提示", `${textOf(pausedLine + " .notice-text")} === "额度用完了，「打开就出结论」先停了"`);
+      await waitIn(panel, "暂停的提示", `${textOf(pausedLine + " .notice-text")} === "额度用完了，「打开时生成概览」先停了"`);
       assert.equal(await panel.evaluate(textOf(pausedLine + " .notice-action")), "恢复");
       // 点「恢复」：后台恢复，告诉页面以后这一行消失。
       await tap(panel, pausedLine + " .notice-action");
@@ -1525,7 +1525,7 @@ const activeCueLook = `(() => {
   };
 })()`;
 
-test("侧边栏：五套主题各自标出精读的当前句：时间码铺页面底色、时间码是红底胶囊；荧光笔时间戳右边换粗线；看不看铺分隔线那档灰、时间用正文色；粉蓝铺浅蓝底、左边一道竖线；红黑铺浅灰、时间码反显", async (ctx) => {
+test("侧边栏：五套主题各自标出精读的当前句：时间码铺页面底色、时间码是红底胶囊；荧光笔时间戳右边换粗线；色带铺分隔线那档灰、时间用正文色；粉蓝铺浅蓝底、左边一道竖线；红黑铺浅灰、时间码反显", async (ctx) => {
   await withVideo(
     ctx,
     async (panel) => {
