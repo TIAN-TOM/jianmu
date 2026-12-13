@@ -3,6 +3,13 @@ import { readingProfile, readingRole, type Role } from "../../core/ai/video-read
 import { EXAMPLE_HANT } from "../../core/ai/evidence-hant.ts";
 import { evidenceKind } from "../../core/ai/evidence.ts";
 
+/** 结论和收获是两个独立段落。即使没有句号，也要保留段落边界供去重使用。 */
+export function readingLead(summary: string, detail: string): string {
+  const first = summary.trim();
+  const extra = detail.trim();
+  return first && extra && extra !== first ? first + "\n" + extra : first;
+}
+
 export type ReadingTime = 0 | 30 | 180 | 600;
 
 export type ReadingSection = Role | "limits" | "points" | "examples" | "context";

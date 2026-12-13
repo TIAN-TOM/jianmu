@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
+import { readingLead, readingPlan } from "../../../src/pages/sidepanel/reading-time.ts";
 import { matchFacts, measure } from "../../quality/measure.ts";
 import { compare, runSuite, totals } from "../../quality/suite.ts";
 import type { Sample } from "../../quality/samples.ts";
@@ -68,4 +69,19 @@ test("对照时只接受相同任务和标注，回报遗漏、新错、费用�
   assert.throws(() => compare(baseline, { ...baseline, dataset: "other" }));
   await assert.rejects(runSuite([example, example]));
   await assert.rejects(runSuite([]));
+});
+
+test("结论和收获没有标点时，速览和评测保留同一条新信息", () => {
+  const summary = "导出用时20秒";
+  const detail = "先预热缓存";
+  const chapters = [summary, detail, "保存到了桌面"].map((text, i) => ({
+    at: i * 60, title: "章节" + i, summary: text, key: i !== 2, quote: "",
+  }));
+  const result = measure({ ...example, summary, detail, chapters, facts: [{ id: "location", accept: ["保存到了桌面"], reject: [] }] });
+  const shown = readingPlan(chapters, readingLead(summary, detail), 30, example.title);
+  assert.deepEqual(shown.indices, [2]);
+  assert.deepEqual(result.views[0]?.indices, shown.indices);
+  assert.deepEqual(result.views[0]?.hits.covered, ["location"]);
+  assert.equal(readingLead(" 结论 ", "结论"), "结论");
+  assert.equal(readingLead(" ", "收获"), "");
 });

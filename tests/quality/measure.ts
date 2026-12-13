@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { unmatchedQuantity } from "../../src/core/ai/quantities.ts";
-import { readingPlan } from "../../src/pages/sidepanel/reading-time.ts";
+import { readingLead, readingPlan } from "../../src/pages/sidepanel/reading-time.ts";
 import type { Sample } from "./samples.ts";
 
 const normal = (s: string) => s.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
@@ -65,8 +65,8 @@ export function checkSample(s: Sample) {
 export function measure(sample: Sample, material?: string) {
   checkSample(sample);
   const { facts, chapters, title, summary, detail, usage, review } = sample;
-  const lead = summary && detail && summary.trim() !== detail.trim() ? summary + "\n" + detail : summary;
-  const entries = chapters.map(c => ({ ...c, key: c.key ?? false, quote: c.quote?.trim() ?? "" }));
+  const lead = readingLead(summary, detail);
+  const entries = chapters.map(c => ({ ...c, title: c.title.trim(), summary: c.summary.trim(), key: c.key ?? false, quote: c.quote?.trim() ?? "" }));
   const views = ([30,180,600] as const).map(target => {
     const plan = readingPlan(entries, lead, target, title);
     const shown = [lead];
