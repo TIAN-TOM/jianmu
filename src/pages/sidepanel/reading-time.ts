@@ -1,10 +1,11 @@
 // 阅读时间只计结论、选中的章节文字和随附的摘录。完整模式沿用原目录。
+import { readingProfile, readingRole, type Role } from "../../core/ai/video-reading.ts";
 import { EXAMPLE_HANT } from "../../core/ai/evidence-hant.ts";
 import { evidenceKind } from "../../core/ai/evidence.ts";
 
 export type ReadingTime = 0 | 30 | 180 | 600;
 
-export type ReadingSection = "limits" | "points" | "examples" | "context";
+export type ReadingSection = Role | "limits" | "points" | "examples" | "context";
 
 function sectionFor(kind: ReturnType<typeof evidenceKind>, key: boolean, text: string): ReadingSection {
   if (kind) return "limits";
@@ -44,19 +45,24 @@ function timeline(count: number): number[] {
 }
 
 /** 每档在上一档基础上继续选取。只返回原目录下标，不重新划分原文或金句的范围。 */
-export function readingPlan(chapters: readonly ReadingChapter[], lead: string, target: Exclude<ReadingTime, 0>) {
+export function readingPlan(chapters: readonly ReadingChapter[], lead: string, target: Exclude<ReadingTime, 0>, videoTitle = "") {
+  const profile = readingProfile(videoTitle, chapters.map((chapter) => chapter.title));
   const selected = new Set<number>();
   const quotes = new Set<number>();
   let seconds = readingSeconds(lead);
+  // 短档和摘录也受类型影响。教程突出操作，新闻分析留意尚未确认的内容。
+  const preferred = profile === "news" ? "third" : profile === "tutorial" || profile === "lesson" ? "second" : "first";
   const rows = chapters.map(({ title, summary, key }) => {
     const kind = evidenceKind(title + " " + summary);
-    const priority = kind === "correction" ? 0 : key ? 1 : kind === "condition" ? 2 : 3;
+    const role = profile && readingRole(profile, title, summary);
+    const priority = kind === "correction" ? 0 : key ? 1 : kind === "condition" ? 2 : role === preferred ? 3 : role ? 4 : 5;
     const text = title + " " + summary;
-    return { priority, section: sectionFor(kind, key, text), cost: 1 + readingSeconds(text), text };
+    const section = kind ? "limits" : role || sectionFor(kind, key, text);
+    return { priority, section, cost: 1 + readingSeconds(text), text };
   });
   const order = timeline(rows.length).sort((a, b) => {
     const p = rows[a]!.priority;
-    return p - rows[b]!.priority || (p === 3 ? 0 : a - b);
+    return p - rows[b]!.priority || (p === 5 ? 0 : a - b);
   });
   const seen = new Set<string>();
   const addChapters = (limit: number, candidates = order) => {
@@ -82,7 +88,7 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
     }
   };
   // 有关键限制时，先给最重要的一章和一条边界留位置。有余量再按优先级补。
-  const boundary = order.find((i) => rows[i]!.section === "limits");
+  const boundary = order.find((i) => rows[i]!.section === "limits" || (profile === "news" && rows[i]!.section === "third"));
   if (boundary !== undefined && order[0] !== undefined) addChapters(30, [order[0], boundary]);
   addChapters(30);
   // 旧概览可能没有结论，至少给一章。保留全文，超时也按真实篇幅显示估算值。
@@ -93,6 +99,14 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
     seconds = rows[i]!.cost;
   }
   if (target >= 180) {
+    // 为不同层面的内容各找一条短摘要，避免长教程里步骤挤掉检查方法。
+    if (profile) {
+      for (const role of ["first", "second", "third"] as const) {
+        if ([...selected].some((i) => rows[i]!.section === role)) continue;
+        const candidate = order.find((i) => rows[i]!.section === role && rows[i]!.cost <= 45);
+        if (candidate !== undefined) addChapters(180, [candidate]);
+      }
+    }
     // 目录很长时，让具体例子也有机会进入说明，再用剩余篇幅补齐其他章节。
     const example = order.find((i) => rows[i]!.section === "examples");
     if (example !== undefined && rows[example]!.cost <= 45) addChapters(180, [example]);
@@ -108,7 +122,7 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
   const sections = new Map<number, ReadingSection>();
   const indices = [...selected].sort((a, b) => a - b);
   if (target === 180) {
-    const rank = { limits: 0, points: 1, examples: 2, context: 3 };
+    const rank = { limits: 0, first: 1, second: 2, third: 3, points: 4, examples: 5, context: 6 };
     indices.sort((a, b) => rank[rows[a]!.section] - rank[rows[b]!.section]);
     let previous: ReadingSection | undefined;
     for (const index of indices) {
@@ -118,5 +132,5 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
     }
     if (sections.size < 2) sections.clear();
   }
-  return { selected, quotes, seconds, indices, sections };
+  return { selected, quotes, seconds, indices, sections, profile };
 }

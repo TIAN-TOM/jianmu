@@ -126,6 +126,7 @@ function Chapters({
   analysis,
   partial,
   matching,
+  videoTitle,
   segments,
   cues,
   totalSec,
@@ -135,6 +136,7 @@ function Chapters({
   readonly time: ReadingTime;
   readonly partial: boolean;
   readonly matching: boolean;
+  readonly videoTitle: string;
   readonly segments: readonly TranscriptSegment[];
   readonly cues: readonly CueView[];
   readonly totalSec: number | undefined;
@@ -169,9 +171,10 @@ function Chapters({
       ...entry,
       key: starts.includes(entry.startSec),
       quote: excerpts[i]?.quote ?? "",
-    })), lead, time);
+    })), lead, time, videoTitle);
     return { ...selection, excerpts };
-  }, [analysis, time, matching, partial, segments]);
+  }, [analysis, time, videoTitle, matching, partial, segments]);
+  const profile = plan?.profile ? t.profiles[plan.profile] : null;
   const comments = commentsOf?.(analysis.verdict) ?? null;
   const notes = notesOf && comments ? notesOf(comments, chapters.map((chapter) => chapter.timestampSeconds)) : undefined;
   return (
@@ -183,9 +186,10 @@ function Chapters({
             indices: plan.indices,
             section: (index) => {
               const section = plan.sections.get(index);
+              if (section === "first" || section === "second" || section === "third") return profile?.[section];
               return section && t.sections[section];
             },
-            mode: time === 30 ? t.brief : time === 180 ? t.overviewRead : t.chronology,
+            mode: time === 30 ? t.brief : time === 180 ? profile?.label ?? t.overviewRead : t.chronology,
             caption: t.estimate(plan.seconds) + " · " + t.selection(plan.selected.size, entries.length),
             excerpt: (index) => {
               const quote = plan.excerpts[index];
@@ -378,6 +382,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
           <Chapters
             panel={panel}
             time={time}
+            videoTitle={info?.title ?? ""}
             analysis={analysis}
             matching={Boolean(view?.transcript.ref.fingerprint && state.saved?.transcriptBasis?.chapters === view.transcript.ref.fingerprint)}
             partial={partialChapters(analysis, failures, Boolean(running && state.preview))}

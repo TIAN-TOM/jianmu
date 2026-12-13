@@ -1,6 +1,7 @@
 // 概览的分块请求：每块一次模型请求，几个视频同时生成时共用一道并发闸门；部分块失败多半是偶发的超时或限流，
 // 静默补一轮，确定性失败（配置、拒答、硬超时、响应过大、额度用完）不补，重跑只会再付一遍钱。
 // 长视频每完成一块就把已完成的块合并成一份临时概览广播出去，只给界面先看，不落库。
+import { readingFocus, readingProfile } from "../../../core/ai/video-reading.ts";
 import { analysisTimingVariables, estimateOutputTokens, mergeAnalyses, truncatedChunkRanges, withTruncatedRanges, type AnalysisChunk } from "../../../core/ai/chunking.ts";
 import { parseLooseJson } from "../../../core/ai/parse.ts";
 import { exceedsLimits } from "../../../core/ai/coverage.ts";
@@ -113,6 +114,7 @@ async function analyzeChunk(deps: ChunkDeps, chunk: Chunk, chunkCount: number, c
     : "";
   const variables = {
     ...common,
+    readingFocus: readingFocus(readingProfile(common.videoTitle)),
     ...timing,
     rangeNote,
     contextNote,

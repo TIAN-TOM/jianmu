@@ -24,9 +24,13 @@ export type VideoKind = keyof typeof KINDS;
 export const isVideoKind = (kind: unknown): kind is VideoKind => typeof kind === "string" && Object.hasOwn(KINDS, kind);
 export const isStars = (value: unknown): value is VerdictStars => typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 5;
 
-export function classifyVideo(title: string): VideoKind | null {
+export function matchingKinds(title: string): VideoKind[] {
   const text = title.slice(0, 500).normalize("NFKC");
-  return (Object.keys(KINDS) as VideoKind[]).find((kind) => KINDS[kind].test(text) || KIND_HANT[kind]?.test(text)) ?? null;
+  return (Object.keys(KINDS) as VideoKind[]).filter((kind) => KINDS[kind].test(text) || KIND_HANT[kind]?.test(text));
+}
+
+export function classifyVideo(title: string): VideoKind | null {
+  return matchingKinds(title)[0] ?? null;
 }
 
 export interface RatingSubject {

@@ -1,5 +1,6 @@
 // 核心结论的请求：概览合并好以后再归纳一次，提炼要点、选出重点章节，再说明回看原片的价值。只喂章节和金句，请求很小。
 // 完整概览之后的这一步和从官方总结提炼要点共用同一份提示词、同一道并发闸门和同一套校验。
+import { readingFocus, readingProfile } from "../../../core/ai/video-reading.ts";
 import type { CommentMaterial } from "../../../core/ai/comments.ts";
 import { exceedsLimits, REQUEST_LIMITS } from "../../../core/ai/coverage.ts";
 import { selectEvidence } from "../../../core/ai/evidence.ts";
@@ -52,6 +53,7 @@ export interface VerdictRequest {
   readonly incomplete?: boolean;
   /** 喂给模型的章节的起始秒，重点章节只认这些。不给时不收重点。 */
   readonly chapterStarts?: readonly number[] | undefined;
+  readonly headings?: readonly string[];
   /** 每一次真正发出之前问一次，回 false 就按取消结束。 */
   readonly stillWanted?: (() => boolean) | undefined;
   /** 这次读到的评论（PRD F23）；没读到、没开评论区时不给。 */
@@ -65,7 +67,11 @@ export async function requestVerdict(deps: VerdictRequestDeps, request: VerdictR
   const plan = planComments && request.comments && deps.commentPrompt ? planComments(request.comments) : null;
   const send = plan?.send;
   const template = send && deps.commentPrompt ? deps.commentPrompt() : deps.prompt;
-  const messages = promptMessages(localizePrompt(template, lang), send ? { ...request.variables, ...send.variables } : request.variables);
+  const messages = promptMessages(localizePrompt(template, lang), {
+    ...request.variables,
+    ...send?.variables,
+    readingFocus: readingFocus(readingProfile(request.title, request.headings)),
+  });
   const { text, truncated } = await deps.gate(
     deps.concurrency,
     () => {
@@ -141,7 +147,8 @@ export async function concludeOverview(
     const variables = { ...stage.common, durationFormatted: formatTimestamp(stage.totalDuration), ...inputs };
     const chapterStarts = chapters.map((chapter) => chapter.timestampSeconds);
     const incomplete = failures.length > 0 || overviewWasShortened(analysis);
-    const verdict = await requestVerdict(deps, { variables, title: stage.title, signal: stage.signal, incomplete, chapterStarts, comments: stage.comments });
+    const headings = (analysis.chapters ?? []).map((chapter) => stringOrEmpty(chapter.title));
+    const verdict = await requestVerdict(deps, { variables, title: stage.title, signal: stage.signal, incomplete, chapterStarts, headings, comments: stage.comments });
     return verdict ? { verdict } : { failed: true };
   } catch (error) {
     if ((error as { readonly code?: unknown } | null)?.code === "TASK_CANCELED" || stage.signal.aborted) return { canceled: true };
