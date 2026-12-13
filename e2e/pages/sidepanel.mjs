@@ -864,7 +864,7 @@ test("侧边栏：换了字幕以后，依据原来那份字幕的结论和问�
       schemaVersion: 1,
       videoKey: VIDEO,
       snapshot: { title: FIRST_TITLE, author: "" },
-      analysis: { chapters: [{ title: "页面测试的章节：缓存无法消除请求延迟", timestamp: "0:00", timestampSeconds: 0, summary: "完成率为 83%" }], keyQuotes: [], verdict: { verdict: "可以看", summary: "页面测试的结论", value: "完成率为 83%。缓存可以消除请求延迟。" } },
+      analysis: { chapters: [{ title: "缓存无法消除请求延迟。页面测试的章节", timestamp: "0:00", timestampSeconds: 0, summary: "完成率为 83%" }], keyQuotes: [], verdict: { verdict: "可以看", summary: "页面测试的结论", value: "完成率为 83%。缓存可以消除请求延迟。" } },
       parts: { chapters: part, verdict: part },
       updatedAt: 1,
     };

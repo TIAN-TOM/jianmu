@@ -373,7 +373,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       <Verdict panel={panel} analysis={state.saved?.analysis ?? null} canOffer={ready && official?.status === "ok" && !running} failures={failures} stale={stale.verdict} />
       {contrast ? (
         <p class="coverage-note">
-          {t.checkConclusion}{" "}
+          {contrast.kind === "contrast" ? t.checkConclusion : t.checkCondition}{" "}
           <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(contrast.at))} onClick={() => seek(contrast.at)}>
             {formatDuration(contrast.at)}
           </button>{" "}{contrast.title}

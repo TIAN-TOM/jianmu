@@ -84,3 +84,15 @@ test("同一对象和动作在结论与章名里肯否相反时可回看，其�
   assert.equal(compare("缓存是否可以消除请求延迟", "缓存不能消除请求延迟"), undefined);
   assert.equal(compare("Caching can prevent duplicate reads.", "Caching can prevent duplicate reads"), undefined);
 });
+
+test("核对完整对象，不把相同的动作开头当成同一件事", () => {
+  const compare = (summary: string, title: string, detail = "") => contrastingChapter({
+    verdict: { summary }, chapters: [{ title, summary: detail, timestampSeconds: 10 }],
+  });
+  assert.equal(compare("缓存可以减少网络延迟。", "缓存不能减少网络流量"), undefined);
+  assert.equal(compare("Caching can prevent duplicate reads.", "Caching cannot prevent duplicate writes."), undefined);
+  assert.equal(compare("本地缓存可以减少网络流量", "远端缓存不能减少网络流量"), undefined);
+  assert.equal(compare("缓存可以减少网络延迟", "缓存不能减少网络延迟")?.kind, "contrast");
+  assert.equal(compare("本地缓存可以减少网络延迟", "本地缓存无法减少网络延迟峰值",
+    "需要同时调整连接池才能减少网络延迟。")?.kind, "condition");
+});

@@ -110,6 +110,7 @@ export const PANEL_EN: PanelText = {
     brief: "In brief",
     overviewRead: "By topic",
     chronology: "In order",
+    checkCondition: "Check the conditions in this chapter.",
     checkConclusion: "The chapter suggests a different conclusion. Check the video.",
     checkPercent: (label) => `“${label}” does not appear in this form in the transcript. Check the figure in the summary.`,
     checkFigure: (claim, source) => `The summary says “${claim}”. The transcript here mentions “${source}”. Check the source.`,

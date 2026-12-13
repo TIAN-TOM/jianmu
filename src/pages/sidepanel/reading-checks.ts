@@ -1,4 +1,4 @@
-import { MODAL_HANT, NEGATIVE_HANT } from "../../core/ai/evidence-hant.ts";
+import { ADDITIONAL_CONDITION_HANT, MODAL_HANT, NEGATIVE_HANT } from "../../core/ai/evidence-hant.ts";
 import { readingTerms } from "./reading-excerpts.ts";
 import { isOfficialVerdict } from "../../core/ai/verdict.ts";
 import type { LearningAnalysis } from "../../core/notes/records.ts";
@@ -70,16 +70,17 @@ export function missingPercent(analysis: LearningAnalysis, segments: readonly So
 
 // 只对照同一短句中的对象和动作。肯否不同也可能因为条件不同，提供回看点，不判断正误。
 function statements(text: string) {
-  const result: { subject: Set<string>; action: string; negative: boolean }[] = [];
+  const result: { subject: string; action: string; negative: boolean }[] = [];
   for (const part of text.normalize("NFKC").toLowerCase().split(/[。；，！？,;.!?\n]/)) {
     if (/是否|能否|可否|不一定|未必|不代表|\b(?:whether|unless|might)\b/.test(part)) continue;
     const modal = part.match(modals);
     if (!modal || !modal.index) continue;
-    const subject = readingTerms(part.slice(0, modal.index).trim().slice(-24));
+    const subject = part.slice(0, modal.index).trim();
     const rest = part.slice(modal.index + modal[0].length).trim();
-    if (!subject.size || /^(?:不|以外|性|能|够|\bnot\b)/.test(rest)) continue;
-    const action = rest.match(/^\p{Script=Han}{4}|^[a-z]{3,}\s+(?:(?:the|an?)\s+)?[a-z]{3,}\b/u)?.[0];
-    if (action) result.push({ subject, action, negative: negativeModal.test(modal[0]) });
+    if (subject.length < 2 || /^(?:不|以外|性|能|够|\bnot\b)/.test(rest)) continue;
+    if (/^\p{Script=Han}{4}|^[a-z]{3,}\s+[a-z]{3,}\b/u.test(rest)) {
+      result.push({ subject, action: rest, negative: negativeModal.test(modal[0]) });
+    }
   }
   return result;
 }
@@ -93,13 +94,29 @@ export function contrastingChapter(analysis: LearningAnalysis) {
   const lead = [verdict.summary, verdict.value].filter(v => typeof v === "string").join("\n");
   const claims = statements(lead);
   if (!claims.length) return;
+  let condition: { title: string; at: number; kind: "condition" } | undefined;
   for (const chapter of analysis.chapters ?? []) {
     if (typeof chapter.title !== "string" || !Number.isFinite(chapter.timestampSeconds) || chapter.timestampSeconds < 0) continue;
+    const point = { title: chapter.title, at: chapter.timestampSeconds };
     for (const row of statements(chapter.title)) {
-      if (claims.some(claim => row.negative !== claim.negative && row.action === claim.action &&
-        [...row.subject].some(word => claim.subject.has(word)))) {
-        return { title: chapter.title, at: chapter.timestampSeconds };
+      for (const claim of claims) {
+        if (row.negative === claim.negative) continue;
+        // 不截取动作前缀。「减少网络流量」与「减少网络延迟」可以同时成立。
+        if (row.action === claim.action && row.subject === claim.subject) return { ...point, kind: "contrast" as const };
+        // 只有正文明确写出附加条件时才推荐对照。措辞不同不能推断存在矛盾。
+        if (condition || !row.negative || typeof chapter.summary !== "string") continue;
+        const detail = chapter.summary;
+        const subject = readingTerms(row.subject);
+        if (![...readingTerms(claim.subject)].some(word => subject.has(word))) continue;
+        const action = readingTerms(row.action);
+        const shared = [...readingTerms(claim.action)].filter(word => action.has(word));
+        if (shared.length >= 3 && shared.some(word => detail.includes(word)) && (requiresMore.test(detail) || ADDITIONAL_CONDITION_HANT.test(detail))) {
+          condition = { ...point, kind: "condition" };
+        }
       }
     }
   }
+  return condition;
 }
+
+const requiresMore = /(?:还需|同时|必须|只有|需要).{1,48}才(?:能|可以)|\b(?:also requires?|only if|provided that)\b/i;
