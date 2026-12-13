@@ -132,6 +132,8 @@ npm run package
 
 ## 参与开发
 
+运行 `npm run quality` 可离线检查摘要覆盖、已知错误、阅读效率、类型适配和请求用量。见[内容质量评测](tests/quality/README.md)。
+
 `npm run check` 会跑类型检查、单元测试、构建和公开仓库检查。浏览器测试使用自造内容。[贡献说明](.github/CONTRIBUTING.md)介绍如何提交改动和反馈问题。安全问题请按[安全策略](SECURITY.md)私下报告。
 
 简幕用 TypeScript 和 Preact 实现。站点适配层负责读取视频与字幕，两个站点共用概览、问答和任务管理。视频与分 P 有独立标识，字幕指纹用来判断引用的资料是否已经变化。启用确认、网站授权和向模型发送数据的同意分别检查。更多取舍见[架构设计](notes/architecture.md)。

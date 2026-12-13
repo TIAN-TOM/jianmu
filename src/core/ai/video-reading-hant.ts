@@ -1,5 +1,12 @@
 import type { ReadingProfile } from "./video-reading.ts";
 
+export const EXTRA_TITLES = {
+  tutorial: /零基礎上手|入門指南/,
+  lesson: /運作原理|科學原理|原理解析/,
+  news: /要聞|新聞綜述/,
+  documentary: /紀實/,
+};
+
 export const ROLE_HANT: Record<ReadingProfile, readonly [RegExp, RegExp, RegExp]> = {
   tutorial: [/準備|依賴|環境|材料清單/, /步驟|點擊|點選|輸入|執行|安裝|設定|配置/, /驗證|報錯|檢查|偵錯|除錯|錯誤/],
   interview: [/來賓|嘉賓|提問|回應|認為|主張|觀點/, /因為|經歷|舉例|回憶/, /反駁|分歧|質疑|不同意|爭議/],

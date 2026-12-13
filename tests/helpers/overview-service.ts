@@ -151,6 +151,8 @@ export function abortable<T>(promise: Promise<T>, signal: AbortSignal | undefine
 export const hang = (signal: AbortSignal | undefined): Promise<Reply> => abortable(new Promise<Reply>(() => {}), signal);
 
 export interface OverviewHarnessOptions {
+  readonly title?: string;
+  readonly template?: (file: string) => string;
   readonly segments?: TranscriptSegment[];
   readonly durationSec?: number;
   readonly respond?: Respond;
@@ -280,7 +282,7 @@ export function overviewHarness(options: OverviewHarnessOptions = {}): OverviewH
 
   const segments = options.segments ?? twoSegments();
   const official = options.official === undefined ? OFFICIAL : options.official;
-  const info = { title: "测试视频", author: "UP 主", description: "简介", durationSec: options.durationSec ?? 600 };
+  const info = { title: options.title ?? "测试视频", author: "UP 主", description: "简介", durationSec: options.durationSec ?? 600 };
   const view = (ref: VideoRef): TranscriptView => ({
     video: videoKey(ref),
     info,
@@ -321,7 +323,7 @@ export function overviewHarness(options: OverviewHarnessOptions = {}): OverviewH
     error: (...args: unknown[]) => void logs.push({ level: "error", text: args.map(String).join(" ") }),
   };
   const prompt = (file: string): string => {
-    const text = PROMPTS[file];
+    const text = options.template?.(file) ?? PROMPTS[file];
     if (text === undefined) throw new Error(`没有这份提示词：${file}`);
     return text;
   };

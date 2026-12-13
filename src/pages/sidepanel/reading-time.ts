@@ -52,21 +52,36 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
   let seconds = readingSeconds(lead);
   // 短档和摘录也受类型影响。教程突出操作，新闻分析留意尚未确认的内容。
   const preferred = profile === "news" ? "third" : profile === "tutorial" || profile === "lesson" ? "second" : "first";
+  // 结论里已经完整读过的句子延后。保留原意和标点，只按完整分句匹配，不做模糊删减。
+  const sentences = new Set(lead.split(/[。！？!?，；\n]|[.,;]\s+/).map(s => s.trim().replace(/[.]$/, "")));
   const rows = chapters.map(({ title, summary, key }) => {
     const kind = evidenceKind(title + " " + summary);
     const role = profile && readingRole(profile, title, summary);
     const priority = kind === "correction" ? 0 : key ? 1 : kind === "condition" ? 2 : role === preferred ? 3 : role ? 4 : 5;
     const text = title + " " + summary;
     const section = kind ? "limits" : role || sectionFor(kind, key, text);
-    return { priority, section, cost: 1 + readingSeconds(text), text };
+    const body = summary.trim().replace(/[。！？!?.]$/, "");
+    const repeated = body.length >= 4 && (sentences.has(body) || summary.trim() === lead.trim());
+    return { priority, section, cost: 1 + readingSeconds(text), text, body, repeated };
   });
   const order = timeline(rows.length).sort((a, b) => {
     const p = rows[a]!.priority;
     return p - rows[b]!.priority || (p === 5 ? 0 : a - b);
   });
+  // 同一段摘要在多章重复出现时，先从时间线上为其他内容留位置。
+  const unique: number[] = [];
+  const later: number[] = [];
+  const summaries = new Set<string>();
+  for (const i of order) {
+    const { priority, repeated, body } = rows[i]!;
+    if (priority !== 0 && (repeated || (body.length >= 4 && summaries.has(body)))) later.push(i);
+    else unique.push(i);
+    if (body) summaries.add(body);
+  }
+  const candidates = [...unique, ...later];
   const seen = new Set<string>();
-  const addChapters = (limit: number, candidates = order) => {
-    for (const i of candidates) {
+  const addChapters = (limit: number, pool = candidates) => {
+    for (const i of pool) {
       // 最短档只补一两个可以直接回看的要点，避免小章节铺满首屏。
       if (limit === 30 && selected.size >= 2) break;
       const { text, cost } = rows[i]!;
@@ -88,9 +103,9 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
     }
   };
   // 有关键限制时，先给最重要的一章和一条边界留位置。有余量再按优先级补。
-  const boundary = order.find((i) => rows[i]!.section === "limits" || (profile === "news" && rows[i]!.section === "third"));
-  if (boundary !== undefined && order[0] !== undefined) addChapters(30, [order[0], boundary]);
-  addChapters(30);
+  const boundary = unique.find((i) => rows[i]!.section === "limits" || (profile === "news" && rows[i]!.section === "third"));
+  if (boundary !== undefined && unique[0] !== undefined) addChapters(30, [unique[0], boundary]);
+  addChapters(30, unique.length ? unique : candidates);
   // 旧概览可能没有结论，至少给一章。保留全文，超时也按真实篇幅显示估算值。
   if (!seconds && order.length) {
     const i = order[0]!;
