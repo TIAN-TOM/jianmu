@@ -71,23 +71,20 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
     const text = title + " " + summary;
     const explicit = evidenceKind(text);
     const conditional = scope.test(text) || SCOPE_HANT.test(text);
-    const shared = conditional || explicit === "condition" ? [...readingTerms(text)].filter(word => anchors.has(word)).length : 0;
+    const shared = conditional ? [...readingTerms(text)].filter(word => anchors.has(word)).length : 0;
     const kind = explicit ?? (conditional && (!anchors.size || shared >= 2) ? "condition" : null);
     const role = profile && readingRole(profile, title, summary);
-    const priority = kind === "correction" ? 0 : key ? 1 : kind === "condition" ? 2 : role === preferred ? 3 : role ? 4 : 5;
+    const priority = kind === "correction" ? 0 : key ? 1 : explicit === "condition" ? 2 : role === preferred ? 3 : role ? 4 : 5;
     const section = kind ? "limits" : role || sectionFor(kind, key, text);
     const body = summary.trim().replace(/[。！？!?.]$/, "");
     const repeated = body.length >= 4 && (sentences.has(body) || summary.trim() === lead.trim());
-    return { priority, shared, section, cost: 1 + readingSeconds(text) + readingSeconds(notice ?? ""), text, body, repeated, notice };
+    return { priority, role, section, cost: 1 + readingSeconds(text) + readingSeconds(notice ?? ""), text, body, repeated, notice };
   });
   const order = timeline(rows.length).sort((a, b) => {
     const flagged = Number(Boolean(rows[a]!.notice)) - Number(Boolean(rows[b]!.notice));
     if (flagged) return flagged;
     const p = rows[a]!.priority;
-    const delta = p - rows[b]!.priority;
-    if (delta || p === 5) return delta;
-    if (p === 2) return rows[b]!.shared - rows[a]!.shared || a - b;
-    return a - b;
+    return p - rows[b]!.priority || (p === 5 ? 0 : a - b);
   });
   // 同一段摘要在多章重复出现时，先从时间线上为其他内容留位置。
   const unique: number[] = [];
@@ -140,19 +137,21 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
     // 为不同层面的内容各找一条短摘要，避免长教程里步骤挤掉检查方法。
     if (profile) {
       for (const role of ["first", "second", "third"] as const) {
-        if ([...selected].some((i) => rows[i]!.section === role)) continue;
-        const candidate = unique.find((i) => rows[i]!.section === role && rows[i]!.cost <= 45);
+        if ([...selected].some((i) => rows[i]!.role === role)) continue;
+        const candidate = unique.find((i) => !rows[i]!.notice && rows[i]!.role === role && rows[i]!.cost <= 45);
         if (candidate !== undefined) addChapters(180, [candidate]);
       }
     }
     // 目录很长时，让具体例子也有机会进入说明，再用剩余篇幅补齐其他章节。
     const example = unique.find((i) => rows[i]!.section === "examples");
     if (example !== undefined && rows[example]!.cost <= 45) addChapters(180, [example]);
+    // 一句结论可能只讲了通常情况。短档放不下时，在三分钟档为前提保留一次机会。
+    if (boundary !== undefined) addChapters(180, [boundary]);
     addChapters(180);
   }
   if (target === 600) {
-    // 给已选章的原话最多留两分钟，余量先补章节。
-    addQuotes(Math.min(seconds + 120, target));
+    // 先给已选章的原话留一分钟，余量先补章节。
+    addQuotes(Math.min(seconds + 60, target));
     addChapters(target);
     addQuotes(target);
   }

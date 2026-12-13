@@ -54,3 +54,19 @@ test("短档优先保留与结论相关的条件，待核数字在细读里保�
   assert.ok(!plan(180).selected.has(0));
   assert.ok(plan(600).selected.has(0));
 });
+
+test("三分钟档给相关前提留位置，同时保留课程的原理和例证", () => {
+  const chapter = (title: string, summary: string, key = false) => ({ title, summary, key, quote: "" });
+  const rows = [
+    chapter("核心结果", "批量导入减少等待。" + "甲".repeat(85), true),
+    chapter("应用范围", "只有批量导入相同结构的数据才可合并处理。" + "乙".repeat(60)),
+    chapter("处理原理", "每批只提交一次。" + "丙".repeat(60)),
+    chapter("实验记录", "对照两种提交方式。" + "丁".repeat(60)),
+    ...Array.from({ length: 12 }, (_, i) => chapter("无关条件" + i, "若未开始则等待。" + "戊".repeat(60) + i)),
+  ];
+  const lead = "批量导入能减少等待。";
+  assert.ok(!readingPlan(rows, lead, 30).selected.has(1));
+  const medium = readingPlan(rows, lead, 180, "数据库公开课");
+  assert.ok([0, 1, 2, 3].every(i => medium.selected.has(i)));
+  assert.equal(medium.sections.get(1), "limits");
+});
