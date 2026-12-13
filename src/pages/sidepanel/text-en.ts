@@ -110,6 +110,9 @@ export const PANEL_EN: PanelText = {
     brief: "In brief",
     overviewRead: "By topic",
     chronology: "In order",
+    checkPercent: (label) => `“${label}” does not appear in this form in the transcript. Check the figure in the summary.`,
+    checkFigure: (claim, source) => `The summary says “${claim}”. The transcript here mentions “${source}”. Check the source.`,
+    checkTimings: "These times differ widely. Check which result each time refers to.",
     sourceText: "Transcript",
     savedQuote: "Overview quote",
     profiles: {

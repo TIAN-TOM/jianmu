@@ -1,6 +1,7 @@
 // 阅读时间只计结论、选中的章节文字和随附的摘录。完整模式沿用原目录。
+import { readingTerms } from "./reading-excerpts.ts";
 import { readingProfile, readingRole, type Role } from "../../core/ai/video-reading.ts";
-import { EXAMPLE_HANT } from "../../core/ai/evidence-hant.ts";
+import { EXAMPLE_HANT, SCOPE_HANT } from "../../core/ai/evidence-hant.ts";
 import { evidenceKind } from "../../core/ai/evidence.ts";
 
 /** 结论和收获是两个独立段落。即使没有句号，也要保留段落边界供去重使用。 */
@@ -26,8 +27,11 @@ export interface ReadingChapter {
   readonly summary: string;
   readonly key: boolean;
   readonly quote: string;
+  readonly notice?: string;
 }
 
+// 限时阅读也要带上结论成立的前提。只认明确的条件结构，避免把普通问句当限制。
+const scope = /只有.{1,60}才|(?:如果|若|当).{1,60}(?:则|时[，,])|否则|反例|不一定|未必|并非所有|不等于|\b(?:provided that|only when|otherwise|counterexample|not necessarily|if .{1,60} then)\b/i;
 const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu;
 
 /** 汉字每分钟 300 字，英文每分钟 200 词。混排分别计数，数字和小数按词计。 */
@@ -61,19 +65,29 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
   const preferred = profile === "news" ? "third" : profile === "tutorial" || profile === "lesson" ? "second" : "first";
   // 结论里已经完整读过的句子延后。保留原意和标点，只按完整分句匹配，不做模糊删减。
   const sentences = new Set(lead.split(/[。！？!?，；\n]|[.,;]\s+/).map(s => s.trim().replace(/[.]$/, "")));
-  const rows = chapters.map(({ title, summary, key }) => {
-    const kind = evidenceKind(title + " " + summary);
+  // 优先补充和结论有关的条件，不让不相关的「如果」挤掉核心解释。
+  const anchors = readingTerms(lead);
+  const rows = chapters.map(({ title, summary, key, notice }) => {
+    const text = title + " " + summary;
+    const explicit = evidenceKind(text);
+    const conditional = scope.test(text) || SCOPE_HANT.test(text);
+    const shared = conditional || explicit === "condition" ? [...readingTerms(text)].filter(word => anchors.has(word)).length : 0;
+    const kind = explicit ?? (conditional && (!anchors.size || shared >= 2) ? "condition" : null);
     const role = profile && readingRole(profile, title, summary);
     const priority = kind === "correction" ? 0 : key ? 1 : kind === "condition" ? 2 : role === preferred ? 3 : role ? 4 : 5;
-    const text = title + " " + summary;
     const section = kind ? "limits" : role || sectionFor(kind, key, text);
     const body = summary.trim().replace(/[。！？!?.]$/, "");
     const repeated = body.length >= 4 && (sentences.has(body) || summary.trim() === lead.trim());
-    return { priority, section, cost: 1 + readingSeconds(text), text, body, repeated };
+    return { priority, shared, section, cost: 1 + readingSeconds(text) + readingSeconds(notice ?? ""), text, body, repeated, notice };
   });
   const order = timeline(rows.length).sort((a, b) => {
+    const flagged = Number(Boolean(rows[a]!.notice)) - Number(Boolean(rows[b]!.notice));
+    if (flagged) return flagged;
     const p = rows[a]!.priority;
-    return p - rows[b]!.priority || (p === 5 ? 0 : a - b);
+    const delta = p - rows[b]!.priority;
+    if (delta || p === 5) return delta;
+    if (p === 2) return rows[b]!.shared - rows[a]!.shared || a - b;
+    return a - b;
   });
   // 同一段摘要在多章重复出现时，先从时间线上为其他内容留位置。
   const unique: number[] = [];
@@ -92,6 +106,8 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
       // 最短档只补一两个可以直接回看的要点，避免小章节铺满首屏。
       if (limit === 30 && selected.size >= 2) break;
       const { text, cost } = rows[i]!;
+      // 待核对的比较留在细读和完整目录里，避免短档只留下可疑数字。
+      if (limit <= 180 && rows[i]!.notice) continue;
       if (selected.has(i) || seen.has(text) || seconds + cost > limit) continue;
       selected.add(i);
       seen.add(text);
@@ -125,12 +141,12 @@ export function readingPlan(chapters: readonly ReadingChapter[], lead: string, t
     if (profile) {
       for (const role of ["first", "second", "third"] as const) {
         if ([...selected].some((i) => rows[i]!.section === role)) continue;
-        const candidate = order.find((i) => rows[i]!.section === role && rows[i]!.cost <= 45);
+        const candidate = unique.find((i) => rows[i]!.section === role && rows[i]!.cost <= 45);
         if (candidate !== undefined) addChapters(180, [candidate]);
       }
     }
     // 目录很长时，让具体例子也有机会进入说明，再用剩余篇幅补齐其他章节。
-    const example = order.find((i) => rows[i]!.section === "examples");
+    const example = unique.find((i) => rows[i]!.section === "examples");
     if (example !== undefined && rows[example]!.cost <= 45) addChapters(180, [example]);
     addChapters(180);
   }

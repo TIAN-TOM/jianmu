@@ -105,6 +105,9 @@ export const PANEL_HANT: PanelText = {
     brief: "速覽",
     overviewRead: "重點整理",
     chronology: "逐章細讀",
+    checkPercent: (label) => `字幕裡沒找到「${label}」這一寫法，請核對結論中的數字。`,
+    checkFigure: (claim, source) => `摘要寫的是「${claim}」，本章字幕中出現的是「${source}」。請核對原文。`,
+    checkTimings: "兩項耗時相差較大，請核對各自對應的對象。",
     sourceText: "字幕原文",
     savedQuote: "概覽摘錄",
     profiles: {

@@ -16,6 +16,7 @@ import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CueView } from "../../shared/messages/transcript.ts";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
+import { chapterChecks, missingPercent } from "./reading-checks.ts";
 import { readingExcerpts } from "./reading-excerpts.ts";
 import { readingLead, readingPlan, type ReadingTime } from "./reading-time.ts";
 import { Icon } from "../shared/ui/icon.tsx";
@@ -155,12 +156,18 @@ function Chapters({
   const { grouped, orphans: loose } = groupQuotesIntoChapters(chapters, quotes);
   const groups = grouped.map((group) => group.quotes);
   const starts = keyChapterStarts(analysis);
-  const entries = chapters.map((chapter) => ({
+  const topics = chapters.map((chapter) => ({
     startSec: chapter.timestampSeconds,
     title: trimmedOrEmpty(chapter.title) || formatDuration(chapter.timestampSeconds),
     summary: trimmedOrEmpty(chapter.summary),
   }));
   const t = panelText().skim;
+  const checks = useMemo(() => chapterChecks(topics, segments, matching && !partial), [analysis, segments, matching, partial]);
+  const entries = topics.map((topic, i) => {
+    const check = checks[i];
+    if (!check) return topic;
+    return { ...topic, notice: check === "timings" ? t.checkTimings : t.checkFigure(check.claim, check.source) };
+  });
   const plan = useMemo(() => {
     if (!time) return null;
     const summary = trimmedOrEmpty(analysis.verdict?.summary);
@@ -173,7 +180,7 @@ function Chapters({
       quote: excerpts[i]?.quote ?? "",
     })), lead, time, videoTitle);
     return { ...selection, excerpts };
-  }, [analysis, time, videoTitle, matching, partial, segments]);
+  }, [analysis, time, videoTitle, matching, partial, segments, t]);
   const profile = plan?.profile ? t.profiles[plan.profile] : null;
   const comments = commentsOf?.(analysis.verdict) ?? null;
   const notes = notesOf && comments ? notesOf(comments, chapters.map((chapter) => chapter.timestampSeconds)) : undefined;
@@ -323,6 +330,13 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const t = panelText().skim;
   const verdictShown = !state.verdictTask && trimmedOrEmpty(state.saved?.analysis.verdict?.summary) !== "";
   const stale = staleOverviewMarks(state.saved?.transcriptBasis, view?.transcript.ref.fingerprint, verdictShown);
+  const fingerprint = view?.transcript.ref.fingerprint;
+  const basis = state.saved?.transcriptBasis;
+  const matching = Boolean(fingerprint && basis?.chapters === fingerprint);
+  const partial = analysis ? partialChapters(analysis, failures, Boolean(running && state.preview)) : false;
+  const checkLead = Boolean(matching && basis?.verdict === fingerprint && !partial && !running && !state.verdictTask);
+  const percent = useMemo(() => analysis && view && checkLead ? missingPercent(analysis, view.transcript.segments, true) : "",
+    [analysis, view?.transcript.segments, checkLead]);
   const seek = (at: number): void => void panel.seek(at);
   const guides = (
     <>
@@ -356,6 +370,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       <BatchBar panel={panel} ready={ready} />
       {canChooseTime ? <ReadingPicker time={time} choose={setReadingTime} /> : null}
       <Verdict panel={panel} analysis={state.saved?.analysis ?? null} canOffer={ready && official?.status === "ok" && !running} failures={failures} stale={stale.verdict} />
+      {percent ? <p class="coverage-note">{t.checkPercent(percent)}</p> : null}
       {!running && analysis ? <CoverageLine analysis={analysis} /> : null}
       {running ? (
         <div class="progress-row" role="status">
@@ -384,8 +399,8 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
             time={time}
             videoTitle={info?.title ?? ""}
             analysis={analysis}
-            matching={Boolean(view?.transcript.ref.fingerprint && state.saved?.transcriptBasis?.chapters === view.transcript.ref.fingerprint)}
-            partial={partialChapters(analysis, failures, Boolean(running && state.preview))}
+            matching={matching}
+            partial={partial}
             segments={view?.transcript.segments ?? NO_SEGMENTS}
             cues={view?.transcript.cues ?? NO_CUES}
             totalSec={info?.durationSec}

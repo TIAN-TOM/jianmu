@@ -134,3 +134,14 @@ test("收获先去掉完整重复的结论再限长，不能剪掉反例、不�
   assert.equal(detail("可用", "可用范围只含本地。"), "可用范围只含本地。");
   assert.equal(detail("结论。", "结论。限制。", true), "结论。限制。");
 });
+
+test("核对中英文数量级和百分点，单位不同的数字不能充当依据", () => {
+  assert.equal(unmatchedQuantity(lesson("成交量 87 万公斤", "87 million kilograms")), "87 万公斤");
+  assert.equal(unmatchedQuantity(lesson("成交量 1.25 亿公斤", "125 million kg")), "");
+  assert.equal(unmatchedQuantity(lesson("達到 3 萬人", "30,000 people")), "");
+  assert.equal(unmatchedQuantity(lesson("约 1 亿人", "100 thousand people")), "1 亿人");
+  assert.equal(unmatchedQuantity(lesson("下降 8%", "8 percentage points")), "8%");
+  assert.equal(unmatchedQuantity(lesson("下降 8 個百分點", "8%")), "8 個百分點");
+  assert.equal(unmatchedQuantity(lesson("下降 8 个百分点", "8 percentage points")), "");
+  assert.equal(unmatchedQuantity(lesson("4 万公斤", "4 亿人")), "");
+});

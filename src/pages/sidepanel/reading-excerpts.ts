@@ -14,7 +14,7 @@ interface Topic {
 }
 
 // 中文按相邻两字，英文按词。每个词在同一段只计一次。
-function terms(text: string): Set<string> {
+export function readingTerms(text: string): Set<string> {
   const result = new Set<string>();
   const runs = text.toLowerCase().match(/\p{Script=Han}+|[\p{Script=Latin}\p{Number}]+/gu) ?? [];
   for (const run of runs) {
@@ -46,7 +46,7 @@ export function readingExcerpts(
     if (existing) return { ...existing, source: "quote" };
     if (!usable) return undefined;
 
-    const words = terms(title + " " + summary);
+    const words = readingTerms(title + " " + summary);
     let best: ReadingExcerpt | undefined;
     let score = 1;
     while (cursor < segments.length && segments[cursor]!.start < end) {
@@ -54,7 +54,7 @@ export function readingExcerpts(
       const line = text.trim();
       if (start < startSec || !line || line.length > 360 || summary.includes(line) || title.includes(line)) continue;
       let hits = 0;
-      for (const word of terms(line)) if (words.has(word)) hits++;
+      for (const word of readingTerms(line)) if (words.has(word)) hits++;
       if (hits > score) {
         score = hits;
         best = { source: "transcript", quote: line, timestampSeconds: Math.floor(start) };
