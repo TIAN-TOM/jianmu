@@ -102,6 +102,12 @@ export const PANEL_HANT: PanelText = {
   },
 
   skim: {
+    brief: "速覽",
+    overviewRead: "重點整理",
+    chronology: "逐章細讀",
+    sourceText: "字幕原文",
+    savedQuote: "概覽摘錄",
+    sections: { limits: "條件與更正", points: "核心重點", examples: "例子與對照", context: "相關內容" },
     readingTime: "閱讀時間",
     shortRead: "30 秒",
     mediumRead: "3 分鐘",

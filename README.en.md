@@ -31,7 +31,7 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 | Task | Where to start |
 | --- | --- |
 | Get the gist | Open the side panel, choose **Skim** and select **Generate overview**. Read the main finding, then choose **Summaries** to read through the chapters. |
-| Read to a time limit | In **Skim**, choose **30 sec**, **3 min** or **10 min**. Read the takeaway and selected chapter summaries. The 10-minute view also includes quotes when they fit. Choose **Full** to return to the usual chapter list. |
+| Read to a time limit | In **Skim**, choose **30 sec** for the answer and up to two supporting points, **3 min** for a breakdown by topic or **10 min** to follow the video in order and check excerpts. **Full** restores the chapter list. |
 | Pick a section | Choose **Key** to read the highlights. **Key (3) · Video 18:13** means those three chapters run for 18 minutes and 13 seconds in the video. The time is hidden if the list is incomplete or chapter boundaries are unclear. Select a timestamp to jump to the video or a chapter title to check the transcript. |
 | Find a chapter | In overviews with seven or more chapters, use the magnifying glass to search titles and summaries. When there’s room, the toolbar stays in view as you read. Press Esc to return to your previous view. |
 | Follow the speaker | In **Study**, the subtitles follow playback. Search, select a passage for an explanation or save a note with a timestamp. Jianmu checks citations against the subtitles and flags gaps in the evidence. |
@@ -41,7 +41,9 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 
 From the one-hour mark, timestamps show hours, minutes and seconds. To find a note you saved at `3:58:00`, search for either `3:58:00` or `238:00`.
 
-Reading time is an estimate based on about 200 English words or 300 Chinese characters a minute. It excludes playback and any transcript you open. Short summaries stay short, and a long takeaway stays intact even if it runs over the target. Switching uses the saved overview on your device. Search and exports still cover the full chapter list.
+Reading time is an estimate based on about 200 English words or 300 Chinese characters a minute. It excludes playback and any transcript you open. Short summaries stay short, and a long takeaway stays intact even if it runs over the target. Switching uses the overview and subtitles already on your device. Search and exports still cover the full chapter list.
+
+[Compare the three views](.github/assets/reading-depth-en.png). The 10-minute view uses existing overview quotes first. For chapters without a suitable quote, it can show a related transcript segment if the outline is complete and the subtitle version matches. A match in wording alone does not verify a claim.
 
 For very long videos, Jianmu keeps up to 500 chapters and 250 quotes on this device. The takeaway draws on up to 100 chapters and 50 quotes. For longer lists, Jianmu keeps the first and last entries, gives priority to explicit corrections and conditions, and samples the rest across the video. The card, side panel and exported study notes flag material that may be incomplete.
 

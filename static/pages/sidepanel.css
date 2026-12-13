@@ -822,13 +822,54 @@ body {
 }
 
 .reading-estimate {
+  flex: 1;
+  min-width: 0;
+  text-wrap: balance;
   color: var(--text-muted);
   font-size: var(--fs-meta);
   font-variant-numeric: tabular-nums;
 }
 
+@media (max-width: 380px) {
+  .reading-mode {
+    display: none;
+  }
+}
+
+.chapter-list[data-reading="30"] .chapter {
+  background: var(--bg-active);
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+}
+.chapter-list[data-reading="30"] .chapter-summary {
+  color: var(--text);
+}
+
+.reading-section {
+  color: var(--text);
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-semibold);
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.chapter:not(:first-child) .reading-section {
+  border-block-start: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+.reading-source {
+  margin: var(--space-1) 0 var(--space-3) var(--space-2);
+  border-inline-start: 2px solid var(--border-strong);
+  padding-inline-start: var(--space-3);
+}
+
+.reading-source-label {
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+}
+
 .reading-quote {
-  margin-block-end: var(--space-2);
+  margin-block-start: var(--space-1);
 }
 
 /* ---------- 笔记 ---------- */

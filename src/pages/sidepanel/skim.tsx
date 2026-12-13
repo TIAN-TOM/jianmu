@@ -16,6 +16,7 @@ import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CueView } from "../../shared/messages/transcript.ts";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
+import { readingExcerpts } from "./reading-excerpts.ts";
 import { readingPlan, type ReadingTime } from "./reading-time.ts";
 import { Icon } from "../shared/ui/icon.tsx";
 import { ChapterList } from "../shared/ui/chapter-list.tsx";
@@ -124,6 +125,7 @@ function Chapters({
   time,
   analysis,
   partial,
+  matching,
   segments,
   cues,
   totalSec,
@@ -132,6 +134,7 @@ function Chapters({
   readonly analysis: LearningAnalysis;
   readonly time: ReadingTime;
   readonly partial: boolean;
+  readonly matching: boolean;
   readonly segments: readonly TranscriptSegment[];
   readonly cues: readonly CueView[];
   readonly totalSec: number | undefined;
@@ -161,12 +164,14 @@ function Chapters({
     const summary = trimmedOrEmpty(analysis.verdict?.summary);
     const detail = trimmedOrEmpty(analysis.verdict?.value);
     const lead = summary && detail && detail !== summary ? summary + " " + detail : summary;
-    return readingPlan(entries.map((entry, i) => ({
+    const excerpts = time === 600 ? readingExcerpts(entries, groups, segments, matching && !partial) : [];
+    const selection = readingPlan(entries.map((entry, i) => ({
       ...entry,
       key: starts.includes(entry.startSec),
-      quote: groups[i]?.[0]?.quote ?? "",
+      quote: excerpts[i]?.quote ?? "",
     })), lead, time);
-  }, [analysis, time]);
+    return { ...selection, excerpts };
+  }, [analysis, time, matching, partial, segments]);
   const comments = commentsOf?.(analysis.verdict) ?? null;
   const notes = notesOf && comments ? notesOf(comments, chapters.map((chapter) => chapter.timestampSeconds)) : undefined;
   return (
@@ -175,12 +180,20 @@ function Chapters({
         <ChapterList
           reading={plan ? {
             target: time,
-            selected: plan.selected,
+            indices: plan.indices,
+            section: (index) => {
+              const section = plan.sections.get(index);
+              return section && t.sections[section];
+            },
+            mode: time === 30 ? t.brief : time === 180 ? t.overviewRead : t.chronology,
             caption: t.estimate(plan.seconds) + " · " + t.selection(plan.selected.size, entries.length),
             excerpt: (index) => {
-              const quote = groups[index]?.[0];
+              const quote = plan.excerpts[index];
               return quote && plan.quotes.has(index) ? (
-                <ul class="quotes reading-quote"><Quote panel={panel} quote={quote} /></ul>
+                <div class="reading-source">
+                  <span class="reading-source-label">{quote.source === "transcript" ? t.sourceText : t.savedQuote}</span>
+                  <ul class="quotes reading-quote"><Quote panel={panel} quote={quote} /></ul>
+                </div>
               ) : null;
             },
           } : undefined}
@@ -361,7 +374,18 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       {hasOverview ? null : guides}
       <section class="ai-overview" aria-label={t.overviewLabel}>
         {stale.chapters && hasOverview && !running ? <StaleTranscriptLine /> : null}
-        {analysis && hasOverview ? <Chapters panel={panel} time={time} analysis={analysis} partial={partialChapters(analysis, failures, Boolean(running && state.preview))} segments={view?.transcript.segments ?? NO_SEGMENTS} cues={view?.transcript.cues ?? NO_CUES} totalSec={info?.durationSec} /> : null}
+        {analysis && hasOverview ? (
+          <Chapters
+            panel={panel}
+            time={time}
+            analysis={analysis}
+            matching={Boolean(view?.transcript.ref.fingerprint && state.saved?.transcriptBasis?.chapters === view.transcript.ref.fingerprint)}
+            partial={partialChapters(analysis, failures, Boolean(running && state.preview))}
+            segments={view?.transcript.segments ?? NO_SEGMENTS}
+            cues={view?.transcript.cues ?? NO_CUES}
+            totalSec={info?.durationSec}
+          />
+        ) : null}
         {/* 这个视频正在生成时，这排只留「本窗口全部生成」：别的视频照样能一起清点。 */}
         {state.loaded && (!running || (!setup && panel.batch.state.value.phase === "idle")) ? (
           <div class="state-actions overview-actions">

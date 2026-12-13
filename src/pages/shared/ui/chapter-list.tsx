@@ -27,7 +27,9 @@ export interface ChapterItem {
 
 interface ReadingSelection {
   readonly target: number;
-  readonly selected: ReadonlySet<number>;
+  readonly indices: readonly number[];
+  readonly section: (index: number) => string | undefined;
+  readonly mode: string;
   readonly caption: string;
   readonly excerpt: (index: number) => ComponentChildren;
 }
@@ -134,7 +136,7 @@ export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, par
               <Button variant="text" onClick={closeSearch}>{t.close}</Button>
             </div>
           ) : timed ? (
-            <span class="reading-estimate" role="status">{timed.caption}</span>
+            <span class="reading-estimate" role="status"><span class="reading-mode">{timed.mode} · </span>{timed.caption}</span>
           ) : canFilter ? (
             <div class="chapter-range" role="group" aria-label={t.chapters.label}>
               <button type="button" class="chapter-all-filter" aria-pressed={!filtered} aria-controls={`${id}-list`} onClick={() => chooseRange(false)}>
@@ -172,11 +174,12 @@ export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, par
         </div>
       ) : null}
       {matches && !found ? <p class="empty-line chapter-search-empty">{t.chapters.empty}</p> : null}
-      <ol id={`${id}-list`} class="chapter-list" data-searching={searching ? "" : undefined} style={`--time-ch:${timeChars}`} onMouseLeave={onHover ? () => onHover(null) : undefined}>
-        {chapters.map((chapter, index) => {
-          // 只隐藏这一行，保留原始下标，评论、金句和原文边界仍按完整目录索引。
+      <ol id={`${id}-list`} data-reading={timed?.target} class="chapter-list" data-searching={searching ? "" : undefined} style={`--time-ch:${timeChars}`} onMouseLeave={onHover ? () => onHover(null) : undefined}>
+        {(timed?.indices ?? chapters.map((_, i) => i)).map((index) => {
+          // 分组和搜索保留原始下标，评论、金句和原文边界仍按完整目录索引。
+          const chapter = chapters[index]!;
+          const section = timed?.section(index);
           const match = matches?.[index];
-          if (timed && !timed.selected.has(index)) return null;
           if ((filtered && !keys[index]) || (matches && !match)) return null;
           const open = expanded.includes(index);
           const detailId = `${id}-detail-${index}`;
@@ -207,6 +210,7 @@ export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, par
               data-focus={focusIndex === index ? "true" : undefined}
               onMouseEnter={onHover ? () => onHover(index) : undefined}
             >
+              {section ? <h3 class="reading-section">{section}</h3> : null}
               <div class="chapter-row">
                 <span class="key-play" aria-hidden="true">
                   {key ? <Icon name="play" /> : null}
