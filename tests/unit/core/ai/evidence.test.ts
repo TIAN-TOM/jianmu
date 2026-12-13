@@ -84,6 +84,28 @@ test("核对百分比和时长，兼容千位分隔、全角、折算、负号�
   assert.equal(unmatchedQuantity(lesson("三件事", "最快 45 秒", "最快 4.5 秒")), "4.5 秒");
 });
 
+test("复合时长按总秒数双向对照，分量不能单独给结论作证", () => {
+  for (const [parts, total] of [
+    ["1 minute 30 seconds", "90 seconds"],
+    ["1 小时 30 分钟", "1.5 小时"],
+    ["1小時30分鐘", "90 minutes"],
+    ["1分30秒", "1.5 分鐘"],
+    ["1 hour 2 minutes and 3 seconds", "3723 秒"],
+    ["2 秒 250 毫秒", "2.25 seconds"],
+  ] as const) {
+    assert.equal(unmatchedQuantity(lesson(parts, total)), "", parts);
+    assert.equal(unmatchedQuantity(lesson(total, parts)), "", total);
+  }
+  assert.equal(unmatchedQuantity(lesson("30 秒", "耗时 1 分钟 30 秒")), "30 秒");
+  assert.equal(unmatchedQuantity(lesson("1 minute 40 seconds", "90 seconds")), "1 minute 40 seconds");
+  assert.equal(unmatchedQuantity(lesson("90 seconds", "从 1 分钟降至 30 秒")), "90 seconds");
+  assert.equal(unmatchedQuantity(lesson("30 seconds", "from 1 minute to 30 seconds")), "");
+  assert.equal(unmatchedQuantity(lesson("90 seconds", "1 minute. 30 seconds.")), "90 seconds");
+  assert.equal(unmatchedQuantity(lesson("90 seconds", "1 minute\n30 seconds")), "90 seconds");
+  assert.equal(unmatchedQuantity(lesson("3 seconds", "1 second 2 seconds")), "3 seconds");
+  assert.equal(unmatchedQuantity(lesson("90%", "60% 30%")), "90%");
+});
+
 test("只和同类数字对照，金句可以印证。时间码、章节编号和回看评分不参与", () => {
   assert.equal(unmatchedQuantity(lesson("第 6 章从 1:20 开始，评分 5 星", "3 秒")), "");
   assert.equal(unmatchedQuantity(lesson("10%", "10 秒")), "");
