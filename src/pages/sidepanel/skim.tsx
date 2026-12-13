@@ -17,7 +17,7 @@ import type { CueView } from "../../shared/messages/transcript.ts";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
 import { readingExcerpts } from "./reading-excerpts.ts";
-import { readingPlan, type ReadingTime } from "./reading-time.ts";
+import { readingLead, readingPlan, type ReadingTime } from "./reading-time.ts";
 import { Icon } from "../shared/ui/icon.tsx";
 import { ChapterList } from "../shared/ui/chapter-list.tsx";
 import { CommentBlock, commentNotes, commentViewOfVerdict } from "../shared/ui/comment-block.tsx";
@@ -165,7 +165,7 @@ function Chapters({
     if (!time) return null;
     const summary = trimmedOrEmpty(analysis.verdict?.summary);
     const detail = trimmedOrEmpty(analysis.verdict?.value);
-    const lead = summary && detail && detail !== summary ? summary + " " + detail : summary;
+    const lead = readingLead(summary, detail);
     const excerpts = time === 600 ? readingExcerpts(entries, groups, segments, matching && !partial) : [];
     const selection = readingPlan(entries.map((entry, i) => ({
       ...entry,

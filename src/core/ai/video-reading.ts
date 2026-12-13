@@ -1,6 +1,6 @@
 // 读法只影响本次取材和展示，不改视频的个人评分类别。
 import { matchingKinds } from "../ratings.ts";
-import { ANCHOR_HANT, ROLE_HANT } from "./video-reading-hant.ts";
+import { ANCHOR_HANT, EXTRA_TITLES, ROLE_HANT } from "./video-reading-hant.ts";
 
 const profiles = {
   tutorial: {
@@ -71,6 +71,14 @@ const anchors: Record<ReadingProfile, RegExp> = {
 export function readingProfile(title: string, headings: readonly string[] = []): ReadingProfile | null {
   const kinds = matchingKinds(title);
   const choices = new Set(kinds.map((kind) => kind === "course" || kind === "science" ? "lesson" : kind));
+  // 补充仅用于阅读的常见体裁写法。保留原有评分分类，避免把音乐、日记等强行归类。
+  const text = title.slice(0, 500).normalize("NFKC");
+  if (!choices.size) {
+    if (/零基础上手|入门指南|\bgetting started with\b/i.test(text) || EXTRA_TITLES.tutorial.test(text)) choices.add("tutorial");
+    if (/工作原理|运作原理|科学原理|原理解析|\bexplained\s*$/i.test(text) || EXTRA_TITLES.lesson.test(text)) choices.add("lesson");
+    if (/要闻|新闻综述|\bdaily briefing\b/i.test(text) || EXTRA_TITLES.news.test(text)) choices.add("news");
+    if (/纪实/.test(text) || EXTRA_TITLES.documentary.test(text)) choices.add("documentary");
+  }
   if (choices.size === 1) {
     const [profile] = choices;
     return profile && Object.hasOwn(profiles, profile) ? (profile as ReadingProfile) : null;

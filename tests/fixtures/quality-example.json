@@ -1,0 +1,19 @@
+[
+  {
+    "id": "example-export", "lang": "zh", "profile": "tutorial",
+    "title": "导出教程", "duration": 900,
+    "facts": [
+      { "id": "speed", "accept": ["耗时20秒", "用时20秒"], "reject": ["耗时200秒"] },
+      { "id": "cache", "accept": ["先预热缓存"], "reject": ["无需预热缓存"] },
+      { "id": "scope", "accept": ["仅限本地文件"], "reject": ["适用所有文件"] }
+    ],
+    "summary": "导出用时20秒。", "detail": "先预热缓存。",
+    "chapters": [
+      { "at": 0, "title": "准备材料", "summary": "先预热缓存。" },
+      { "at": 100, "title": "执行导出", "summary": "导出耗时20秒。", "key": true },
+      { "at": 780, "title": "使用限制", "summary": "仅限本地文件。" }
+    ],
+    "usage": { "calls": 2, "inputTokens": 5000, "outputTokens": 300, "inputPerMillion": 2, "outputPerMillion": 6, "currency": "USD" },
+    "review": { "supported": 2, "claims": 2, "seconds": 30, "correct": 2, "questions": 3 }
+  }
+]
