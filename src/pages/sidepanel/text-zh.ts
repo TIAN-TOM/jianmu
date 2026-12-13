@@ -118,6 +118,12 @@ export const PANEL_ZH = {
   },
 
   skim: {
+    brief: "速览",
+    overviewRead: "要点梳理",
+    chronology: "按章细读",
+    sourceText: "字幕原文",
+    savedQuote: "概览摘录",
+    sections: { limits: "条件与更正", points: "核心要点", examples: "例子与对照", context: "相关内容" },
     readingTime: "阅读时间",
     shortRead: "30 秒",
     mediumRead: "3 分钟",

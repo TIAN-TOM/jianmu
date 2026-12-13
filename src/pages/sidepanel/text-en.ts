@@ -107,6 +107,12 @@ export const PANEL_EN: PanelText = {
   },
 
   skim: {
+    brief: "In brief",
+    overviewRead: "By topic",
+    chronology: "In order",
+    sourceText: "Transcript",
+    savedQuote: "Overview quote",
+    sections: { limits: "Conditions and corrections", points: "Key points", examples: "Examples and comparisons", context: "Related details" },
     readingTime: "Reading time",
     shortRead: "30 sec",
     mediumRead: "3 min",
