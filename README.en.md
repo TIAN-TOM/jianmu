@@ -41,6 +41,8 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 
 From the one-hour mark, timestamps show hours, minutes and seconds. To find a note you saved at `3:58:00`, search for either `3:58:00` or `238:00`.
 
+Jianmu uses the title and chapter headings to organise the three-minute view. Tutorials highlight steps and troubleshooting, interviews separate views from disagreements, and news reports flag uncertain claims. Lessons, reviews and documentaries have their own sections too. Ambiguous videos keep the general layout. Existing overviews use local data. New overviews use the same requests with a short instruction tailored to the material. Check important claims against the video.
+
 Reading time is an estimate based on about 200 English words or 300 Chinese characters a minute. It excludes playback and any transcript you open. Short summaries stay short, and a long takeaway stays intact even if it runs over the target. Switching uses the overview and subtitles already on your device. Search and exports still cover the full chapter list.
 
 [Compare the three views](.github/assets/reading-depth-en.png). The 10-minute view uses existing overview quotes first. For chapters without a suitable quote, it can show a related transcript segment if the outline is complete and the subtitle version matches. A match in wording alone does not verify a claim.

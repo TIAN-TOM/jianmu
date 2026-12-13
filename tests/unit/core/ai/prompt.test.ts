@@ -89,6 +89,7 @@ test("变量替换一次扫完：没给值的占位符和 JSON 示例原样保�
  */
 const PROMPTS: Readonly<Record<string, PromptVariables>> = {
   "skim/chapters.md": {
+    readingFocus: "留意材料中的适用条件。\n",
     startFormatted: "0:00",
     durationFormatted: "10:00",
     lateThreshold: "7:30",
@@ -133,6 +134,7 @@ const PROMPTS: Readonly<Record<string, PromptVariables>> = {
     transcriptText: "[0:00] 字幕句子",
   },
   "skim/verdict.md": {
+    readingFocus: "留意材料中的适用条件。\n",
     videoTitle: "测试标题",
     ownerName: "测试 UP",
     durationFormatted: "10:00",
@@ -142,6 +144,7 @@ const PROMPTS: Readonly<Record<string, PromptVariables>> = {
     coverageNote: "章节摘要和金句覆盖了全片。",
   },
   "skim/verdict-comments.md": {
+    readingFocus: "留意材料中的适用条件。\n",
     videoTitle: "测试标题",
     ownerName: "测试 UP",
     durationFormatted: "10:00",
