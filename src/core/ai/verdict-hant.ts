@@ -1,5 +1,6 @@
 // 页面和导出共用的繁体说明和星级短词。
 export const COVERAGE_HANT = {
+  figure: (label: string) => `「${label}」未見於章節或金句，請核對原片。`,
   verdict: "結論被截斷了，可能不完整。",
   chapters: "部分章節或金句可能不完整。",
   selection: (chapters: number, quotes: number) => `撰寫結論時，簡幕從全片選取最多 ${chapters} 章和 ${quotes} 則金句。`,

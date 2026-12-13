@@ -1,6 +1,7 @@
 // 核心结论：观看星级、给模型的输入和结果校验。
 import { inLang, type OutputLang } from "../output-lang.ts";
 import { overviewWasShortened, type LearningAnalysis } from "../notes/records.ts";
+import { unmatchedQuantity } from "./quantities.ts";
 import { exceedsLimits, REQUEST_LIMITS } from "./coverage.ts";
 import { storedCommentView, type CommentView } from "./comments.ts";
 import { watchCriteria, type WatchCriteria } from "./watch-criteria.ts";
@@ -67,9 +68,22 @@ export function isOfficialVerdict(source: unknown): boolean {
   return source === "official" || source === "official-summary";
 }
 
-/** 页面和学习稿共用。只说明超长目录的取材规则，不把截断过的内容当成完整概览。 */
+/** 页面和学习稿共用。把取材范围和数值核对提示放在一起，保留缺段和截断说明。 */
 export function coverageNotice(analysis: LearningAnalysis | null | undefined, lang: OutputLang): string {
   if (!analysis) return "";
+  const coverage = materialNotice(analysis, lang);
+  if (!analysis.verdict?.summary || isOfficialVerdict(analysis.verdict.source)) return coverage;
+  const label = unmatchedQuantity(analysis);
+  if (!label) return coverage;
+  const check = inLang(lang,
+    `「${label}」未见于章节或金句，请核对原片。`,
+    `No matching value for ${label} in the chapters or quotes. Check the video.`,
+    COVERAGE_HANT.figure(label),
+  );
+  return coverage ? coverage + (lang === "en" ? " " : "") + check : check;
+}
+
+function materialNotice(analysis: LearningAnalysis, lang: OutputLang): string {
   const verdict = analysis.verdict;
   if (verdict?.truncated === true) return inLang(lang, "结论被截断了，可能不完整。", "The conclusion was cut off and may be incomplete.", COVERAGE_HANT.verdict);
   if (overviewWasShortened(analysis)) return inLang(lang, "部分章节或金句可能不完整。", "Some chapters or quotes may be incomplete.", COVERAGE_HANT.chapters);
@@ -149,14 +163,16 @@ export function verdictInputs(
 ): VerdictInputs {
   const chapters: NonNullable<VerdictAnalysis["chapters"]> = Array.isArray(analysis?.chapters) ? analysis.chapters : [];
   const quotes: NonNullable<VerdictAnalysis["keyQuotes"]> = Array.isArray(analysis?.keyQuotes) ? analysis.keyQuotes : [];
+  // 章节和金句各占一行，正文里的换行不能凭空造出下一个时间点。
+  const inline = (text: string | undefined) => String(text || "").replace(/\s+/g, " ").trim();
   const chaptersText = chapters
     .map((chapter) => {
-      const summary = String(chapter?.summary || "").trim();
-      return `[${chapter?.timestamp || ""}] ${String(chapter?.title || "").trim()}${summary ? `：${summary}` : ""}`;
+      const summary = inline(chapter?.summary);
+      return `[${inline(chapter?.timestamp)}] ${inline(chapter?.title)}${summary ? `：${summary}` : ""}`;
     })
     .join("\n");
   const quotesText = quotes
-    .map((quote) => `[${quote?.timestamp || ""}] ${String(quote?.quote || "").trim()}`)
+    .map((quote) => `[${inline(quote?.timestamp)}] ${inline(quote?.quote)}`)
     .join("\n");
   return {
     chaptersText,
@@ -246,6 +262,8 @@ export interface Verdict {
   /** 视频标题译成结论语言的样子；标题本来就是这种语言、或者译名不合格时不写这个字段。 */
   translatedTitle?: string;
   incomplete?: true;
+  /** 结论超过字段上限，阅读时要提示可能缺字。 */
+  truncated?: true;
   /** 评论区怎么说（PRD F23）：只在构建开关 FEATURE_COMMENTS 打开、这次读到了评论时有。 */
   comments?: CommentView;
 }
@@ -337,6 +355,15 @@ export const VERDICT_CLIP: Readonly<Record<OutputLang, { readonly summary: numbe
   en: Object.freeze({ summary: 800, value: 480, reason: 480 }),
 });
 
+/** 只去掉完整重复的开头一句。数字、否定、大小写、标点有变化时保留原话。 */
+function extraDetail(summary: string, value: string): string {
+  if (value === summary) return "";
+  if (!value.startsWith(summary) || !/[。！？.!?]$/.test(summary)) return value;
+  const rest = value.slice(summary.length);
+  // 英文的句点也可能是小数点、缩写或版本号的一部分。
+  return /[。！？]$/.test(summary) || /^\s/.test(rest) ? rest.trimStart() : value;
+}
+
 /**
  * 结论同样当不可信数据处理：没有 summary 就当没生成；判断不符合约定时只丢掉判断和理由。字段按提示词的字数要求留些余量再截断。
  * 重点章节（模型输出里的 keyChapters）按 validKeyStarts 过滤，坏了只丢重点；标题译名按 translatedTitleOf 收，坏了只丢译名。
@@ -357,21 +384,31 @@ export function validateVerdict(
     readonly comments?: unknown;
   };
   // 不把对象、数组变成可读的「结论」。截断时不留半个表情字符。
-  const clip = (value: unknown, max: number): string => typeof value === "string" ? value.trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, "") : "";
+  let clipped = false;
+  const clip = (value: unknown, max: number): string => {
+    if (typeof value !== "string") return "";
+    const text = value.trim();
+    if (text.length > max) clipped = true;
+    return text.slice(0, max).replace(/[\uD800-\uDBFF]$/, "");
+  };
   const limits = VERDICT_CLIP[lang];
   const summary = clip(source.summary, limits.summary);
   if (!summary) return null;
+  // 在裁剪前比较完整句子，长结论重复一次也不会挤掉真正的新信息。旧备份原样读回。
+  const value = !stored && typeof source.summary === "string" && typeof source.value === "string"
+    ? extraDetail(source.summary.trim(), source.value.trim()) : source.value;
   const verdict = stored ? verdictLabelOf(source.verdict) : modelRating(source.verdict);
   const criteria = typeof verdict === "number" ? watchCriteria(source.criteria) : null;
   return {
     summary,
-    value: clip(source.value, limits.value),
+    value: clip(value, limits.value),
     ...(criteria ? { criteria } : {}),
     verdict,
     reason: verdict ? clip(source.reason, limits.reason) : "",
     ...withKeys(chapterStarts ? validKeyStarts(source.keyChapters, chapterStarts) : []),
     ...withTitle(translatedTitleOf(source.translatedTitle, title)),
     ...(incomplete ? { incomplete: true as const } : {}),
+    ...(!stored && clipped ? { truncated: true as const } : {}),
     // 存着的评论区那一块照形状核一遍留下；模型新写的由调用方按发出去的那批评论另外核对后加上。
     ...(FEATURE_COMMENTS && stored ? withComments(storedCommentView(source.comments)) : {}),
   };

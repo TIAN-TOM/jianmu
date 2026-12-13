@@ -1,5 +1,6 @@
 // 卡片、侧边栏和列表先给结论和能带走的要点，再说明回看原片的价值。
 import type { ComponentChildren } from "preact";
+import { useMemo } from "preact/hooks";
 import { Badge } from "./button.tsx";
 import { coverageNotice, verdictLabelOf, verdictName, type VerdictRating } from "../../../core/ai/verdict.ts";
 import type { LearningAnalysis } from "../../../core/notes/records.ts";
@@ -58,9 +59,10 @@ function RatingBasis({ criteria }: { readonly criteria: WatchCriteria }) {
   );
 }
 
-/** 只有材料被截断或结论按时间取样时显示。 */
+/** 进度更新不重新扫描长目录。只在取材有缺口、取样或需要核对数值时提示。 */
 export function CoverageLine({ analysis }: { readonly analysis: LearningAnalysis }) {
-  const text = coverageNotice(analysis, uiLang.value);
+  const lang = uiLang.value;
+  const text = useMemo(() => coverageNotice(analysis, lang), [analysis, lang]);
   return text ? <p class="verdict-basis coverage-note">{text}</p> : null;
 }
 

@@ -40,7 +40,9 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 
 From the one-hour mark, timestamps show hours, minutes and seconds. To find a note you saved at `3:58:00`, search for either `3:58:00` or `238:00`.
 
-For very long videos, Jianmu keeps up to 500 chapters and 250 quotes on this device. The conclusion draws on up to 100 chapters and 50 quotes spread across the video, including the beginning and end. The card, side panel and exported study notes flag material that may be incomplete.
+For very long videos, Jianmu keeps up to 500 chapters and 250 quotes on this device. The takeaway draws on up to 100 chapters and 50 quotes. For longer lists, Jianmu keeps the first and last entries, gives priority to explicit corrections and conditions, and samples the rest across the video. The card, side panel and exported study notes flag material that may be incomplete.
+
+Jianmu checks percentages and durations in the takeaway against figures of the same kind in the chapters and quotes. It can compare seconds with milliseconds, for example. If a figure doesn’t match, you’ll see a reminder to check the video. This runs on your device. A matching number alone can’t tell you whether it refers to the right thing.
 
 ### What the stars mean
 

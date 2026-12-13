@@ -453,6 +453,75 @@ test("四小时课程保留末章和金句，结论取材覆盖首尾且不增�
   assert.deepEqual(restored?.analysis.verdict?.keyStarts, [14_280]);
 });
 
+test("四小时课程中段的更正和限制进入结论材料，仍用原来的分块数和一次汇总", async () => {
+  const conditions = new Map([
+    [1, "更正：出错率是 9.2%。"],
+    [37, "仅当开启缓存时才成立。"],
+    [96, "限制在工作日。"],
+    [118, "勘误：延迟为 60 毫秒。"],
+    [137, "Correction: the sample size was 650."],
+    [183, "僅適用於快取開啟時。"],
+    [202, "例外是冷启动。"],
+    [238, "前提是两组输入相同。"],
+  ]);
+  const segments = Array.from({ length: 240 }, (_, i) => ({
+    id: "s" + i, start: i * 60, text: (conditions.get(i) ?? "整理数据。").padEnd(880, "字"), texts: ["样例"],
+  }));
+  const h = overviewHarness({
+    segments, durationSec: 14_400, chunkOptions: { maxChars: 5400, singleChars: 5400 },
+    respond: ({ user, isVerdict }) => {
+      if (isVerdict) return { text: JSON.stringify({ summary: "出错率是 9.2%。", value: "出错率是 9.2%。只在工作日统计。", verdict: 2, keyChapters: ["1:00", "37:00", "238:00"] }) };
+      const offset = Number(user.match(/minTimestampSeconds=(\d+)/)?.[1]) / 60;
+      const chapters = segments.slice(offset, offset + 6).map(({ start }, i) => ({
+        title: "实验记录 " + (offset + i), start: formatTimestamp(start), summary: conditions.get(offset + i) ?? "按同一标准整理样本。",
+      }));
+      return { text: JSON.stringify({ chapters }) };
+    },
+  });
+  const { analysis } = value(await h.generate().result);
+  assert.equal(h.chunkAsks().length, 40);
+  assert.equal(h.verdictAsks().length, 1);
+  const material = h.verdictAsks()[0]!.user;
+  assert.equal(material.match(/\] 实验记录 /g)?.length, 100);
+  for (const condition of conditions.values()) assert.ok(material.includes(condition), condition);
+  assert.equal(analysis.chapters?.length, 240);
+  assert.deepEqual(analysis.verdict?.keyStarts, [60, 2220, 14280]);
+  assert.equal(analysis.verdict?.value, "只在工作日统计。");
+  assert.equal(analysis.verdict?.incomplete, undefined);
+});
+
+test("块内凭空出现的时间不能用作章节或金句，过滤后仍保留有依据的内容并注明范围", async () => {
+  const h = overviewHarness({
+    segments: [0.7, 44.4, 90].map((start, i) => ({ id: "s" + i, start, text: "原文", texts: ["原文"] })),
+    respond: ({ isVerdict }) => isVerdict ? verdictReply() : { text: JSON.stringify({
+      chapters: [{ start: "0:00", title: "开头" }, { start: "0:29", title: "虚构" }, { start: "0:44", title: "实测" }],
+      keyQuotes: [{ start: "0:17", quote: "虚构" }, { start: "1:30", quote: "原文" }],
+    }) },
+  });
+  const result = value(await h.generate().result);
+  assert.deepEqual(titles(result), ["开头", "实测"]);
+  assert.equal(h.chunkAsks().length, 1);
+  assert.deepEqual(result.analysis.keyQuotes?.map((row) => row.timestampSeconds), [90]);
+  assert.equal(result.analysis.verdict?.incomplete, true);
+  assert.doesNotMatch(h.verdictAsks()[0]!.user, /虚构|覆盖了全片/);
+  assert.match(h.verdictAsks()[0]!.user, /0:00–1:30/);
+  assert.deepEqual(checkOverview(await h.record())?.analysis.truncatedRanges, result.analysis.truncatedRanges);
+});
+
+test("本机裁掉章节正文和过长结论后，重新打开和备份恢复时仍然能看出缺口", async () => {
+  const h = overviewHarness({
+    respond: ({ user, isVerdict }) => isVerdict ? verdictReply("结".repeat(210))
+      : { text: JSON.stringify({ chapters: [{ title: "正文", start: FAIL_CHUNK(user) ? "2:30" : "0:00", summary: "长".repeat(1499) + "🌱" }] }) },
+  });
+  const { analysis } = value(await h.generate().result);
+  assert.equal(analysis.chapters?.[0]?.summary, "长".repeat(1499));
+  assert.equal(analysis.verdict?.truncated, true);
+  assert.equal(analysis.truncatedRanges?.length, 2);
+  const restored = checkOverview(await h.record());
+  assert.equal(restored?.analysis.verdict?.truncated, true);
+  assert.deepEqual(restored?.analysis.truncatedRanges, analysis.truncatedRanges);
+});
+
 test("字幕正文里提到的时间不能扩大分块范围，只有零秒的分块也不能标到片尾", async () => {
   const segments = [
     { id: "s0", start: 0, text: "开场", texts: [] },

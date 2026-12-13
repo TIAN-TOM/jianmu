@@ -171,7 +171,7 @@ test("备份里认不出的语言当没写，读的时候按中文；旧备份�
 
 test("结论截断：中文照旧按 200、120、120 字截；英文另给一组更宽的上限，不截成半句", () => {
   const long = (n: number) => "x".repeat(n);
-  const raw = { summary: long(1000), value: long(1000), reason: long(1000), verdict: 3 };
+  const raw = { summary: long(1000), value: "y".repeat(1000), reason: long(1000), verdict: 3 };
   const zh = validateVerdict(raw, { lang: "zh" });
   assert.deepEqual([zh?.summary.length, zh?.value.length, zh?.reason.length], [200, 120, 120]);
   const en = validateVerdict(raw, { lang: "en" });

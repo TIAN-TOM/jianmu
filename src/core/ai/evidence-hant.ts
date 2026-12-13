@@ -1,0 +1,5 @@
+// 取樣和數值核對時要辨認的繁體用語。
+export const CORRECTION_HANT = /更正|勘誤|糾正|修正|說錯|口誤|實為|應為|撤回|訂正/;
+export const CONDITION_HANT = /僅限|僅當|才適用|僅適用|不適用|除非|除外|例外|限制|前提|適用範圍|不代表|無法推論/;
+export const MINUTE_HANT = "分鐘";
+export const HOUR_HANT = "小時";
