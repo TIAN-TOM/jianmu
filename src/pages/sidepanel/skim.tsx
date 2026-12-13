@@ -16,6 +16,8 @@ import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CueView } from "../../shared/messages/transcript.ts";
 import { useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
+import { readingPlan, type ReadingTime } from "./reading-time.ts";
+import { Icon } from "../shared/ui/icon.tsx";
 import { ChapterList } from "../shared/ui/chapter-list.tsx";
 import { CommentBlock, commentNotes, commentViewOfVerdict } from "../shared/ui/comment-block.tsx";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
@@ -100,8 +102,26 @@ function loadedPage(video: VideoKey | null, tabId: number | null) {
 
 const pageForComments = FEATURE_COMMENTS ? loadedPage : null;
 
+function ReadingPicker({ time, choose }: { readonly time: ReadingTime; readonly choose: (seconds: ReadingTime) => void }) {
+  const t = panelText().skim;
+  const options = [[30, t.shortRead], [180, t.mediumRead], [600, t.deepRead], [0, t.fullRead]] as const;
+  return (
+    <div class="reading-time" role="group" aria-label={t.readingTime} title={t.timingHint}>
+      <span class="reading-label"><Icon name="task" />{t.readingTime}</span>
+      <div class="reading-options">
+        {options.map(([seconds, label]) => (
+          <button type="button" key={seconds} aria-pressed={seconds === time} onClick={() => choose(seconds)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Chapters({
   panel,
+  time,
   analysis,
   partial,
   segments,
@@ -110,6 +130,7 @@ function Chapters({
 }: {
   readonly panel: Panel;
   readonly analysis: LearningAnalysis;
+  readonly time: ReadingTime;
   readonly partial: boolean;
   readonly segments: readonly TranscriptSegment[];
   readonly cues: readonly CueView[];
@@ -117,23 +138,59 @@ function Chapters({
 }) {
   const breaks = useMemo(() => lineBreaks(segments, cues), [segments, cues]);
   const [expanded, setExpanded] = useState<readonly number[]>([]);
+  const [opened, setOpened] = useState<{ time: ReadingTime; items: readonly number[] }>({ time: 0, items: [] });
+  const visible = time ? (time === opened.time ? opened.items : []) : expanded;
+  const toggle = (index: number) => {
+    const items = visible.includes(index) ? visible.filter((item) => item !== index) : [...visible, index];
+    if (time) setOpened({ time, items });
+    else setExpanded(items);
+  };
   const chapters = (analysis.chapters ?? []).filter((chapter): chapter is ChapterPart => Number.isFinite(chapter.timestampSeconds));
   const quotes = (analysis.keyQuotes ?? []).filter((quote) => trimmedOrEmpty(quote.quote));
   const { grouped, orphans: loose } = groupQuotesIntoChapters(chapters, quotes);
   const groups = grouped.map((group) => group.quotes);
+  const starts = keyChapterStarts(analysis);
+  const entries = chapters.map((chapter) => ({
+    startSec: chapter.timestampSeconds,
+    title: trimmedOrEmpty(chapter.title) || formatDuration(chapter.timestampSeconds),
+    summary: trimmedOrEmpty(chapter.summary),
+  }));
+  const t = panelText().skim;
+  const plan = useMemo(() => {
+    if (!time) return null;
+    const summary = trimmedOrEmpty(analysis.verdict?.summary);
+    const detail = trimmedOrEmpty(analysis.verdict?.value);
+    const lead = summary && detail && detail !== summary ? summary + " " + detail : summary;
+    return readingPlan(entries.map((entry, i) => ({
+      ...entry,
+      key: starts.includes(entry.startSec),
+      quote: groups[i]?.[0]?.quote ?? "",
+    })), lead, time);
+  }, [analysis, time]);
   const comments = commentsOf?.(analysis.verdict) ?? null;
   const notes = notesOf && comments ? notesOf(comments, chapters.map((chapter) => chapter.timestampSeconds)) : undefined;
   return (
     <>
       {chapters.length > 0 ? (
         <ChapterList
-          keyStarts={keyChapterStarts(analysis)}
+          reading={plan ? {
+            target: time,
+            selected: plan.selected,
+            caption: t.estimate(plan.seconds) + " · " + t.selection(plan.selected.size, entries.length),
+            excerpt: (index) => {
+              const quote = groups[index]?.[0];
+              return quote && plan.quotes.has(index) ? (
+                <ul class="quotes reading-quote"><Quote panel={panel} quote={quote} /></ul>
+              ) : null;
+            },
+          } : undefined}
+          keyStarts={starts}
           partial={partial}
           notes={notes}
           totalSec={totalSec}
-          chapters={chapters.map((chapter) => ({ startSec: chapter.timestampSeconds, title: trimmedOrEmpty(chapter.title) || formatDuration(chapter.timestampSeconds), summary: trimmedOrEmpty(chapter.summary) }))}
-          expanded={expanded}
-          onToggle={(index) => setExpanded(expanded.includes(index) ? expanded.filter((item) => item !== index) : [...expanded, index])}
+          chapters={entries}
+          expanded={visible}
+          onToggle={toggle}
           onSeek={(at) => void panel.seek(at)}
           renderDetail={(_, index) => (
             <>
@@ -147,8 +204,8 @@ function Chapters({
           )}
         />
       ) : null}
-      {Comments && comments ? <Comments view={comments} /> : null}
-      {loose.length > 0 ? (
+      {!time && Comments && comments ? <Comments view={comments} /> : null}
+      {!time && loose.length > 0 ? (
         <section class="guide" aria-label={panelText().skim.quotes}>
           <h2 class="section-title">{panelText().skim.quotes}</h2>
           <ul class="quotes">
@@ -229,6 +286,9 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const info = view?.info ?? (transcript.state === "failed" ? transcript.failure.info : undefined);
   const running = state.task;
   const analysis = running && state.preview ? state.preview.analysis : (state.saved?.analysis ?? null);
+  const [readingTime, setReadingTime] = useState<ReadingTime>(0);
+  const canChooseTime = !running && !state.verdictTask && Boolean(analysis?.chapters?.some((item) => Number.isFinite(item.timestampSeconds) && trimmedOrEmpty(item.summary)));
+  const time = canChooseTime ? readingTime : 0;
   const failures = state.saved?.analysisFailures.length ?? 0;
   const hasChapters = Boolean(analysis?.chapters?.length);
   const hasOverview = Boolean(analysis && (hasChapters || analysis.keyQuotes?.length));
@@ -277,6 +337,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   return (
     <div class="overview skim">
       <BatchBar panel={panel} ready={ready} />
+      {canChooseTime ? <ReadingPicker time={time} choose={setReadingTime} /> : null}
       <Verdict panel={panel} analysis={state.saved?.analysis ?? null} canOffer={ready && official?.status === "ok" && !running} failures={failures} stale={stale.verdict} />
       {!running && analysis ? <CoverageLine analysis={analysis} /> : null}
       {running ? (
@@ -300,7 +361,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       {hasOverview ? null : guides}
       <section class="ai-overview" aria-label={t.overviewLabel}>
         {stale.chapters && hasOverview && !running ? <StaleTranscriptLine /> : null}
-        {analysis && hasOverview ? <Chapters panel={panel} analysis={analysis} partial={partialChapters(analysis, failures, Boolean(running && state.preview))} segments={view?.transcript.segments ?? NO_SEGMENTS} cues={view?.transcript.cues ?? NO_CUES} totalSec={info?.durationSec} /> : null}
+        {analysis && hasOverview ? <Chapters panel={panel} time={time} analysis={analysis} partial={partialChapters(analysis, failures, Boolean(running && state.preview))} segments={view?.transcript.segments ?? NO_SEGMENTS} cues={view?.transcript.cues ?? NO_CUES} totalSec={info?.durationSec} /> : null}
         {/* 这个视频正在生成时，这排只留「本窗口全部生成」：别的视频照样能一起清点。 */}
         {state.loaded && (!running || (!setup && panel.batch.state.value.phase === "idle")) ? (
           <div class="state-actions overview-actions">
@@ -333,7 +394,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
           </div>
         ) : null}
       </section>
-      {hasOverview ? guides : null}
+      {hasOverview && !time ? guides : null}
       {!hasOverview && !running ? (
         <section class="skim-transcript" aria-label={t.transcriptLabel}>
           {/* 速读里的字幕不跟着播放滚动：不然整个侧边栏会被拉过结论和导读。 */}

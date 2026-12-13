@@ -118,6 +118,18 @@ export const PANEL_ZH = {
   },
 
   skim: {
+    readingTime: "阅读时间",
+    shortRead: "30 秒",
+    mediumRead: "3 分钟",
+    deepRead: "10 分钟",
+    fullRead: "不限",
+    estimate: (seconds: number) => {
+      const min = Math.floor(seconds / 60);
+      const sec = seconds % 60;
+      return ["约", min ? `${min} 分` : "", sec ? `${sec} 秒` : ""].filter(Boolean).join(" ");
+    },
+    selection: (count: number, total: number) => count ? `选读 ${count}/${total} 章` : "只读结论",
+    timingHint: "按结论、章节和摘录的字数估算，不含回看和手动展开的原文。切换不消耗额度。",
     saveAsNote: "存为笔记",
     savedNote: "已保存",
     chapterCues: "这一段的字幕",

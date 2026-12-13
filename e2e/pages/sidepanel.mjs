@@ -1113,6 +1113,91 @@ test("侧边栏：连续读到中段仍能搜索，关闭搜索回到阅读处�
   }
 });
 
+test("侧边栏：按阅读时间逐层加深，搜索覆盖全片，回到不限时原文和筛选还在", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const panel = await ctx.openSidePanel(from);
+  const tabs = [];
+  const chapters = Array.from({ length: 60 }, (_, i) => ({
+    title: i === 35 ? "隐藏样例" : `测量 ${i}`,
+    timestampSeconds: i * 20,
+    summary: i === 40 ? "更正：只看工作日。" : "测量同一批订单的耗时。".repeat(4),
+  }));
+  const verdict = { verdict: 2, summary: "复测需要对照。", value: "检查扫描行数。", keyStarts: [20] };
+  const keyQuotes = [{ timestampSeconds: 21, quote: "把索引列序记录下来。" }];
+  const overview = { schemaVersion: 1, videoKey: VIDEO, snapshot: { title: FIRST_TITLE, author: "" }, analysis: { chapters, keyQuotes, verdict }, updatedAt: 1 };
+  const selector = (index) => `.reading-options button:nth-child(${index})`;
+  const list = '[...document.querySelectorAll(".ai-overview .chapter")].map((el) => Number(el.dataset.index))';
+  const ids = () => panel.evaluate(list);
+  const choose = async (i) => {
+    await panel.click(selector(i));
+    await waitIn(panel, "选中阅读时间", `document.querySelector("${selector(i)}").getAttribute("aria-pressed") === "true"`);
+  };
+  try {
+    await editDatabase(panel, { overviews: [overview] });
+    tabs.push(await openTab(panel, watchPage(FIRST_ID)));
+    await panel.setReducedMotion(true);
+    await panel.setWidth(320, 660);
+    await waitIn(panel, "显示时长和完整目录", `Boolean(document.querySelector(".reading-time")) && ${list}.length === 60`);
+    await panel.click(".ai-overview .chapter-toggle");
+    await waitIn(panel, "打开原文", 'Boolean(document.querySelector(".chapter-cue"))');
+    await panel.click(".chapter-key-filter");
+    await waitIn(panel, "只选重点", `${list}.length === 1`);
+    await choose(1);
+    const short = await ids();
+    assert.ok(short.includes(1) && short.includes(40) && !short.includes(35));
+    assert.equal(await panel.evaluate('document.querySelectorAll(".chapter-cue").length'), 0);
+    assert.equal(await panel.evaluate('document.querySelectorAll(".chapter-digest").length'), short.length);
+    assert.match(await panel.evaluate(textOf(".reading-estimate")), /约 .*秒.*选读/);
+    await panel.click(".chapter-search-toggle");
+    await waitIn(panel, "搜索框有焦点", 'document.activeElement.matches(".chapter-search input")');
+    await typeSearch(panel, "隐藏样例");
+    await waitIn(panel, "限时范围外的章节也能找到", `${list}.join() === "35"`);
+    await pressAtFocus(panel, "Escape");
+    await waitIn(panel, "关闭搜索后回到限时范围", `${list}.join() === "${short.join()}"`);
+    await choose(2);
+    const medium = await ids();
+    assert.ok(short.every((i) => medium.includes(i)) && medium.length > short.length);
+    await choose(3);
+    const deep = await ids();
+    assert.ok(medium.every((i) => deep.includes(i)) && deep.length > medium.length);
+    assert.equal(await panel.evaluate(textOf('.reading-quote .quote-text')), keyQuotes[0].quote);
+    assert.equal(await panel.evaluate(textOf('.reading-quote .stamp')), "0:21");
+    const settings = await setLanguage(panel, "en");
+    try {
+      for (const [lang, expected] of [["en", "Reading time"], ["zh-Hant", "閱讀時間"], ["zh", "阅读时间"]]) {
+        await setLanguage(panel, lang);
+        await waitIn(panel, "时长标签随语言切换", `document.querySelector(".reading-time")?.getAttribute("aria-label") === ${JSON.stringify(expected)}`);
+        await panel.setWidth(300, 690);
+        for (const accentTheme of ["timecode", "marker", "band", "pinkblue", "redblack"]) {
+          for (const themeMode of ["light", "dark"]) {
+            await panel.setAppearance({ accentTheme, themeMode, uiFontScale: 125 });
+            const label = [lang, accentTheme, themeMode].join(" ");
+            assert.equal(await panel.evaluate(`[...document.querySelectorAll(".reading-options button")].filter(b => {
+              const r = b.getBoundingClientRect();
+              return b.scrollWidth > b.clientWidth + 1 || r.left < 0 || r.right > innerWidth || r.height < 24;
+            }).length`), 0, label);
+            const targets = [".reading-label", selector(1), selector(3), ".reading-estimate"];
+            for (const [target, ratio] of await panel.contrastAll(targets)) {
+              assert.ok(ratio >= 4.5, label + " " + target + " " + ratio);
+            }
+          }
+        }
+      }
+    } finally {
+      await restoreSettings(panel, settings);
+      await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 100 });
+    }
+    await choose(4);
+    assert.deepEqual(await ids(), [1]);
+    await panel.click(".chapter-all-filter");
+    await waitIn(panel, "完整目录和原文都恢复", `${list}.length === 60 && Boolean(document.querySelector(".chapter-cue"))`);
+    assert.equal(await panel.evaluate('document.querySelector(".reading-estimate")'), null);
+  } finally {
+    await editDatabase(panel, {}, { overviews: [VIDEO] });
+    for (const tabId of tabs) await closeTab(from, tabId);
+  }
+});
+
 test("侧边栏：从重点搜索所有章节的标题和摘要，命中保留原下标，关闭后回到重点和原文", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const panel = await ctx.openSidePanel(from);

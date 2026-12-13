@@ -102,6 +102,18 @@ export const PANEL_HANT: PanelText = {
   },
 
   skim: {
+    readingTime: "閱讀時間",
+    shortRead: "30 秒",
+    mediumRead: "3 分鐘",
+    deepRead: "10 分鐘",
+    fullRead: "不限",
+    estimate: (seconds: number) => {
+      const min = Math.floor(seconds / 60);
+      const sec = seconds % 60;
+      return ["約", min ? `${min} 分` : "", sec ? `${sec} 秒` : ""].filter(Boolean).join(" ");
+    },
+    selection: (count: number, total: number) => count ? `選讀 ${count}/${total} 章` : "只讀結論",
+    timingHint: "依結論、章節和摘錄的字數估算，不含回看和手動展開的原文。切換不消耗額度。",
     saveAsNote: "存為筆記",
     savedNote: "已儲存",
     chapterCues: "這一段的字幕",

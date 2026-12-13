@@ -107,6 +107,18 @@ export const PANEL_EN: PanelText = {
   },
 
   skim: {
+    readingTime: "Reading time",
+    shortRead: "30 sec",
+    mediumRead: "3 min",
+    deepRead: "10 min",
+    fullRead: "Full",
+    estimate: (seconds: number) => {
+      const min = Math.floor(seconds / 60);
+      const sec = seconds % 60;
+      return ["About", min ? `${min} min` : "", sec ? `${sec} sec` : ""].filter(Boolean).join(" ");
+    },
+    selection: (count: number, total: number) => count ? `${count} of ${total} chapters` : "Takeaway only",
+    timingHint: "Estimated from the takeaway, chapters and quotes. Excludes playback and extra text you open. Switching uses no API quota.",
     saveAsNote: "Save as note",
     savedNote: "Saved",
     chapterCues: "Subtitles for this part",

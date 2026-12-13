@@ -25,7 +25,16 @@ export interface ChapterItem {
   readonly endSec?: number;
 }
 
+interface ReadingSelection {
+  readonly target: number;
+  readonly selected: ReadonlySet<number>;
+  readonly caption: string;
+  readonly excerpt: (index: number) => ComponentChildren;
+}
+
 export interface ChapterListProps {
+  /** 速读按时间选出的原始下标。搜索时暂时显示全部范围。 */
+  readonly reading?: ReadingSelection | undefined;
   readonly chapters: readonly ChapterItem[];
   readonly keyStarts?: readonly number[] | undefined;
   /** 每一章旁边多写的一句小字（比如评论区的标记），和章节一一对应；没有的是 null。 */
@@ -48,7 +57,7 @@ export interface ChapterListProps {
   readonly heading?: boolean;
 }
 
-export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = false, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
+export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, partial = false, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
   const id = useId();
   const t = sharedText();
   const [onlyKeys, setOnlyKeys] = useState(false);
@@ -66,10 +75,13 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
   const canFilter = hasSummaries && keyCount > 0 && keyCount < chapters.length;
   // 搜索覆盖全部章节，关闭后回到原来选中的范围，卡片不受影响。
   const canSearch = heading && chapters.length > 6;
+  // 用户改换阅读时长时退出搜索，保留不限时的重点筛选和展开状态。
+  useLayoutEffect(() => { setQuery(null); }, [reading?.target]);
   const searching = canSearch && query !== null;
   const matches = searching ? chapterMatches(chapters, query) : null;
   const found = matches?.filter(Boolean).length ?? chapters.length;
-  const filtered = canFilter && onlyKeys && !searching;
+  const timed = searching ? undefined : reading;
+  const filtered = !reading && canFilter && onlyKeys && !searching;
   useLayoutEffect(() => {
     if (searching) input.current?.focus({ preventScroll: true });
     else if (restoreFocus.current) button.current?.focus({ preventScroll: true });
@@ -82,7 +94,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
     setQuery(null);
   };
   const canRead = filtered ? chapters.some((chapter, index) => keys[index] && chapter.summary) : hasSummaries;
-  const digest = canRead && (matches !== null || (filtered ? keyDigest : allDigest));
+  const digest = Boolean(timed) || (canRead && (matches !== null || (filtered ? keyDigest : allDigest)));
   const setDigest = filtered ? setKeyDigest : setAllDigest;
   const chooseRange = (keysOnly: boolean) => {
     if (filtered === keysOnly) return;
@@ -97,8 +109,8 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
   return (
     <section class="chapters" aria-labelledby={heading ? `${id}-heading` : undefined} aria-label={heading ? undefined : t.chapters.label}>
       {heading ? (
-        <div ref={navigation.head} class="chapters-head" data-long={canSearch ? "" : undefined}>
-          <h2 class={canFilter || searching ? "sr-only" : "section-title"} id={`${id}-heading`}>
+        <div ref={navigation.head} class="chapters-head" data-timed={timed ? "" : undefined} data-long={canSearch ? "" : undefined}>
+          <h2 class={timed || canFilter || searching ? "sr-only" : "section-title"} id={`${id}-heading`}>
             {chapterHeading(chapters.length, keyCount, uiLang.value)}
           </h2>
           {searching ? (
@@ -121,6 +133,8 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
               <span role="status" class="search-count" aria-label={t.chapters.found(found, chapters.length)}>{found}/{chapters.length}</span>
               <Button variant="text" onClick={closeSearch}>{t.close}</Button>
             </div>
+          ) : timed ? (
+            <span class="reading-estimate" role="status">{timed.caption}</span>
           ) : canFilter ? (
             <div class="chapter-range" role="group" aria-label={t.chapters.label}>
               <button type="button" class="chapter-all-filter" aria-pressed={!filtered} aria-controls={`${id}-list`} onClick={() => chooseRange(false)}>
@@ -140,10 +154,10 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
               </button>
             </div>
           ) : null}
-          {!searching && knownLength(totalSec) ? <span class="chapters-total">{totalLengthText(formatDuration(totalSec), uiLang.value)}</span> : null}
-          {!searching && (canRead || canSearch) ? (
+          {!searching && !timed && knownLength(totalSec) ? <span class="chapters-total">{totalLengthText(formatDuration(totalSec), uiLang.value)}</span> : null}
+          {!searching && ((!timed && canRead) || canSearch) ? (
             <div class="chapter-tools">
-              {canRead ? (
+              {!timed && canRead ? (
                 <button type="button" class="chapter-digest-toggle" aria-expanded={digest} aria-controls={`${id}-list`} onClick={() => { navigation.keepChapter(); setDigest(!digest); }}>
                   {digest ? t.chapters.titles : t.chapters.digest}
                 </button>
@@ -162,6 +176,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
         {chapters.map((chapter, index) => {
           // 只隐藏这一行，保留原始下标，评论、金句和原文边界仍按完整目录索引。
           const match = matches?.[index];
+          if (timed && !timed.selected.has(index)) return null;
           if ((filtered && !keys[index]) || (matches && !match)) return null;
           const open = expanded.includes(index);
           const detailId = `${id}-detail-${index}`;
@@ -208,6 +223,7 @@ export function ChapterList({ chapters, keyStarts, notes, totalSec, partial = fa
                 )}
               </div>
               {digest && chapter.summary ? <div class="chapter-detail chapter-digest"><p class="chapter-summary">{match ? highlighted(match.summary) : chapter.summary}</p></div> : null}
+              {timed && !open ? timed.excerpt(index) : null}
               {renderDetail ? (
                 <Collapse open={open}>
                   {() => (
