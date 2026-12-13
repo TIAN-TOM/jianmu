@@ -59,9 +59,16 @@ export function chunkFromModel(parsed: unknown, starts?: ReadonlySet<number>): u
         valid.push({ timestampSeconds: seconds, quote: text });
       }
     }
-    if (valid.length <= limit) return valid;
+    if (field === "quote" && valid.length <= limit) return valid;
     valid.sort((a, b) => a.timestampSeconds - b.timestampSeconds);
-    return selectEvidence(valid, limit);
+    // 有时每行字幕都得到同一段文字。先折叠连续三次以上的完整重复，再分配取样名额。
+    // 比较原文，避免字段裁短后误吞末尾的条件或更正。不同话题后再出现仍保留。
+    const distinct = field === "title" ? valid.filter((entry, index) => {
+      if (!entry.summary?.trim()) return true;
+      const same = (other: typeof entry | undefined) => other?.title === entry.title && other?.summary === entry.summary;
+      return !same(valid[index - 1]) || !(same(valid[index - 2]) || same(valid[index + 1]));
+    }) : valid;
+    return selectEvidence(distinct, limit);
   };
   return { chapters: withSeconds(source.chapters, "title", REQUEST_LIMITS.chapters), keyQuotes: withSeconds(source.keyQuotes, "quote", REQUEST_LIMITS.keyQuotes) };
 }

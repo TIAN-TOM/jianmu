@@ -408,3 +408,23 @@ test("分块输出的宽容读法不改别的形状：缺字段、不是对象�
   assert.deepEqual(chunkFromModel({ chapters: "坏的" }), { chapters: "坏的", keyQuotes: undefined });
   assert.deepEqual(validateAnalysis(chunkFromModel({ chapters: [null, { start: "0:10" }] }), 600), { chapters: [], keyQuotes: [] });
 });
+
+test("同一段字幕里连续照抄至少三次才折叠，按时间保留首条，不吞掉条件、数字和再次提及", () => {
+  const chapter = (start: number, summary = "只支持 3 人", title = "人数") => ({ start, title, summary });
+  const chapters = [
+    chapter(5), chapter(2), chapter(3), chapter(4),
+    chapter(6, "只支持 4 人"), chapter(7, "不支持 4 人"), chapter(8, "只支持 3 人", "例外"),
+    chapter(9), chapter(10), chapter(11, ""), chapter(12, ""), chapter(13, ""),
+  ];
+  const result = validateAnalysis(chunkFromModel({ chapters }), 20, 0, "chunk");
+  assert.deepEqual(result.chapters.map((c) => c.timestampSeconds), [2, 6, 7, 8, 9, 10, 11, 12, 13]);
+});
+
+test("重复章节在取样前折叠，后面的独立信息保留，金句仍用自己的规则", () => {
+  const chapters = Array.from({ length: 120 }, (_, start) => ({ start, title: "步骤", summary: "开启同步" }));
+  chapters.splice(82, 1, { start: 82, title: "注意", summary: "仅限本机" });
+  const keyQuotes = [1, 2, 3].map((start) => ({ start, quote: "原话" }));
+  const result = validateAnalysis(chunkFromModel({ chapters, keyQuotes }), 120, 0, "chunk");
+  assert.deepEqual(result.chapters.map((c) => c.summary), ["开启同步", "仅限本机", "开启同步"]);
+  assert.equal(result.keyQuotes.length, 3);
+});
