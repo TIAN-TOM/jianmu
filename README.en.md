@@ -12,14 +12,14 @@
 
 You have a 52-minute lecture and one question. How did the speaker cut a database query from three seconds to 20 milliseconds? Read the main finding in Jianmu, open the relevant chapter and check the subtitles. If a step is missing, ask a question and follow the timestamp back to the video.
 
-![Jianmu shows a nine-chapter lecture with three key sections. Those sections cover 18 minutes and 13 seconds of the original video.](.github/assets/skim-en.png)
+![Choosing 30 seconds in Jianmu brings up the takeaway and two of nine chapters, an estimated 26-second read.](.github/assets/skim-en.png)
 
 <details>
 <summary>Watch the 18-second walkthrough</summary>
 
-![Select the key chapters, open the section on composite indexes, ask why the date column comes last and follow a citation back to 18:41.](.github/assets/demo-en.gif)
+![Choose 30 seconds, then select the key chapters, open the section on composite indexes, ask why the date column comes last and follow a citation back to 18:41.](.github/assets/demo-en.gif)
 
-The walkthrough uses the actual extension with a fictional lecture, channel, subtitles and sample answers. The yellow sections show where the key chapters fall in the video. The time shown is their combined running time.
+The walkthrough uses the actual extension with a fictional lecture, channel, subtitles and sample answers. The yellow sections show where the key chapters fall in the video. Reading time is an estimate based on the text. The 18 minutes and 13 seconds refer to the combined running time of the key chapters.
 
 </details>
 
@@ -31,6 +31,7 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 | Task | Where to start |
 | --- | --- |
 | Get the gist | Open the side panel, choose **Skim** and select **Generate overview**. Read the main finding, then choose **Summaries** to read through the chapters. |
+| Read to a time limit | In **Skim**, choose **30 sec**, **3 min** or **10 min**. Read the takeaway and selected chapter summaries. The 10-minute view also includes quotes when they fit. Choose **Full** to return to the usual chapter list. |
 | Pick a section | Choose **Key** to read the highlights. **Key (3) · Video 18:13** means those three chapters run for 18 minutes and 13 seconds in the video. The time is hidden if the list is incomplete or chapter boundaries are unclear. Select a timestamp to jump to the video or a chapter title to check the transcript. |
 | Find a chapter | In overviews with seven or more chapters, use the magnifying glass to search titles and summaries. When there’s room, the toolbar stays in view as you read. Press Esc to return to your previous view. |
 | Follow the speaker | In **Study**, the subtitles follow playback. Search, select a passage for an explanation or save a note with a timestamp. Jianmu checks citations against the subtitles and flags gaps in the evidence. |
@@ -39,6 +40,8 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 | Work in batches | **Generate all in this window** handles videos in the current window. In **Watch Later overview**, read Bilibili’s official summaries without using your API quota. You can then confirm a paid request for key takeaways. Choose **Recommended first** to sort rated videos on this device. Filters and exports keep the original model ratings. The order on Bilibili stays the same. |
 
 From the one-hour mark, timestamps show hours, minutes and seconds. To find a note you saved at `3:58:00`, search for either `3:58:00` or `238:00`.
+
+Reading time is an estimate based on about 200 English words or 300 Chinese characters a minute. It excludes playback and any transcript you open. Short summaries stay short, and a long takeaway stays intact even if it runs over the target. Switching uses the saved overview on your device. Search and exports still cover the full chapter list.
 
 For very long videos, Jianmu keeps up to 500 chapters and 250 quotes on this device. The takeaway draws on up to 100 chapters and 50 quotes. For longer lists, Jianmu keeps the first and last entries, gives priority to explicit corrections and conditions, and samples the rest across the video. The card, side panel and exported study notes flag material that may be incomplete.
 

@@ -5,6 +5,13 @@ import { CONDITION_HANT, CORRECTION_HANT } from "./evidence-hant.ts";
 const correction = /更正|勘误|纠正|修正|说错|口误|实为|应为|撤回|订正|\b(?:corrections?|corrected|erratum|retract(?:ed|ion)?|i misspoke|should (?:have )?read)\b/i;
 const condition = /仅限|仅当|才适用|仅适用|不适用|除非|除外|例外|限制|前提|适用范围|不代表|不能推断|\b(?:except(?:ions?)?|unless|only (?:if|when|for|applies)|limitations?|caveats?|prerequisites?|does not apply|not applicable)\b/i;
 
+/** 汇总取材与侧边栏限时阅读使用相同的更正和条件线索。 */
+export function evidenceKind(text: string): "correction" | "condition" | null {
+  if (correction.test(text) || CORRECTION_HANT.test(text)) return "correction";
+  if (condition.test(text) || CONDITION_HANT.test(text)) return "condition";
+  return null;
+}
+
 interface Entry {
   readonly title?: unknown;
   readonly summary?: unknown;
@@ -24,8 +31,9 @@ export function selectEvidence<T extends Entry>(items: readonly T[], limit: numb
     const detail = words(item.summary) || words(item.quote);
     const text = (title + " " + detail).trim();
     if (index > 0 && index < items.length - 1 && !seen.has(text)) {
-      if (correction.test(text) || CORRECTION_HANT.test(text)) corrections.push(index);
-      else if (condition.test(text) || CONDITION_HANT.test(text)) conditions.push(index);
+      const kind = evidenceKind(text);
+      if (kind === "correction") corrections.push(index);
+      else if (kind === "condition") conditions.push(index);
       seen.add(text);
     }
     return detail || title;
