@@ -3,7 +3,7 @@
 // 长视频每完成一块就把已完成的块合并成一份临时概览广播出去，只给界面先看，不落库。
 import { analysisTimingVariables, estimateOutputTokens, mergeAnalyses, truncatedChunkRanges, withTruncatedRanges, type AnalysisChunk } from "../../../core/ai/chunking.ts";
 import { parseLooseJson } from "../../../core/ai/parse.ts";
-import { exceedsLimits, REQUEST_LIMITS } from "../../../core/ai/coverage.ts";
+import { exceedsLimits } from "../../../core/ai/coverage.ts";
 import { withEnglish } from "../../../core/ai/provider/index.ts";
 import { extractPromptSection, type PromptVariables } from "../../../core/ai/prompt.ts";
 import { ANALYSIS_CHUNK } from "../../../core/ai/schemas.ts";
@@ -136,10 +136,13 @@ async function analyzeChunk(deps: ChunkDeps, chunk: Chunk, chunkCount: number, c
   } catch {
     throw coded("ANALYSIS_PARSE_FAILED", "模型没有按要求返回结构化的概览，结果读不出来。", sends);
   }
-  // 越界条目会被滤掉；滤完一条不剩不能算成功，否则这一段就悄悄缺了。记成失败块，自动补一轮，补不上就如实标出缺口。
-  const result = validateAnalysis(chunkFromModel(parsed), timing.maxTimestampSeconds, chunk.startSeconds, "chunk");
+  // 时间必须来自这一块实际送出的字幕。全部不合格时沿用原来的失败块逻辑。
+  const starts = new Set(chunk.segments.map((segment) => Math.floor(segment.start)));
+  const result = validateAnalysis(chunkFromModel(parsed, starts), timing.maxTimestampSeconds, chunk.startSeconds, "chunk");
   if (!result.chapters.length && !result.keyQuotes.length) throw coded("EMPTY_CHUNK", "这一段没有产出有效的章节或金句。", sends);
-  return truncated || exceedsLimits(parsed, REQUEST_LIMITS) ? { ...result, truncated: true } : result;
+  // 有效条目仍然可读。时间对不上或本机取样时，把范围交给汇总和页面，避免误报完整。
+  const omitted = exceedsLimits(parsed, { chapters: result.chapters.length, keyQuotes: result.keyQuotes.length });
+  return truncated || omitted ? { ...result, truncated: true } : result;
 }
 
 export interface PlannedRun {

@@ -267,6 +267,17 @@ test("一份超长回复中给出的起始时间按首尾取样，普通校验�
   assert.equal(converted.chapters.at(-1)?.timestampSeconds, 120);
 });
 
+test("先对照实际送出的字幕再取样，乱序和没有对应字幕的时间不会挤掉有效章节", () => {
+  const chapters = [
+    ...Array.from({ length: 140 }, (_, i) => ({ title: "编的时间", start: i * 2 + 1 })),
+    ...Array.from({ length: 90 }, (_, i) => ({ title: "有出处", start: i * 2 })).reverse(),
+  ];
+  const starts = new Set(Array.from({ length: 90 }, (_, i) => i * 2));
+  const result = validateAnalysis(chunkFromModel({ chapters }, starts), 300, 0, "chunk");
+  assert.deepEqual(result.chapters.map((chapter) => chapter.timestampSeconds), [...starts]);
+  assert.ok(result.chapters.every((chapter) => chapter.title === "有出处"));
+});
+
 test("模型漏写时间或给了空值，不能因为转成数字是零就算片头", () => {
   const times = [null, false, true, " ", [], [0], "0"];
   const result = validateAnalysis({ chapters: times.map((timestampSeconds, index) => ({ title: String(index), timestampSeconds })) }, 0, 0, "chunk");

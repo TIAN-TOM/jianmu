@@ -1,7 +1,8 @@
 // 核心结论的请求：概览合并好以后再归纳一次，提炼要点、选出重点章节，再说明回看原片的价值。只喂章节和金句，请求很小。
 // 完整概览之后的这一步和从官方总结提炼要点共用同一份提示词、同一道并发闸门和同一套校验。
 import type { CommentMaterial } from "../../../core/ai/comments.ts";
-import { acrossTimeline, exceedsLimits, REQUEST_LIMITS } from "../../../core/ai/coverage.ts";
+import { exceedsLimits, REQUEST_LIMITS } from "../../../core/ai/coverage.ts";
+import { selectEvidence } from "../../../core/ai/evidence.ts";
 import { parseLooseJson } from "../../../core/ai/parse.ts";
 import { localizePrompt, type PromptVariables } from "../../../core/ai/prompt.ts";
 import { VERDICT } from "../../../core/ai/schemas.ts";
@@ -128,10 +129,10 @@ export async function concludeOverview(
   stage.progress(progressText(deps.outputLang).verdict);
   try {
     throwIfTaskCanceled(stage.signal);
-    const chapters = acrossTimeline(analysis.chapters ?? [], REQUEST_LIMITS.chapters);
-    const keyQuotes = acrossTimeline(analysis.keyQuotes ?? [], REQUEST_LIMITS.keyQuotes);
+    const chapters = selectEvidence(analysis.chapters ?? [], REQUEST_LIMITS.chapters);
+    const keyQuotes = selectEvidence(analysis.keyQuotes ?? [], REQUEST_LIMITS.keyQuotes);
     const selection = exceedsLimits(analysis, REQUEST_LIMITS)
-      ? `按时间顺序从 ${analysis.chapters?.length ?? 0} 章和 ${analysis.keyQuotes?.length ?? 0} 条金句中选取 ${chapters.length} 章和 ${keyQuotes.length} 条金句。只根据列出的材料归纳，不推断未选取的部分。`
+      ? `按时间顺序从 ${analysis.chapters?.length ?? 0} 章和 ${analysis.keyQuotes?.length ?? 0} 条金句中选取 ${chapters.length} 章和 ${keyQuotes.length} 条金句。保留首尾，优先纳入明确的更正和适用条件。只根据列出的材料归纳，不推断未选取的部分。`
       : "";
     const inputs = verdictInputs(verdictMaterial({ chapters, keyQuotes }), {
       failures, truncated: analysis.truncatedRanges,

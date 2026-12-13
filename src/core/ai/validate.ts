@@ -1,6 +1,7 @@
 // 模型输出的校验：概览的章节和金句，翻译和整理字幕批次的对齐。都当不可信数据重建一遍。
 import { formatTimestamp, startSecondsOf } from "../transcript/segment.ts";
 import { acrossTimeline, OVERVIEW_LIMITS, REQUEST_LIMITS } from "./coverage.ts";
+import { selectEvidence } from "./evidence.ts";
 
 export interface Chapter {
   title: string;
@@ -16,11 +17,15 @@ export interface KeyQuote {
 }
 
 export interface Analysis {
+  /** 新分块的文字超过本机字段上限时，合并步骤会记录具体区间。 */
+  readonly truncated?: true;
   chapters: Chapter[];
   keyQuotes: KeyQuote[];
 }
 
 interface RawItem {
+  readonly start?: unknown;
+  readonly timestamp?: unknown;
   readonly title?: unknown;
   readonly summary?: unknown;
   readonly quote?: unknown;
@@ -35,19 +40,30 @@ const rawItems = (value: unknown): readonly (RawItem | null | undefined)[] =>
  * 换算成秒交给 validateAnalysis；两样都读不出时才用模型自己算的 timestampSeconds。
  * 照抄字幕行开头的时间比让模型做换算可靠：一小时以上的视频常被算错。
  */
-export function chunkFromModel(parsed: unknown): unknown {
+export function chunkFromModel(parsed: unknown, starts?: ReadonlySet<number>): unknown {
   if (!parsed || typeof parsed !== "object") return parsed;
   const source = parsed as { readonly chapters?: unknown; readonly keyQuotes?: unknown };
-  const withSeconds = (items: unknown, limit: number): unknown =>
-    Array.isArray(items)
-      ? acrossTimeline(items, limit).map((item: unknown) => {
-          if (!item || typeof item !== "object") return item;
-          const fields = item as { readonly start?: unknown; readonly timestamp?: unknown; readonly timestampSeconds?: unknown };
-          const seconds = startSecondsOf(fields.start) ?? startSecondsOf(fields.timestamp);
-          return seconds === null ? item : { ...fields, timestampSeconds: seconds };
-        })
-      : items;
-  return { ...source, chapters: withSeconds(source.chapters, REQUEST_LIMITS.chapters), keyQuotes: withSeconds(source.keyQuotes, REQUEST_LIMITS.keyQuotes) };
+  const withSeconds = (items: unknown, field: "title" | "quote", limit: number): unknown => {
+    if (!Array.isArray(items)) return items;
+    // 先核对这块字幕实际给出的行首。坏时间和空条目不应占用有限的名额。
+    const valid: { timestampSeconds: number; title?: string; summary?: string; quote?: string }[] = [];
+    for (const item of rawItems(items)) {
+      if (!item || typeof item !== "object") continue;
+      const text = item[field];
+      if (typeof text !== "string" || !text.trim()) continue;
+      const seconds = startSecondsOf(item.start) ?? startSecondsOf(item.timestamp) ?? startSecondsOf(item.timestampSeconds);
+      if (seconds === null || (starts && !starts.has(seconds))) continue;
+      if (field === "title") {
+        valid.push({ timestampSeconds: seconds, title: text, summary: typeof item.summary === "string" ? item.summary : "" });
+      } else {
+        valid.push({ timestampSeconds: seconds, quote: text });
+      }
+    }
+    if (valid.length <= limit) return valid;
+    valid.sort((a, b) => a.timestampSeconds - b.timestampSeconds);
+    return selectEvidence(valid, limit);
+  };
+  return { chapters: withSeconds(source.chapters, "title", REQUEST_LIMITS.chapters), keyQuotes: withSeconds(source.keyQuotes, "quote", REQUEST_LIMITS.keyQuotes) };
 }
 
 /**
@@ -69,8 +85,13 @@ export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeco
       ? Number(minSeconds)
       : 0;
 
-  const safeString = (value: unknown, maxLength: number): string =>
-    typeof value === "string" ? value.trim().slice(0, maxLength) : "";
+  let clipped = false;
+  const safeString = (value: unknown, maxLength: number): string => {
+    if (typeof value !== "string") return "";
+    const text = value.trim();
+    if (sourceKind === "chunk" && text.length > maxLength) clipped = true;
+    return text.slice(0, maxLength).replace(/[\uD800-\uDBFF]$/, "");
+  };
 
   const safeSeconds = (value: unknown): number | null => {
     const seconds = Number(value);
@@ -114,7 +135,7 @@ export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeco
     .sort((a, b) => a.timestampSeconds - b.timestampSeconds);
 
   // 只留章节和金句，模型多给的字段不透传。
-  return { chapters, keyQuotes };
+  return clipped ? { chapters, keyQuotes, truncated: true } : { chapters, keyQuotes };
 }
 
 export interface SourceSegment {

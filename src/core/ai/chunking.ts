@@ -1,6 +1,7 @@
 // 概览分块、多块合并、失败补块，章节归类，翻译批次和输出预算。
 import { formatTimestamp } from "../transcript/segment.ts";
 import { exceedsLimits, OVERVIEW_LIMITS } from "./coverage.ts";
+import { selectEvidence } from "./evidence.ts";
 import { validateAnalysis, type Analysis } from "./validate.ts";
 
 // 分块时只用分段器算出的范围。整份时间戳文本只认行首的时间，和元数据时长取较大值。
@@ -194,7 +195,11 @@ export function mergeAnalyses(
     chapters.sort((a, b) => a.timestampSeconds - b.timestampSeconds);
     keyQuotes.sort((a, b) => a.timestampSeconds - b.timestampSeconds);
   }
-  const result = validateAnalysis(entries, maxSeconds, 0, "overview");
+  const bounded = limited ? {
+    chapters: selectEvidence(chapters, OVERVIEW_LIMITS.chapters),
+    keyQuotes: selectEvidence(keyQuotes, OVERVIEW_LIMITS.keyQuotes),
+  } : entries;
+  const result = validateAnalysis(bounded, maxSeconds, 0, "overview");
   return limited || list.some((part) => part?.sampled === true) ? { ...result, sampled: true } : result;
 }
 
