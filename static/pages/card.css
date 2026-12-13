@@ -191,6 +191,14 @@ body {
   }
 }
 
+/* 窄栏放大字号时，英文入口分两行，避免不同系统的字宽差异挤掉当前章名。 */
+@container (max-width: 18rem) {
+  .card[data-collapsed="true"] .card-head-panel:lang(en) {
+    inline-size: min-content;
+    white-space: normal;
+  }
+}
+
 .card-head-panel,
 .card-more {
   text-decoration-line: underline;
