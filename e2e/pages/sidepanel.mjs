@@ -864,7 +864,7 @@ test("侧边栏：换了字幕以后，依据原来那份字幕的结论和问�
       schemaVersion: 1,
       videoKey: VIDEO,
       snapshot: { title: FIRST_TITLE, author: "" },
-      analysis: { chapters: [{ title: "页面测试的章节", timestamp: "0:00", timestampSeconds: 0, summary: "" }], keyQuotes: [], verdict: { verdict: "可以看", summary: "页面测试的结论" } },
+      analysis: { chapters: [{ title: "缓存无法消除请求延迟。页面测试的章节", timestamp: "0:00", timestampSeconds: 0, summary: "完成率为 83%" }], keyQuotes: [], verdict: { verdict: "可以看", summary: "页面测试的结论", value: "完成率为 83%。缓存可以消除请求延迟。" } },
       parts: { chapters: part, verdict: part },
       updatedAt: 1,
     };
@@ -877,6 +877,8 @@ test("侧边栏：换了字幕以后，依据原来那份字幕的结论和问�
     // 现在用的字幕没读到时哪处都不标：等顶上摆出在用的那条字幕，「不标」才是比过以后的结果。
     await waitIn(panel, "在用的字幕读到", `${textOf(".video-meta")}.includes("中文（中国）")`);
     assert.doesNotMatch(await panel.evaluate(appText), /基于旧字幕/);
+    await waitIn(panel, "章节与结论肯否相反时提供回看时间", `${textOf(".coverage-note .stamp")} === "0:00"`);
+    await waitIn(panel, "同源字幕没有对应百分比", `${appText}.includes("字幕里没找到「83%」")`);
     await askedSheet();
     assert.doesNotMatch(await panel.evaluate(textOf(".qa-entry")), /基于旧字幕/);
     await closeSheet();
@@ -887,6 +889,7 @@ test("侧边栏：换了字幕以后，依据原来那份字幕的结论和问�
     tabId = await reopen(tabId);
     await waitIn(panel, "结论块标基于旧字幕", `${textOf(".verdict .verdict-basis")}.includes("基于旧字幕")`);
     assert.equal(await panel.evaluate(textOf(".verdict-text")), "页面测试的结论", "结论不删不改");
+    assert.doesNotMatch(await panel.evaluate(appText), /字幕里没找到|章节说法不同/, "不拿新字幕核对旧结论");
     assert.ok((await panel.evaluate(textOf(".chapter-list"))).includes("页面测试的章节"), "章节照旧");
     const now = await send("transcript.get", { video: VIDEO, mode: "cache-only" });
     assert.equal(now?.value?.transcript?.ref?.kind, "imported", "侧边栏用的是导入的那份");

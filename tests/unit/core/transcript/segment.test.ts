@@ -145,3 +145,14 @@ test("同时产出纯文本与带时间戳的文本视图", () => {
   assert.equal(plain, "开场白 正文内容");
   assert.equal(timestamped, "[0:00] 开场白\n[1:35] 正文内容");
 });
+
+test("句号、冒号和逗号不拆开数字，真正的句末照常分段", () => {
+  const limits = { ...LATIN_LIMITS, minChars: 1, idealChars: 1 };
+  const values = groupTranscriptEntries([{ start: 4, text: "At 12:30 it took 0.002 seconds. Next came 14,000.75 units." }], limits);
+  assert.deepEqual(values.map(row => row.text), ["At 12:30 it took 0.002 seconds.", "Next came 14,000.75 units."]);
+  const text = "甲".repeat(13) + "45,000.2公斤" + "乙".repeat(10);
+  const parts = splitOversizedThought(text, 16);
+  assert.equal(parts.join(""), text);
+  assert.ok(parts.some(part => part.includes("45,000.2")));
+  assert.equal(splitOversizedThought("1".repeat(100), 16).join(""), "1".repeat(100));
+});

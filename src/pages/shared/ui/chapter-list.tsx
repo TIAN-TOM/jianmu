@@ -21,6 +21,7 @@ export interface ChapterItem {
   readonly title: string;
   /** 速读连读只显示已有的章节摘要，原文和金句仍按章展开。 */
   readonly summary?: string;
+  readonly notice?: string;
   /** 这一章在哪结束。不给就到下一章开始，最后一章到视频结束。 */
   readonly endSec?: number;
 }
@@ -185,6 +186,7 @@ export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, par
           const detailId = `${id}-detail-${index}`;
           const time = formatDuration(chapter.startSec);
           const key = keys[index] === true;
+          const notice = chapter.notice ? <p class="coverage-note">{chapter.notice}</p> : null;
           const name = (
             <>
               <span class="chapter-label">
@@ -226,12 +228,13 @@ export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, par
                   <span class="chapter-title">{name}</span>
                 )}
               </div>
-              {digest && chapter.summary ? <div class="chapter-detail chapter-digest"><p class="chapter-summary">{match ? highlighted(match.summary) : chapter.summary}</p></div> : null}
+              {digest && chapter.summary ? <div class="chapter-detail chapter-digest">{notice}<p class="chapter-summary">{match ? highlighted(match.summary) : chapter.summary}</p></div> : null}
               {timed && !open ? timed.excerpt(index) : null}
               {renderDetail ? (
                 <Collapse open={open}>
                   {() => (
                     <div class="chapter-detail" id={detailId}>
+                      {!digest && notice}
                       {!digest && chapter.summary ? <p class="chapter-summary">{chapter.summary}</p> : null}
                       {renderDetail(chapter, index)}
                     </div>

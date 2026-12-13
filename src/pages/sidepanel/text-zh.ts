@@ -121,6 +121,11 @@ export const PANEL_ZH = {
     brief: "速览",
     overviewRead: "要点梳理",
     chronology: "按章细读",
+    checkCondition: "请对照本章的适用条件。",
+    checkConclusion: "章节说法不同，请对照原片。",
+    checkPercent: (label: string) => `字幕里没找到「${label}」这一写法，请核对结论中的数字。`,
+    checkFigure: (claim: string, source: string) => `摘要写的是「${claim}」，本章字幕中出现的是「${source}」。请核对原文。`,
+    checkTimings: "两项耗时相差较大，请核对各自对应的对象。",
     sourceText: "字幕原文",
     savedQuote: "概览摘录",
     profiles: {

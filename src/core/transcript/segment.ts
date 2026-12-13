@@ -89,12 +89,18 @@ export function splitOversizedThought(text: string | null | undefined, maxChars:
       pattern.lastIndex = 0;
       let match: RegExpExecArray | null;
       while ((match = pattern.exec(windowText))) {
+        if (/[,:]/.test(match[0]) && /[0-9０-９]/.test(rest[match.index - 1] ?? "") && /[0-9０-９]/.test(rest[match.index + 1] ?? "")) continue;
         if (match.index >= lowerBound) cut = match.index + match[0].length;
       }
       if (cut > 0) break;
     }
 
-    if (cut <= 0) cut = maxChars;
+    if (cut <= 0) {
+      cut = maxChars;
+      // 无词边界时把跨越切点的完整数字移到下一段。单个数字本身超长时仍保证前进。
+      const tail = /[0-9０-９][0-9０-９.,:]*$/.exec(rest.slice(0, cut));
+      if (tail && tail.index > 0 && /[0-9０-９.,:]/.test(rest[cut] ?? "")) cut = tail.index;
+    }
     parts.push(rest.slice(0, cut).trim());
     rest = rest.slice(cut).trim();
   }
@@ -117,8 +123,9 @@ export function groupTranscriptEntries(entries: CaptionEntries, limits?: Segment
       ? Number(entry?.start)
       : 0;
     const duration = Math.max(0, Number(entry?.duration) || 0);
+    // 小数点、千分位和时间中的冒号属于数字，分句后再拼接会插入空格甚至换段。
     const sentenceParts: readonly string[] = text.match(
-      /[^.!?;:,。！？；：，]+(?:[.!?;:,。！？；：，]+["')\]”’）】」』]*|$)/g,
+      /(?:[^.!?;:,。！？；：，]|(?<=[0-9０-９])[.,:](?=[0-9０-９]))+(?:[.!?;:,。！？；：，]+["')\]”’）】」』]*|$)/g,
     ) || [text];
     let consumedChars = 0;
     const entryPieces: Piece[] = [];
