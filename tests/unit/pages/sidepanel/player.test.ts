@@ -63,3 +63,34 @@ test("一直连不上：问完这几次就停；换了视频以后旧的重问�
   assert.equal(asks(), before, "作废的重问不再发");
   player.stop();
 });
+
+test("跳转后立即记笔记取新时间，不等待下一次字幕轮询", async () => {
+  let atSec = 15;
+  const player = createPlayer({ tabs: { async sendMessage() {
+    return { ok: true, value: { status: "playing", atSec, durationSec: 99 } };
+  } } });
+  player.watch(7, VIDEO);
+  await until(() => player.position.peek()?.atSec === 15);
+  atSec = 41.25;
+  assert.equal(await player.positionForNote(7, VIDEO), 41.25);
+  assert.equal(await player.positionForNote(8, VIDEO), null);
+  assert.equal(await player.positionForNote(7, OTHER), null);
+  player.stop();
+});
+
+test("记笔记期间切走再返回、广告、播放失败或失联，都不能用过期位置", async () => {
+  let state: unknown = { status: "paused", atSec: 5, durationSec: 100 };
+  const player = createPlayer({ tabs: { async sendMessage() {
+    if (state === null) throw new Error("disconnected");
+    return { ok: true, value: state };
+  } } });
+  player.watch(7, VIDEO);
+  await nextTurn();
+  const pending = player.positionForNote(7, VIDEO);
+  player.watch(7, OTHER);
+  player.watch(7, VIDEO);
+  assert.equal(await pending, null);
+  for (state of [{ status:"ad" }, { status:"paused",atSec:0,durationSec:0 }, null])
+    assert.equal(await player.positionForNote(7, VIDEO), null);
+  player.stop();
+});

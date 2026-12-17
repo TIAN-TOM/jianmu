@@ -37,6 +37,8 @@ export interface Player {
   watch(tabId: number | null, video: VideoKey | null): void;
   /** 读播放位置的轮询，只在需要跟着播放滚动时开。 */
   setPolling(on: boolean): void;
+  /** 点击存笔记时向原视频重新取一次位置，不用上一轮字幕跟随的时间。 */
+  positionForNote(tabId: number, video: VideoKey): Promise<number | null>;
   stop(): void;
 }
 
@@ -108,6 +110,15 @@ export function createPlayer({
       connected.value = null;
       position.value = null;
       restart();
+    },
+    async positionForNote(tabId, video) {
+      const target = current;
+      if (!target || target.tabId !== tabId || target.video !== video) return null;
+      const reply = await send(tabId, "player.getState", { video });
+      if (current !== target || !reply.ok || reply.value.status === "ad") return null;
+      const { atSec, durationSec } = reply.value;
+      if (!Number.isFinite(atSec) || atSec < 0 || !Number.isFinite(durationSec) || durationSec <= 0 || atSec > durationSec) return null;
+      return atSec;
     },
     setPolling(on) {
       if (polling === on) return;

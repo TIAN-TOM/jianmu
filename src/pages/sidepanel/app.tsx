@@ -173,13 +173,16 @@ function Toolbar({ panel }: { readonly panel: Panel }) {
   const study = panel.mode.view.value.mode === "study";
   const t = panelText().dock;
   const saveNote = async (): Promise<void> => {
-    const { video } = panel.follow.target.peek();
-    const position = panel.player.position.peek();
-    if (!video || !position || position.video !== video) return panel.say(panelText().dock.noPosition);
+    const { tabId, video } = panel.follow.target.peek();
+    if (tabId === null || !video) return panel.say(t.noPosition);
+    const at = await panel.player.positionForNote(tabId, video);
+    const target = panel.follow.target.peek();
+    if (target.video !== video || target.tabId !== tabId || panel.notes.state.peek().video !== video) return;
+    if (at === null) return panel.say(t.noPosition);
     const now = panel.transcript.state.peek();
-    const segments = now.state === "ready" ? now.view.transcript.segments : [];
-    const line = segments[activeIndex(segments, position.atSec)]?.text ?? "";
-    panel.say(await panel.notes.save(position.atSec, line));
+    const segments = now.state === "ready" && now.video === video ? now.view.transcript.segments : [];
+    const line = segments[activeIndex(segments, at)]?.text ?? "";
+    panel.say(await panel.notes.save(at, line));
   };
   return (
     <Dock>

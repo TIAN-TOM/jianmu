@@ -194,6 +194,22 @@ async function panelFlow(launcher, panelUrl, videoId) {
   await until("原始字幕按行分开", async () => (await evaluate(panel, `[...document.querySelectorAll(".study .cue-line")].map((line) => line.textContent).join("|")`)) === "样例台词一|样例台词二");
   console.log("✓ 整理字幕：点了才整理，整理后的替换原文显示，能切回原始字幕");
   await until("说记住了这个频道", async () => (await textOf(panel, ".notice-text")).includes("以后先进精读"));
+  // 用模拟站点已有的静音媒体，让隔离世界也能读到真实时长。改变位置后立即点击，不等字幕轮询。
+  await evaluate(video, `(async () => {
+    const v = document.querySelector("video");
+    v.src = URL.createObjectURL(await (await fetch("/e2e/quiet.wav")).blob());
+    v.load();
+  })()`);
+  await until("模拟媒体可以定位", () => evaluate(video, `(() => {
+    const v = document.querySelector("video");
+    return v.readyState >= 2 && v.seekable.length && v.seekable.end(0) > 42;
+  })()`));
+  await evaluate(video, `(document.querySelector("video").currentTime = 41.25, true)`);
+  if (!(await clickIn(panel, ".dock button", "存笔记"))) throw new Error("没有存笔记入口");
+  await until("笔记采用跳转后的实时时间", () => evaluate(panel, `chrome.runtime.sendMessage({type:"notes.list",req:{}}).then(reply =>
+    reply.ok && reply.value.notes.some(note => note.atSec === 41 && note.text.includes("样例台词")))`));
+  console.log("✓ 跳转后立即存笔记，时间和字幕均来自落点");
+  await evaluate(video, `(document.querySelector("video").currentTime = 0, true)`);
   await until("精读时卡片收起", async () => (await cardCollapsed()) === "true");
   await until("切回速读", () => clickIn(panel, ".mode", "速读"));
   await until("回到速读的章节", async () => (await textOf(panel, ".chapter-name")).includes("模拟服务写的章节"));
