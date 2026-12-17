@@ -2,7 +2,7 @@
 
 [English](#security-policy)
 
-简幕尚未发布首个正式版本。目前维护的是 `main` 分支上的开发版。
+目前维护最新发布的版本和 `main` 分支。旧版本不单独修补，请先更新到最新版再报告。
 
 ## 报告漏洞
 
@@ -31,7 +31,7 @@
 
 [简体中文](#安全策略)
 
-Jianmu hasn’t had its first public release. We currently maintain the development version on `main`.
+Fixes go into the latest release and the `main` branch. Older versions aren’t patched, so please update before reporting an issue.
 
 ## Report a vulnerability
 
