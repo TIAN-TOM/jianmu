@@ -2,38 +2,47 @@
 
 ## 0.1.0
 
-简幕帮你先读懂长视频，再按时间点回到需要核对的片段。适用于哔哩哔哩和 YouTube™。
+简幕的第一个公开版本。它帮你用更短的时间看懂长视频：先读结论和章节摘要，再按时间点回到原片核对。
 
-### 从概览到原片
+### 能做什么
 
-- 选读时优先补充结论里还没讲过的内容。更多标题可识别为操作指南、科普、新闻或纪录片。
+- **速读**：先给核心结论和具体收获，再给带时间点的章节摘要。可以按 30 秒、3 分钟、10 分钟或不限时长来读，切换不花额度。
+- **精读**：字幕跟着播放走，可以搜索、划词解释，按 `n` 记下带时间点的笔记。
+- **提问**：回答附上时间点和字幕原文，点一下就回到原片。字幕里找不到依据时会直接说明。
+- **播放页卡片**：在视频旁边显示结论和章节，跟着播放高亮当前这一章。
+- **回看建议**：星级表示读完摘要以后，看原片还能得到多少。你也可以自己打分，这些评分只在本机用来调整推荐。
+- **字幕**：翻译成双语对照，给自动字幕补标点、改明显的同音错字，也可以导入自己的 SRT 或 VTT 文件。
+- **解释当前画面**：看不懂幻灯片、公式或图表时，把这一帧交给能看图的模型。
+- **批量处理**：一次为当前窗口的视频生成概览，或者先筛一遍 B 站的稍后再看。
+- 学习稿和笔记可以导出。界面和输出支持简体中文、繁體中文和英文。
 
-- 根据标题和章节线索调整提炼重点及阅读顺序。3 分钟档按教程、访谈、课程与科普、新闻、评测或纪录片的特点分组。无法确定时沿用通用读法。
+### 用之前要知道
 
-- 30 秒档先给答案，至多补两个要点。3 分钟档按内容分组，便于找到条件、更正和例子。10 分钟档恢复原片顺序，区分已有摘录与可跳转的字幕原文。选「不限」回到完整目录。切换无需额外请求。
+- 需要 Chrome 116 或更新版本。
+- 生成概览、翻译和提问要接上你自己的模型服务。云端服务需要密钥，费用由服务商收取；也可以用本机的 Ollama。读字幕、记笔记和打分不用接模型。
+- B 站要先登录才能读字幕，YouTube 要单独启用。确认是付费或充电专属的视频，简幕不读。
+- 笔记、概览和问答存在你的浏览器里。你同意数据说明以后，简幕才会把需要的内容发给你选的模型服务，详见[隐私政策](https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md)。
+- 摘要由模型生成，可能出错或遗漏。重要的内容，请点时间点回到原片核对。
 
-- 速读先给结论和具体收获。连读全部章节的摘要，或切到「重点」只读关键段落。重点按内容选出，原片回看星级低也能有重点。按钮注明这些片段在原片中的合计时长。
-- 在速读的长目录里边读边搜。简幕在本机搜索章节标题和摘要，标出命中的词。按 Esc 关闭搜索，回到刚才读的地方。
-- 新概览只保留能对上本段字幕行首的时间。长目录优先保留明确更正和例外，结论与具体收获之间少读一遍重复的开头。
-- 结论里的百分比或时长与章节、金句中的同类数值对不上时，卡片、速读和学习稿会提示核对。无需另发请求。
-- 长目录能保留片尾。写结论时从全片选取最多 100 章和 50 条金句，卡片、侧边栏和学习稿都会注明超长目录的取材规则或内容截断情况。
-- 播放或拖动进度时，卡片自动滚到当前章并高亮。手动翻到别处时，下方仍显示当前章名和序号，点一下就能找回这一章。收起卡片先显示章序和标题，末尾保留星级。
-- 导出学习稿时先读结论和收获，有重点可按时间点核对，末尾再看回看建议。
-- 一小时起，时间点按时、分、秒显示。用旧版的累计分钟也能搜索笔记。
-- 精读跟随字幕，支持搜索、划词解释和带时间点的笔记。底部输入问题后可以按回车或点发送。回答带时间和字幕原文，简幕会校验引用，证据不足时如实说明。
-- 平台没有字幕时可以导入 SRT 或 VTT 文件。翻译支持双语对照。整理字幕会补标点、校正明显的同音错字。
-- 点击「解释当前画面」会将这一帧和相邻字幕交给支持图片的模型。简幕不保存该帧。
+### English
 
-### 选择值得回看的片段
+The first public release of Jianmu, a Chrome extension that helps you get through long Bilibili and YouTube videos in less time. Read the conclusion and chapter summaries first, then jump to the parts worth checking.
 
-- 星级表示读完摘要后看原片还能得到什么。展开依据可查看原片细节、论据支撑、信息密度和回看范围。材料不足时不打分。
-- 在卡片或侧边栏给视频打分，简幕按视频类型和频道调整后续推荐，保留模型原分。设置中可以查看按类型估算的分数变化。最近 500 个视频的个人评分只保存在本机，不上传、不进备份，可撤销或在设置里清空。
-- 可以一次为当前窗口的视频生成概览，也可以在 B 站稍后再看中按星级分组和导出。选择「推荐优先」时，推荐分只影响这一页的排序。星级筛选和导出仍用模型原分，原列表保持不变。
+- **Skim** gives you the main finding, the key takeaways and timestamped chapter summaries. Read for 30 seconds, 3 minutes, 10 minutes or as long as you like. Switching costs nothing.
+- **Study** follows the subtitles as the video plays. Search them, ask for an explanation of a selected line, or press `n` to save a timestamped note.
+- **Q&A** backs its answers with timestamps and the original subtitle lines. If the subtitles don't cover your question, it says so.
+- **The card beside the video** shows the conclusion and chapters, and highlights the one that's playing.
+- **Star ratings** tell you how much the video still offers once you've read the summary. Your own ratings stay on your computer and only adjust recommendations there.
+- You can also translate and tidy subtitles, import SRT or VTT files, ask about the current frame, generate overviews for every video in a window, and export your notes.
 
-### 使用前须知
+Before you start:
 
-- 需要 Chrome 116 或更新版本。用固定文件夹加载扩展，更新时覆盖原目录。先移除扩展会删除本机数据。
-- 读取 B 站字幕和官方总结需要登录。简幕跳过确认为付费或充电专属的内容。YouTube 需要单独授权。没有文字稿时，简幕尝试读取播放器加载的字幕，必要时短暂打开字幕后恢复原状态。
-- 云端模型服务需自备 API 密钥，按服务商规则计费。你同意数据说明后，简幕会按功能发送视频资料、字幕、问题或主动选择解释的一帧。可按功能配置模型和推理强度。
-- 「打开时生成概览」默认关闭。开启后，超过门槛的视频自动排队，后台标签页也会使用额度。默认门槛为 10 分钟。翻译和整理字幕启动后，关闭侧边栏也会继续，直到完成或停止。
-- 界面和模型输出可以跟随浏览器或选择简体中文、繁體中文和英文。已有结果保留原语言。笔记、概览、问答和译文存在本机，可以导出和恢复。
+- You need Chrome 116 or later.
+- Overviews, translation and Q&A need a model service you set up yourself. Cloud services need your own API key and bill you directly. A local Ollama works too. You can read subtitles, take notes and rate videos without one.
+- Sign in to Bilibili to read its subtitles. YouTube has to be turned on separately. Jianmu doesn't read videos it can tell are paid or for supporters only.
+- Notes, overviews and answers are kept in your browser. Jianmu sends content to your chosen model service only after you agree to the data notice. See the [privacy policy](https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md#english).
+- Models write the summaries, so they can be wrong or miss things. Check anything important against the video.
+
+To install, download `jianmu-0.1.0.zip` and `jianmu-0.1.0.zip.sha256` below and follow the steps in the [README](https://github.com/TIAN-TOM/jianmu/blob/v0.1.0/README.en.md#install-and-update). Jianmu doesn't update itself. New versions appear on this page.
+
+YouTube is a trademark of Google LLC. 哔哩哔哩 and bilibili are trademarks of their respective owners. Jianmu is an independent project with no affiliation to, authorisation from or endorsement by Google, YouTube or Bilibili.

@@ -24,7 +24,7 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 </details>
 
 > [!NOTE]
-> Jianmu is in development. You can [install from source](#install-and-update) now. The first packaged version will appear under [Releases](https://github.com/TIAN-TOM/jianmu/releases). The [product requirements](notes/product-prd.md) cover the planned scope in Chinese.
+> Download the extension from [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest) and follow the [installation steps](#install-and-update).
 
 ## Getting started
 
@@ -80,9 +80,18 @@ Jianmu uses the Chrome side panel and requires Chrome 116 or later. You don’t 
 
 Tested by hand on real video pages in Chrome 159 on macOS 27.
 
-### Install from source
+### Install
 
-You’ll need Git, Node.js 24.12 or later, npm 11.10 or later and the `zip` command. Run these commands in a terminal.
+1. Download `jianmu-<version>.zip` and its matching `.sha256` file from [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest). On macOS, you can run `shasum -a 256 -c jianmu-*.zip.sha256` in the download folder and look for `OK` next to the filename.
+2. Unzip the package into a folder you’ll keep, with `manifest.json` at the top level.
+3. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked** and choose that folder. See [Chrome’s installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
+4. Open Jianmu from Chrome’s Extensions menu. Read the notice and select **Turn on Jianmu**. You can pin the icon to your toolbar. Right-click it to open Watch Later or manage the player card.
+5. Try reading the subtitles, taking a note or rating the video. For overviews and answers, choose a service and model in Settings, enter your API key, review the data notice, give consent and save.
+
+<details>
+<summary>Package it from source</summary>
+
+You’ll need Git, Node.js 24.12 or later, npm 11.10 or later and the `zip` command. Run these commands in a terminal, then look in `dist/` for `jianmu-<version>.zip` and its matching `.sha256` file and continue from step 2 above.
 
 ```bash
 git clone https://github.com/TIAN-TOM/jianmu.git
@@ -91,12 +100,7 @@ npm ci
 npm run package
 ```
 
-Look in `dist/` for `jianmu-<version>.zip` and its matching `.sha256` file. Once the first release is available, you can download both files directly from [Releases](https://github.com/TIAN-TOM/jianmu/releases). On macOS, run `shasum -a 256 -c jianmu-*.zip.sha256` in the folder containing both files and look for `OK` next to the filename.
-
-1. Once you’ve verified the SHA-256 digest, unzip the package into a folder you’ll keep, with `manifest.json` at the top level.
-2. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked** and choose that folder. See [Chrome’s installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
-3. Open Jianmu from Chrome’s Extensions menu. Read the notice and select **Turn on Jianmu**. You can pin the icon to your toolbar. Right-click it to open Watch Later or manage the player card.
-4. Try reading the subtitles, taking a note or rating the video. For overviews and answers, choose a service and model in Settings, enter your API key, review the data notice, give consent and save.
+</details>
 
 ### Platform access
 

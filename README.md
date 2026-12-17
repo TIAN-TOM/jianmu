@@ -24,7 +24,7 @@
 </details>
 
 > [!NOTE]
-> 首个版本尚未发布。现在可以[从源码安装](#安装和更新)。正式安装包会放在 [Releases](https://github.com/TIAN-TOM/jianmu/releases)，首发范围以[产品需求说明](notes/product-prd.md)为准。
+> 在 [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest) 下载安装包，按[安装步骤](#安装和更新)装上就能用。
 
 ## 怎么用
 
@@ -82,9 +82,18 @@
 
 已在 Chrome 159（macOS 27）的真实视频页面上做过实机检查。
 
-### 现在从源码安装
+### 安装
 
-准备好 Git、Node.js 24.12 或更高版本、npm 11.10 或更高版本，以及 `zip` 命令。在终端运行下面四行命令。
+1. 在 [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest) 下载 `jianmu-<版本>.zip` 和同名的 `.sha256` 文件。使用 macOS 时，可以在下载目录运行 `shasum -a 256 -c jianmu-*.zip.sha256` 核对，文件名后面显示 `OK` 就对了。
+2. 将 zip 解压到固定文件夹，确保 `manifest.json` 就在这个文件夹的第一层。
+3. 打开 `chrome://extensions`，开启「开发者模式」，选择「加载已解压的扩展程序」并选中该文件夹。可参照 [Chrome 安装说明](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world?hl=zh-cn#load-unpacked)。
+4. 从 Chrome 扩展菜单打开简幕，看完说明后点「启用简幕」。可以把图标固定在工具栏上，右键打开稍后再看或管理播放页卡片。
+5. 先试试读取字幕、记笔记或给视频评分。要生成概览和回答，在设置中选择服务商和模型，填入自己的 API 密钥，阅读并同意数据说明，然后保存。
+
+<details>
+<summary>从源码打包</summary>
+
+准备好 Git、Node.js 24.12 或更高版本、npm 11.10 或更高版本，以及 `zip` 命令。在终端运行下面四行命令，再到 `dist/` 中找到 `jianmu-<版本>.zip` 和同名的 `.sha256` 文件，从上面的第 2 步接着做。
 
 ```bash
 git clone https://github.com/TIAN-TOM/jianmu.git
@@ -93,12 +102,7 @@ npm ci
 npm run package
 ```
 
-在 `dist/` 中找到 `jianmu-<版本>.zip` 和同名的 `.sha256` 文件。首发后，也可以从 [Releases](https://github.com/TIAN-TOM/jianmu/releases) 直接下载这两个文件。使用 macOS 时，在这两个文件所在的目录运行 `shasum -a 256 -c jianmu-*.zip.sha256`，确认文件名后面显示 `OK`。
-
-1. 确认校验通过后，将 zip 解压到固定文件夹，确保 `manifest.json` 就在这个文件夹的第一层。
-2. 打开 `chrome://extensions`，开启「开发者模式」，选择「加载已解压的扩展程序」并选中该文件夹。可参照 [Chrome 安装说明](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world?hl=zh-cn#load-unpacked)。
-3. 从 Chrome 扩展菜单打开简幕，看完说明后点「启用简幕」。可以把图标固定在工具栏上，右键打开稍后再看或管理播放页卡片。
-4. 先试试读取字幕、记笔记或给视频评分。要生成概览和回答，在设置中选择服务商和模型，填入自己的 API 密钥，阅读并同意数据说明，然后保存。
+</details>
 
 ### 两个平台有什么区别
 
