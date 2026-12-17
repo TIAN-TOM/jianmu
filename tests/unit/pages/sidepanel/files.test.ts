@@ -105,17 +105,32 @@ test("字幕轨的显示名：简幕替 YouTube 起的名字按语言换，标�
   assert.equal(trackLabel(null, unnamed, "en"), "YouTube 文字稿");
 });
 
-test("字幕轨的显示名：B 站的轨英文界面出英文语言名，中文界面一字不变，认不出的语言照原样", () => {
+test("字幕轨的显示名：B 站的轨按界面语言出语言名，自动生成的轨标出来，认不出的语言照原样", () => {
   const human = { trackId: "zh", label: "样例中文", kind: "human" as const };
-  const auto = { trackId: "ja", label: "样例日语（自动生成）", kind: "auto" as const };
-  assert.equal(trackLabel(KEY, human, "zh"), "样例中文");
-  assert.equal(trackLabel(KEY, auto, "zh"), "样例日语（自动生成）");
+  const auto = { trackId: "ja", label: "样例日语", kind: "auto" as const };
+  assert.equal(trackLabel(KEY, human, "zh"), "中文");
+  assert.equal(trackLabel(KEY, auto, "zh"), "日语（自动生成）");
+  assert.equal(trackLabel(KEY, { trackId: "zh-CN", label: "样例中文", kind: "human" }, "zh"), "中文（中国）");
   assert.match(trackLabel(KEY, human, "en"), /^Chinese/);
   assert.ok(trackLabel(KEY, auto, "en").endsWith(" (auto-generated)"));
-  assert.equal(trackLabel(KEY, { trackId: "xx", label: "样例语言", kind: "human" }, "en"), "样例语言");
-  const read = { trackId: "zh", label: "样例中文（自动生成）", ref: { kind: "auto" as const } };
+  for (const lang of ["zh", "en", "zh-Hant"] as const) {
+    assert.equal(trackLabel(KEY, { trackId: "xx", label: "样例语言", kind: "human" }, lang), "样例语言", lang);
+  }
+  const read = { trackId: "zh", label: "样例中文", ref: { kind: "auto" as const } };
   assert.ok(trackLabel(KEY, read, "en").endsWith(" (auto-generated)"), "读到的字幕从依据里取来源");
-  assert.equal(trackLabel(KEY, read, "zh"), "样例中文（自动生成）");
+  assert.equal(trackLabel(KEY, read, "zh"), "中文（自动生成）");
+});
+
+test("字幕轨的显示名：B 站把自动生成的英文轨叫「English」时，三种界面都换成界面语言并标出自动生成", () => {
+  const given = { trackId: "ai-en", label: "English", kind: "auto" as const };
+  const read = { trackId: "ai-en", label: "English", ref: { kind: "auto" as const } };
+  for (const track of [given, read]) {
+    assert.equal(trackLabel(KEY, track, "zh"), "英语（自动生成）");
+    assert.equal(trackLabel(KEY, track, "zh-Hant"), "英文（自動產生）");
+    const en = trackLabel(KEY, track, "en");
+    assert.match(en, /^English/);
+    assert.ok(en.endsWith(" (auto-generated)"), en);
+  }
 });
 
 test("字幕轨的显示名：官方总结字幕和导入文件的名字英文界面换成英文，中文界面照存下来的", () => {
