@@ -129,6 +129,8 @@ async function panelFlow(launcher, panelUrl, videoId) {
   const title = VIDEOS[videoId]?.title ?? "";
   await until("侧边栏跟着视频页读到字幕", async () => (await textOf(panel, ".video-title")) === title && (await textOf(panel, ".cue-text")).includes("样例台词二"));
   await until("视频页连上", () => evaluate(panel, `!document.querySelector(".notice[data-id='connect']")`));
+  // 平台把自动生成的英文轨叫「English」，中文界面的换字幕语言菜单里要换成中文并标出自动生成。
+  await until("字幕语言菜单里自动生成的英文轨标成「英语（自动生成）」", async () => (await textOf(panel, ".menu[aria-label='换字幕语言'] [role='menuitem']")).includes("英语（自动生成）"));
   // 点最后一句的时间，视频页跳到的秒数要和按钮上写的对得上。先把播放位置挪开，看得出跳没跳。
   await evaluate(video, `(document.querySelector("video").currentTime = 100, true)`);
   const label = await until("点最后一句", () => evaluate(panel, `(() => { const times = document.querySelectorAll(".cue-time"); const last = times[times.length - 1]; if (!last) return null; last.click(); return last.textContent; })()`));

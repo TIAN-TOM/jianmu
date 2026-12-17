@@ -106,6 +106,7 @@ export interface TrackNaming {
   readonly autoSuffix: string;
 }
 
+const TRACK_NAMING_ZH: TrackNaming = { locale: "zh-Hans", autoSuffix: "（自动生成）" };
 const TRACK_NAMING_EN: TrackNaming = { locale: "en", autoSuffix: " (auto-generated)" };
 
 function languageName(code: string, locale: string): string | null {
@@ -116,10 +117,10 @@ function languageName(code: string, locale: string): string | null {
   }
 }
 
-/** 平台给的字幕轨名字是简体：别的界面有换名规则时换成那种语言的语言名，自动生成的轨标出来；简体界面和认不出的语言回 null，照原样显示。 */
+/** 字幕轨的名字按界面语言从语言码生成，自动生成的轨标出来。平台给的名字跟着网站自己的语言走，也不一定写明是自动生成的，所以三种界面都不用它。认不出的语言和别的来源回 null，照存下来的名字显示。 */
 export function trackName(trackId: string, lang: OutputLang, kind?: CaptionKind): string | null {
-  const naming = inLang<TrackNaming | null>(lang, null, TRACK_NAMING_EN, TRACK_NAMING_HANT);
-  if (!naming || (kind !== "human" && kind !== "auto")) return null;
+  const naming = inLang<TrackNaming>(lang, TRACK_NAMING_ZH, TRACK_NAMING_EN, TRACK_NAMING_HANT);
+  if (kind !== "human" && kind !== "auto") return null;
   const name = languageName(trackId.replace(AUTO_TRACK_PREFIX, ""), naming.locale);
   if (!name) return null;
   return kind === "auto" ? `${name}${naming.autoSuffix}` : name;
