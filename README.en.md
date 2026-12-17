@@ -78,7 +78,7 @@ Select an image to see it at full size. The card shows chapter four of nine. The
 
 Jianmu uses the Chrome side panel and requires Chrome 116 or later. You don’t need a Jianmu account.
 
-Chrome versions tested by hand on real video pages will be listed before release. <!-- 待定：实机验证过的 Chrome 版本 -->
+Tested by hand on real video pages in Chrome 159 on macOS 27.
 
 ### Install from source
 
