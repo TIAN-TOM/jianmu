@@ -71,12 +71,22 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
       pinned = true;
       failure = "protected";
     }
+    // 分项删除已在数据库提交而旧本机键仍待删除。仅忽略任务指定的旧键，
+    // 保留所有其他来源核对，避免把待清除的旧值重新当成迁移原件。
+    const excluded =
+      task?.stage === "external"
+        ? task.scope === "cache"
+          ? TRIAGE_STORAGE_KEY
+          : task.scope === "ratings"
+            ? RATINGS_STORAGE_KEY
+            : undefined
+        : undefined;
     if (!catalog) {
       try {
-        catalog = await catalogFor(db, local, !journal.conflict() && !task);
+        catalog = await catalogFor(db, local, !journal.conflict() && !task, excluded);
       } catch {
         db.close();
-        catalog = await catalogFor(db, local, !journal.conflict() && !task);
+        catalog = await catalogFor(db, local, !journal.conflict() && !task, excluded);
       }
     }
     if (journal.conflict()) {
@@ -367,7 +377,8 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
     },
     async status(retry = false) {
       if (retry) await queue(reopen);
-      if (await pending()) return "clearing";
+      const task = await pending();
+      if (task) return task.scope === "all" ? "clearing" : "rescue";
       if (journal.conflict() || (await readItem(local, STUDY_CLEAR)) !== undefined) return "unconfirmed";
       await this.wake();
       // Reopening the directory alone cannot validate a previously damaged payload.

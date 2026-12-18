@@ -241,3 +241,32 @@ test("译文到达上限时只数真正缺失且未补入的段，同一哈希�
  assert.equal(result.changed[0]?.segments.aaaaaaaa,"补入");
  assert.equal(result.changed[0]?.segments.bbbbbbbb,undefined);
 });
+
+test("新版备份同 ID 不能挪走时间、视频或抹掉引语和快照，保留正常编辑",()=>{
+ const original=note("same",1,"旧正文",{quote:"引语"});
+ for(const patch of [{video:KEY_B},{atSec:88},{quote:undefined},{snapshot:{title:"",author:""}}]){
+   const incoming={...original,text:"新正文",updatedAt:2,...patch};
+   const merged=mergeNotes([original],[incoming]);
+   assert.deepEqual(merged.all,[original]);
+   assert.equal(merged.protectedCount,1);
+ }
+ assert.equal(mergeNotes([original],[{...original,text:"新正文",updatedAt:2}]).updated,1);
+});
+
+test("已知截断、缺块、采样或不完整的概览不能靠时间戳覆盖完整记录",()=>{
+ const row=overview(KEY_A,1);
+ const verdict={summary:"已完整保存"};
+ const analysis={...row.analysis,verdict};
+ const original={...row,analysis};
+ for(const patch of [
+  {analysis:{...analysis,verdict:{summary:"不完整",incomplete:true}}},
+  {analysis:{...analysis,verdict:{summary:"被截断",truncated:true}}},
+  {analysis:{...analysis,sampled:true as const}},
+  {analysis:{...analysis,truncatedRanges:[{startSeconds:0,endSeconds:20}]}},
+  {analysisFailures:[{index:0,startSeconds:0,endSeconds:20}]}
+ ]){
+   const newer={...original,updatedAt:2,...patch};
+   assert.deepEqual(mergeOverviews([original],[newer]).all,[original]);
+   assert.equal(mergeOverviews([],[newer]).added,1);
+ }
+});

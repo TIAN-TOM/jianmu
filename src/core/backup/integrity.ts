@@ -78,7 +78,7 @@ export function importable(kind: RecordKind, raw: unknown): boolean {
       const input = raw.analysis;
       const verdict = isRecord(input.verdict) ? input.verdict : undefined;
       if (verdict?.comments !== undefined && !preserved(verdict.comments, Reflect.get(safe.analysis.verdict ?? {}, "comments"))) return false;
-      for (const field of ["summary", "value", "reason", "criteria"] as const) {
+      for (const field of ["summary", "value", "reason", "criteria", "translatedTitle"] as const) {
         if (verdict?.[field] !== undefined && verdict[field] !== "" && !preserved(verdict[field], safe.analysis.verdict?.[field]))
           return false;
       }

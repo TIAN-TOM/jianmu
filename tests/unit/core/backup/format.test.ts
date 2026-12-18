@@ -378,3 +378,8 @@ test("v1 和 v2 的空概览、被截短的章节和坏引文都在规整前拒�
     assert.ok(result.contents.overviews[0]?.analysis.verdict);
   }
 });
+
+test("v1 与 v2 的有损标题译名不能覆盖原结论",()=>{
+ const row={...OVERVIEW,analysis:{...OVERVIEW.analysis,verdict:{...OVERVIEW.analysis.verdict,translatedTitle:"x".repeat(301)}}};
+ for(const version of [1,2])assert.equal(read({kind:BACKUP_KIND,version,overviews:[row]}).skipped.overviews,1);
+});

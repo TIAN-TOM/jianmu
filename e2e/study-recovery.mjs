@@ -128,6 +128,7 @@ try {
       await chrome.storage.local.set({
         ...local,
         jianmu_settings: { ...local.jianmu_settings, presetId: "custom", protocol: "openai", aiBaseUrl: path },
+        jianmu_triage: { version: 1, list: null, official: {} },
         jianmu_ratings: [r, { ...r, video: "b".repeat(64), stars: 2 }],
         jianmu_model_caps: { [path]: { fetchedAt: 1, models: {} } },
         jianmu_image_probe: { [path + "|sample"]: { at: 1, imageInput: true } },
@@ -215,6 +216,28 @@ try {
     assert.equal((await ask("data.clear", { scope })).ok, false);
     await send("Target.detachFromTarget", { sessionId: id });
   }
+  const stuck = await attach((await worker()).targetId);
+  await evaluate(
+    stuck,
+    `(()=>{
+    const local=chrome.storage.local;
+    const remove=local.remove.bind(local);
+    Object.defineProperty(local,"remove",{configurable:true,value:keys=>{
+      if(Array.isArray(keys)&&keys.includes("jianmu_triage"))throw Error("external unavailable");
+      return remove(keys);
+    }});
+    return true;
+  })()`,
+  );
+  assert.equal((await ask("data.clear", { scope: "cache" })).ok, false);
+  assert.equal(await status(), "rescue");
+  assert.deepEqual((await run("backup(true)")).notes, [note]);
+  assert.equal((await ask("notes.list")).value.notes.length, 1);
+  assert.ok((await run('chrome.storage.local.get("jianmu_triage")')).jianmu_triage);
+  await send("Target.detachFromTarget", { sessionId: stuck });
+  await restart();
+  assert.deepEqual(await run('chrome.storage.local.get("jianmu_triage")'), {});
+  console.log("✓ 本机旧键删除失败不妨碍导出健康笔记，后台恢复后续清");
   const sameWorker = (await worker()).targetId;
   await interrupt("cache", true);
   assert.equal((await ask("notes.list")).value.notes.length, 1);
@@ -227,11 +250,13 @@ try {
     'table("studyIndex",async s=>{const p=(await req(s.getAll())).find(p=>p.id.startsWith("notes."));globalThis.bad=p;await req(s.delete(p.id))})',
   );
   await restart();
-  assert.equal(await status(), "clearing");
+  assert.equal(await status(), "rescue");
   assert.equal((await ask("notes.save", { video, atSec: 97, text: "blocked" })).ok, false);
   assert.ok(await run('table("studyState",s=>req(s.get("clear")))'));
+  assert.deepEqual((await run("backup(true,true)")).notes, [note]);
+  console.log("✓ 分项受阻时可单独取回未列入删除范围的旧笔记");
   await run('table("studyIndex",s=>req(s.put(bad)))');
-  assert.notEqual(await status(), "clearing");
+  assert.notEqual(await status(), "rescue");
   assert.deepEqual((await run("backup(true)")).notes, [note]);
   console.log("✓ 分项清除遇目录故障时保留意图，修复目录后可再次核验并续清");
 
@@ -240,7 +265,7 @@ try {
     'table("studyIndex",async s=>{const p=(await req(s.getAll())).find(p=>p.id.startsWith("jianmu_ratings."));await req(s.delete(p.id))})',
   );
   await restart();
-  assert.equal(await status(), "clearing");
+  assert.equal(await status(), "rescue");
   assert.equal((await ask("notes.list")).ok, false);
   const partial = await run("backup(true)");
   assert.equal(partial.notes.length, 0);

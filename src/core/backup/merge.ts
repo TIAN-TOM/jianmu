@@ -1,6 +1,7 @@
 // 备份合并：按记录的主键对上本机的记录，更新时间严格更大才覆盖，平局留本机；只把真正新增或更新的列为待写入。
 // 问答记下以后不改，只补本机没有的。合并只加和改，本机多出来的记录原样留着，同一份备份导入几次结果都一样。
 import type { NoteRecord, OverviewRecord, QaRecord, TranslationRecord } from "../notes/records.ts";
+import { overviewWasShortened } from "../notes/records.ts";
 import { meaningful } from "./integrity.ts";
 import { SEGMENTS_MAX, type BackupContents } from "./records.ts";
 
@@ -61,6 +62,9 @@ function mergeBy<T>(
 // 严格大于：重放同一份备份不会再写一遍，导出以后本机又改过的也不会被备份盖回去。
 const newer = <T extends { readonly updatedAt: number }>(incoming: T, current: T): boolean => incoming.updatedAt > current.updatedAt;
 
+function keepsSnapshot(next: NoteRecord | OverviewRecord, old: NoteRecord | OverviewRecord) {
+  return (["title", "author", "channel"] as const).every((field) => !old.snapshot?.[field] || Boolean(next.snapshot?.[field]?.trim()));
+}
 export function mergeNotes(local: readonly NoteRecord[], incoming: readonly NoteRecord[]): MergeResult<NoteRecord> {
   let protectedCount = 0;
   const result = mergeBy(
@@ -69,7 +73,14 @@ export function mergeNotes(local: readonly NoteRecord[], incoming: readonly Note
     (note) => note.id,
     (next, old) => {
       if (!newer(next, old)) return false;
-      if (!old.text.trim() || next.text.trim()) return true;
+      if (
+        next.video === old.video &&
+        next.atSec === old.atSec &&
+        (!old.quote || next.quote === old.quote) &&
+        keepsSnapshot(next, old) &&
+        (!old.text.trim() || next.text.trim())
+      )
+        return true;
       protectedCount++;
       return false;
     },
@@ -90,10 +101,16 @@ export function mergeOverviews(local: readonly OverviewRecord[], incoming: reado
       const before = old.analysis,
         after = next.analysis;
       const safe =
+        keepsSnapshot(next, old) &&
+        (!before.verdict?.translatedTitle || !!after.verdict?.translatedTitle) &&
+        (!before.verdict || !("comments" in before.verdict) || !!(after.verdict && "comments" in after.verdict)) &&
         (!before.chapters?.length || !!after.chapters?.length) &&
         (!before.keyQuotes?.length || !!after.keyQuotes?.length) &&
         (!before.verdict || !!after.verdict) &&
-        (!after.sampled || before.sampled === true);
+        !overviewWasShortened(after) &&
+        !next.analysisFailures?.length &&
+        !after.verdict?.incomplete &&
+        !after.verdict?.truncated;
       if (!safe) protectedCount++;
       return safe;
     },

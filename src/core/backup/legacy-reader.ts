@@ -122,6 +122,15 @@ function legacyOverview(value: unknown): OverviewRecord | null {
     "zh",
   );
   // 旧格式允许丢掉负时间等无效条目，保留可用部分，但不能拿它覆盖完整记录。
+  const verdict = value.analysis.verdict;
+  if (isRecord(verdict)) {
+    for (const key of ["summary", "value", "translatedTitle", "reason"] as const) {
+      const text = verdict[key];
+      if (typeof text !== "string" || !text.trim()) continue;
+      if (key === "reason" && !result.analysis.verdict?.verdict) continue;
+      if (result.analysis.verdict?.[key] !== text.trim()) return null;
+    }
+  }
   let incomplete = false;
   for (const field of ["chapters", "keyQuotes"] as const) {
     const raw = value.analysis[field];

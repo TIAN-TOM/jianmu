@@ -47,7 +47,7 @@ export async function sign(keys: Keys, state: State) {
   state.proof = await token(keys, "state", { ...state, proof: "" });
   return state;
 }
-export async function sources(db: Db, local: StorageArea) {
+export async function sources(db: Db, local: StorageArea, excluded?: Kind) {
   const original = new Map<Kind, Set<string>>();
   await db.tx(STORE_NAMES, false, async (table) => {
     for (const kind of STORE_NAMES) {
@@ -57,7 +57,7 @@ export async function sources(db: Db, local: StorageArea) {
     }
   });
   for (const kind of [RATINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY] as const)
-    original.set(kind, new Set((await readItem(local, kind)) === undefined ? [] : [kind]));
+    original.set(kind, new Set(excluded === kind || (await readItem(local, kind)) === undefined ? [] : [kind]));
   return original;
 }
 
@@ -166,8 +166,8 @@ async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>, all
   return { keys, state, catalog, buckets, missing: Math.max(0, total - count), damaged, readOnly };
 }
 
-export async function catalogFor(db: Db, local: StorageArea, allowCreate = true) {
-  const old = await sources(db, local);
+export async function catalogFor(db: Db, local: StorageArea, allowCreate = true, excluded?: Kind) {
+  const old = await sources(db, local, excluded);
   const legacy = [...old.values()].some((set) => set.size);
   const first = await load(db, local, old, allowCreate);
   const loaded = first ?? (await load(db, local, old, allowCreate));
