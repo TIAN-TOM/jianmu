@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { VideoKey } from "../../../../src/core/video-ref.ts";
 import { createPlayer, RECONNECT_MS } from "../../../../src/pages/sidepanel/player.ts";
-import { nextTurn } from "../../../helpers/deferred.ts";
+import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { until } from "../../../helpers/wait-until.ts";
 
 const VIDEO = "youtube:jmSample0001" as VideoKey;
@@ -92,5 +92,21 @@ test("记笔记期间切走再返回、广告、播放失败或失联，都不�
   assert.equal(await pending, null);
   for (state of [{ status:"ad" }, { status:"paused",atSec:0,durationSec:0 }, null])
     assert.equal(await player.positionForNote(7, VIDEO), null);
+  player.stop();
+});
+
+test("同一标签页切换视频后，上一条迟到的回复不能使新页面提前可读", async () => {
+  const old = deferred();
+  let calls = 0;
+  const player = createPlayer({
+    tabs: { sendMessage: () => ++calls === 1 ? old.promise.then(() => ({ ok: true, value: { status: "paused", atSec: 1, durationSec: 20 } })) : Promise.resolve(undefined) },
+    later: () => undefined,
+  });
+  player.watch(7, VIDEO);
+  player.watch(7, OTHER);
+  await nextTurn();
+  old.resolve();
+  await nextTurn();
+  assert.equal(player.connected.value, false);
   player.stop();
 });

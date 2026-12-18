@@ -38,7 +38,7 @@ export const PANEL_EN: PanelText = {
   },
 
   notices: {
-    connect: "The video page isn't connected to Jianmu yet. Refresh it to jump around and follow playback.",
+    connect: "The video page hasn’t connected to Jianmu yet. If it has finished loading, refresh it.",
     reloadPage: "Refresh video page",
     switchedToStudy: "Switched to Study",
     backToSkim: "Back to Skim",
@@ -244,6 +244,8 @@ export const PANEL_EN: PanelText = {
     matches: (count) => plural(count, "match", "matches"),
     backToCurrent: "Back to current line",
     loading: "Loading subtitles…",
+    waitForPage: "You can read subtitles once the video page connects. If the page has finished loading, check the connection.",
+    checkConnection: "Check connection",
     readTitle: "Read this video's subtitles",
     read: "Read subtitles",
     manualReadHint: "Open the transcript on the video page and wait for the text to appear, then click Read subtitles. Jianmu only reads what the transcript is already showing.",

@@ -29,8 +29,11 @@ const AD_CLASSES = ["ad-showing", "ad-interrupting"];
 
 /** 页面现在放的视频：地址和观看页外壳都对得上才算，换视频的途中是空串。 */
 export function videoOnPage(document: Document, ref: VideoRef | null): string {
-  const shell = document.querySelector(WATCH_SHELL);
-  return ref && shell?.getAttribute(SHELL_VIDEO_ATTRIBUTE) === ref.videoId ? ref.videoId : "";
+  return ref && shellVideoId(document) === ref.videoId ? ref.videoId : "";
+}
+
+export function shellVideoId(document: Document): string | null {
+  return document.querySelector(WATCH_SHELL)?.getAttribute(SHELL_VIDEO_ATTRIBUTE) || null;
 }
 
 /** 播放器标着正在播广告。 */

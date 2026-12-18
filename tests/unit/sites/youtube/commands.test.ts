@@ -284,3 +284,21 @@ test("不关的几种：用户自己开着的、从章节页签切过去的、�
     assert.equal(button.clicks, 0, change);
   }
 });
+
+test("地址已确定但观看页尚未标出视频：等到身份一致才点一次，换片或超时都不点", async () => {
+  for (const outcome of ["ready", "moved", "timeout"]) {
+    const w = world();
+    w.shell.attributes.delete("video-id");
+    const panel = w.addPanel("PAmodern_transcript_view");
+    const button = w.addEntry();
+    button.onClick = () => w.show(panel);
+    w.after(400, () => {
+      assert.equal(button.clicks, 0);
+      if (outcome === "moved") w.location.href = `https://www.youtube.com/watch?v=${OTHER}`;
+      if (outcome !== "timeout") w.shell.attributes.set("video-id", ID);
+    });
+    assert.equal(await w.ask(), outcome === "ready" ? "opened" : "video-changed");
+    assert.equal(button.clicks, outcome === "ready" ? 1 : 0);
+    assert.ok(w.elapsed() <= ENTRY_WAIT_MS);
+  }
+});

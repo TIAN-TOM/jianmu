@@ -256,15 +256,24 @@ async function flow(launcher, panelUrl, worker) {
     for (const [sessionId, info] of sessions) if (info.url === panelUrl && sessionId !== launcher && (info.type === "page" || info.type === "other")) return sessionId;
     return null;
   });
+  // 单独延迟内容脚本，模拟观看页已打开但简幕还未接通。
+  const [delayed] = await evaluate(worker, 'chrome.scripting.getRegisteredContentScripts({ids:["jianmu-youtube"]})');
+  await evaluate(worker, 'chrome.scripting.unregisterContentScripts({ids:["jianmu-youtube"]})');
   const firstUrl = tubeWatchPage(FIRST_ID);
   await evaluate(launcher, `chrome.tabs.create({ windowId: ${windowId}, url: ${JSON.stringify(firstUrl)} }).then(() => true)`);
   const video = await until("观看页打开", () => findSession("page", firstUrl));
 
   // 打开就只看本机：没有缓存时只给「读取字幕」，不去读页面。
   await until("侧边栏让用户点读取", async () => (await stateTitle(panel)).includes("读取这个视频的字幕"));
+  if (await clickIn(panel, ".state-block .button", "读取字幕")) throw new Error("视频页未连接时不应允许读取字幕");
+  if (!(await textOf(panel, ".state-block .button")).includes("检查连接")) throw new Error("没有给出检查连接的入口");
   // 内容脚本挂上、过了启用闸门才回话：从后台问一句当前视频，回得上来就算页面连上了。
   const tabId = await evaluate(panel, `chrome.tabs.query({ windowId: ${windowId} }).then((tabs) => tabs.find((tab) => tab.url === ${JSON.stringify(firstUrl)})?.id)`);
+  await evaluate(worker, `chrome.scripting.registerContentScripts([${JSON.stringify(delayed)}])`);
+  await evaluate(worker, `chrome.scripting.executeScript({target:{tabId:${tabId}},files:${JSON.stringify(delayed.js)}})`);
   await until("视频页连上", () => evaluate(worker, `chrome.tabs.sendMessage(${tabId}, ${JSON.stringify({ type: "youtube.current", req: { videoId: FIRST_ID } })}, { frameId: 0 }).then((reply) => reply?.videoId === ${JSON.stringify(FIRST_ID)}, () => false)`));
+  await until("连上后可以读字幕", () => evaluate(panel, '[...document.querySelectorAll(".state-block button")].some(b => !b.disabled && b.textContent.includes("读取字幕"))'));
+  console.log("✓ 视频页未连接时提示检查连接，连接后恢复读取按钮");
   // 卡片插在右栏推荐视频上面，装文字稿的那一层在它前面；本机还没有字幕，卡片不去读，和 B 站一样摆「生成概览」。
   await until("卡片插在右栏推荐视频上面", () => placedAt(video, "secondary-inner"));
   const card = await until("观看页的卡片", () => cardOf(firstUrl));

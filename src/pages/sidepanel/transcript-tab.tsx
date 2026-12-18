@@ -414,13 +414,20 @@ export function TranscriptTab({ panel, guides = true, follow = true }: { readonl
   }
   if (now.state === "failed" && now.failure.code === "NOT_CACHED" && readsOnClick(now.video)) {
     const { video } = now;
-    // YouTube 不自动读：用户先在视频页上打开文字稿，再点这里。
+    // 连接恢复时只开放按钮，不替用户发起读取。超过自动重连次数后仍可手动检查。
+    const connected = panel.player.connected.value === true;
+    const checkConnection = (): void => {
+      const target = panel.follow.target.peek();
+      if (target.tabId !== null && target.video === video) void panel.player.send(target.tabId, "player.getState", { video });
+    };
     return (
       <>
         <StateBlock
           title={t.readTitle}
-          impact={readHint(uiLang.value)}
-          primary={{ label: t.read, onClick: () => void panel.transcript.load(video, panel.follow.target.peek().tabId) }}
+          impact={connected ? readHint(uiLang.value) : t.waitForPage}
+          primary={connected
+            ? { label: t.read, onClick: () => void panel.transcript.load(video, panel.follow.target.peek().tabId) }
+            : { label: t.checkConnection, onClick: checkConnection }}
           secondary={[{ label: t.importFile, onClick: () => fileInput.current?.click() }]}
         />
         <ImportInput panel={panel} inputRef={fileInput} />

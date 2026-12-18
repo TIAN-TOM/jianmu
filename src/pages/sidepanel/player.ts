@@ -59,6 +59,7 @@ export function createPlayer({
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   async function send<K extends PanelCommandName>(tabId: number, type: K, req: ContentCommands[K]["req"]): Promise<PlayerReply<K>> {
+    const target = current;
     let raw: unknown;
     try {
       raw = await tabs.sendMessage(tabId, { type, req });
@@ -67,7 +68,7 @@ export function createPlayer({
     }
     const reply: PlayerReply<K> =
       isRecord(raw) && (raw.ok === true || (raw.ok === false && typeof raw.code === "string")) ? (raw as ContentReply<K>) : { ok: false, code: "UNREACHABLE" };
-    if (current?.tabId === tabId) connected.value = reply.ok || reply.code !== "UNREACHABLE";
+    if (target === current && target?.tabId === tabId && target.video === req.video) connected.value = reply.ok || reply.code !== "UNREACHABLE";
     return reply;
   }
 

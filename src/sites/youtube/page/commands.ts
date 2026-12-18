@@ -5,7 +5,7 @@ import type { VideoRef } from "../../../core/video-ref.ts";
 import { askPlayerCaption } from "./caption-ask.ts";
 import type { CaptionOutcome, CaptionReply, CaptionRequest, PlayerCaption } from "./caption-types.ts";
 import type { CommentRequest, LoadOutcome, LoadReply } from "./comment-types.ts";
-import { advertising, ENTRY, expanded, openPanelOf, PANEL_CLOSE, PANELS, PLAYER, searching, SEGMENTS, TABS, videoOnPage } from "./panel-dom.ts";
+import { advertising, ENTRY, expanded, openPanelOf, PANEL_CLOSE, PANELS, PLAYER, searching, SEGMENTS, shellVideoId, TABS, videoOnPage } from "./panel-dom.ts";
 import type { CloseTranscriptOutcome, OpenTranscriptOutcome, PlayerTracks } from "./panel-types.ts";
 import { askPlayerTracks } from "./player-tracks.ts";
 import { COMMENT_SECTION, loadedComments } from "./read-comments.ts";
@@ -52,7 +52,11 @@ export function createPanelOpener({ document, currentRef, now = Date.now, sleep 
 
   /** 这会儿页面上的样子：不用点就有结果的回结果，能点的回要点的那个，还没有能点的是 null。 */
   function look(videoId: string): OpenTranscriptOutcome | { readonly target: HTMLElement; readonly fromEntry: boolean } | null {
-    if (videoOnPage(document, currentRef()) !== videoId) return "video-changed";
+    // 首次加载时地址先于观看页的标记出现。只等缺失的标记，明确不符立即退出。
+    if (currentRef()?.videoId !== videoId) return "video-changed";
+    const shellId = shellVideoId(document);
+    if (shellId === null) return null;
+    if (shellId !== videoId) return "video-changed";
     if (advertising(document)) return "ad";
     const { panel, chapters } = openPanelOf(panelsNow());
     if (panel && !chapters) return searching(panel) ? "searching" : "already-open";
@@ -67,7 +71,7 @@ export function createPanelOpener({ document, currentRef, now = Date.now, sleep 
       await sleep(OPEN_POLL_MS);
       found = look(videoId);
     }
-    if (found === null) return "no-entry";
+    if (found === null) return videoOnPage(document, currentRef()) === videoId ? "no-entry" : "video-changed";
     if (typeof found === "string") return found;
     const { target, fromEntry } = found;
     openedHere = null;

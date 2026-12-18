@@ -329,7 +329,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
     if (!fresh && readFirst && tabId !== null) void panel.overview.generate(false, { tabId });
     else void panel.overview.generate(fresh, video === state.video ? pageForComments?.(video, tabId) : undefined);
   };
-  const canGenerate = transcript.state === "ready" || readFirst;
+  const canGenerate = transcript.state === "ready" || (readFirst && panel.player.connected.value === true);
   const t = panelText().skim;
   const verdictShown = !state.verdictTask && trimmedOrEmpty(state.saved?.analysis.verdict?.summary) !== "";
   const stale = staleOverviewMarks(state.saved?.transcriptBasis, view?.transcript.ref.fingerprint, verdictShown);

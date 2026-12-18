@@ -37,7 +37,7 @@ export const PANEL_HANT: PanelText = {
   },
 
   notices: {
-    connect: "影片頁還沒連上簡幕，重新整理後才能跳轉和跟著播放捲動",
+    connect: "影片頁還沒連上簡幕。若網頁已載入完畢，請重新整理影片頁。",
     reloadPage: "重新整理影片頁",
     switchedToStudy: "已切到精讀",
     backToSkim: "回到速讀",
@@ -239,6 +239,8 @@ export const PANEL_HANT: PanelText = {
     matches: (count) => `${count} 處`,
     backToCurrent: "回到目前這句",
     loading: "正在讀取字幕…",
+    waitForPage: "影片頁連上後就能讀取字幕。等網頁載入完畢，如果還無法讀取，請檢查連線。",
+    checkConnection: "檢查連線",
     readTitle: "讀取這部影片的字幕",
     read: "讀取字幕",
     manualReadHint: "先在影片頁上打開轉錄稿，等文字出來，再點選讀取。簡幕只讀取轉錄稿裡已經顯示的內容。",

@@ -51,7 +51,7 @@ export const PANEL_ZH = {
   },
 
   notices: {
-    connect: "视频页还没连上简幕，刷新后才能跳转和跟着播放滚动",
+    connect: "视频页还没连上简幕。若页面已加载完，请刷新视频页。",
     reloadPage: "刷新视频页",
     switchedToStudy: "已切到精读",
     backToSkim: "回到速读",
@@ -255,6 +255,8 @@ export const PANEL_ZH = {
     matches: (count: number) => `${count} 处`,
     backToCurrent: "回到当前句",
     loading: "正在读取字幕…",
+    waitForPage: "视频页连上后就能读取字幕。等页面加载完，如果还不能读取，请检查连接。",
+    checkConnection: "检查连接",
     readTitle: "读取这个视频的字幕",
     read: "读取字幕",
     manualReadHint: "先在视频页上打开文字稿，等文字出来，再点读取。简幕只读文字稿里已经显示的内容。",

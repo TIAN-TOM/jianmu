@@ -202,7 +202,7 @@ const AUTO_SWITCHED = "auto-switched";
 function notices(panel: Panel): (NoticeEntry | null)[] {
   const { tabId } = panel.follow.target.value;
   const toast = panel.toast.value;
-  const unreachable = panel.player.connected.value === false || (tabId !== null && panel.activation.unreachableTabs.value.includes(tabId));
+  const unreachable = panel.player.connected.value === false || (panel.player.connected.value === null && tabId !== null && panel.activation.unreachableTabs.value.includes(tabId));
   const config = panel.config.state.value;
   const now = panel.transcript.state.value;
   const p = panelText();
