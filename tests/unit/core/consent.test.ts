@@ -474,7 +474,7 @@ test("三种界面语言都区分笔记润色、打开时生成和后台翻译�
   for (const [lang, note, auto, background] of [
     ["zh", ["笔记", "视频标题", "21 条字幕", "已有文字", "费用"], ["打开时生成概览", "默认关闭", "后台", "已打开", "费用", "字幕", "视频标题和时长", "UP 主名或频道名和简介", "超过设定时长", "B 站和已启用的 YouTube"], ["分批发送字幕文本", "关掉侧边栏也继续", "API 额度", "点停止", "标签页换了视频或关掉"]],
     ["zh-Hant", ["筆記", "影片標題", "21 條字幕", "已有文字", "費用"], ["開啟時產生概覽", "預設關閉", "背景", "已開啟", "費用", "字幕", "頻道名稱"], ["分批傳送字幕文字", "側邊欄", "API 額度", "停止"]],
-    ["en", ["note", "video title", "21 subtitle", "existing text", "charges"], ["Summarise on open", "off by default", "Background", "already open", "charges", "subtitles", "channel name"], ["send subtitle text in batches", "side panel", "API credit", "Stop"]],
+    ["en", ["When you save a note", "video title", "21 subtitle", "existing text", "charges"], ["Summarise on open", "off by default", "Once enabled, it automatically sends", "Background", "already open", "charges", "subtitles", "channel name"], ["send subtitle text in batches", "side panel", "API credit", "Stop"]],
   ] as const) {
     const triggers: NoticeLine<DataConsentKind>[] = noticeLines(full.items, lang).filter((line) => line.kind === "trigger");
     assert.deepEqual(triggers.map((line) => line.ids), [["on-click"], ["auto-on-open-tabs"], ["keep-running"]]);

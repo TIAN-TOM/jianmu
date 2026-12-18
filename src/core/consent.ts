@@ -131,7 +131,7 @@ const DATA_CONSENT_V1 = [
     kind: "trigger",
     id: "on-click",
     text: "使用模型功能时按需发送。记笔记时，若需从字幕生成正文，简幕可能把视频标题和最多 21 条字幕发给模型自动润色，并产生费用。直接保存已有文字不会触发润色。",
-    en: "When you use a model feature, Jianmu sends the data it needs. To polish a note based on subtitles, it may automatically send the video title and up to 21 subtitle entries. This may incur charges. Saving existing text does not trigger polishing.",
+    en: "When you save a note based on subtitles, Jianmu may automatically send the video title and up to 21 subtitle entries for polishing. This may incur charges. Saving existing text does not trigger polishing.",
   },
   { kind: "category", id: "imported-transcript", text: "你导入的字幕文件里的文字", en: "Text from subtitle files you import" },
   {
@@ -145,7 +145,7 @@ const DATA_CONSENT_V1 = [
     kind: "trigger",
     id: "auto-on-open-tabs",
     text: "「打开时生成概览」默认关闭。开启后，对 B 站和已启用的 YouTube 上超过设定时长的视频，简幕会自动发送字幕、视频标题和时长、UP 主名或频道名和简介。后台标签页和开启时已打开的视频也会排队，观看前就可能产生费用。",
-    en: "“Summarise on open” is off by default. For videos over the threshold on Bilibili or on YouTube if enabled, it sends subtitles, title, duration, uploader or channel name and description. Background tabs and videos already open when you enable it may incur charges before you watch.",
+    en: "“Summarise on open” is off by default. Once enabled, it automatically sends subtitles, title, duration, uploader or channel name and description for videos over the threshold on Bilibili and on YouTube if authorised. Background tabs and videos already open may incur charges before you watch.",
   },
   {
     kind: "purpose",
