@@ -47,6 +47,8 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
   const state = signal<NotesState>({ video: null, scope: "video", loaded: false, notes: [], error: "" });
   let generation = 0;
   let changes = 0;
+  // 同一条笔记只接收最后一次刷新。不同笔记的请求仍可独立完成。
+  const pendingRefresh = new Map<string, number>();
   let editors: Parameters<NonNullable<NotesStore["watchEditors"]>>[0] | undefined;
   const off = api.on("notes.changed", ({ video, id, deleted }) => {
     if (deleted) editors?.remove(id);
@@ -62,7 +64,11 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
   async function refresh(id: string) {
     const { scope, video, query } = state.peek();
     const requested = generation;
+    const revision = changes;
+    pendingRefresh.set(id, revision);
     const reply = await api.send("notes.list", { id, ...(scope === "video" && video ? { video } : {}), ...(query ? { query } : {}) });
+    if (pendingRefresh.get(id) !== revision) return;
+    pendingRefresh.delete(id);
     if (requested !== generation) {
       if (state.peek().scope === scope && state.peek().video === video) void reload();
       return;
@@ -80,6 +86,8 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
   let fetching = false;
   async function reload(append = false): Promise<void> {
     if (append && fetching) return;
+    // 全量重读会覆盖旧快照。翻页保留已有记录，期间到达的更新仍需重核。
+    if (!append) pendingRefresh.clear();
     const asked = ++generation;
     const previous = state.peek();
     const { video, scope, query = "" } = previous;
@@ -147,7 +155,7 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
     },
     async complete() {
       const snapshot = state.peek();
-      if (snapshot.error || snapshot.incomplete || snapshot.skipped || fetching) return null;
+      if (snapshot.error || snapshot.incomplete || snapshot.skipped || fetching || pendingRefresh.size) return null;
       const asked = generation,
         version = changes;
       const all = new Map(snapshot.notes.map((n) => [n.id, n]));
@@ -201,6 +209,7 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
     },
     stop() {
       generation += 1;
+      pendingRefresh.clear();
       fetching = false;
       off();
     },

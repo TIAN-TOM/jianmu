@@ -8,6 +8,7 @@ import type { TaskView } from "../../../../src/core/tasks.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { createPageApi } from "../../../../src/pages/shared/api.ts";
 import { createFollow, videoOfUrl, type FollowBrowser } from "../../../../src/pages/sidepanel/follow.ts";
+import { createNotesStore } from "../../../../src/pages/sidepanel/notes.ts";
 import { createOverviewStore } from "../../../../src/pages/sidepanel/overview.ts";
 import { createQaStore } from "../../../../src/pages/sidepanel/qa.ts";
 import { createTranscriptStore } from "../../../../src/pages/sidepanel/transcript.ts";
@@ -485,3 +486,50 @@ test("同一个视频换了标签页：问答重读历史、接上别处在答�
   assert.equal(qa.state.value.pending[0]?.question, "别处的问题");
   qa.stop();
 });
+
+for (const action of ["更新", "删除"] as const) {
+  test(`同一笔记刷新中再次${action}：旧回复最后到也不覆盖结果，其他笔记仍能独立刷新`, async () => {
+    const { fake, api } = setup();
+    const earlier = deferred();
+    const other = deferred();
+    const entry = (id: string, text: string) => ({
+      id, text, video: FIRST, atSec: id === "a" ? 1 : 2, createdAt: 1, updatedAt: 2,
+      kind: "note", origin: "user", snapshot: { title: "", author: "" }, url: WATCH,
+    });
+    const list = (...notes: ReturnType<typeof entry>[]) => ({ ok: true, value: { notes } });
+    let reads = 0;
+    fake.reply("notes.list", async (req) => {
+      const { id } = req as { id?: string };
+      if (!id) return list(entry("a", "初始内容"));
+      if (id === "b") {
+        await other.promise;
+        return list(entry("b", "另一条笔记"));
+      }
+      if (++reads === 1) {
+        await earlier.promise;
+        return list(entry("a", "过期内容"));
+      }
+      return action === "删除" ? list() : list(entry("a", "最新内容"));
+    });
+    const notes = createNotesStore({ api, lang: () => "zh" });
+    notes.bind(FIRST);
+    assert.ok(await until(() => notes.state.peek().loaded));
+    fake.broadcast({ type: "notes.changed", video: FIRST, id: "a" });
+    fake.broadcast({ type: "notes.changed", video: FIRST, id: "b" });
+    fake.broadcast({ type: "notes.changed", video: FIRST, id: "a", ...(action === "删除" ? { deleted: true } : {}) });
+    await nextTurn();
+    assert.equal(await notes.complete?.(), null, "刷新未完成时不能导出旧快照");
+    const expected = action === "删除" ? [] : ["最新内容"];
+    const texts = () => notes.state.peek().notes.map((note) => note.text);
+    assert.deepEqual(texts(), expected);
+    other.resolve();
+    await nextTurn();
+    assert.deepEqual(texts(), [...expected, "另一条笔记"]);
+    const final = [...expected, "另一条笔记"];
+    assert.deepEqual((await notes.complete?.())?.map((note) => note.text), final);
+    earlier.resolve();
+    await nextTurn();
+    assert.deepEqual(texts(), final);
+    notes.stop();
+  });
+}
