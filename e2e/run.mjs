@@ -320,6 +320,9 @@ try {
   console.log("✓ 卡片显示官方总结，没配模型服务时摆「打开设置」；笔记图标平时藏着、悬停才露、跟着控制栏信号走，穿过透明层点图标、按 n 各存下一条笔记");
   await watch.generate(card, page, ANTHROPIC);
   console.log("✓ 配好模型服务后能在卡片上生成概览，从更多操作打开章节下面的官方总结");
+  // 用真实评分入口给另一条合成视频设置第二个频道的偏好，供稍后再看排序测试。
+  const rating = await evaluate(card, `chrome.runtime.sendMessage({type:"ratings.set",req:{video:${JSON.stringify(FIRST)},channelId:String(${VIDEOS[SECOND_ID].mid}),kind:null,stars:5}}).then(r=>r.ok)`);
+  if (!rating) throw new Error("未能写入测试评分");
   await watch.wideScreen();
   console.log("✓ 宽屏时卡片挪到弹幕列表下面");
   // 第一个视频的概览卡片已经生成过，侧边栏用第二个视频从头走。

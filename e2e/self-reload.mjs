@@ -19,7 +19,7 @@ import { fileURLToPath } from "node:url";
 import { videoKey } from "../src/core/video-ref.ts";
 import { BUSY_RECHECK_MS, CHECK_INTERVAL_MS } from "../src/background/self-update.ts";
 import { BUILD_ID_FILE } from "../src/shared/build-id.ts";
-import { DATABASE_NAME, INJECTED, PAGE_PATHS, SETTINGS_STORAGE_KEY } from "../src/shared/names.ts";
+import { INJECTED, PAGE_PATHS, SETTINGS_STORAGE_KEY } from "../src/shared/names.ts";
 import { launchChrome, prepareExtension } from "./browser.mjs";
 import { VIDEOS } from "./fixtures.mjs";
 import { PROBE, startMockServer, watchPage } from "./mock-server.mjs";
@@ -322,12 +322,14 @@ try {
     if(!migrated) throw new Error("原版明文未清除或缺少升级提示");
     step("真实 0.1.0 升级后旧明文已清除，保留重填提示");
   }
+  const afterUpdate = await openPanel(id, STEP_TIMEOUT_MS, PAGE_PATHS.options);
   const kept = await evaluate(
-    freshSession,
+    afterUpdate.sessionId,
     `(async () => {
       const settings = (await chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}))[${JSON.stringify(SETTINGS_STORAGE_KEY)}];
-      const db = await new Promise((done, fail) => { const request = indexedDB.open(${JSON.stringify(DATABASE_NAME)}); request.onsuccess = () => done(request.result); request.onerror = () => fail(request.error); });
-      const notes = await new Promise((done, fail) => { const request = db.transaction("notes").objectStore("notes").getAll(); request.onsuccess = () => done(request.result); request.onerror = () => fail(request.error); });
+      const result = await chrome.runtime.sendMessage({type:"notes.list",req:{}});
+      if(!result.ok) throw new Error(result.code);
+      const notes = result.value.notes;
       return JSON.stringify({ activated: Boolean(settings?.activationVersion), notes: notes.map((note) => note.text) });
     })()`,
   );

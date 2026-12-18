@@ -95,3 +95,14 @@ export function clearTargets(scope: ClearScope): ClearTargets {
     renew: scope === "all" ? STORAGE_KEYS.filter((key) => STORAGE_PLAN[key].clearAll === "renew") : [],
   };
 }
+
+// 物理表由保护层统一处理。分项清除按上面的逻辑归属同时删除索引、正文和原件。
+import { STUDY_TABLES, STUDY_MARKER, STUDY_CLEAR } from "./names.ts";
+export const STUDY_PLAN = {
+  studyKeys: "clear-all",
+  studyState: "clear-all",
+  studyIndex: "by-record",
+  studyRows: "by-record",
+  [STUDY_MARKER]: "clear-all",
+  [STUDY_CLEAR]: "after-clear",
+} as const satisfies Record<typeof STUDY_TABLES[number] | typeof STUDY_MARKER | typeof STUDY_CLEAR, string>;

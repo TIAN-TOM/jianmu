@@ -174,6 +174,7 @@ export const PANEL_ZH = {
   },
 
   notes: {
+    searching:"正在查找…",damaged:(n:number)=>`有 ${n} 条笔记暂时无法打开，原记录已保留。`,unsaved:"还没保存。内容已留在当前页面，请重试或复制。", retry:"重试",copy:"复制",plain:"导出的 Markdown 文件未加密，请妥善保管。",
     saved: "已存为笔记",
     duplicate: "这个时间点已经有一条笔记",
     deleted: "已删除这条笔记",
@@ -226,7 +227,7 @@ export const PANEL_ZH = {
     exportSrt: "导出 SRT",
     exportSrtHint: (mode: string) => `内容跟着${mode}视图`,
     importFile: "导入字幕文件",
-    importHint: "SRT 或 VTT，只存在这台电脑上",
+    importHint: "SRT 或 VTT。备份不含导入字幕，请保留源文件。",
     removeImport: "移除导入的字幕",
     removeImportHint: "换回视频网站的字幕",
     imported: (fileName: string) => `已导入 ${fileName}，只存在这台电脑上`,

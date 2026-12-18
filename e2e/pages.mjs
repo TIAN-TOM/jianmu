@@ -54,6 +54,12 @@ const dirty = git("status", "--porcelain").length > 0;
 /** 复制构建产物，再把组件样张现编进副本：样张只在测试里有，不进产品包。 */
 async function prepareExtension(dir) {
   cpSync(BUILD, dir, { recursive: true });
+  // 仅在断网测试副本中让调试器驱动后台仓储，不给页面增加消息接口。
+  const worker = join(dir, "background.js");
+  const source = readFileSync(worker, "utf8");
+  const init = "createStudy(globalThis.indexedDB, chrome.storage.local)";
+  if (!source.includes(init)) throw new Error("找不到学习资料仓储");
+  writeFileSync(worker, source.replace(init, "(globalThis.fixtureStore = " + init + ")"));
   // 模型服务的主机权限要用户在设置页点了才申请，无头 Chrome 里点不了授权框：副本的清单里先写上，申请时直接放行。
   // 本机 http 的模型服务由设置页的测试自己起，端口不固定，按主机放行；localhost 给 Ollama 预设的保存用，测试不往那里发请求。
   const manifestPath = join(dir, "manifest.json");

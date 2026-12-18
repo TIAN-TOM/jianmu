@@ -118,3 +118,13 @@ test("特制的不收尾标签不会卡住解析：每个字符只看一次，�
     assert.ok(elapsed < 2000, `${JSON.stringify(opener)} 用了 ${elapsed} ms`);
   }
 });
+
+test("后台按 UTF-8 字节核对子幕上限，多字节文本不能绕过", () => {
+  const input = "00:00:00,000 --> 00:00:01,000\n字幕\n\n";
+  const size = new TextEncoder().encode(input).byteLength;
+  const exact = input + " ".repeat(2 * 1024 * 1024 - size);
+  assert.equal(parseSubtitleFile(exact).ok, true);
+  const over = parseSubtitleFile(exact + "字");
+  assert.equal(over.ok, false);
+  assert.equal(over.error, "FILE_TOO_LARGE");
+});

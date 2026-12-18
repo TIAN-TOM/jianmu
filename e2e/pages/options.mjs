@@ -783,7 +783,17 @@ test(
     const restored = await statusStarts(page, "learning-data", "合并完成", 120_000);
     assert.match(restored, /笔记新增 200 条、更新 0 条/);
     assert.match(restored, /译文和整理过的字幕新增 50 份、补上 0 份/);
-    assert.equal((await send(page, "notes.list", {})).value.notes.length, 200);
+    const restoredNotes = new Map();
+    let after;
+    do {
+      const reply = await send(page, "notes.list", after ? { after } : {});
+      assert.equal(reply.ok, true);
+      assert.equal(reply.value.notes.length, 50);
+      for (const note of reply.value.notes) restoredNotes.set(note.id, note.atSec);
+      after = reply.value.after;
+    } while (after);
+    assert.equal(restoredNotes.size, 200);
+    for (let i=0; i<200; i++) assert.equal(restoredNotes.get("note_page-" + i), i);
 
     // 再导一次：什么都不新增。
     await chooseBackup(page, `window.__downloads.at(-1)`);

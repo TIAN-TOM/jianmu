@@ -86,7 +86,7 @@ export function parseSubtitleFile(text: unknown, fileName: string = ""): Subtitl
   if (typeof text !== "string" || !text.trim()) {
     return { ok: false, error: "EMPTY_FILE", message: "字幕文件是空的。" };
   }
-  if (text.length > MAX_FILE_BYTES) {
+  if (text.length > MAX_FILE_BYTES || new TextEncoder().encode(text).byteLength > MAX_FILE_BYTES) {
     return { ok: false, error: "FILE_TOO_LARGE", message: "字幕文件太大了（超过 2 MB），不像是字幕。" };
   }
   const source = text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");

@@ -3,9 +3,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ratingSubject } from "../src/core/ratings.ts";
-import { channelKey, videoKey } from "../src/core/video-ref.ts";
-import { RATINGS_STORAGE_KEY } from "../src/shared/names.ts";
 import { FIRST_VIDEO, FOURTH_VIDEO, SECOND_VIDEO, SKIPPED_VIDEO, THIRD_VIDEO, VIDEOS, watchLaterData } from "./fixtures.mjs";
 import { officialRead, watchLaterRead } from "./mock-server.mjs";
 
@@ -83,9 +80,6 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
   const expected = ["3", "3", "1", "pending"];
   if (JSON.stringify(groups) !== JSON.stringify(expected)) throw new Error(`分组不对：${JSON.stringify(groups)}`);
 
-  // 给第二个频道的另一条样例视频打五星。同为三星的两个视频，在推荐视图中第二个应当靠前。
-  const subject = await ratingSubject(videoKey({ platform: "bilibili", videoId: "BV1Sample340" }), channelKey({ platform: "bilibili", channelId: String(SECOND_VIDEO.mid) }), null);
-  await evaluate(options, `chrome.storage.local.set(${JSON.stringify({ [RATINGS_STORAGE_KEY]: [{ ...subject, stars: 5 }] })}).then(() => true)`);
   const beforeOrder = mock.requests.length;
   const toggleOrder = () => evaluate(page, 'document.querySelector(".order-toggle input").click(),true');
   await toggleOrder();

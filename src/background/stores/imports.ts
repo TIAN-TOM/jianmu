@@ -39,7 +39,7 @@ const isCue = (value: unknown): value is Cue => isRecord(value) && isTime(value.
 const isInfo = (value: unknown): value is VideoInfo =>
   isRecord(value) && isRecord(value.ref) && typeof value.title === "string" && typeof value.author === "string" && typeof value.description === "string" && isTime(value.durationSec);
 
-function rowOf(video: VideoKey, row: unknown): ImportRecord | null {
+export function rowOf(video: VideoKey, row: unknown): ImportRecord | null {
   if (!isRecord(row) || row.videoKey !== video || typeof row.fileName !== "string" || (row.format !== "srt" && row.format !== "vtt")) return null;
   const { cues } = row;
   if (!Array.isArray(cues) || cues.length === 0 || cues.length > MAX_ENTRIES || !cues.every(isCue)) return null;

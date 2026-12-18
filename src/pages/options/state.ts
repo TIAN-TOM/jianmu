@@ -70,7 +70,8 @@ export interface OptionsState {
   testConnection(all: boolean): Promise<void>;
   /** 探一次画面分析的模型能不能看图（只在构建开关打开时有这个按钮）。 */
   probeImage(): Promise<void>;
-  exportBackup(): Promise<void>;
+  protection?(retry?:boolean):Promise<string>;
+  exportBackup(partial?:boolean): Promise<void>;
   /** read 读出所选文件的文字，读不出来时给一句说明。 */
   importBackup(read: () => Promise<string>): Promise<void>;
   clearData(scope: ClearScope): Promise<void>;
@@ -81,7 +82,6 @@ export function failureText(failure: Failure, lang: UiLang): string {
   if (Object.hasOwn(AI_ERROR_TEXT, failure.code) && failure.detail) return failure.detail;
   return describe(failure.code, failure.detail, lang);
 }
-
 // 不带码的错误多半是浏览器自己报的，原话是浏览器的语言（多半是英文），不放进界面，留在控制台里。
 const errorTextIn = (error: unknown, lang: UiLang): string => {
   const code = (error as { code?: unknown } | null)?.code;
@@ -89,11 +89,8 @@ const errorTextIn = (error: unknown, lang: UiLang): string => {
   console.warn("[jianmu] 设置页的操作出错：", error);
   return textOf(lang).unexpected;
 };
-
 const isStale = (error: unknown): boolean => (error as { code?: unknown } | null)?.code === "SETTINGS_STALE";
-
 const pad = (value: number): string => String(value).padStart(2, "0");
-
 export function createOptionsState(deps: OptionsDeps): OptionsState {
   const { store, api } = deps;
   const lang = deps.lang;
@@ -112,12 +109,10 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
   const busy = signal<Busy>(null);
   const models = signal<readonly string[]>([]);
   const efforts = signal<readonly EffortPreviewItem[] | null>(null);
-
   // 表单打开时的修订号：保存时在锁里核对，即改即存后比对，别的页面改过就重新载入。
   let revision = "";
   let ownWrites = 0;
   let stopped = false;
-
   async function load(): Promise<void> {
     try {
       const settings = await store.load();
@@ -126,7 +121,6 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
       saved.value = display(settings);
       form.value = formOf(settings);
       loadError.value = null;
-
       void refreshEfforts();
       const check = validateForSave(settings, lang());
       if (!check.ok) say("actions", check.errors.join(" "), "error");
@@ -446,13 +440,17 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
             say("probe", probed.text, probed.tone);
           })
       : async () => undefined,
-    async exportBackup() {
+    async protection(retry=false){
+      const reply=await api.send("data.protection",{retry});
+      return reply.ok?reply.value.phase:"protected";
+    },
+    async exportBackup(partial=false) {
       if (busy.peek()) return;
       busy.value = "export";
       try {
         const date = (deps.now ?? (() => new Date()))();
         const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
-        dataStatus.value = await exportBackupFile(api, deps.download, stamp, failText, lang());
+        dataStatus.value = await exportBackupFile(api, deps.download, stamp, failText, lang(),partial);
       } finally {
         busy.value = null;
       }

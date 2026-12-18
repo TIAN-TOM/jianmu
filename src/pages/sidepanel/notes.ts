@@ -14,6 +14,10 @@ export interface NotesState {
   readonly video: VideoKey | null;
   readonly scope: NotesScope;
   readonly loaded: boolean;
+  readonly after?: [number, string];
+  readonly skipped?: number;
+  readonly searching?: boolean;
+  readonly query?: string;
   readonly notes: readonly NoteItemView[];
   readonly error: string;
 }
@@ -22,6 +26,9 @@ export interface NotesStore {
   readonly state: ReadonlySignal<NotesState>;
   bind(video: VideoKey | null): void;
   setScope(scope: NotesScope): void;
+  search?(query: string): void;
+  more?(): Promise<void>;
+  complete?(): Promise<readonly NoteItemView[] | null>;
   /** 存一条已经整理好的笔记（不再过模型）；回一句给用户看的结果。 */
   save(atSec: number, text: string): Promise<string>;
   update(id: string, text: string): Promise<string>;
@@ -37,36 +44,125 @@ export function sortNotes(notes: readonly NoteItemView[], scope: NotesScope): No
 export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "send" | "on">; readonly lang: () => UiLang }): NotesStore {
   const state = signal<NotesState>({ video: null, scope: "video", loaded: false, notes: [], error: "" });
   let generation = 0;
-  const off = api.on("notes.changed", ({ video }) => {
+  let changes = 0;
+  const off = api.on("notes.changed", ({ video, id }) => {
     const now = state.peek();
-    if (now.scope === "all" || video === undefined || video === now.video) void reload();
-  });
-
-  async function reload(): Promise<void> {
-    generation += 1;
-    const asked = generation;
-    const { video, scope } = state.peek();
-    if (scope === "video" && !video) {
-      state.value = { ...state.peek(), loaded: true, notes: [], error: "" };
+    if (now.scope !== "all" && video !== undefined && video !== now.video) return;
+    changes++;
+    if (!id || fetching || !now.loaded || now.skipped || now.error) {
+      void reload();
       return;
     }
-    const reply = await api.send("notes.list", scope === "video" && video ? { video } : {});
-    if (asked !== generation) return;
-    state.value = reply.ok
-      ? { ...state.peek(), loaded: true, notes: sortNotes(reply.value.notes, scope), error: "" }
-      : { ...state.peek(), loaded: true, error: describe(reply.code, reply.detail, lang()) };
+    void refresh(id);
+  });
+  async function refresh(id: string) {
+    const { scope, video, query } = state.peek();
+    const requested = generation;
+    const reply = await api.send("notes.list", { id, ...(scope === "video" && video ? { video } : {}), ...(query ? { query } : {}) });
+    if (requested !== generation) {
+      if (state.peek().scope === scope && state.peek().video === video) void reload();
+      return;
+    }
+    if (!reply.ok) {
+      state.value = { ...state.peek(), error: describe(reply.code, reply.detail, lang()) };
+      return;
+    }
+    const current = state.peek();
+    const rows = current.notes.filter((item) => item.id !== id);
+    rows.push(...reply.value.notes);
+    state.value = { ...current, notes: sortNotes(rows, scope) };
+  }
+
+  let fetching = false;
+  async function reload(append = false): Promise<void> {
+    if (append && fetching) return;
+    const asked = ++generation;
+    const previous = state.peek();
+    const { video, scope, query = "" } = previous;
+    if (scope === "video" && !video) {
+      fetching = false;
+      state.value = { ...previous, loaded: true, notes: [], error: "", after: undefined, searching: false, skipped: 0 };
+      return;
+    }
+    fetching = true;
+    let after = append ? previous.after : undefined;
+    let skipped = append ? (previous.skipped ?? 0) : 0;
+    const items = new Map((append ? previous.notes : []).map((n) => [n.id, n]));
+    try {
+      do {
+        const reply = await api.send("notes.list", {
+          ...(scope === "video" && video ? { video } : {}),
+          ...(after ? { after } : {}),
+          ...(query ? { query } : {}),
+        });
+        if (asked !== generation) return;
+        if (!reply.ok) {
+          state.value = { ...state.peek(), loaded: true, error: describe(reply.code, reply.detail, lang()), searching: false };
+          return;
+        }
+        after = reply.value.after;
+        skipped += reply.value.skipped ?? 0;
+        for (const note of reply.value.notes) items.set(note.id, note);
+        // Retain mounted editors until their replacement has arrived.
+        if (!after || append || items.size >= previous.notes.length) {
+          state.value = {
+            ...previous,
+            loaded: true,
+            notes: sortNotes([...items.values()], scope),
+            after,
+            skipped,
+            searching: !!(query && after),
+            error: "",
+          };
+        }
+      } while (after && (query || items.size < previous.notes.length));
+    } finally {
+      if (asked === generation) fetching = false;
+    }
   }
 
   return {
+    search(query) {
+      state.value = { ...state.peek(), query, notes: [], after: undefined, searching: !!query, loaded: false, skipped: 0 };
+      void reload();
+    },
+    more: async () => {
+      if (state.peek().after) await reload(true);
+    },
+    async complete() {
+      const snapshot = state.peek();
+      if (snapshot.error || snapshot.skipped || fetching) return null;
+      const asked = generation,
+        version = changes;
+      const all = new Map(snapshot.notes.map((n) => [n.id, n]));
+      let after = snapshot.after;
+      while (after) {
+        const reply = await api.send("notes.list", {
+          after,
+          ...(snapshot.scope === "video" && snapshot.video ? { video: snapshot.video } : {}),
+          ...(snapshot.query ? { query: snapshot.query } : {}),
+        });
+        if (!reply.ok || reply.value.skipped || asked !== generation || version !== changes) return null;
+        for (const n of reply.value.notes) all.set(n.id, n);
+        after = reply.value.after;
+      }
+      return [...all.values()];
+    },
     state,
     bind(video) {
       if (video === state.peek().video) return;
-      state.value = { ...state.peek(), video, loaded: false, notes: state.peek().scope === "video" ? [] : state.peek().notes };
+      state.value = {
+        ...state.peek(),
+        video,
+        after: undefined,
+        loaded: false,
+        notes: state.peek().scope === "video" ? [] : state.peek().notes,
+      };
       void reload();
     },
     setScope(scope) {
       if (scope === state.peek().scope) return;
-      state.value = { ...state.peek(), scope, loaded: false, notes: [] };
+      state.value = { ...state.peek(), scope, after: undefined, loaded: false, notes: [] };
       void reload();
     },
     async save(atSec, text) {
@@ -74,24 +170,22 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
       if (!video) return "";
       const reply = await api.send("notes.save", { video, atSec: Math.max(0, Math.floor(atSec)), text });
       if (!reply.ok) return describe(reply.code, reply.detail, lang());
-      void reload();
       const t = panelTextOf(lang()).notes;
       return reply.value.duplicate ? t.duplicate : t.saved;
     },
     async update(id, text) {
       const reply = await api.send("notes.update", { id, text });
       if (!reply.ok) return describe(reply.code, reply.detail, lang());
-      void reload();
       return "";
     },
     async remove(id) {
       const reply = await api.send("notes.delete", { id });
       if (!reply.ok) return describe(reply.code, reply.detail, lang());
-      void reload();
       return "";
     },
     stop() {
       generation += 1;
+      fetching = false;
       off();
     },
   };

@@ -158,6 +158,7 @@ export const PANEL_HANT: PanelText = {
   },
 
   notes: {
+    searching:"正在搜尋…",damaged:(n:number)=>`有 ${n} 筆筆記暫時無法開啟，原始記錄已保留。`,unsaved:"尚未儲存。內容已留在目前頁面，請重試或複製。", retry:"重試",copy:"複製",plain:"匯出的 Markdown 檔案未加密，請妥善保管。",
     saved: "已存為筆記",
     duplicate: "這個時間點已經有一則筆記",
     deleted: "已刪除這則筆記",
@@ -210,7 +211,7 @@ export const PANEL_HANT: PanelText = {
     exportSrt: "匯出 SRT",
     exportSrtHint: (mode) => `內容跟著${mode}檢視`,
     importFile: "匯入字幕檔案",
-    importHint: "SRT 或 VTT，只存在這台電腦上",
+    importHint: "SRT 或 VTT。備份不含匯入字幕，請保留原始檔案。",
     removeImport: "移除匯入的字幕",
     removeImportHint: "換回影片網站的字幕",
     imported: (fileName) => `已匯入 ${fileName}，只存在這台電腦上`,

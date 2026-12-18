@@ -5,7 +5,16 @@
 // 这三样从开始到完全结束（成功失败都算）都记作忙：文件换了要重新加载时等它们做完，不留清了一半、导了一半的数据，也不关掉发起的页面。
 import { buildBackup, type Backup } from "../../core/backup/format.ts";
 import { mergeNotes, mergeOverviews, mergeQa, mergeTranslations, type MergeResult } from "../../core/backup/merge.ts";
-import { checkNote, checkOverview, checkQa, checkTranslation, keepValid, type RecordKind } from "../../core/backup/records.ts";
+import { splitBackup, type BackupPart } from "../../core/backup/parts.ts";
+import {
+  RECORD_KINDS,
+  checkNote,
+  checkOverview,
+  checkQa,
+  checkTranslation,
+  keepValid,
+  type RecordKind,
+} from "../../core/backup/records.ts";
 import type { ClearEpoch, ClearGuard, ClearScope } from "../../core/clear-guard.ts";
 import { withTimeout, type WaitTimers } from "../../core/concurrency.ts";
 import { fail, ok, type Result } from "../../core/errors.ts";
@@ -35,6 +44,7 @@ export interface DataServiceDeps {
   /** 忘掉取字幕服务内存里记着的字幕、官方总结和轻量读取，在途读取不再给之后的调用合并。 */
   readonly forgetMemory: (scope: ClearScope) => void;
   /** 清空一个数据库仓库。 */
+  readonly study?: import("../study/store.ts").Study;
   readonly clearStore: (name: StoreName) => Promise<void>;
   readonly broadcast: (message: Broadcast) => void;
   /**
@@ -42,7 +52,10 @@ export interface DataServiceDeps {
    * 只靠设置变化时按登记的编号通知会漏掉一直没出声的页面。启用不算数时它只给登记过的。
    */
   readonly openPages?: () => Promise<readonly number[]>;
-  readonly toTabs?: (tabIds: readonly number[], message: { readonly type: "activation.changed"; readonly confirmed: false }) => Promise<void>;
+  readonly toTabs?: (
+    tabIds: readonly number[],
+    message: { readonly type: "activation.changed"; readonly confirmed: false },
+  ) => Promise<void>;
   readonly now: () => number;
   /** 查已开的页面等多久用。 */
   readonly timers: WaitTimers;
@@ -64,10 +77,17 @@ export interface ImportSession {
 /** 一次导出：读出整份备份，页面收完断开时关上。打开到关上都算忙。 */
 export interface ExportSession {
   readonly read: () => Promise<Backup>;
+  stream?: (
+    partial: boolean,
+    head: (counts: Record<RecordKind, number>, date: string) => void,
+    post: (part: BackupPart) => void,
+  ) => Promise<number>;
   readonly close: () => void;
 }
 
 export interface DataService {
+  recover?: (browser: boolean) => Promise<void>;
+  protection?: (retry?: boolean) => Promise<string>;
   readonly openExport: () => ExportSession;
   readonly openImport: (since?: ClearEpoch) => ImportSession;
   readonly clear: (scope: ClearScope) => Promise<void>;
@@ -101,12 +121,50 @@ export function createDataService(deps: DataServiceDeps): DataService {
 
   function openExport(): ExportSession {
     const release = hold();
+    const study = deps.study;
+    let closed = false;
     return {
+      stream: study
+        ? async (partial, head, post) => {
+            const revision = study.revision();
+            const counts = { notes: 0, qa: 0, translations: 0, overviews: 0 };
+            const ids = new Map<RecordKind, string[]>();
+            for (const kind of RECORD_KINDS) {
+              const list = (await study.scan(kind)) as string[];
+              counts[kind] = list.length;
+              ids.set(kind, list);
+            }
+            head(counts, new Date(deps.now()).toISOString());
+            let skipped = 0;
+            for (const [kind, list] of ids) {
+              const size = kind === "notes" ? 100 : kind === "translations" ? 1 : 16;
+              for (let i = 0; i < list.length; i += size) {
+                if (closed || revision !== study.revision()) throw new Error("Changed");
+                const keys = list.slice(i, i + size);
+                const rows = await study.scan(kind, keys, partial);
+                const batch = buildBackup({ [kind]: rows }, deps.now());
+                skipped += keys.length - batch[kind].length;
+                if (skipped && !partial) throw new Error("Incomplete");
+                for (const part of splitBackup(batch)) post(part);
+              }
+            }
+            if (revision !== study.revision()) throw new Error("Changed");
+            return skipped;
+          }
+        : undefined,
       async read() {
-        const [noteList, overviewList, qaList, translationList] = await Promise.all([notes.all(), overviews.all(), qa.all(), deps.translations.all()]);
+        const [noteList, overviewList, qaList, translationList] = await Promise.all([
+          notes.all(),
+          overviews.all(),
+          qa.all(),
+          deps.translations.all(),
+        ]);
         return buildBackup({ notes: noteList, overviews: overviewList, qa: qaList, translations: translationList }, deps.now());
       },
-      close: release,
+      close: () => {
+        closed = true;
+        release();
+      },
     };
   }
 
@@ -119,17 +177,23 @@ export function createDataService(deps: DataServiceDeps): DataService {
       switch (kind) {
         case "notes": {
           const valid = keepValid(records, checkNote);
-          return notes.update((current) => {
-            const merged = mergeNotes(current, valid.kept);
-            return { put: merged.changed, result: mergedPart(merged, valid.skipped) };
-          }, { since });
+          return notes.update(
+            (current) => {
+              const merged = mergeNotes(current, valid.kept);
+              return { put: merged.changed, result: mergedPart(merged, valid.skipped) };
+            },
+            { since, ids: valid.kept.map((n) => n.id) },
+          );
         }
         case "overviews": {
           const valid = keepValid(records, checkOverview);
-          return overviews.update((current) => {
-            const merged = mergeOverviews(current, valid.kept);
-            return { put: merged.changed, result: mergedPart(merged, valid.skipped) };
-          }, { since });
+          return overviews.update(
+            (current) => {
+              const merged = mergeOverviews(current, valid.kept);
+              return { put: merged.changed, result: mergedPart(merged, valid.skipped) };
+            },
+            { since },
+          );
         }
         case "qa": {
           // 问答记下以后不改，只补本机没有的；两次读写之间别处新增的问答 id 不会和备份里的撞上。
@@ -140,10 +204,13 @@ export function createDataService(deps: DataServiceDeps): DataService {
         case "translations": {
           const valid = keepValid(records, checkTranslation);
           // 译文合并只按主键对本机的记录，只读这一段里的几条：大备份每段都读整个仓库太慢。
-          return deps.translations.update((current) => {
-            const merged = mergeTranslations(current, valid.kept, deps.now());
-            return { put: merged.changed, result: mergedPart(merged, valid.skipped) };
-          }, { since, ids: valid.kept.map((record) => record.id) });
+          return deps.translations.update(
+            (current) => {
+              const merged = mergeTranslations(current, valid.kept, deps.now());
+              return { put: merged.changed, result: mergedPart(merged, valid.skipped) };
+            },
+            { since, ids: valid.kept.map((record) => record.id) },
+          );
         }
       }
     }
@@ -174,13 +241,25 @@ export function createDataService(deps: DataServiceDeps): DataService {
       await guard.clear(scope, async () => {
         if (scope !== "notes") deps.forgetMemory(scope);
         // 清完启用就失效了，那时不能再按地址查标签页：代数已经递增，趁设置还没清查好。查不到、查太久都不拦着清除。
-        if (scope === "all" && deps.openPages) pages = await withTimeout(deps.timers, deps.openPages().catch(() => []), OPEN_PAGES_WAIT_MS, []);
-        await Promise.all(targets.stores.map((name) => deps.clearStore(name)));
-        if (scope === "all") {
-          await deps.settings.clearAll();
-        } else if (scope === "cache") {
-          await deps.storage.local.remove([...targets.local]);
-          await deps.storage.session.remove([...targets.session]);
+        if (scope === "all" && deps.openPages)
+          pages = await withTimeout(
+            deps.timers,
+            deps.openPages().catch(() => []),
+            OPEN_PAGES_WAIT_MS,
+            [],
+          );
+        const finish = async () => {
+          if (scope === "all") {
+            await deps.settings.clearAll();
+          } else if (scope === "cache") {
+            await deps.storage.local.remove([...targets.local]);
+            await deps.storage.session.remove([...targets.session]);
+          }
+        };
+        if (deps.study) await deps.study.clear(scope, finish);
+        else {
+          await Promise.all(targets.stores.map((name) => deps.clearStore(name)));
+          await finish();
         }
       });
       deps.broadcast(scope === "notes" ? { type: "notes.changed" } : { type: "data.cleared", scope });
@@ -192,5 +271,32 @@ export function createDataService(deps: DataServiceDeps): DataService {
     }
   }
 
-  return { openExport, openImport, clear, busy: () => active > 0 };
+  return {
+    async recover(browser) {
+      const study = deps.study;
+      if (!study) return;
+      try {
+        const scope = await study.pending();
+        if (scope === "ratings") await study.clear(scope, async () => {});
+        else if (scope === "all" || scope === "cache" || scope === "notes") await clear(scope);
+        await study.wake(browser);
+      } catch {
+        /* A pending clear remains visible and retryable. */
+      }
+    },
+    protection: async (retry) => {
+      const study = deps.study;
+      if (!study) return "ready";
+      if (retry) {
+        const scope = await study.pending();
+        if (scope === "ratings") await study.clear(scope, async () => {});
+        else if (scope) await clear(scope);
+      }
+      return study.status(retry);
+    },
+    openExport,
+    openImport,
+    clear,
+    busy: () => active > 0,
+  };
 }

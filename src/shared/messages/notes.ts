@@ -31,11 +31,16 @@ export interface NoteSaveView {
 }
 
 export interface NoteListRequest {
+  readonly id?:string;
+  readonly query?:string;
+  readonly after?: [number,string];
   /** 不带时列出全部笔记。 */
   readonly video?: VideoKey;
 }
 
 export interface NoteListView {
+  readonly after?: [number,string];
+  readonly skipped?: number;
   readonly notes: readonly NoteItemView[];
 }
 

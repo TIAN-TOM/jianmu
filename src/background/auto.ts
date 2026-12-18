@@ -34,6 +34,7 @@ export interface AutoWiringDeps {
   readonly rules: readonly SiteRules[];
   readonly ai: Pick<AiWiring, "configCheck" | "freeze">;
   readonly tasks: Pick<TaskRunner, "register" | "list">;
+  readonly autoReadable?: (video:string)=>Promise<boolean>;
   readonly overviews: Pick<OverviewStore, "find">;
   readonly transcript: Pick<TranscriptService, "knownDuration" | "light" | "ensure">;
   readonly overview: Pick<OverviewService, "generate">;
@@ -93,7 +94,7 @@ export function createAutoWiring(deps: AutoWiringDeps): AutoGenerate {
     autoReads: (platform) => !captionsInPage(platform, deps.rules) || deps.pageTranscript !== null,
     configReady: async () => (await ai.configCheck()).ready,
     running: () => tasks.list().filter((task) => task.origin === "auto" && task.state === "running").length,
-    hasOverview: async (video) => (await deps.overviews.find(video)) !== null,
+    hasOverview: async (video) => (await deps.overviews.find(video)) !== null || (!!deps.autoReadable && !await deps.autoReadable(video)),
     knownDuration: (ref) => deps.transcript.knownDuration(ref),
     async lightDuration(ref, tabId) {
       // 经页面读的站：本机不知道就问视频页，不点、不读字幕。

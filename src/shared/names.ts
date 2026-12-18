@@ -106,3 +106,8 @@ export const STORAGE_KEYS = [
   OPEN_PANELS_KEY,
 ] as const;
 export type StorageKey = (typeof STORAGE_KEYS)[number];
+
+// 原有七个逻辑仓库在升级期间只作来源。新表始终作为一个事务域使用。
+export const STUDY_TABLES = ["studyKeys", "studyState", "studyIndex", "studyRows"] as const;
+export const STUDY_MARKER = "jianmu_study_installation";
+export const STUDY_CLEAR = "jianmu_study_clear";

@@ -72,6 +72,7 @@ export interface AppDeps {
   readonly permissions: PermissionsApi;
   readonly storage: ExtensionStorage;
   /** 数据库。用到仓储时才取，没有时那次读写报错。 */
+  readonly study?: import("./study/store.ts").Study;
   readonly indexedDB: () => IdbFactory | undefined;
   readonly locks: Locks;
   readonly siteRules: readonly SiteRules[];
@@ -180,7 +181,7 @@ function assembleTasks(deps: AppDeps, ai: AiWiring, messenger: Messenger, keepAl
 }
 function assembleSessions(deps: AppDeps, clearGuard: ClearGuard, messenger: Messenger) {
   const channels = createChannelStore({
-    driver: lazyDriver<ChannelRecord>("channels", deps.indexedDB),
+    driver: (deps.study?.driver<ChannelRecord>("channels") ?? lazyDriver<ChannelRecord>("channels", deps.indexedDB)),
     guard: clearGuard,
     now: deps.timers.now,
   });
@@ -199,8 +200,8 @@ function assembleSessions(deps: AppDeps, clearGuard: ClearGuard, messenger: Mess
 function assembleTranscript(deps: AppDeps, clearGuard: ClearGuard, tabs: Tabs, overviews: OverviewStore, messenger: Messenger): TranscriptService {
   return createTranscriptService({
     sites: deps.sites,
-    cache: createCacheStore<CachedTranscript>({ driver: lazyDriver<CacheEntry<CachedTranscript>>("cache", deps.indexedDB), guard: clearGuard, now: deps.timers.now }),
-    imports: createImportStore({ driver: lazyDriver<ImportRecord>("imports", deps.indexedDB), guard: clearGuard }),
+    cache: createCacheStore<CachedTranscript>({ driver: (deps.study?.driver<CacheEntry<CachedTranscript>>("cache") ?? lazyDriver<CacheEntry<CachedTranscript>>("cache", deps.indexedDB)), guard: clearGuard, now: deps.timers.now }),
+    imports: createImportStore({ driver: (deps.study?.driver<ImportRecord>("imports") ?? lazyDriver<ImportRecord>("imports", deps.indexedDB)), guard: clearGuard }),
     overviews,
     guard: clearGuard,
     tabTitle: tabs.title,
@@ -221,7 +222,6 @@ export interface OverviewParts {
   readonly overviews: OverviewStore;
   readonly gate: Limiter;
 }
-
 // 用官方总结写结论：和概览写进同一个仓储，排同一道并发闸门。
 function assembleVerdict(deps: AppDeps, parts: OverviewParts): VerdictService {
   return createVerdictService({
@@ -236,22 +236,20 @@ function assembleVerdict(deps: AppDeps, parts: OverviewParts): VerdictService {
     now: deps.timers.now,
   });
 }
-
 /** 问答、划词解释和笔记：问答历史和笔记各一个仓储，笔记的链接按站点的规则现拼。 */
 function assembleStudyStores(deps: AppDeps, clearGuard: ClearGuard): { readonly notes: NoteStore; readonly qa: QaStore; readonly translations: TranslationStore } {
   const rules = (platform: string) => deps.siteRules.find((rule) => rule.platform === platform);
   return {
     notes: createNoteStore({
-      driver: lazyDriver<NoteRecord>("notes", deps.indexedDB),
+      driver: (deps.study?.driver<NoteRecord>("notes") ?? lazyDriver<NoteRecord>("notes", deps.indexedDB)),
       guard: clearGuard,
       canonicalUrl: (ref, atSec) => rules(ref.platform)?.canonicalUrl(ref, atSec) ?? "",
     }),
-    qa: createQaStore({ driver: lazyDriver<QaRecord>("qa", deps.indexedDB), guard: clearGuard }),
+    qa: createQaStore({ driver: (deps.study?.driver<QaRecord>("qa") ?? lazyDriver<QaRecord>("qa", deps.indexedDB)), guard: clearGuard }),
     // 翻译服务和备份共用这一个仓储：读—改—写排在同一条写入队列里。
-    translations: createTranslationStore({ driver: lazyDriver<TranslationRecord>("translations", deps.indexedDB), guard: clearGuard, now: deps.timers.now }),
+    translations: createTranslationStore({ driver: (deps.study?.driver<TranslationRecord>("translations") ?? lazyDriver<TranslationRecord>("translations", deps.indexedDB)), guard: clearGuard, now: deps.timers.now }),
   };
 }
-
 function assembleStudy(deps: AppDeps, parts: OverviewParts, keepAlive: KeepAlive, stores: ReturnType<typeof assembleStudyStores>) {
   const { timers } = deps;
   const newId = () => crypto.randomUUID();
@@ -285,7 +283,6 @@ function assembleStudy(deps: AppDeps, parts: OverviewParts, keepAlive: KeepAlive
     playerNotePolish: createPlayerNoteLimit({ now: timers.now }),
   };
 }
-
 // 翻译：译文按字幕版本单独存，清除全部数据时才清；分批的并发按自己的上限，不排概览那道闸门。
 function assembleTranslate(deps: AppDeps, parts: OverviewParts, translations: TranslationStore): TranslateService {
   return createTranslateService({
@@ -300,11 +297,10 @@ function assembleTranslate(deps: AppDeps, parts: OverviewParts, translations: Tr
     log: deps.log,
   });
 }
-
 // 批次：粗筛的列表和官方总结存在扩展本机存储里；写结论和本窗口全部生成都排概览那道并发闸门。已授权的站（YouTube）的观看页也清点、也经页面读。
 function assembleBatch(deps: AppDeps, parts: OverviewParts, tabs: Tabs, keepAlive: KeepAlive, services: { readonly overview: OverviewService; readonly verdict: VerdictService; readonly pageTranscript: ReturnType<typeof pageTranscriptOf> }, watchPages: () => Promise<readonly string[]>): BatchService {
   return createBatchService({
-    triage: createTriageStore({ storage: deps.storage.local, guard: parts.clearGuard, now: deps.timers.now }),
+    triage: createTriageStore({ storage: deps.study?.area ?? deps.storage.local, guard: parts.clearGuard, now: deps.timers.now }),
     sites: deps.sites,
     rules: deps.siteRules,
     windowTabs: async (windowId) => tabs.windowTabs(windowId, [...(await watchPages())]),
@@ -326,7 +322,7 @@ function assembleData(deps: AppDeps, parts: OverviewParts, stores: ReturnType<ty
   const drivers = new Map<StoreName, ReturnType<typeof lazyDriver>>();
   const driverOf = (name: StoreName) => {
     let driver = drivers.get(name);
-    if (!driver) drivers.set(name, (driver = lazyDriver(name, deps.indexedDB)));
+    if (!driver) drivers.set(name, (driver = (deps.study?.driver(name) ?? lazyDriver(name, deps.indexedDB))));
     return driver;
   };
   return createDataService({
@@ -339,6 +335,7 @@ function assembleData(deps: AppDeps, parts: OverviewParts, stores: ReturnType<ty
     settings: parts.settings,
     storage: deps.storage,
     forgetMemory: (scope) => parts.transcript.forget(scope),
+    study: deps.study,
     clearStore: (name) => driverOf(name).clear(),
     broadcast: (message) => void parts.messenger.toPages(message),
     ...pages,
@@ -362,7 +359,7 @@ function assembleCore(deps: AppDeps): Core {
     : null;
   const keepAlive = assembleKeepAlive(deps);
   const tasks = assembleTasks(deps, ai, messenger, keepAlive);
-  const overviews = createOverviewStore({ driver: lazyDriver<OverviewRecord>("overviews", deps.indexedDB), guard: clearGuard, now: deps.timers.now });
+  const overviews = createOverviewStore({ driver: (deps.study?.driver<OverviewRecord>("overviews") ?? lazyDriver<OverviewRecord>("overviews", deps.indexedDB)), guard: clearGuard, now: deps.timers.now });
   const transcript = assembleTranscript(deps, clearGuard, tabs, overviews, messenger);
   const generation: OverviewParts = { settings, clearGuard, ai, tasks, messenger, transcript, overviews, gate: createLimiter() };
   const studyStores = assembleStudyStores(deps, clearGuard);
@@ -371,7 +368,7 @@ function assembleCore(deps: AppDeps): Core {
   const sleep = (ms: number) => new Promise<void>((resolve) => void deps.timers.setTimeout(resolve, ms));
   const watchPages = watchPagesOf(tabs, siteSwitch?.grantedScripts);
   const pageTranscript = pageTranscriptOf({ ask: tabs.ask, transcript, sites: deps.sites });
-  const autoParts = { locks:deps.locks,settings, tabs, watchPages, pageTranscript, sleep, rules: deps.siteRules, ai, tasks, overviews, transcript, overview, storage: deps.storage.session, guard: clearGuard };
+  const autoParts = { autoReadable:deps.study?.autoReadable, locks:deps.locks,settings, tabs, watchPages, pageTranscript, sleep, rules: deps.siteRules, ai, tasks, overviews, transcript, overview, storage: deps.storage.session, guard: clearGuard };
   const targets = createContentTargets({ registered: contentTabs, tabs, siteScripts: siteSwitch?.grantedScripts, enabled });
   return {
     settings,
@@ -391,7 +388,7 @@ function assembleCore(deps: AppDeps): Core {
     siteSwitch,
     ...sessionParts,
     ratings: createRatingsStore({
-      storage: deps.storage.local, guard: clearGuard, sessions: sessionParts.sessions, enabled, now: deps.timers.now,
+      storage: deps.study?.area ?? deps.storage.local, guard: clearGuard, sessions: sessionParts.sessions, enabled, now: deps.timers.now,
       videoIn: async (tab) => {
         const url = await tabs.currentUrl(tab);
         return url ? videoKeyOrNull(watchRefOf(url, deps.siteRules)) : null;
@@ -445,6 +442,7 @@ export function createApp(deps: AppDeps): App {
     connect: router.connect,
     async onInstalled(reason) {
       if (reason === "update") await core.settings.load();
+      void core.data.recover?.(false);
       // 扩展装上或换了版本，已开页面里的内容脚本不会自动换新；浏览器自己升级不影响它们。
       const reloaded = reason === "install" || reason === "update";
       // 浏览器在扩展更新时清掉动态注册：先按当前授权重新注册，再补注入。
@@ -452,6 +450,7 @@ export function createApp(deps: AppDeps): App {
       await Promise.all([setPanelBehavior(), menu.build(), reloaded ? core.reinject() : undefined]);
     },
     async onStartup() {
+      await core.data.recover?.(true);
       await Promise.all([setPanelBehavior(), menu.build(), core.siteSwitch?.sync()]);
     },
     async onPermissionsChanged() {

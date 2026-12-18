@@ -1,9 +1,9 @@
 // 笔记页签：本视频或全部笔记，按关键词筛；点时间跳过去（别的视频的笔记在新标签页打开），能改、能删、能导出 Markdown。
 // 删掉的那一条淡掉、收起，下面的跟着顶上来（shared/ui/list-exit.ts）；筛选和换范围时照旧当场换。
-import { useState } from "preact/hooks";
-import { hasMatch, splitMatches } from "../../core/highlight.ts";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { splitMatches } from "../../core/highlight.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
-import { formatTimestamp } from "../../core/transcript/segment.ts";
+
 import type { NoteItemView } from "../../shared/messages/notes.ts";
 import { Button } from "../shared/ui/button.tsx";
 import { useListExit, type ExitRowProps } from "../shared/ui/list-exit.ts";
@@ -20,18 +20,27 @@ import { panelText } from "./text.ts";
 
 const SCOPES: readonly NotesScope[] = ["video", "all"];
 
-function matches(note: NoteItemView, needle: string): boolean {
-  if (!needle) return true;
-  if (needle.includes(":") && [formatDuration(note.atSec), formatTimestamp(note.atSec)].some((time) => time.includes(needle))) return true;
-  return [note.text, note.quote ?? "", note.snapshot.title, note.snapshot.author].some((field) => hasMatch(splitMatches(field, needle)));
-}
-
 function highlighted(text: string, query: string) {
-  return query ? splitMatches(text, query).map((part, index) => part.hit ? <mark key={index}>{part.text}</mark> : part.text) : text;
+  return query ? splitMatches(text, query).map((part, index) => (part.hit ? <mark key={index}>{part.text}</mark> : part.text)) : text;
 }
 
-function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly panel: Panel; readonly note: NoteItemView; readonly showVideo: boolean; readonly query: string; readonly row: ExitRowProps; readonly onDelete: () => void }) {
+function NoteItem({
+  panel,
+  note,
+  showVideo,
+  query,
+  row,
+  onDelete,
+}: {
+  readonly panel: Panel;
+  readonly note: NoteItemView;
+  readonly showVideo: boolean;
+  readonly query: string;
+  readonly row: ExitRowProps;
+  readonly onDelete: () => void;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const here = note.video === panel.follow.target.value.video;
   const time = formatDuration(note.atSec);
@@ -42,6 +51,7 @@ function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly p
     setSaving(true);
     const problem = await panel.notes.update(note.id, draft);
     setSaving(false);
+    setFailed(!!problem);
     if (problem) panel.say(problem);
     else setDraft(null);
   };
@@ -57,15 +67,29 @@ function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly p
             {time}
           </a>
         )}
-        {showVideo && note.snapshot.title ? <span class="note-video" title={note.snapshot.title}>{highlighted(note.snapshot.title, query)}</span> : null}
-        {showVideo && note.snapshot.author ? <span class="note-author" title={note.snapshot.author}>{highlighted(note.snapshot.author, query)}</span> : null}
+        {showVideo && note.snapshot.title ? (
+          <span class="note-video" title={note.snapshot.title}>
+            {highlighted(note.snapshot.title, query)}
+          </span>
+        ) : null}
+        {showVideo && note.snapshot.author ? (
+          <span class="note-author" title={note.snapshot.author}>
+            {highlighted(note.snapshot.author, query)}
+          </span>
+        ) : null}
         {note.polishing ? <span class="note-flag">{t.polishing}</span> : null}
         <Menu
           label={t.actions}
           items={[
             { label: t.copyText, onSelect: () => void copyText(panel, note.text) },
             { label: t.copyLink, onSelect: () => void copyText(panel, note.url) },
-            { label: t.edit, onSelect: () => setDraft(note.text) },
+            {
+              label: t.edit,
+              onSelect: () => {
+                setFailed(false);
+                setDraft(note.text);
+              },
+            },
             { label: t.delete, hint: t.deleteHint, danger: true, onSelect: onDelete },
           ]}
         />
@@ -74,11 +98,19 @@ function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly p
         <p class="note-text">{highlighted(note.text, query)}</p>
       ) : (
         <div class="note-edit">
-          <textarea class="note-input" aria-label={t.content} value={draft} onInput={(event) => setDraft(event.currentTarget.value)} rows={4} />
+          <textarea
+            class="note-input"
+            aria-label={t.content}
+            value={draft}
+            onInput={(event) => setDraft(event.currentTarget.value)}
+            rows={4}
+          />
+          {failed && <p role="alert">{t.unsaved}</p>}
           <span class="state-actions">
             <Button variant="primary" disabled={saving || !draft.trim()} onClick={() => void save()}>
-              {t.save}
+              {failed ? t.retry : t.save}
             </Button>
+            {failed && <Button onClick={() => void copyText(panel, draft)}>{t.copy}</Button>}
             <Button variant="text" onClick={() => setDraft(null)}>
               {p.cancel}
             </Button>
@@ -91,10 +123,25 @@ function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly p
 }
 
 export function NotesTab({ panel }: { readonly panel: Panel }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(panel.notes.state.peek().query ?? "");
   const state = panel.notes.state.value;
   const needle = query.trim();
-  const shown = state.notes.filter((note) => matches(note, needle));
+  const [limit, setLimit] = useState(50);
+  const end = useRef<HTMLDivElement>(null);
+  const shown = state.notes.slice(0, limit);
+  useEffect(() => {
+    if (!end.current || (!state.after && shown.length >= state.notes.length)) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (shown.length < state.notes.length) setLimit((n) => n + 50);
+        else if (!state.searching) void panel.notes.more?.();
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [state, limit]);
   const exit = useListExit(shown, (note) => note.id);
   const p = panelText();
   const t = p.notes;
@@ -105,9 +152,11 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
       panel.say(problem || panelText().notes.deleted);
     });
   };
-  const exportNotes = (): void => {
+  const exportNotes = async (): Promise<void> => {
+    const all = panel.notes.complete ? await panel.notes.complete() : state.notes;
+    if (!all) return panel.say(t.nothingToExport);
     const title = state.scope === "video" ? (shown[0]?.snapshot.title ?? "") : t.allNotes;
-    const file = notesExport(shown, { grouped: state.scope === "all", title }, uiLang.peek());
+    const file = notesExport(all, { grouped: state.scope === "all", title }, uiLang.peek());
     if (!file) return panel.say(t.nothingToExport);
     downloadFile(file.fileName, [file.markdown], "text/markdown;charset=utf-8");
   };
@@ -122,21 +171,40 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
           ))}
         </span>
         <span class="toolbar-actions">
-          <span class="toolbar-count">{state.loaded ? t.count(shown.length) : ""}</span>
-          <Button variant="text" onClick={exportNotes} disabled={shown.length === 0}>
+          <span class="toolbar-count">{state.loaded ? t.count(state.notes.length) : ""}</span>
+          <Button
+            variant="text"
+            onClick={() => void exportNotes()}
+            disabled={!shown.length || state.searching || !!state.skipped || !!state.error}
+          >
             {t.exportMarkdown}
           </Button>
         </span>
       </div>
       <div class="search-row">
-        <input class="search-input" type="search" placeholder={t.searchPlaceholder} aria-label={t.searchLabel} value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
+        <input
+          class="search-input"
+          type="search"
+          placeholder={t.searchPlaceholder}
+          aria-label={t.searchLabel}
+          value={query}
+          onInput={(event) => {
+            const text = event.currentTarget.value;
+            setQuery(text);
+            setLimit(50);
+            panel.notes.search?.(text.trim());
+          }}
+        />
       </div>
+      <p class="hint">{t.plain}</p>
+      {state.searching && <p role="status">{t.searching}</p>}
+      {!!state.skipped && <p role="alert">{t.damaged(state.skipped)}</p>}
       {state.error ? (
         <p class="error-line" role="alert">
           {state.error}
         </p>
       ) : null}
-      {state.loaded && exit.rows.length === 0 ? (
+      {state.loaded && !state.searching && !state.skipped && !state.error && !state.after && exit.rows.length === 0 ? (
         needle ? (
           <p class="empty-line">{p.notFound(needle)}</p>
         ) : (
@@ -145,10 +213,19 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
       ) : (
         <ol class="note-list exit-list">
           {exit.rows.map((row) => (
-            <NoteItem key={row.key} panel={panel} note={row.item} showVideo={state.scope === "all"} query={needle} row={exit.rowProps(row)} onDelete={() => remove(row.key)} />
+            <NoteItem
+              key={row.key}
+              panel={panel}
+              note={row.item}
+              showVideo={state.scope === "all"}
+              query={needle}
+              row={exit.rowProps(row)}
+              onDelete={() => remove(row.key)}
+            />
           ))}
         </ol>
       )}
+      <div ref={end} aria-hidden="true" />
     </div>
   );
 }

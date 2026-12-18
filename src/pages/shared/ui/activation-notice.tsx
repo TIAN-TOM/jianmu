@@ -63,6 +63,7 @@ export function ActivationNotice({ updated, sections, fullSections, phase, error
           <Sections sections={fullSections} level={4} />
         </details>
       ) : null}
+      <p class="activation-personal">{sharedText().activation.protection}</p>
       <div class="activation-foot">
         {phase === "failed" && error ? (
           <p class="activation-error" role="alert">

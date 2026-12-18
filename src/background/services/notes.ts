@@ -54,9 +54,10 @@ export interface NotesServiceDeps {
   readonly newId: () => string;
 }
 
+import { matches } from "../../core/notes/search.ts";
 export interface NotesService {
   save(input: NoteInput, options?: NoteSaveOptions): Promise<Result<NoteSaveView>>;
-  list(video?: VideoKey): Promise<Result<NoteListView>>;
+  list(video?: VideoKey, after?: [number, string], query?: string, id?: string): Promise<Result<NoteListView>>;
   update(id: string, text: string, since?: ClearEpoch): Promise<Result<NoteUpdateView>>;
   remove(id: string, since?: ClearEpoch): Promise<Result<EmptyRequest>>;
 }
@@ -82,7 +83,7 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
     return note;
   }
 
-  const changed = (video: VideoKey): void => deps.broadcast({ type: "notes.changed", video });
+  const changed = (video: VideoKey, id: string): void => deps.broadcast({ type: "notes.changed", video, id });
 
   // 写满按名字和文案认：浏览器给的说法随版本变，有时一个字都没有。别的写入错误交给路由按后台出错回。
   function writeFailure(error: unknown): Failure {
@@ -132,10 +133,10 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
     await deps.notes.update(
       (current) => {
         const target = current.find((note) => note.id === job.note.id);
-        if (!target || target.text !== job.note.text) return {};
+        if (!target || target.text !== job.note.text || target.updatedAt !== job.note.updatedAt) return {};
         return { put: [{ ...target, text: polished as string, derived, updatedAt: deps.now() }] };
       },
-      { since },
+      { since, ids: [job.note.id] },
     );
   }
 
@@ -149,7 +150,7 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
         .finally(() => {
           polishing.delete(job.note.id);
           release();
-          changed(job.note.video);
+          changed(job.note.video, job.note.id);
         });
     });
   }
@@ -203,31 +204,38 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
       let outcome: { readonly duplicate: NoteRecord } | { readonly saved: NoteRecord } | null;
       try {
         // 同一视频同一秒只留一条：连按两下、重复点「存为笔记」都只存一次。去重在写队列里做，并发时也不会两边都插进去。
-        outcome = await deps.notes.update<{ readonly duplicate: NoteRecord } | { readonly saved: NoteRecord }>((current) => {
-          const existing = current.find((item) => item.video === video && item.atSec === seconds);
-          if (existing) return { result: { duplicate: existing } };
-          // 去重之后再问名额：重复的那次没存东西，不该占掉一次润色。
-          if (gen && mayPolish && !mayPolish()) {
-            gen = null;
-            limited = true;
-          }
-          return { put: [note], result: { saved: note } };
-        }, { since });
+        outcome = await deps.notes.update<{ readonly duplicate: NoteRecord } | { readonly saved: NoteRecord }>(
+          (current) => {
+            const existing = current.find((item) => item.video === video && item.atSec === seconds);
+            if (existing) return { result: { duplicate: existing } };
+            // 去重之后再问名额：重复的那次没存东西，不该占掉一次润色。
+            if (gen && mayPolish && !mayPolish()) {
+              gen = null;
+              limited = true;
+            }
+            return { put: [note], result: { saved: note } };
+          },
+          { since, point: { video, second: seconds } },
+        );
       } catch (error) {
         return writeFailure(error);
       }
       if (!outcome) return fail("LOCAL_DATA_CLEARED");
       // 对调用方来说已经有了也算存上：按钮照常显示「已保存」，不再通知刷新。
       if ("duplicate" in outcome) return ok({ note: shown(deps.notes.view(outcome.duplicate)), duplicate: true });
-      changed(video);
+      changed(video, note.id);
       if (gen && context && view) startPolish({ note, context, title: view.info.title, view }, gen, since);
       const item = shown(deps.notes.view(note));
       return ok(limited ? { note: item, polishLimited: true } : { note: item });
     },
 
-    async list(video) {
+    async list(video, after, query = "", id) {
+      if (deps.notes.page) {
+        const page = await deps.notes.page({ video, after, id });
+        return ok({ notes: page.rows.filter((n) => matches(n, query)).map(shown), after: page.after, skipped: page.skipped });
+      }
       const notes = video === undefined ? await deps.notes.all() : await deps.notes.byVideo(video);
-      return ok({ notes: notes.map(shown) });
+      return ok({ notes: notes.filter((n) => (!id || n.id === id) && matches(n, query)).map(shown) });
     },
 
     async update(id, input, since = deps.guard.epoch()) {
@@ -236,36 +244,42 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
       if (text.length > NOTE_TEXT_MAX) return fail("NOTE_TOO_LONG");
       let outcome: { readonly note: NoteRecord | null } | null;
       try {
-        outcome = await deps.notes.update<{ readonly note: NoteRecord | null }>((current) => {
-          const target = current.find((note) => note.id === id);
-          if (!target) return { result: { note: null } };
-          // 用户改过的正文不再是模型写的，不再记润色的依据。
-          const { derived: _derived, ...rest } = target;
-          const updated: NoteRecord = { ...rest, text, updatedAt: deps.now() };
-          return { put: [updated], result: { note: updated } };
-        }, { since });
+        outcome = await deps.notes.update<{ readonly note: NoteRecord | null }>(
+          (current) => {
+            const target = current.find((note) => note.id === id);
+            if (!target) return { result: { note: null } };
+            // 用户改过的正文不再是模型写的，不再记润色的依据。
+            const { derived: _derived, ...rest } = target;
+            const updated: NoteRecord = { ...rest, text, updatedAt: deps.now() };
+            return { put: [updated], result: { note: updated } };
+          },
+          { since, ids: [id] },
+        );
       } catch (error) {
         return writeFailure(error);
       }
       if (!outcome) return fail("LOCAL_DATA_CLEARED");
       const updated = outcome.note;
       if (!updated) return fail("NOTE_NOT_FOUND");
-      changed(updated.video);
+      changed(updated.video, id);
       return ok({ note: shown(deps.notes.view(updated)) });
     },
 
     async remove(id, since = deps.guard.epoch()) {
       let removed: { readonly video: VideoKey | null } | null;
       try {
-        removed = await deps.notes.update<{ readonly video: VideoKey | null }>((current) => {
-          const target = current.find((note) => note.id === id);
-          return target ? { remove: [id], result: { video: target.video } } : { result: { video: null } };
-        }, { since });
+        removed = await deps.notes.update<{ readonly video: VideoKey | null }>(
+          (current) => {
+            const target = current.find((note) => note.id === id);
+            return target ? { remove: [id], result: { video: target.video } } : { result: { video: null } };
+          },
+          { since, ids: [id] },
+        );
       } catch (error) {
         return writeFailure(error);
       }
       if (!removed) return fail("LOCAL_DATA_CLEARED");
-      if (removed.video) changed(removed.video);
+      if (removed.video) changed(removed.video, id);
       return ok({});
     },
   };

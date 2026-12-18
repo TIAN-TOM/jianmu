@@ -44,6 +44,8 @@ export const OPTIONS_HANT: OptionsText = {
   },
 
   data: {
+    checking:"正在核對本機資料…",recovery:"請先重試。仍無法開啟時，保留目前環境，在新的 Chrome 個人資料中還原獨立備份。核對內容後再決定是否改用新環境。",
+    protection:"學習資料會在本機自動加密，無需另設密碼。能使用這份瀏覽器資料的人仍可讀取。鎖定 API 金鑰只會限制模型服務。", warning:"JSON 和 Markdown 匯出檔案未加密，請妥善保管。匯入的字幕請另存原始檔案。", partial:"僅匯出可讀資料",partialCount:(n:number,m:number)=>`已匯出 ${n} 筆，未匯出 ${m} 筆。`, phases:{"ready": "學習資料已啟用本機加密。", "copy": "正在加密舊資料。", "waiting": "仍保留舊副本，等待瀏覽器下次啟動時複核。", "verify": "正在複核加密資料。", "clean": "正在清理已核對的舊副本。", "damaged": "部分資料暫時無法開啟，請重試或匯出可讀資料。", "protected": "無法驗證資料或金鑰。請保留目前的瀏覽器資料，勿解除安裝或清除。", "quota": "儲存空間不足，請釋放空間後重試。", "blocked": "請關閉其他佔用資料庫的視窗後重試。", "clearing": "清除尚未完成，請重試。"},
     title: "學習資料",
     hint: "備份不含個人評分、API 金鑰、設定和匯入的字幕檔案。還原時只合併資料，不會刪除本機獨有的內容。",
     exporting: "正在匯出",

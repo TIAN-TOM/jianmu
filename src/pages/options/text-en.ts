@@ -45,6 +45,8 @@ export const OPTIONS_EN: OptionsText = {
   },
 
   data: {
+    checking:"Checking local data…",recovery:"Retry first. If the data remains unavailable, keep this profile and restore a separate backup in a new Chrome profile. Check the contents before switching.",
+    protection:"Study data is encrypted automatically on this device. Anyone with access to this browser profile can still read it. Locking the API key only restricts model access.", warning:"JSON and Markdown exports are unencrypted. Keep them safe and retain your original subtitle files.", partial:"Export readable items only",partialCount:(n:number,m:number)=>`Exported ${n} items. Omitted ${m}.`, phases:{"ready": "Local encryption is on.", "copy": "Encrypting existing data…", "waiting": "Originals retained until verification at the next browser start.", "verify": "Verifying encrypted data…", "clean": "Removing verified originals…", "damaged": "Some items cannot be opened. Retry or export readable items.", "protected": "Unable to verify the data or keys. Keep this browser profile. Avoid clearing data or uninstalling.", "quota": "Storage is full. Free some space and retry.", "blocked": "Close other windows using the database and retry.", "clearing": "Clearing is incomplete. Please retry."},
     title: "Saved data",
     hint: "Backups exclude personal ratings, API keys, settings and imported subtitle files. Restoring a backup merges your data and keeps anything stored only on this device.",
     exporting: "Exporting…",

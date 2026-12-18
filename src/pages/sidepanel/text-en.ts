@@ -163,6 +163,7 @@ export const PANEL_EN: PanelText = {
   },
 
   notes: {
+    searching:"Searching…",damaged:(n:number)=>`Unable to open ${n} notes. Originals retained.`,unsaved:"Unsaved. Your text is still on this page. Retry or copy it.", retry:"Retry",copy:"Copy",plain:"Markdown exports are unencrypted. Keep them safe.",
     saved: "Saved as a note",
     duplicate: "There's already a note at this time",
     deleted: "Note deleted",
@@ -215,7 +216,7 @@ export const PANEL_EN: PanelText = {
     exportSrt: "Export SRT",
     exportSrtHint: (mode) => `Matches the ${mode} view`,
     importFile: "Import subtitle file",
-    importHint: "SRT or VTT, stored only on this computer",
+    importHint: "SRT or VTT. Keep the original files. Backup excludes imported subtitles.",
     removeImport: "Remove imported subtitles",
     removeImportHint: "Switch back to the video site's subtitles",
     imported: (fileName) => `Imported ${fileName}. It's stored only on this computer`,

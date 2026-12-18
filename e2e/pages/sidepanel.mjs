@@ -10,7 +10,7 @@ import { errorCopy } from "../../src/core/errors.ts";
 import { translationId } from "../../src/core/notes/records.ts";
 import { textFingerprint } from "../../src/core/transcript/fingerprint.ts";
 import { channelKey, videoKey } from "../../src/core/video-ref.ts";
-import { KEY_EPOCH, API_KEY_SESSION_KEY, AUTO_LEDGER_KEY, DATABASE_NAME, OPEN_PANELS_KEY, RATINGS_STORAGE_KEY, SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY, WATCH_SESSIONS_KEY } from "../../src/shared/names.ts";
+import { KEY_EPOCH, API_KEY_SESSION_KEY, AUTO_LEDGER_KEY, OPEN_PANELS_KEY, RATINGS_STORAGE_KEY, SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY, WATCH_SESSIONS_KEY } from "../../src/shared/names.ts";
 import { ANTHROPIC, BRIEF_SAMPLE, PLAYING_SAMPLE, VIDEOS } from "../fixtures.mjs";
 import { playingWatchPage, PROBE, watchPage } from "../mock-server.mjs";
 import { storedSettings } from "../settings.mjs";
@@ -227,7 +227,7 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
 });
 
 test("侧边栏：未配置模型也能主动评分，键盘改分、重新打开、撤销和设置页清空", async (ctx) => {
-  const stored = `chrome.storage.local.get("${RATINGS_STORAGE_KEY}").then((data) => data["${RATINGS_STORAGE_KEY}"] ?? [])`;
+  const stored = `fixtureStore.area.get("${RATINGS_STORAGE_KEY}").then((data) => data["${RATINGS_STORAGE_KEY}"] ?? [])`;
   async function show(panel) {
     await waitIn(panel, "我的评分入口", 'Boolean(document.querySelector(".rating-trigger"))');
     await tap(panel, ".rating-trigger");
@@ -243,13 +243,13 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
   try {
     await withVideo(ctx, async (panel) => {
       await show(panel);
-      assert.deepEqual(await panel.evaluate(stored), [], "打开未写入");
+      assert.deepEqual(await panel.worker(stored), [], "打开未写入");
       await tap(panel, ".rating-choice input");
-      assert.deepEqual(await panel.evaluate(stored), [], "脚本点击不记偏好");
+      assert.deepEqual(await panel.worker(stored), [], "脚本点击不记偏好");
       await pick(panel, 4);
       await panel.press("ArrowRight");
       await waitIn(panel, "方向键改成五星", 'document.querySelector(".rating-trigger").textContent.includes("5")');
-      const saved = await panel.evaluate(stored);
+      const saved = await panel.worker(stored);
       assert.equal(saved.length, 1);
       assert.equal(saved[0].stars, 5);
       assert.ok(!JSON.stringify(saved).includes(FIRST_ID));
@@ -260,7 +260,7 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
       await panel.evaluate('document.querySelector(".rating-controls button").focus(), true');
       await panel.pressEnter();
       await waitIn(panel, "已撤销评分", '!document.querySelector(".rating-controls button")');
-      assert.deepEqual(await panel.evaluate(stored), []);
+      assert.deepEqual(await panel.worker(stored), []);
       await pick(panel, 2);
     });
     const options = await ctx.open("pages/options.html");
@@ -269,13 +269,13 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     assert.equal(await options.evaluate('document.querySelector(".rating-impact")'), null);
     await options.click("#personal-ratings summary");
     await options.waitFor("未识别类型时只提示频道", `${textOf("#personal-ratings details")}.includes("未识别出视频类型")`);
-    const course = { ...((await options.evaluate(stored))[0]), kind: "course", stars: 5 };
+    const course = { ...((await options.worker(stored))[0]), kind: "course", stars: 5 };
     const others = [
       { ...course, video: "a".repeat(64) },
       { ...course, video: "b".repeat(64), kind: "review", stars: 1 },
       { ...course, video: "c".repeat(64), kind: "music", stars: 3, channel: null },
     ];
-    await options.evaluate(`chrome.storage.local.set({ [${JSON.stringify(RATINGS_STORAGE_KEY)}]: ${JSON.stringify([course, ...others])} }).then(() => true)`);
+    await options.worker(`fixtureStore.area.set({ [${JSON.stringify(RATINGS_STORAGE_KEY)}]: ${JSON.stringify([course, ...others])} }).then(() => true)`);
     await options.click("#personal-ratings summary");
     await options.waitFor("收起不保留分项", '!document.querySelector("#personal-ratings details").open && !document.querySelector(".rating-impact")');
     await options.click("#personal-ratings summary");
@@ -283,7 +283,7 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     const impacts = '[...document.querySelectorAll(".rating-impact li")].map(node => [...node.querySelectorAll("span")].map(part=>part.textContent))';
     assert.deepEqual(await options.evaluate(impacts), [["课程", "2 个", "+0.2"], ["音乐", "1 个", "0.0"], ["评测", "1 个", "−0.1"]]);
     assert.match(await options.evaluate(textOf("#personal-ratings details")), /1 个频道/);
-    assert.equal((await options.evaluate(stored)).length, 4, "读汇总没有写入");
+    assert.equal((await options.worker(stored)).length, 4, "读汇总没有写入");
     const previous = await setLanguage(options, "en");
     try {
       await options.waitFor("偏好英文", `${textOf("#personal-ratings details")}.includes("courses")`);
@@ -300,7 +300,7 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     })()`);
     await options.click("#personal-ratings button");
     await options.waitFor("评分清空要确认", 'Boolean(document.querySelector("#personal-ratings .confirm"))');
-    assert.equal((await options.evaluate(stored)).length, 4);
+    assert.equal((await options.worker(stored)).length, 4);
     // 只中断本次汇总刷新。后台仍按正常流程清空本机样例评分。
     await options.evaluate(`(() => {
       const original = chrome.runtime.sendMessage;
@@ -313,7 +313,7 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     try {
       await options.click("#personal-ratings .confirm .actions button");
       await options.waitFor("清空成功但读取最新数量失败", `${textOf("#personal-ratings [role=alert]")}.includes("无法核对最新数量")`);
-      assert.deepEqual(await options.evaluate(stored), []);
+      assert.deepEqual(await options.worker(stored), []);
       assert.doesNotMatch(await options.evaluate(textOf("#personal-ratings")), /已评 4 个视频|清空个人评分/);
       assert.equal(await options.evaluate('document.querySelector("#personal-ratings details")'), null);
     } finally {
@@ -321,10 +321,10 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     }
     await options.click("#personal-ratings [role=alert] button");
     await options.waitFor("评分清空", `${textOf("#personal-ratings .hint")}.includes("已评 0 个视频")`);
-    assert.deepEqual(await options.evaluate(stored), []);
+    assert.deepEqual(await options.worker(stored), []);
     assert.equal(await options.evaluate('document.querySelector("#personal-ratings details")'), null, "清空后不留旧偏好");
   } finally {
-    await from.evaluate(`chrome.storage.local.remove("${RATINGS_STORAGE_KEY}").then(() => true)`);
+    await from.worker(`fixtureStore.area.remove("${RATINGS_STORAGE_KEY}").then(() => true)`);
   }
 });
 
@@ -809,17 +809,14 @@ test("侧边栏：笔记层里删掉一条，那一条留在原位淡掉、收�
   });
 });
 
-/** 在扩展页面里直接改本机数据库：放进或删掉记录，测试做完自己收拾。 */
+/** 用后台的写入路径放入合成资料，测试完成后只删这些记录。 */
 const editDatabase = (page, puts, deletes = {}) =>
-  page.evaluate(`(async () => {
-    const db = await new Promise((done, failed) => { const open = indexedDB.open(${JSON.stringify(DATABASE_NAME)}); open.onsuccess = () => done(open.result); open.onerror = () => failed(open.error); });
+  page.worker(`(async () => {
     const puts = ${JSON.stringify(puts)};
     const deletes = ${JSON.stringify(deletes)};
-    const tx = db.transaction([...new Set([...Object.keys(puts), ...Object.keys(deletes)])], "readwrite");
-    for (const [store, rows] of Object.entries(puts)) for (const row of rows) tx.objectStore(store).put(row);
-    for (const [store, keys] of Object.entries(deletes)) for (const key of keys) tx.objectStore(store).delete(key);
-    await new Promise((done, failed) => { tx.oncomplete = done; tx.onerror = () => failed(tx.error); });
-    db.close();
+    for (const kind of new Set([...Object.keys(puts),...Object.keys(deletes)])) {
+      await fixtureStore.driver(kind).write({put:puts[kind],remove:deletes[kind]});
+    }
     return true;
   })()`);
 
