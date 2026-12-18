@@ -1,7 +1,7 @@
 // 打开就出结论接进后台：标签页和窗口事件经 App 交给自动生成。走真实的后台装配、任务表、取字幕和概览服务，
 // 窗口、标签页、站点读取和模型服务是替身。确认前、开关关着时不问窗口、不读地址；开着时开着的长视频都排进来，前台的先，
 // 每个只生成一次；授权了的 YouTube 观看页也排进来，经视频页点开文字稿面板读、读完关上；关掉的标签页撤掉；被限流整批停下；侧边栏再点「生成概览」接上同一个任务；额度用完停下，
-// 配置检查和广播带出来，重开开关、手动成功一次、点「恢复」后恢复；密钥被拒停着时，设置页保存了新的密钥自己恢复。
+// 配置检查和广播带出来，重开开关、手动成功一次、点「恢复」后恢复；只改设置或凭据不恢复。
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createApp } from "../../../src/background/app.ts";
@@ -9,7 +9,7 @@ import { stopsReading } from "../../../src/background/auto.ts";
 import { AUTO_READ_GAP_MS } from "../../../src/background/services/auto-generate.ts";
 import { PROTOCOLS } from "../../../src/core/ai/provider/index.ts";
 import { videoKey } from "../../../src/core/video-ref.ts";
-import { AUTO_SKIP_KEY, AUTO_LEDGER_KEY, SETTINGS_REVISION_KEY, SETTINGS_STORAGE_KEY } from "../../../src/shared/names.ts";
+import { AUTO_SKIP_KEY, AUTO_LEDGER_KEY, KEY_EPOCH, SETTINGS_REVISION_KEY, SETTINGS_STORAGE_KEY } from "../../../src/shared/names.ts";
 import { readFileSync } from "node:fs";
 import { createFakeChrome, senders, TUBE_ORIGIN, watchUrl, tubeUrl } from "../../helpers/chrome.ts";
 import { deferred } from "../../helpers/deferred.ts";
@@ -300,7 +300,7 @@ test("额度用完停着时点「恢复」：只收侧边栏和设置页，解�
   assert.deepEqual(await ask("auto.resume"), { ok: true, value: {} }, "没停着时再点也没事");
 });
 
-test("密钥被拒停着：设置页保存了新的密钥或地址就自己恢复；额度用完停着时保存不恢复，要用户自己点", async () => {
+test("暂停后设置修订、解锁和换密钥都不恢复，用户可从设置页主动恢复", async () => {
   const rejected = reply({ error: { message: "invalid api key" } }, 401);
   const keyed = appOn({ handler: () => rejected });
   keyed.app.onTabActivated();
@@ -308,7 +308,14 @@ test("密钥被拒停着：设置页保存了新的密钥或地址就自己恢�
   // 只换了外观、模型这类写入：修订号不变，不恢复。
   await keyed.app.onStorageChanged({ [SETTINGS_STORAGE_KEY]: { oldValue: {}, newValue: {} } }, "local");
   assert.equal((await keyed.ask("config.check")).value?.autoPaused, "key");
-  await keyed.app.onStorageChanged({ [SETTINGS_REVISION_KEY]: { oldValue: "旧的修订号", newValue: "新的修订号" } }, "local");
+  const revision = { [SETTINGS_REVISION_KEY]: { oldValue: "旧的修订号", newValue: "新的修订号" } };
+  const epoch = { [KEY_EPOCH]: { oldValue: "旧凭据版本", newValue: "新凭据版本" } };
+  // 加密保存时合并写入，仅会话替换时修订号可能单独先到。两种顺序都要保留暂停。
+  for (const changes of [{ ...revision, ...epoch }, revision, epoch]) {
+    await keyed.app.onStorageChanged(changes, "local");
+    assert.equal((await keyed.ask("config.check")).value?.autoPaused, "key");
+  }
+  assert.deepEqual(await keyed.ask("auto.resume", {}, senders.options()), { ok: true, value: {} });
   assert.equal((await keyed.ask("config.check")).value?.autoPaused, undefined);
 
   const quota = reply({ error: { message: "insufficient balance", type: "insufficient_quota" } }, 429);

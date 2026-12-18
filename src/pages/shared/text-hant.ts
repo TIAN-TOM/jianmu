@@ -72,7 +72,7 @@ export const SHARED_HANT: SharedText = {
   autoPaused: {
     reasons: {
       quota: "額度用完了，「開啟時產生概覽」先停了",
-      key: "金鑰被拒，「開啟時產生概覽」先停了",
+      key: "金鑰遭拒，自動產生概覽已暫停。更新金鑰後，請在設定中點選「恢復」。",
       "local-origin": "本機的服務不接受瀏覽器擴充功能的請求，「開啟時產生概覽」先停了",
     },
     resume: "恢復",

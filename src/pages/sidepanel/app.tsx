@@ -236,7 +236,7 @@ function notices(panel: Panel): (NoticeEntry | null)[] {
           priority: 4,
           text: sharedText().autoPaused.reasons[config.view.autoPaused],
           tone: "warn",
-          // 额度用完、本机服务拒绝：用户自己决定什么时候接着花额度，点「恢复」就接着做。密钥被拒：去设置页改，保存以后后台自己恢复。
+          // 额度用完、本机服务拒绝：用户自己决定什么时候接着花额度，点「恢复」就接着做。密钥被拒时先去设置页修改，再由用户恢复。
           action:
             config.view.autoPaused === "key"
               ? { label: cardPanelText().openSettings, run: () => panel.openSettingsAt("ai-service") }

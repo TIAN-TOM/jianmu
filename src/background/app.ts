@@ -21,7 +21,7 @@ import type { StoreName } from "../shared/names.ts";
 import type { SiteRules } from "../sites/types.ts";
 import { createActionMenu, type ContextMenusDeps, type MenuClick } from "./action-menu.ts";
 import { createAiWiring, type AiWiring, type ModelServiceFetch, type PromptTable } from "./ai.ts";
-import { createAutoWiring, pageTranscriptOf, resumesAfter, watchPagesOf } from "./auto.ts";
+import { autoSwitchToggled, createAutoWiring, pageTranscriptOf, watchPagesOf } from "./auto.ts";
 import { createContentTabs, createContentTargets, type ContentTabs, type ContentTargets } from "./content-tabs.ts";
 import { createGrants, siteOriginsOf, type Grants } from "./grants.ts";
 import { createOpenPanels, type OpenPanels } from "./open-panels.ts";
@@ -478,8 +478,8 @@ export function createApp(deps: AppDeps): App {
       const dropped = activationDropped(changes, area);
       const lost = { type: "activation.changed", confirmed: false } as const;
       if (dropped) void core.messenger.toPages(lost);
-      // 开关一动、密钥被拒后保存了新密钥就恢复；刚打开时把已经开着的视频标签页排进来，不等下一个标签页事件。
-      if (await resumesAfter(changes, area, core.auto)) await core.auto.resume().then(consider, (error: unknown) => deps.log.error("恢复自动生成失败", errorLabel(error)));
+      // 存储事件中只响应用户切换自动生成开关。修订号可能先于密钥写入，不能据此恢复付费请求。
+      if (autoSwitchToggled(changes, area)) await core.auto.resume().then(consider, (error: unknown) => deps.log.error("恢复自动生成失败", errorLabel(error)));
       // 内容脚本只按已登记的编号通知，不再按地址查标签页。
       await Promise.all([dropped ? core.messenger.toTabs(core.contentTabs.list(), lost) : undefined, activationFlipped(changes, area) ? core.siteSwitch?.sync() : undefined]);
       await menu.settingsChanged(changes, area);

@@ -75,7 +75,7 @@ export const SHARED_ZH = {
   autoPaused: {
     reasons: {
       quota: "额度用完了，「打开时生成概览」先停了",
-      key: "密钥被拒，「打开时生成概览」先停了",
+      key: "密钥被拒，自动生成已暂停。更新密钥后，请在设置中点「恢复」。",
       "local-origin": "本机的服务不接浏览器扩展的请求，「打开时生成概览」先停了",
     } satisfies Readonly<Record<AutoPauseReason, string>>,
     resume: "恢复",

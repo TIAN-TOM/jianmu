@@ -73,7 +73,7 @@ export const SHARED_EN: SharedText = {
   autoPaused: {
     reasons: {
       quota: "Out of API credit, so Summarise on open is paused.",
-      key: "Your API key was rejected, so Summarise on open is paused.",
+      key: "Summarise on open paused because your API key was rejected. Update the key, then select Resume in Settings.",
       "local-origin": "The local service refused the extension's requests, so Summarise on open is paused.",
     },
     resume: "Resume",

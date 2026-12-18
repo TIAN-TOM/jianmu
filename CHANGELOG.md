@@ -8,7 +8,7 @@
 - 恢复备份时会检查记录和关联，遇到损坏时可以单独导出仍可读取的资料。JSON 备份和 Markdown 文件未加密，导入的字幕请另存原件。
 - YouTube 视频页接通后才显示读取按钮。跳转后立刻记笔记会重新核对播放位置。长视频问答会优先保留你指定时间附近的字幕。
 - 密钥默认仅在本次浏览器会话中使用。支持的设备可以选择用通行密钥加密保存 API 密钥，重启 Chrome 后验证身份即可解锁。
-- 立即锁定会停止排队的任务，并尝试取消已发出的请求。已经发送的部分仍可能计费。解锁或重新填写密钥时，简幕会跳过此前已打开的视频。
+- 立即锁定会停止排队的任务，并尝试取消已发出的请求。已经发送的部分仍可能计费。解锁或重新填写密钥时，简幕会跳过此前已打开的视频。此前因密钥被拒而暂停的自动生成，可在设置中点「恢复」。
 - 首次启用时可展开查看详细说明。侧边栏在你前往设置时保留原视频的问题，返回后可以继续输入。
 - 改善了未登录时的提示和窄侧边栏中的字幕操作。
 
@@ -20,7 +20,7 @@ Before updating from 0.1.0, make sure you can retrieve or replace your API key. 
 - Backup restoration checks records and their links. If some records are damaged, you can export readable material separately. JSON and Markdown exports are unencrypted. Keep the original subtitle files separately.
 - On YouTube the read button appears once the page connects. Saving a note after seeking checks the current playback time. Questions about long videos prioritise subtitles near the time you specify.
 - Session storage remains the default. On supported devices, you can use a passkey to encrypt and save your API key locally. Verify your identity after restarting Chrome.
-- Locking stops queued work and attempts to cancel requests in progress. Providers may still charge for requests already sent. Unlocking or re-entering your key skips videos already open.
+- Locking stops queued work and attempts to cancel requests in progress. Providers may still charge for requests already sent. Unlocking or re-entering your key skips videos already open. If a rejected key paused automatic overviews, choose Resume in Settings when ready.
 - Expand the details on first use, keep a question while opening settings from the side panel and use subtitle controls in narrower windows.
 
 ## 0.1.0
