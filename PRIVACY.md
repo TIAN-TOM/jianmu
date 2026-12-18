@@ -81,18 +81,18 @@
 - 服务商怎么保存、使用这些内容，比如会不会拿去训练模型、存多久，以它的隐私政策、服务条款和你账户里的设置为准。有的服务商在隐私政策里写明，通过 API 发来的内容另按 API 或商业服务条款处理，用之前值得一起看看。
 - 用「自定义」地址时，请自己去看那家服务的隐私政策。
 
-预设服务商的隐私政策：
+下列隐私政策按服务商英文名排列，方便查找。
 
+- 阿里云百炼（通义千问）：<https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud202107091605_49213.html>
 - Anthropic Claude：<https://www.anthropic.com/legal/privacy>
-- OpenAI：<https://openai.com/policies/row-privacy-policy/>
 - DeepSeek：<https://cdn.deepseek.com/policies/zh-CN/deepseek-privacy-policy.html>
 - Google Gemini：<https://policies.google.com/privacy>
 - 月之暗面 Kimi：<https://platform.kimi.com/docs/agreement/userprivacy>
-- 智谱 GLM：<https://docs.bigmodel.cn/cn/terms/privacy-policy>
-- 阿里云百炼（通义千问）：<https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud202107091605_49213.html>
-- 硅基流动 SiliconFlow：<https://docs.siliconflow.cn/cn/legals/privacy-policy>
-- OpenRouter：<https://openrouter.ai/privacy>。OpenRouter 会把请求转给它背后的模型服务商，那些服务商的政策也适用。
 - Ollama（本机）：请求发到你这台电脑上的 Ollama。按 Ollama 的说明，用本机的模型时内容留在这台电脑上；选了 Ollama 的云端模型时，内容会交给 Ollama 处理：<https://ollama.com/privacy>
+- OpenAI：<https://openai.com/policies/row-privacy-policy/>
+- OpenRouter：<https://openrouter.ai/privacy>。OpenRouter 会把请求转给它背后的模型服务商，那些服务商的政策也适用。
+- 硅基流动 SiliconFlow：<https://docs.siliconflow.cn/cn/legals/privacy-policy>
+- 智谱 GLM：<https://docs.bigmodel.cn/cn/terms/privacy-policy>
 
 ### 本机存什么、存多久
 
@@ -312,18 +312,18 @@ First you need to read the data notice and agree, either by ticking the box in t
 - How the service stores and uses what it receives, for example whether it trains models on it and how long it keeps it, depends on its privacy policy, its terms and the settings in your account. Some services say in their privacy policy that content sent through the API falls under separate API or business terms instead, so those are worth reading too.
 - If you use a custom address, please read that service's privacy policy yourself.
 
-Privacy policies of the preset services:
+The privacy policies below are sorted by provider name.
 
+- Alibaba Cloud Model Studio, Qwen (in Chinese): <https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud202107091605_49213.html>
 - Anthropic Claude: <https://www.anthropic.com/legal/privacy>
-- OpenAI: <https://openai.com/policies/row-privacy-policy/>
 - DeepSeek: <https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html>
 - Google Gemini: <https://policies.google.com/privacy>
 - Moonshot Kimi (in Chinese): <https://platform.kimi.com/docs/agreement/userprivacy>
-- Zhipu GLM (in Chinese): <https://docs.bigmodel.cn/cn/terms/privacy-policy>
-- Alibaba Cloud Model Studio, Qwen (in Chinese): <https://terms.aliyun.com/legal-agreement/terms/suit_bu1_ali_cloud/suit_bu1_ali_cloud202107091605_49213.html>
-- SiliconFlow (in Chinese): <https://docs.siliconflow.cn/cn/legals/privacy-policy>
-- OpenRouter: <https://openrouter.ai/privacy>. OpenRouter passes requests on to the model providers behind it, and their policies apply as well.
 - Ollama (on this computer): requests go to Ollama on your own computer. According to Ollama, content stays on your computer when you use a local model. If you choose one of Ollama's cloud models, the content is processed by Ollama: <https://ollama.com/privacy>
+- OpenAI: <https://openai.com/policies/row-privacy-policy/>
+- OpenRouter: <https://openrouter.ai/privacy>. OpenRouter passes requests on to the model providers behind it, and their policies apply as well.
+- SiliconFlow (in Chinese): <https://docs.siliconflow.cn/cn/legals/privacy-policy>
+- Zhipu GLM (in Chinese): <https://docs.bigmodel.cn/cn/terms/privacy-policy>
 
 ### What is stored on your computer, and for how long
 
