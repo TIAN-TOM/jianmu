@@ -19,6 +19,25 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
     if (startup <= c.state.waitingAt) return;
     await change("notes", [], [], "copy", "verify");
   }
+  // 只隔离能确定属于旧记录本身的问题。读库、密钥、密文或事务失败仍要立即停下。
+  let incomplete = false;
+  function hold(kind: Kind, key: string) {
+    incomplete = true;
+    c.errors.add("migration" + JSON.stringify([kind, key]));
+  }
+  function complete(kind: Kind, value: unknown) {
+    return kind === "qa" || kind === "notes" || kind === "overviews" || kind === "translations" ? intact(kind, value) : true;
+  }
+  function copyable(kind: Kind, key: string, value: unknown) {
+    try {
+      if (identity(kind, value) !== key || !complete(kind, value)) return false;
+      // 旧版 IndexedDB 可能包含不能写入 JSON 的值。
+      JSON.stringify(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   async function check(kind: Kind, ids: string[]) {
     const rows = await read(kind, ids);
     const raw = await originals(kind, ids);
@@ -28,11 +47,9 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
         const e = index(kind).get(key);
         ensure(e && identity(kind, raw[i]) === key && e.source === (await token(keys, "source", kind, raw[i])));
         ensure(e.edited || JSON.stringify(rows[i]) === JSON.stringify(raw[i]));
-        if (kind === "qa" || kind === "notes" || kind === "overviews" || kind === "translations") {
-          if (!intact(kind, raw[i]) || !intact(kind, rows[i])) {
-            c.errors.add(JSON.stringify([kind, key]));
-            throw new Error("StudyProjection");
-          }
+        if (!complete(kind, raw[i]) || !complete(kind, rows[i])) {
+          hold(kind, key);
+          if (c.state.phase !== "copy") throw new Error("StudyProjection");
         }
       }),
     );
@@ -56,7 +73,14 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
         const absent = batch.filter((key) => !index(kind).has(key));
         if (absent.length) {
           ensure(phase === "copy");
-          const raw = await originals(kind, absent);
+          const source = await originals(kind, absent);
+          ensure(source.length === absent.length);
+          const raw = source.filter((row, i) => {
+            const key = absent[i]!;
+            if (copyable(kind, key, row)) return true;
+            hold(kind, key);
+            return false;
+          });
           const bytes = new TextEncoder().encode(JSON.stringify(raw)).byteLength;
           if (bytes > 512 * 1024 && limit > 1) {
             offset -= limit;
@@ -68,9 +92,11 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
             if (estimate.quota && estimate.usage && estimate.quota - estimate.usage < bytes)
               throw new DOMException("Quota", "QuotaExceededError");
           }
-          await change(kind, raw, [], "copy");
+          if (raw.length) await change(kind, raw, [], "copy");
         }
-        await check(kind, batch);
+        // 异常原件没有副本，不参与读回。清理阶段仍须逐条核对全部原件。
+        const copied = absent.length ? batch.filter((key) => index(kind).has(key)) : batch;
+        if (copied.length) await check(kind, copied);
         if (phase === "clean") await change(kind, [], batch, "clean");
         limit = nextBatch(limit, performance.now() - start, ceiling);
       }
@@ -87,6 +113,8 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
       }
     }
     if (phase === "copy") {
+      // 健康记录已复制，存在异常时保留所有原件，避免进入复验和清理阶段。
+      if (incomplete) throw new Error("StudyProjection");
       await change("notes", [], [], "copy", "waiting");
       return;
     }

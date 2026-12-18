@@ -78,8 +78,8 @@ function majorVersion(executable) {
  * loadExtension() 装上启动时给的 extensionDir，回 { id }，和调试协议命令的回复一个形状。
  * 用启动参数加载时扩展随浏览器启动，loadExtension() 只等它的 service worker 出现。装上以后先核对界面语言（assertChineseUi）。
  */
-export function launchChrome({ executable, profileDir, hostRules, extensionDir }) {
-  const byFlag = extensionDir !== undefined && majorVersion(executable) < LOAD_COMMAND_SINCE;
+export function launchChrome({ executable, profileDir, hostRules, extensionDir, loadOnStartup = false }) {
+  const byFlag = extensionDir !== undefined && (loadOnStartup || majorVersion(executable) < LOAD_COMMAND_SINCE);
   const child = spawn(
     executable,
     [

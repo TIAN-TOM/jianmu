@@ -1,6 +1,6 @@
 // 用发行包、离线站点和一次性浏览器资料复现存储故障。不要在产品中增加测试消息。
 import "../scripts/lib/release-globals.mjs";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { once } from "node:events";
@@ -13,17 +13,33 @@ import { ratingSubject } from "../src/core/ratings.ts";
 import { storedSettings } from "./settings.mjs";
 import { VIDEOS } from "./fixtures.mjs";
 
+const args = process.argv.slice(2);
+const damagedSource = args[0] === "--damaged-source";
+const previous = args[0] === "--from" ? args[1] : undefined;
+if (args.length && !(damagedSource && args.length === 1) && !(previous && args.length === 2)) {
+  throw Error("用法：node e2e/study-recovery.mjs [--damaged-source | --from <0.1.0.zip>]");
+}
+const currentZip = "dist/jianmu-" + JSON.parse(readFileSync("package.json", "utf8")).version + ".zip";
 const root = mkdtempSync(join(tmpdir(), "study-recovery-"));
 const extensionDir = join(root, "extension");
-prepareExtension({ zip: "dist/jianmu-0.1.1.zip", dir: extensionDir });
+prepareExtension({ zip: previous || currentZip, dir: extensionDir });
 const mock = await startMockServer({ dir: root });
-const browser = launchChrome({
+const launch = (extensionDir) => launchChrome({
   executable: process.env.CHROME_PATH,
   profileDir: join(root, "profile"),
   hostRules: mock.hostRules,
   extensionDir,
+  loadOnStartup: Boolean(previous),
 });
-const { send } = browser.cdp;
+let browser = launch(extensionDir);
+const send = (...args) => browser.cdp.send(...args);
+async function closeBrowser() {
+  const { child } = browser;
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  const end = once(child, "exit");
+  await send("Browser.close").catch(() => child.kill("SIGKILL"));
+  await end;
+}
 const [firstVideo] = Object.keys(VIDEOS);
 const video = "bilibili:" + firstVideo + ":p1";
 const note = {
@@ -53,19 +69,27 @@ async function until(run) {
   throw Error("等待后台状态超时");
 }
 
-try {
-  const { id } = await browser.loadExtension();
+// --damaged-source 在同一批放入坏笔记，并在后续表放入会被截断的旧概览。
+// --from <0.1.0.zip> 在旧包写入模拟资料，原位更新，再重启浏览器复验。
+async function exercise(installedId, phase = "initial") {
+  const id = installedId ?? (await browser.loadExtension()).id;
+  if (previous && phase !== "restarted") {
+    // 只在临时资料中允许下一次启动加载已安装的扩展。
+    const manager = await attach((await send("Target.createTarget", { url: "chrome://extensions/" })).targetId);
+    await until(() => evaluate(manager, 'typeof chrome?.developerPrivate?.updateProfileConfiguration === "function"'));
+    await evaluate(manager, "new Promise(done => chrome.developerPrivate.updateProfileConfiguration({inDeveloperMode:true},done)).then(()=>true)");
+  }
   const url = "chrome-extension://" + id + "/";
   const page = await attach((await send("Target.createTarget", { url: url + "pages/options.html" })).targetId);
   const run = (fn, ...args) => evaluate(page, typeof fn === "string" ? fn : "(" + fn + ")(..." + JSON.stringify(args) + ")");
   const ask = (type, req = {}) => run((type, req) => chrome.runtime.sendMessage({ type, req }), type, req);
   const worker = async () => (await targets()).find((t) => t.url === url + "background.js" && t.type === "service_worker");
   async function restart() {
-    const previous = await until(worker);
-    await send("Target.closeTarget", { targetId: previous.targetId });
-    await until(async () => !(await targets()).some((t) => t.targetId === previous.targetId));
+    const before = await until(worker);
+    await send("Target.closeTarget", { targetId: before.targetId });
+    await until(async () => !(await targets()).some((t) => t.targetId === before.targetId));
     await ask("build.id");
-    assert.notEqual((await until(worker)).targetId, previous.targetId);
+    assert.notEqual((await until(worker)).targetId, before.targetId);
   }
   await until(() => run("!!globalThis.chrome?.runtime?.id&&!!document.body"));
   await run(() => {
@@ -104,10 +128,37 @@ try {
         p.postMessage(legacy ? { type: "start", partial: true, legacy: true } : { type: "start", partial });
       });
   });
+  if (installedId) {
+    const build = readFileSync(join(extensionDir, "build-id.txt"), "utf8").trim();
+    assert.equal((await ask("build.id")).value.build, build);
+  }
+  const status = async (retry = true) => (await ask("data.protection", { retry })).value?.phase;
+  if (phase === "restarted") {
+    await until(async () => (await status(false)) === "ready");
+    for (const name of Object.keys(FIRST_VERSION_STORES)) {
+      assert.equal(await run((name) => table(name, (s) => req(s.count())), name), 0, name);
+    }
+    assert.deepEqual(await run('chrome.storage.local.get(["jianmu_ratings","jianmu_triage"])'), {});
+    assert.deepEqual((await run("backup(false)")).notes, [note]);
+    assert.equal((await ask("ratings.count")).value.count, 2);
+    assert.equal(await run('table("studyRows",s=>req(s.count()))'), 4);
+    console.log("✓ 浏览器重启复核后旧表和旧键已清理，笔记、评分仍可读取");
+    return;
+  }
+  if (phase === "upgraded") {
+    await until(async () => (await status(false)) === "waiting");
+    // 后台重启不能提前清理旧副本。
+    await restart();
+    assert.equal(await status(false), "waiting");
+    assert.equal(await run('table("notes",s=>req(s.count()))'), 1);
+    await closeBrowser();
+    browser = launch();
+    return exercise(id, "restarted");
+  }
   const { local } = await storedSettings({ presetId: "openai", key: "", model: "sample" });
   const rating = { ...(await ratingSubject(video, null, null)), stars: 5 };
   await run(
-    async (shape, note, r, local) => {
+    async (shape, note, r, local, damaged) => {
       const open = indexedDB.open("jianmu", 1);
       open.onupgradeneeded = () => {
         for (const [name, { keyPath, indexes }] of Object.entries(shape)) {
@@ -116,7 +167,15 @@ try {
         }
       };
       const db = await req(open);
-      const tx = db.transaction(["notes", "cache"], "readwrite");
+      const tx = db.transaction(["notes", "overviews", "cache"], "readwrite");
+      if (damaged) {
+        tx.objectStore("notes").put({ id: "bad", text: "incomplete" });
+        tx.objectStore("overviews").put({
+          videoKey: note.video,
+          analysis: { chapters: [{ timestampSeconds: 0, title: "开头", summary: "A".repeat(1501) }] },
+          updatedAt: 2,
+        });
+      }
       tx.objectStore("notes").put(note);
       tx.objectStore("cache").put({ videoKey: note.video, timestamp: Date.now(), info: { title: "private" } });
       await new Promise((y, n) => {
@@ -138,9 +197,39 @@ try {
     note,
     rating,
     local,
+    damagedSource,
   );
+  if (previous) {
+    assert.equal(await run("chrome.runtime.getManifest().version"), "0.1.0");
+    await closeBrowser();
+    rmSync(extensionDir, { recursive: true });
+    prepareExtension({ zip: currentZip, dir: extensionDir });
+    browser = launch(extensionDir);
+    // 旧后台发现目录已更新时会自行重载，等待新后台就绪再检查界面语言。
+    await wait(1200);
+    assert.equal((await browser.loadExtension()).id, id);
+    return exercise(id, "upgraded");
+  }
   await restart();
-  const status = async (retry = true) => (await ask("data.protection", { retry })).value?.phase;
+  if (damagedSource) {
+    const count = () => run('table("studyRows",s=>req(s.count()))');
+    await until(async () => (await status(false)) === "damaged" && (await count()) === 4);
+    // 笔记、评分、稍后再看和缓存都有加密副本。坏笔记及长摘要的原件不变。
+    for (const afterRestart of [false, true]) {
+      if (afterRestart) await restart();
+      await until(async () => (await status(false)) === "damaged");
+      assert.equal(await count(), 4);
+      assert.deepEqual(await run('table("notes",s=>req(s.get("bad")))'), { id: "bad", text: "incomplete" });
+      assert.equal(await run('table("overviews",async s=>(await req(s.getAll()))[0].analysis.chapters[0].summary.length)'), 1501);
+      assert.equal(await run('table("studyState",async s=>(await req(s.get("state"))).phase)'), "copy");
+      assert.equal((await run("backup(false)")).end.type, "port.error");
+      const partial = await run("backup(true)");
+      assert.equal(partial.end.skipped, 2);
+      assert.equal(partial.notes[0].text, note.text);
+    }
+    console.log("✓ 异常记录保留原件，同批和后续健康记录已加密。重启后仍报告损坏，部分导出列出两项跳过");
+    return;
+  }
   await until(async () => (await status(false)) === "waiting");
   const settings = await run("chrome.storage.local.get(null)");
   assert.doesNotMatch(JSON.stringify(settings), /private-service-path/);
@@ -358,10 +447,12 @@ try {
   assert.equal(survived.jianmu_key_epoch, "new-epoch");
   assert.ok(survived.jianmu_settings.activationVersion);
   console.log("✓ 外部收尾中断可以续做，完整旧任务回放也不能删除新设置");
+}
+
+try {
+  await exercise();
 } finally {
-  const end = once(browser.child, "exit");
-  await send("Browser.close").catch(() => browser.child.kill("SIGKILL"));
-  if (browser.child.exitCode === null && browser.child.signalCode === null) await end;
+  await closeBrowser();
   await mock.close();
   rmSync(root, { recursive: true, force: true });
 }

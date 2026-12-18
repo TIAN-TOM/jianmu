@@ -103,7 +103,7 @@
 - 简幕用 AES-256-GCM 自动加密笔记、概览、问答、译文、导入的字幕、频道模式、个人评分、视频缓存、稍后再看列表及其官方总结，也加密这些资料的检索索引。普通设置、模型能力记录和会话状态不在这套加密范围内。
 - 在设置中保存自定义服务地址时，简幕用独立的本机密钥加密该地址。升级时仅在加密和读回成功后替换旧地址。模型能力与看图能力缓存使用地址相关的摘要值作为索引。浏览器仍会记录已授权的网站。
 - 浏览器把不可导出的加密和校验密钥与资料保存在同一个人资料中。你不用另设密码。能使用这份完整浏览器资料的人仍可能读到内容。锁定 API 密钥只限制模型服务，学习资料仍能打开。
-- 0.1.0 没有给这些资料另加密。升级后简幕分批复制并加密旧记录，通常等下次启动浏览器复核后才清理已核对的旧副本。迁移期间旧副本可能仍是明文。可在设置页查看进度。若无法验证资料，请先保留当前浏览器资料，避免卸载、降级或清除数据。
+- 0.1.0 没有给这些资料另加密。升级后简幕分批复制并加密旧记录，通常等下次启动浏览器复核后才清理已核对的旧副本。迁移期间旧副本可能仍是明文。如果个别旧记录无法解析，简幕会继续复制能核验的记录，保留原件并提示异常。部分导出会跳过无法完整还原的记录。可在设置页查看进度。若无法验证资料，请先保留当前浏览器资料，避免卸载、降级或清除数据。
 
 - **长期保存，直到你删掉**：概览和核心结论、问答、笔记、译文、导入的字幕、按频道记住的模式、设置。
 - **个人评分**只在你主动给视频打分后记录。简幕在本机保留最近评过的 500 个视频的星级、视频标识的摘要值，以及能识别出的频道标识摘要值和视频类型。同一视频改分会替换原记录。简幕用这些记录在本机按频道和类型调整后续推荐分，保留模型原分。评分记录不会上传，也不会发给模型服务。
@@ -334,7 +334,7 @@ Jianmu stores data in this Chrome profile on your computer. It does not sync tha
 - Jianmu automatically encrypts notes, overviews, Q&A, translations, imported subtitles, channel preferences, ratings, cached video data, the Watch Later list and its official summaries, and their lookup indexes with AES-256-GCM. This protection does not cover general settings, model capability records or session state.
 - Jianmu encrypts custom service addresses in Settings with a separate local key. It replaces an old address only after successfully encrypting and reading it back. Model and image capability caches use hashed identifiers derived from the service address. Chrome still records which sites you have authorised.
 - Chrome keeps the non-extractable encryption and verification keys in the same profile. No extra password is needed. Anyone who can use the full browser profile may still be able to read your data. Locking the API key restricts model access only. You can still open your study material.
-- Version 0.1.0 did not separately encrypt this material. After an update, Jianmu copies and encrypts existing records in batches. It normally removes the old copies only after verifying them on a subsequent browser startup. Plaintext copies may remain during migration. Check progress in Settings. If verification fails, keep the current browser profile and avoid uninstalling, downgrading or clearing data.
+- Version 0.1.0 did not separately encrypt this material. After an update, Jianmu copies and encrypts existing records in batches. It normally removes the old copies only after verifying them on a subsequent browser startup. Plaintext copies may remain during migration. If an old record cannot be parsed, Jianmu continues copying records it can verify, keeps the originals and reports the problem. Partial exports skip records that cannot be reproduced in full. Check progress in Settings. If verification fails, keep the current browser profile and avoid uninstalling, downgrading or clearing data.
 
 - **Kept until you delete it**: overviews and key takeaways, Q&A, notes, translations, imported subtitles, the mode remembered for each channel, and settings.
 - **Personal ratings** are recorded only when you choose a star rating. For the last 500 videos you rated, Jianmu keeps the star rating and a hash of the video ID on this device. It also keeps a hash of the channel ID and the video genre when available. Rating a video again replaces the previous entry. Jianmu uses these records locally to adjust future recommendations by channel and genre. It keeps the original model score. Your ratings are never uploaded or sent to a model provider.
