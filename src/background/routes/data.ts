@@ -1,6 +1,7 @@
 // 资料：导出、导入备份走两条长连接，清除本机数据是一条消息，都只收设置页。导出和清除确认启用之前也放行：
 // 只碰本机存储，不发平台和模型请求，不查标签页；导入要先确认启用。
 // 备份分段传：单条消息有大小上限，整份大了一次传不过去。
+import { transferProof } from "../../core/backup/integrity.ts";
 import { splitBackup } from "../../core/backup/parts.ts";
 import { RECORD_KINDS, type RecordKind } from "../../core/backup/records.ts";
 import { ok, type ErrorCode } from "../../core/errors.ts";
@@ -25,7 +26,9 @@ function isClearRequest(req: unknown): req is DataClearRequest {
 
 const isExportIn = (message: unknown): message is BackupExportIn =>
   isRecord(message) &&
-  (hasOnly(message, ["type"]) || (hasOnly(message, ["type", "partial"]) && typeof message.partial === "boolean")) &&
+  ((hasOnly(message, ["type", "partial", "legacy"]) && message.partial === true && message.legacy === true) ||
+    hasOnly(message, ["type"]) ||
+    (hasOnly(message, ["type", "partial"]) && typeof message.partial === "boolean")) &&
   message.type === "start";
 
 function isImportIn(message: unknown): message is BackupImportIn {
@@ -63,13 +66,15 @@ export function dataPorts({ data, log }: DataRouteDeps): DataPorts {
             if (started) return;
             started = true;
             try {
+              const proof = transferProof();
               if (session.stream) {
                 const skipped = await session.stream(
                   !!message.partial,
                   (counts, exportedAt) => port.post({ type: "head", counts, exportedAt }),
-                  (part) => port.post({ type: "part", part }),
+                  (part) => port.post({ type: "part", part, seq: proof.add(part) }),
+                  !!message.legacy,
                 );
-                port.post({ type: "end", skipped });
+                port.post({ type: "end", ...skipped, ...(await proof.end()) });
                 return;
               }
               const backup = await session.read();
@@ -79,8 +84,8 @@ export function dataPorts({ data, log }: DataRouteDeps): DataPorts {
                 exportedAt,
                 counts: { notes: notes.length, overviews: overviews.length, qa: qa.length, translations: translations.length },
               });
-              for (const part of splitBackup(backup)) port.post({ type: "part", part });
-              port.post({ type: "end" });
+              for (const part of splitBackup(backup)) port.post({ type: "part", part, seq: proof.add(part) });
+              port.post({ type: "end", ...(await proof.end()) });
             } catch (error) {
               abort(port, log, "导出备份", error);
             }

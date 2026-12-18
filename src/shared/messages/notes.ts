@@ -41,6 +41,7 @@ export interface NoteListRequest {
 export interface NoteListView {
   readonly after?: [number,string];
   readonly skipped?: number;
+  readonly incomplete?:boolean;
   readonly notes: readonly NoteItemView[];
 }
 

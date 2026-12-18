@@ -158,6 +158,7 @@ export const PANEL_HANT: PanelText = {
   },
 
   notes: {
+    incomplete:"部分目錄無法讀取，以下筆記可能不完整。",
     searching:"正在搜尋…",damaged:(n:number)=>`有 ${n} 筆筆記暫時無法開啟，原始記錄已保留。`,unsaved:"尚未儲存。內容已留在目前頁面，請重試或複製。", retry:"重試",copy:"複製",plain:"匯出的 Markdown 檔案未加密，請妥善保管。",
     saved: "已存為筆記",
     duplicate: "這個時間點已經有一則筆記",

@@ -1782,3 +1782,31 @@ test("带密钥的本机服务在锁定时不允许按无密钥服务发送",asy
   assert.equal(validate(locked,"zh").ok,false);
   assert.equal(validate(await store.unlock(protector),"zh").ok,true);
 });
+
+test("地址仓损坏也可锁定、移除密钥，保留地址密文且不允许转用默认服务",async()=>{
+ const storage=areas({[SETTINGS_STORAGE_KEY]:{presetId:"custom",protectedEndpoint:{v:1,original:true},rememberApiKey:true},
+ [KEY_EPOCH]:"epoch",[VAULT_KEY]:{credential:"unavailable"}},{[API_KEY_SESSION_KEY]:{epoch:"epoch",key:"synthetic",origin:"https://example.test/"}});
+ const store=storeOn({...storage,endpoint:{restore:async()=>{throw Error("unavailable")},protect:async()=>{throw Error("unavailable")}}});
+ const loaded=await store.load();
+ assert.equal(loaded.endpointUnavailable,true);
+ assert.equal(loaded.aiApiKey,"");
+ assert.equal(loaded.aiBaseUrl,"");
+ assert.equal(loaded.presetId,"custom");
+ await store.lock();
+ assert.equal(storage.session.data[API_KEY_SESSION_KEY],undefined);
+ assert.ok(storage.local.data[VAULT_KEY]);
+ await store.update({aiApiKey:""});
+ assert.equal(storage.local.data[VAULT_KEY],undefined);
+ assert.deepEqual((storage.local.data[SETTINGS_STORAGE_KEY] as Record<string,unknown>).protectedEndpoint,{v:1,original:true});
+});
+
+test("地址加密受阻不会跳过旧明文密钥的独立清理",async()=>{
+ const storage=areas({[SETTINGS_STORAGE_KEY]:{presetId:"custom",aiBaseUrl:"https://example.test/private",rememberApiKey:true},
+ [API_KEY_LOCAL_KEY]:"synthetic"},{[API_KEY_SESSION_KEY]:{key:"old"}});
+ const store=storeOn({...storage,endpoint:{restore:async raw=>raw,protect:async()=>{throw Error("blocked")}}});
+ const loaded=await store.load();
+ assert.equal(loaded.legacyRemoved,true);
+ assert.equal(storage.local.data[API_KEY_LOCAL_KEY],undefined);
+ assert.equal(storage.session.data[API_KEY_SESSION_KEY],undefined);
+ assert.equal(loaded.aiBaseUrl,"https://example.test/private");
+});

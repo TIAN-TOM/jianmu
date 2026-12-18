@@ -7,6 +7,7 @@
 //
 // 设置页「拉取模型列表」和后台都会写这份缓存：后台在缓存过期或缺失时自己拉一次，
 // 免得用户没点过拉取就一直用不上能力数据。resolveCapabilities 把三种协议的能力合成同一个形状。
+import {cacheAddress,privateKeys} from "./cache-address.ts";
 import { NO_CLEAR_GUARD, type ClearEpoch, type ClearGuard } from "../clear-guard.ts";
 import { dataConsentErrorText, dataConsentGiven, type DataConsentRules, type StoredDataConsent } from "../consent.ts";
 import { CAPABILITY_STORAGE_KEY } from "../../shared/names.ts";
@@ -338,7 +339,7 @@ export function createCapabilityCache({
      * 列表里没有这个模型或服务没给能力时为 null。
      */
     async lookup(settings) {
-      const entry = (await readAll())[settings.aiBaseUrl];
+      const entry = (await privateKeys(await readAll()))[await cacheAddress(settings.aiBaseUrl)];
       const age = now() - Number(entry?.fetchedAt || 0);
       const fresh = Boolean(entry) && age >= 0 && age < (entry?.failed ? FAILURE_TTL_MS : ttlMs);
       return { fresh, model: (fresh && entry?.models?.[settings.aiModel]) || null };
@@ -348,8 +349,8 @@ export function createCapabilityCache({
       try {
         return await clearGuard.track(async () => {
           if (clearGuard.clearedSince(since, "cache")) return false;
-          const all = await readAll();
-          all[settings.aiBaseUrl] = {
+          const all = await privateKeys(await readAll());
+          all[await cacheAddress(settings.aiBaseUrl)] = {
             fetchedAt: now(),
             models: models || {},
             ...(failed ? { failed: true } : {}),

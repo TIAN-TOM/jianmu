@@ -1,3 +1,4 @@
+import {cacheAddress} from "../../../src/core/ai/cache-address.ts";
 import {fakePasskey} from "../../helpers/passkey.ts";
 // 模型服务接线：传输层按设置规则建，按功能和按任务取模型，模型能力和参数放宽的缓存，密钥、同意和清除闸门的约定。
 // 设置读取、传输层和能力查询都是真的，只有网络换成替身；经路由的几条走真实的后台分发。
@@ -128,7 +129,7 @@ test("Claude 官方：后台先拉一次模型能力再发请求，之后直接�
 
   await ai.requestAiCompletion(EXPLAIN);
   assert.equal(service.sent.length, 3, "能力已缓存，第二次不再拉列表");
-  assert.ok((fake.local.data[CAPABILITY_STORAGE_KEY] as Record<string, unknown>)["https://api.anthropic.com"]);
+  assert.ok((fake.local.data[CAPABILITY_STORAGE_KEY] as Record<string, unknown>)[await cacheAddress("https://api.anthropic.com")]);
 });
 
 test("后台把放宽结果存进 storage.session，被回收后醒来不必再挨一次 400", async () => {

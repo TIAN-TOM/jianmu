@@ -1,4 +1,5 @@
 // 模型能力：读取和翻页、按地址缓存、后台查询，以及带密钥的 GET 的共同约定。
+import {cacheAddress} from "../../../../src/core/ai/cache-address.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as CAPS from "../../../../src/core/ai/capabilities.ts";
@@ -300,8 +301,8 @@ test("拉取失败的记录只保留一小时；只留最近的几个地址；�
   }
   const stored = storage.data[CAPS.CAPABILITY_STORAGE_KEY] as Record<string, unknown>;
   assert.equal(Object.keys(stored).length, 8);
-  assert.ok(stored["https://gw11.example.com"], "最新的留着");
-  assert.equal(stored["https://gw0.example.com"], undefined, "最旧的淘汰");
+  assert.ok(stored[await cacheAddress("https://gw11.example.com")], "最新的留着");
+  assert.equal(stored[await cacheAddress("https://gw0.example.com")], undefined, "最旧的淘汰");
 
   const broken = CAPS.createCapabilityCache({
     storage: {

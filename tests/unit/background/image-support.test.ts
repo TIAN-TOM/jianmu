@@ -25,7 +25,8 @@ function setup(options: FakeAiOptions = {}, start = 1_000) {
 }
 
 const OTHER_GEN: FrozenGen = { ...GEN, model: "other-vision-model" };
-const keyOf = (gen: FrozenGen): string => `${gen.baseUrl}|${gen.model}`;
+import {cacheAddress} from "../../../src/core/ai/cache-address.ts";
+const keyOf = (gen: FrozenGen) => cacheAddress(`${gen.baseUrl}|${gen.model}`);
 
 const httpError = (status: number, message: string): Error => Object.assign(new Error(message), { status });
 
@@ -43,7 +44,7 @@ test("说不准时探一次：带一张 JPEG 小图和一句问题，图在前�
   assert.equal(await images.known(GEN), true);
   assert.deepEqual(await images.ensure(GEN), ok({ imageInput: true }));
   assert.equal(fake.calls.length, 1, "记住了，不再探");
-  assert.deepEqual(Object.keys(storage.data[IMAGE_PROBE_STORAGE_KEY] as object), ["https://ai.example.test/v1|vision-model"]);
+  assert.deepEqual(Object.keys(storage.data[IMAGE_PROBE_STORAGE_KEY] as object), [await keyOf(GEN)]);
 });
 
 test("服务以看不了图拒掉：记成不能看，requireImage 回专门的码", async () => {
@@ -111,7 +112,7 @@ test("两个模型的探测差不多同时回来：排着写，两条都记下�
   assert.ok(await until(() => fake.calls.length === 2));
   release();
   await Promise.all([first, second]);
-  assert.deepEqual(Object.keys(storage.data[IMAGE_PROBE_STORAGE_KEY] as object).sort(), [keyOf(OTHER_GEN), keyOf(GEN)].sort());
+  assert.deepEqual(Object.keys(storage.data[IMAGE_PROBE_STORAGE_KEY] as object).sort(), [await keyOf(OTHER_GEN), await keyOf(GEN)].sort());
 });
 
 test("探测途中只删了笔记：结果照常写", async () => {
@@ -122,7 +123,7 @@ test("探测途中只删了笔记：结果照常写", async () => {
   await clearGuard.clear("notes", () => undefined);
   release();
   await probing;
-  assert.deepEqual(Object.keys(storage.data[IMAGE_PROBE_STORAGE_KEY] as object), [keyOf(GEN)]);
+  assert.deepEqual(Object.keys(storage.data[IMAGE_PROBE_STORAGE_KEY] as object), [await keyOf(GEN)]);
 });
 
 test("清缓存撞上正在写和排着的探测结果：正在写的写完再清，排着的轮到时再核对一次，不写回", async () => {

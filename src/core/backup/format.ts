@@ -1,3 +1,4 @@
+import {importable} from "./integrity.ts";
 // 简幕自己的备份格式：导出、先认格式再读。旧格式交给 legacy-reader，合并在 merge。
 // 备份带笔记、概览、问答，第 2 版起加上译文和整理后的字幕（花额度换来的，重装就没了）；
 // 密钥、设置、提示词和链接这类字段一律不进文件，记录过一遍校验只留认得的字段。第 1 版的备份照常能读。
@@ -85,11 +86,11 @@ function readCurrent(payload: Fields): Result<ImportedBackup> {
     if (!Array.isArray(list)) return fail("BACKUP_DAMAGED", kind);
     lists[kind] = list;
   }
-  const notes = keepValid(lists.notes ?? [], checkNote);
-  const overviews = keepValid(lists.overviews ?? [], checkOverview);
-  const qa = keepValid(lists.qa ?? [], checkQa);
+  const notes = keepValid(lists.notes ?? [], raw=>version===1||importable("notes",raw)?checkNote(raw):null);
+  const overviews = keepValid(lists.overviews ?? [], raw=>version===1||importable("overviews",raw)?checkOverview(raw):null);
+  const qa = keepValid(lists.qa ?? [], raw=>version===1||importable("qa",raw)?checkQa(raw):null);
   // 第 1 版没有这一类，按空的读。
-  const translations = keepValid(lists.translations ?? [], checkTranslation);
+  const translations = keepValid(lists.translations ?? [], raw=>version===1||importable("translations",raw)?checkTranslation(raw):null);
   return ok({
     format: "jianmu",
     contents: { notes: notes.kept, overviews: overviews.kept, qa: qa.kept, translations: translations.kept },

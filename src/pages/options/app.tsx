@@ -202,9 +202,11 @@ function DataSection({ state, enabled }: { readonly state: OptionsState; readonl
         <p>{t.protection}</p>
         {phase==="protected"&&<p>{t.recovery}</p>}
       </details>
-      {["quota","blocked","protected","damaged","clearing"].includes(phase)&& <div class="actions">
+      {["quota","blocked","protected","damaged","clearing","unconfirmed"].includes(phase)&& <div class="actions">
         <Button disabled={working} onClick={()=>void check(true)}>{optionsText().retry}</Button>
         <Button disabled={working} onClick={()=>void state.exportBackup(true)}>{t.partial}</Button>
+        {(phase==="protected"||phase==="damaged"||phase==="unconfirmed")&&<details><summary>{t.legacyTitle}</summary><p>{t.legacy}</p>
+          <Button disabled={working} onClick={()=>void state.exportBackup(true,true)}>{t.legacyTitle}</Button></details>}
       </div>}
       <p class="hint">{t.hint}</p>
       <p class="hint">{t.warning}</p>

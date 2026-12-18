@@ -1,5 +1,5 @@
 import { createSerialQueue } from "../../core/concurrency.ts";
-import type { ClearScope } from "../../core/clear-guard.ts";
+import { clearance, type Scope, type ClearIntent } from "./clear.ts";
 import { type ObjectStoreDriver } from "../../platform/idb.ts";
 import { request, studyDatabase } from "../../platform/study-db.ts";
 import { isQuotaError, readItem, type StorageArea } from "../../platform/storage.ts";
@@ -17,7 +17,6 @@ import { catalogFor, kinds, type Catalog } from "./catalog.ts";
 import { ensure, type Kind, type Row } from "./cipher.ts";
 import { migrate } from "./migration.ts";
 
-type Scope = ClearScope | "ratings";
 export interface PageQuery {
   id?: string;
   video?: string;
@@ -28,6 +27,7 @@ export interface PageRows<T> {
   rows: T[];
   after?: [number, string];
   skipped: number;
+  incomplete?: boolean;
 }
 export interface StudyDriver<T> extends ObjectStoreDriver<T> {
   page(query: PageQuery): Promise<PageRows<T>>;
@@ -40,6 +40,8 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
   let catalog: Catalog | undefined;
   let startup = 0;
   let failure = "";
+  let pinned = false;
+  let checkedRatings: Catalog | undefined;
   let revision = 0;
   let generation = 0;
   let scheduled = false;
@@ -47,14 +49,13 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
   const created = Date.now();
   let sorted: { video?: string; rev: number; entries: { key: string; rank: number }[] } | undefined;
   const legacyNotes = new Map<string, Row>();
-  async function pending() {
-    const scope = await readItem(local, STUDY_CLEAR);
-    ensure(scope === undefined || scope === "ratings" || scope === "all" || scope === "notes" || scope === "cache");
-    return scope;
-  }
+  const journal = clearance(db, local, factory);
+  const pending = journal.pending;
   function invalidate() {
     generation++;
+    pinned = false;
     catalog = undefined;
+    checkedRatings = undefined;
     job = undefined;
     legacyNotes.clear();
     sorted = undefined;
@@ -65,16 +66,32 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
   }
   async function open(clearing = false) {
     if (!clearing) ensure(!(await pending()));
-    if (catalog && !catalog.readOnly) ensure((await readItem(local, STUDY_MARKER)) === catalog.keys.group);
+    if (catalog && !catalog.readOnly && !pinned && (await readItem(local, STUDY_MARKER)) !== catalog.keys.group) {
+      pinned = true;
+      failure = "protected";
+    }
     if (!catalog) {
       try {
-        catalog = await catalogFor(db, local);
+        catalog = await catalogFor(db, local, !journal.conflict());
       } catch {
         db.close();
-        catalog = await catalogFor(db, local);
+        catalog = await catalogFor(db, local, !journal.conflict());
+      }
+    }
+    if (journal.conflict()) {
+      pinned = true;
+      failure = "unconfirmed";
+    }
+    if (!pinned && catalog !== checkedRatings && !clearing && !catalog.damaged.size) {
+      try {
+        await catalog.retireRatings();
+        checkedRatings = catalog;
+      } catch (e) {
+        fault(e);
       }
     }
     if (catalog.readOnly) failure = "quota";
+    if (catalog.damaged.size) failure = "damaged";
     return catalog;
   }
   function schedule() {
@@ -86,6 +103,7 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
           scheduled = false;
           if (failure || (await pending())) return;
           const c = await open();
+          if (failure || pinned || c.damaged.size || (await readItem(local, STUDY_CLEAR)) !== undefined) return;
           if (!job) {
             const g = generation;
             job = migrate(c, startup, () => g === generation);
@@ -110,6 +128,7 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
   }
   const ids = (c: Catalog, k: Kind) => [...new Set([...c.index(k).keys(), ...c.old.get(k)!])];
   function commit(c: Catalog, kind: Kind, put: readonly unknown[], remove: string[]) {
+    ensure(!pinned);
     return c.change(kind, put, remove).then(() => {
       revision++;
       if (kind === "notes") for (const key of remove) legacyNotes.delete(key);
@@ -159,6 +178,7 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
       const rows = await c.read("notes", [q.id]);
       return { rows: rows.filter((row) => !q.video || row.video === q.video) as T[], skipped: 0 };
     }
+    if (c.damaged.has("notes")) ensure(q.second === undefined);
     const order = await ordered(c, q);
     let start = 0,
       end = order.length;
@@ -179,11 +199,13 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
     return {
       rows: rows as T[],
       skipped: slice.length - rows.length,
+      incomplete: c.damaged.has("notes"),
       ...(last && order.length > start + 50 ? { after: [last.rank, last.key] as [number, string] } : {}),
     };
   }
   function driver<T>(k: StoreName): StudyDriver<T> {
     async function list(c: Catalog, index?: string, key?: string) {
+      ensure(!c.damaged.has(k));
       const keys = index === "byVideo" && key ? await videoIds(c, k, key) : ids(c, k);
       const rows: Row[] = [];
       for (let i = 0; i < keys.length; i += 64) rows.push(...(await c.read(k, keys.slice(i, i + 64))));
@@ -207,34 +229,53 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
       page: (q) => use((c) => page<T>(c, q)),
     };
   }
-  // Persist intent before deleting either side. Recovery uses the same idempotent sequence.
-  async function clear(scope: Scope, finish: () => Promise<void>) {
+  async function clear(
+    scope: Scope,
+    finish: (ticket?: import("../../platform/clear-settings.ts").SettingsTicket) => Promise<void>,
+    resume?: ClearIntent,
+  ) {
     await queue(async () => {
-      const prev = await pending();
-      ensure(!prev || prev === scope || scope === "all");
-      if (scope !== "all") await (await open(true)).checkKeys();
-      await local.set({ [STUDY_CLEAR]: scope });
-      revision++;
-      if (scope === "all") {
-        invalidate();
-        await db.tx([...STORE_NAMES, ...STUDY_TABLES], true, async (t) => {
-          for (const name of [...STORE_NAMES, ...STUDY_TABLES]) t(name).clear();
-        });
-        await local.remove([STUDY_MARKER, TRIAGE_STORAGE_KEY, RATINGS_STORAGE_KEY]);
-      } else {
-        const c = await open(true);
-        const targets: Kind[] = scope === "cache" ? ["cache", TRIAGE_STORAGE_KEY] : scope === "ratings" ? [RATINGS_STORAGE_KEY] : ["notes"];
-        for (const k of targets) await c.change(k, [], ids(c, k), "purge");
-        invalidate();
+      let current: Catalog | undefined;
+      if (scope !== "all" && resume?.stage !== "external") {
+        current = await open(true);
+        ensure(!pinned && !current.damaged.size);
+        await current.checkKeys();
       }
-      await finish();
-      if (scope === "all")
-        for (const key of [STUDY_MARKER, TRIAGE_STORAGE_KEY, RATINGS_STORAGE_KEY]) ensure((await readItem(local, key)) === undefined);
-      await local.remove(STUDY_CLEAR);
-      ensure(!(await pending()));
+      const task = await journal.begin(scope, resume);
+      revision++;
+      await journal.erase(task, current);
+      invalidate();
+      await journal.complete(finish);
       failure = "";
       if (scope !== "all") schedule();
     });
+  }
+  // 只有候选密钥和目录都验过且没有降低可读范围，才释放旧的内存现场。
+  async function reopen() {
+    if (await pending()) return;
+    const previous = catalog;
+    generation++;
+    job = undefined;
+    failure = "";
+    db.close();
+    if (!previous) return;
+    try {
+      const candidate = await catalogFor(db, local, false);
+      ensure(candidate.keys.group === previous.keys.group && candidate.state.revision === previous.state.revision);
+      if ([...candidate.damaged].some((k) => !previous.damaged.has(k))) {
+        pinned = true;
+        failure = "damaged";
+        return;
+      }
+      catalog = candidate;
+      checkedRatings = undefined;
+      pinned = false;
+      sorted = undefined;
+      legacyNotes.clear();
+    } catch (error) {
+      pinned = true;
+      fault(error);
+    }
   }
   const area: StorageArea = {
     get: (key) =>
@@ -247,6 +288,11 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
         const key = Object.keys(entries)[0];
         ensure(key === RATINGS_STORAGE_KEY || key === TRIAGE_STORAGE_KEY);
         await commit(c, key, [entries[key]], []);
+        if (key === RATINGS_STORAGE_KEY) {
+          checkedRatings = undefined;
+          await c.retireRatings(entries[key]);
+          checkedRatings = c;
+        }
       }),
     async remove(key) {
       ensure(key === RATINGS_STORAGE_KEY);
@@ -262,7 +308,7 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
     async autoReadable(video: string) {
       try {
         return await use(async (c) => {
-          if (c.missing) return false;
+          if (c.missing || c.damaged.size || pinned) return false;
           for (const kind of ["cache", "imports"] as const) await c.read(kind, [video]);
           return true;
         });
@@ -270,11 +316,23 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
         return false;
       }
     },
-    scan: (kind: StoreName, keys?: string[], partial = false) => use(async (c) => (keys ? c.read(kind, keys, partial) : ids(c, kind))),
+    async scan(kind: StoreName, keys?: string[], partial = false, legacy = false) {
+      if (legacy) {
+        ensure(partial && !(await pending()));
+        return db.tx([kind], false, async (t) =>
+          keys ? Promise.all(keys.map((id) => request(t(kind).get(id)))) : (request(t(kind).getAllKeys()) as Promise<string[]>),
+        );
+      }
+      return use(async (c) => {
+        if (!partial) ensure(!c.damaged.has(kind));
+        return keys ? c.read(kind, keys, partial) : ids(c, kind);
+      });
+    },
+    incomplete: (kind: StoreName) => catalog?.damaged.has(kind) === true,
     async wake(browser = false) {
       if (browser) startup = created;
       await queue(async () => {
-        if (browser) invalidate();
+        if (browser && catalog) await reopen();
         if (await pending()) return;
         if (
           !catalog &&
@@ -298,12 +356,9 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
       }).catch(fault);
     },
     async status(retry = false) {
-      if (retry)
-        await queue(async () => {
-          invalidate();
-          failure = "";
-        });
+      if (retry) await queue(reopen);
       if (await pending()) return "clearing";
+      if (journal.conflict() || (await readItem(local, STUDY_CLEAR)) !== undefined) return "unconfirmed";
       await this.wake();
       // Reopening the directory alone cannot validate a previously damaged payload.
       // Yield between batches, and never initialise a new vault if a clear intervenes.

@@ -1,3 +1,4 @@
+import {cacheAddress} from "../../../../src/core/ai/cache-address.ts";
 // 模型服务的路由：配置检查、拉模型列表、测试连接、推理强度预览。请求形状、回复里有什么、发出去的请求有多大。
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -105,7 +106,7 @@ test("拉模型列表按已保存的设置拉，Anthropic 的能力顺带存下�
   const page = reply({ data: [{ id: "claude-a", capabilities: { thinking: { supported: false } } }, { id: "claude-b" }], has_more: false });
   const listed = appWith(keyedStorage(anthropic, ANTHROPIC_ORIGIN), () => page);
   assert.deepEqual(await listed.ask("models.list"), { ok: true, value: { ids: ["claude-a", "claude-b"] } });
-  assert.deepEqual(Object.keys(listed.fake.local.data[CAPABILITY_STORAGE_KEY] as object), ["https://api.anthropic.com"]);
+  assert.deepEqual(Object.keys(listed.fake.local.data[CAPABILITY_STORAGE_KEY] as object), [await cacheAddress("https://api.anthropic.com")]);
 
   const noKey = appWith({ local: keyedStorage(anthropic, ANTHROPIC_ORIGIN).local }, () => page);
   assert.equal(((await noKey.ask("models.list")) as { code?: string }).code, "NO_AI_CONFIG");

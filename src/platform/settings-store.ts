@@ -1,3 +1,4 @@
+import {matchesSettings,type SettingsTicket} from "./clear-settings.ts";
 import { ownerOf, validVault, type KeyProtector, type VaultRecord } from "./vault.ts";
 // 设置的读写。密钥默认只进会话存储；用户勾了记住并保存，才将密文写进独立的本机记录。其余设置长期存在本机存储。
 // 一次保存分几步写，失败还要把密钥换回去，交错起来会互相冲掉，所以写都排在同一把独占锁里；
@@ -42,6 +43,7 @@ export interface LoadedSettings extends NormalizedSettings {
   readonly keyEpoch?: string;
   readonly legacyRemoved?: true;
   readonly hasKey?: boolean;
+  readonly endpointUnavailable?:boolean;
 }
 
 export interface WrittenSettings extends LoadedSettings {
@@ -118,12 +120,14 @@ export interface SettingsStore {
    * 清除全部数据时先写入清除表里标 renew 的新值，再清两个存储区，都排在同一把锁里：
    * 保存要么整段在清除之前、随后被清掉，要么整段在之后，并且核对不过清除之前打开的表单。
    */
-  readonly clearAll: () => Promise<void>;
+  readonly clearAll: (ticket?:SettingsTicket) => Promise<void>;
 }
 
 /** 一次读到的存储内容。 */
 interface Snapshot {
   readonly stored: unknown;
+  readonly raw: unknown;
+  readonly unavailable:boolean;
   readonly localRecord: unknown;
   readonly vault: unknown;
   readonly epoch: string;
@@ -141,7 +145,7 @@ function compose(snapshot: Snapshot): NormalizedSettings {
   const record = fieldsOf(snapshot.sessionRecord);
   const stored = fieldsOf(snapshot.stored);
   const encrypted = snapshot.vault != null;
-  const matches = snapshot.epoch ? record["epoch"] === snapshot.epoch : !record["epoch"] && !stored["rememberApiKey"];
+  const matches = !snapshot.unavailable && (snapshot.epoch ? record["epoch"] === snapshot.epoch : !record["epoch"] && !stored["rememberApiKey"]);
   const key = matches && typeof record["origin"] === "string" && record["origin"] ? record["key"] : "";
   const result = normalize({ ...stored, keyLocked: false, rememberApiKey: encrypted, aiApiKey: key, aiApiKeyOrigin: record["origin"] });
   if (encrypted && (!validVault(snapshot.vault, ownerOf(result)) || !result.aiApiKey)) return { ...result, aiApiKey: "", aiApiKeyOrigin: "", keyLocked: true };
@@ -188,6 +192,8 @@ export function createSettingsStore({ storage, locks, openVideos }: SettingsStor
   const exclusive = <T>(work: () => T) => locks.exclusive(SETTINGS_LOCK_NAME, work);
   const shared = <T>(work: () => T) => locks.shared(SETTINGS_LOCK_NAME, work);
 
+  const restore=async(raw:unknown)=>storage.endpoint?storage.endpoint.restore(raw):raw;
+  const protect=async(raw:Record<string,unknown>)=>storage.endpoint?storage.endpoint.protect(raw):raw;
   // 下面三个只能在锁里调用，锁里不能再走 load、save。
   async function read(): Promise<Snapshot> {
     const [local, session] = await Promise.all([
@@ -195,8 +201,18 @@ export function createSettingsStore({ storage, locks, openVideos }: SettingsStor
       storage.session.get(API_KEY_SESSION_KEY),
     ]);
     const revision = local[SETTINGS_REVISION_KEY];
+    const raw=local[SETTINGS_STORAGE_KEY];
+    let stored=raw, unavailable=false;
+    // 旧密钥的撤销不能依赖另一个存储区的可用性。
+    if(local[API_KEY_LOCAL_KEY]===undefined){
+      try{stored=await restore(raw);}
+      catch{
+        unavailable=true;
+        stored={...fieldsOf(raw),presetId:"custom",aiBaseUrl:""};
+      }
+    }
     return {
-      stored: local[SETTINGS_STORAGE_KEY],
+      raw,stored,unavailable,
       localRecord: local[API_KEY_LOCAL_KEY],
       vault: local[VAULT_KEY],
       epoch: typeof local[KEY_EPOCH] === "string" ? local[KEY_EPOCH] : "",
@@ -209,16 +225,19 @@ export function createSettingsStore({ storage, locks, openVideos }: SettingsStor
   async function clean(snapshot: Snapshot): Promise<Snapshot> {
     if (snapshot.localRecord === undefined) return snapshot;
     const settings = fieldsOf(snapshot.stored);
-    if (!snapshot.vault && settings["rememberApiKey"] === true) {
-      const { aiApiKey: _key, aiApiKeyOrigin: _origin, ...rest } = settings;
-      await storage.local.set({
-        [SETTINGS_STORAGE_KEY]: { ...rest, rememberApiKey: false, legacyRemoved: true },
-        [KEY_EPOCH]: crypto.randomUUID(),
-        [SETTINGS_REVISION_KEY]: crypto.randomUUID(),
-      });
-      await storage.session.remove(API_KEY_SESSION_KEY);
+    try{
+      if(!snapshot.vault&&settings["rememberApiKey"]===true){
+        const {aiApiKey:_key,aiApiKeyOrigin:_origin,...rest}=settings;
+        await storage.session.remove(API_KEY_SESSION_KEY);
+        await storage.local.set({
+          [SETTINGS_STORAGE_KEY]:{...rest,rememberApiKey:false,legacyRemoved:true},
+          [KEY_EPOCH]:crypto.randomUUID(),[SETTINGS_REVISION_KEY]:crypto.randomUUID()
+        });
+      }
+    }finally{
+      await storage.local.remove(API_KEY_LOCAL_KEY);
+      if(await readItem(storage.local,API_KEY_LOCAL_KEY)!==undefined)throw settingsError("SETTINGS_STALE");
     }
-    await storage.local.remove(API_KEY_LOCAL_KEY);
     return read();
   }
 
@@ -227,6 +246,7 @@ export function createSettingsStore({ storage, locks, openVideos }: SettingsStor
     return {
       ...settings,
       settingsRevision: s.revision,
+      ...(s.unavailable?{endpointUnavailable:true,hasKey:!!s.sessionRecord}:{}),
       ...(s.epoch ? { keyEpoch: s.epoch } : {}),
       ...(fieldsOf(s.stored)["legacyRemoved"] && !settings.aiApiKey && !s.vault ? { legacyRemoved: true as const } : {}),
     };
@@ -251,8 +271,21 @@ export function createSettingsStore({ storage, locks, openVideos }: SettingsStor
     const settings = { ...next, rememberApiKey, rememberKeyAsked: rememberApiKey || (before.aiApiKey && !next.aiApiKey ? false : next.rememberKeyAsked) };
     const changed = !!change.transition || !!change.box || credentialChanged(settings, before) || (!settings.aiApiKey && current.sessionRecord !== undefined);
     const revision = changed || consentChanged(settings, before) ? crypto.randomUUID() : current.revision;
+    const publicFields={...withoutApiKey(settings),...(!changed&&fieldsOf(current.stored)["legacyRemoved"]?{legacyRemoved:true}:{})};
+    const original=fieldsOf(current.raw);
+    const retainEndpoint=settings.presetId==="custom"&&settings.aiBaseUrl===before.aiBaseUrl&&original.protectedEndpoint!==undefined;
+    let stored:Record<string,unknown>;
+    if(retainEndpoint){
+      const {aiBaseUrl:_address,...fields}=publicFields;
+      stored={...fields,protectedEndpoint:original.protectedEndpoint};
+    }else if(change.transition&&!settings.aiApiKey&&settings.presetId==="custom"&&settings.aiBaseUrl===before.aiBaseUrl){
+      // 无法加密旧地址时仍须能撤销密钥。保留原有设置，绝不把密文换回明文。
+      stored={...original,rememberApiKey};
+      delete stored.aiApiKey;
+      delete stored.aiApiKeyOrigin;
+    }else stored=await protect(publicFields);
     const entries: Record<string, unknown> = {
-      [SETTINGS_STORAGE_KEY]: { ...withoutApiKey(settings), ...(!changed && fieldsOf(current.stored)["legacyRemoved"] ? { legacyRemoved: true } : {}) },
+      [SETTINGS_STORAGE_KEY]:stored,
       ...(revision === current.revision ? {} : { [SETTINGS_REVISION_KEY]: revision }),
     };
     if (changed) {
@@ -336,7 +369,7 @@ export function createSettingsStore({ storage, locks, openVideos }: SettingsStor
       const s = await currentSnapshot();
       if (expectedRevision !== undefined) check(s, expectedRevision);
       const settings = compose(s);
-      if (!settings.keyLocked || !validVault(s.vault, ownerOf(settings))) throw settingsError("SETTINGS_STALE");
+      if (s.unavailable || !settings.keyLocked || !validVault(s.vault, ownerOf(settings))) throw settingsError("SETTINGS_STALE");
       await restrictToTrustedContexts(storage.local);
       const key = await protector.open(s.vault);
       if (!key) throw settingsError("REMEMBER_KEY_UNBOUND");
@@ -363,7 +396,11 @@ export function createSettingsStore({ storage, locks, openVideos }: SettingsStor
         const { dataConsentVersion, dataConsentFingerprint } = given === true ? DATA_CONSENT_CONFIRMED : DEFAULTS;
         return write({ ...compose(current), dataConsentVersion, dataConsentFingerprint }, current);
       }),
-    loadPublic: () => shared(async () => withoutApiKey(normalize(await readItem(storage.local, SETTINGS_STORAGE_KEY)))),
+    loadPublic: () => shared(async () => {
+      const raw=await readItem(storage.local,SETTINGS_STORAGE_KEY);
+      try{return withoutApiKey(normalize(await restore(raw)));}
+      catch{return withoutApiKey(normalize({...fieldsOf(raw),presetId:"custom",aiBaseUrl:"",autoOverview:false}));}
+    }),
     activation: () => shared(async () => activationStatus(await readItem(storage.local, SETTINGS_STORAGE_KEY))),
     confirmActivation: () =>
       exclusive(async () => {
@@ -372,10 +409,11 @@ export function createSettingsStore({ storage, locks, openVideos }: SettingsStor
         const consent = FEATURE_KEEP_CONSENT ? refreshedConsent(compose(current)) : {};
         return activationStatus(await write({ ...compose(current), ...ACTIVATION_CONFIRMED, ...consent }, current));
       }),
-    clearAll: () =>
+    clearAll: (ticket) =>
       exclusive(async () => {
+        if(ticket&&!await matchesSettings(storage.local,ticket,true))throw settingsError("SETTINGS_STALE");
         const { local, session, renew } = clearTargets("all");
-        const renewed = Object.fromEntries(renew.map((key) => [key, crypto.randomUUID()]));
+        const renewed = Object.fromEntries(renew.map((key) => [key, ticket?.next??crypto.randomUUID()]));
         // 先换修订号：后面哪一步失败或后台被杀，清除之前打开的表单都核对不过。
         // 存储写满时可能写不进去，这不能挡住清除：连旧修订号一起删掉，删完再写。
         const written = await storage.local.set(renewed).then(

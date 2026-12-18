@@ -101,7 +101,7 @@ const BROADCAST_SHAPES: BroadcastChecks = {
   "task.changed": ({ task }) => isObjectLike(task) && isText(task.id) && isText(task.video),
   "overview.preview": ({ video, taskId, analysis }) => isText(video) && isText(taskId) && isObjectLike(analysis),
   "overview.updated": ({ video, verdictPending }) => isText(video) && typeof verdictPending === "boolean",
-  "notes.changed": ({ video,id }) => (video === undefined || isText(video)) && (id===undefined||isText(id)),
+  "notes.changed": ({ video,id,deleted }) => (deleted===undefined||deleted===true)&& (video === undefined || isText(video)) && (id===undefined||isText(id)),
   "ratings.changed": (message) => Object.keys(message).length === 1,
   "transcript.changed": ({ video }) => isText(video),
   "session.changed": ({ tabId, session }) => isTabId(tabId) && isObjectLike(session),

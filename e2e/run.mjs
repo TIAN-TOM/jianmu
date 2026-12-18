@@ -67,6 +67,10 @@ cdp.on(({ method, params, sessionId }) => {
     cdp.send("Runtime.runIfWaitingForDebugger", {}, params.sessionId).catch(() => {});
     return;
   }
+  if (method === "Target.detachedFromTarget") {
+    sessions.delete(params.sessionId);
+    return;
+  }
   // 刚建的目标先停在空白页上，导航以后才是真正的地址。
   if (method === "Target.targetInfoChanged") {
     for (const [id, info] of sessions) if (info.targetId === params.targetInfo.targetId) sessions.set(id, params.targetInfo);
@@ -332,6 +336,27 @@ try {
     const shown = panel ? await evaluate(panel, `document.getElementById("app")?.innerText ?? ""`).catch(() => "") : "";
     throw new Error(`${error.message}\n侧边栏上显示：${shown}`);
   });
+  // 确认实际业务写入的引文、章节和整理字幕能通过完整备份校验。
+  const exportTarget = await cdp.send("Target.createTarget", {url: `chrome-extension://${id}/pages/options.html`});
+  const exportTab = await until("备份页接上", () => [...sessions].find(([,info])=>info.targetId===exportTarget.targetId)?.[0]);
+  await until("备份页就绪",()=>evaluate(exportTab,"Boolean(globalThis.chrome?.runtime?.id)"));
+  const exported = await evaluate(exportTab, `new Promise(resolve=>{
+    const p=chrome.runtime.connect({name:"backup.export"});
+    const kinds=new Set();
+    p.onMessage.addListener(e=>{
+      if(e.type==="part")kinds.add(e.part.kind);
+      if(e.type==="end"||e.type==="port.error"){
+        resolve(e.type==="end"&&e.skipped===0&&kinds.size===4);
+        p.disconnect();
+      }
+    });
+    p.onDisconnect.addListener(()=>resolve(false));
+    p.postMessage({type:"start"});
+  })`);
+  if(!exported)throw Error("四类资料没有完整导出");
+  await cdp.send("Target.closeTarget",{targetId:exportTarget.targetId});
+  sessions.delete(exportTab);
+  console.log("✓ 侧边栏和卡片保存的四类学习资料可以完整导出");
   await triageFlow({ until, evaluate, cdp, findSession, mock, extensionId: id, downloads });
   await windowFlow({ until, evaluate, cdp, sessions, launcher: page, panelUrl: pageUrl, mock }).catch(async (error) => {
     const panel = [...sessions].filter(([sessionId, info]) => info.url === pageUrl && sessionId !== page).at(-1)?.[0];

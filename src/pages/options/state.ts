@@ -21,7 +21,7 @@ import type { UiLang } from "../shared/ui-lang.ts";
 import { slotLabel, textOf } from "./text.ts";
 export type { AiPlace, PlacedStatus, Status, Tone } from "./ai-status.ts";
 /** 正在做的事，同一时间只做一件，按钮据此停用。 */
-const display = (s: LoadedSettings): LoadedSettings => ({...s, hasKey:!!s.aiApiKey, aiApiKey:""});
+const display = (s: LoadedSettings): LoadedSettings => ({...s, hasKey:!!s.aiApiKey||s.hasKey===true, aiApiKey:""});
 export type Busy = "save" | "models" | "test" | "export" | "import" | "clear" | null;
 type StorageListener = (changes: object, area: string) => void;
 export interface OptionsDeps {
@@ -71,7 +71,7 @@ export interface OptionsState {
   /** 探一次画面分析的模型能不能看图（只在构建开关打开时有这个按钮）。 */
   probeImage(): Promise<void>;
   protection?(retry?:boolean):Promise<string>;
-  exportBackup(partial?:boolean): Promise<void>;
+  exportBackup(partial?:boolean,legacy?:boolean): Promise<void>;
   /** read 读出所选文件的文字，读不出来时给一句说明。 */
   importBackup(read: () => Promise<string>): Promise<void>;
   clearData(scope: ClearScope): Promise<void>;
@@ -444,13 +444,13 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
       const reply=await api.send("data.protection",{retry});
       return reply.ok?reply.value.phase:"protected";
     },
-    async exportBackup(partial=false) {
+    async exportBackup(partial=false,legacy=false) {
       if (busy.peek()) return;
       busy.value = "export";
       try {
         const date = (deps.now ?? (() => new Date()))();
         const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
-        dataStatus.value = await exportBackupFile(api, deps.download, stamp, failText, lang(),partial);
+        dataStatus.value = await exportBackupFile(api, deps.download, stamp, failText, lang(),partial,legacy);
       } finally {
         busy.value = null;
       }

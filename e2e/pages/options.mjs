@@ -505,7 +505,11 @@ test("设置页：自定义填本机 http 地址、密钥留空，保存、拉�
     assert.equal(await statusStarts(page, "ai-service", "默认模型"), "默认模型（local-model）连接正常，回复「可用」");
 
     const stored = await page.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}])`);
-    assert.equal(stored.aiBaseUrl, local.base);
+    assert.equal(stored.aiBaseUrl, undefined);
+    assert.ok(stored.protectedEndpoint?.data?.length);
+    assert.ok(!JSON.stringify(stored).includes(local.base));
+    await page.reload();
+    await page.waitFor("地址解密回填", `document.querySelector("#aiBaseUrl")?.value===${JSON.stringify(local.base)}`);
     assert.deepEqual(local.seen.map(({ path }) => path), ["/v1/models", "/v1/chat/completions"]);
     for (const request of local.seen) assert.deepEqual([request.authorization, request.apiKey], [null, null], request.path);
   } finally {

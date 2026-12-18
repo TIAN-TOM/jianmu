@@ -232,7 +232,7 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
     async list(video, after, query = "", id) {
       if (deps.notes.page) {
         const page = await deps.notes.page({ video, after, id });
-        return ok({ notes: page.rows.filter((n) => matches(n, query)).map(shown), after: page.after, skipped: page.skipped });
+        return ok({ notes: page.rows.filter((n) => matches(n, query)).map(shown), after: page.after, skipped: page.skipped,incomplete:page.incomplete });
       }
       const notes = video === undefined ? await deps.notes.all() : await deps.notes.byVideo(video);
       return ok({ notes: notes.filter((n) => (!id || n.id === id) && matches(n, query)).map(shown) });
@@ -279,7 +279,7 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
         return writeFailure(error);
       }
       if (!removed) return fail("LOCAL_DATA_CLEARED");
-      if (removed.video) changed(removed.video, id);
+      if (removed.video) deps.broadcast({type:"notes.changed",video:removed.video,id,deleted:true});
       return ok({});
     },
   };

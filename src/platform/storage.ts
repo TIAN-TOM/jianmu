@@ -11,14 +11,16 @@ export interface RestrictableStorageArea extends StorageArea {
   setAccessLevel?(options: { accessLevel: "TRUSTED_CONTEXTS" }): Promise<void>;
 }
 
+import {customEndpoint} from "./custom-endpoint.ts";
 export interface ExtensionStorage {
+  readonly endpoint?:ReturnType<typeof customEndpoint>;
   readonly local: RestrictableStorageArea;
   readonly session: StorageArea;
 }
 
 /** 浏览器的两个存储区。session 留在内存里不写磁盘，默认只有扩展页面和后台读得到。 */
 export function extensionStorage(): ExtensionStorage {
-  return { local: chrome.storage.local, session: chrome.storage.session };
+  return { local: chrome.storage.local, session: chrome.storage.session,endpoint:customEndpoint(globalThis.indexedDB) };
 }
 
 /**

@@ -2078,3 +2078,52 @@ test("侧边栏：English 下精读的底部工具条、字幕视图和解释画
     BRIEF_SAMPLE.id,
   );
 });
+
+test("侧边栏：保存后继续输入、跨窗口插入挤出第 50 行，未保存的草稿仍留在原记录上",async ctx=>{
+  const from=await ctx.open("pages/options.html");
+  const notes=Array.from({length:60},(_,i)=>({id:"note_draft_"+i,kind:"note",origin:"user",video:VIDEO,atSec:i+10,createdAt:1,updatedAt:1,snapshot:{title:"测试",author:"样例"},text:"正文"+i}));
+  await editDatabase(from,{notes});
+  try{
+    await withVideo(ctx,async panel=>{
+      await waitIn(panel,"笔记入口",`!!document.querySelector(".mode-row [aria-label='笔记']")`);
+      await tap(panel,".mode-row [aria-label='笔记']");
+      await waitIn(panel,"选择当前视频",`!!document.querySelector(".notes .segment")`);
+      await tap(panel,".notes .segment");
+      await waitIn(panel,"前五十条",`!!document.querySelector('[data-id="note_draft_49"]')`);
+      const edit=async i=>{
+        const row='[data-id="note_draft_'+i+'"]';
+        await panel.evaluate(`document.querySelector('${row} button[aria-label="笔记操作"]').click()`);
+        await panel.evaluate(`[...document.querySelectorAll('${row} [role=menuitem]')].find(b=>b.textContent.trim()==="编辑").click()`);
+        await waitIn(panel,"编辑框",`!!document.querySelector('${row} textarea')`);
+      };
+      await edit(0);
+      await panel.evaluate(`(async()=>{
+        const input=document.querySelector(".note-edit textarea");
+        function type(s){input.value=s;input.dispatchEvent(new Event("input",{bubbles:true}));}
+        type("已提交");await Promise.resolve();
+        document.querySelector(".note-edit button").click();
+        type("随后输入的草稿");
+      })()`);
+      await waitIn(panel,"第一版已保存",`chrome.runtime.sendMessage({type:"notes.list",req:{id:"note_draft_0"}}).then(r=>r.value.notes[0]?.text==="已提交")`);
+      await waitIn(panel,"保存结束",`!document.querySelector(".note-edit button")?.disabled`);
+      assert.equal(await panel.evaluate('document.querySelector(".note-edit textarea")?.value'),"随后输入的草稿");
+      await edit(49);
+      await panel.evaluate(`(()=>{const input=document.querySelector('[data-id="note_draft_49"] textarea');input.value="第 50 条的草稿";input.dispatchEvent(new Event("input",{bubbles:true}));input.focus()})()`);
+      const restore=async rows=>from.call(`records=>new Promise(resolve=>{
+        const p=chrome.runtime.connect({name:"backup.import"});
+        p.onMessage.addListener(e=>{p.disconnect();resolve(e)});
+        p.postMessage({type:"part",seq:0,kind:"notes",records});
+      })`,rows);
+      const earlier=Array.from({length:55},(_,i)=>({...notes[0],id:"note_early_"+i,atSec:1,text:"较早的笔记"}));
+      notes.push(...earlier);
+      assert.equal((await restore(earlier)).added.length,55);
+      await waitIn(panel,"前面已插入",`document.querySelector('[data-id="note_early_0"] .note-text')?.textContent==="较早的笔记"`);
+      assert.equal(await panel.evaluate(`document.querySelector('[data-id="note_draft_49"] textarea')?.value`),"第 50 条的草稿");
+      assert.equal(await panel.evaluate(`document.activeElement===document.querySelector('[data-id="note_draft_49"] textarea')`),true);
+      assert.ok((await from.evaluate(`chrome.runtime.sendMessage({type:"notes.delete",req:{id:"note_draft_49"}})`)).ok);
+      await waitIn(panel,"已删除笔记的草稿已移除",`!document.querySelector('[data-id="note_draft_49"] textarea')`);
+      assert.equal((await restore([{...notes[49],atSec:0,text:"从备份恢复"}])).added.length,1);
+      await waitIn(panel,"恢复同 ID 不重用旧草稿",`document.querySelector('[data-id="note_draft_49"] .note-text')?.textContent==="从备份恢复"`);
+    });
+  }finally{await editDatabase(from,{}, {notes:notes.map(n=>n.id)});}
+});

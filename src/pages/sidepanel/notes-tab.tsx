@@ -1,6 +1,6 @@
 // 笔记页签：本视频或全部笔记，按关键词筛；点时间跳过去（别的视频的笔记在新标签页打开），能改、能删、能导出 Markdown。
 // 删掉的那一条淡掉、收起，下面的跟着顶上来（shared/ui/list-exit.ts）；筛选和换范围时照旧当场换。
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { splitMatches } from "../../core/highlight.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 
@@ -24,7 +24,18 @@ function highlighted(text: string, query: string) {
   return query ? splitMatches(text, query).map((part, index) => (part.hit ? <mark key={index}>{part.text}</mark> : part.text)) : text;
 }
 
+interface Draft {
+  video: string;
+  text: string;
+  failed: boolean;
+  saving: boolean;
+  revision: number;
+}
+type Edit = (id: string, change: (current: Draft | undefined) => Draft | undefined) => void;
+
 function NoteItem({
+  draft,
+  edit,
   panel,
   note,
   showVideo,
@@ -32,6 +43,8 @@ function NoteItem({
   row,
   onDelete,
 }: {
+  readonly draft?: Draft;
+  readonly edit: Edit;
   readonly panel: Panel;
   readonly note: NoteItemView;
   readonly showVideo: boolean;
@@ -39,21 +52,22 @@ function NoteItem({
   readonly row: ExitRowProps;
   readonly onDelete: () => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
+  if (draft?.video !== note.video) draft = undefined;
+  const failed = draft?.failed;
+  const saving = draft?.saving;
   const here = note.video === panel.follow.target.value.video;
   const time = formatDuration(note.atSec);
   const p = panelText();
   const t = p.notes;
   const save = async (): Promise<void> => {
-    if (draft === null) return;
-    setSaving(true);
-    const problem = await panel.notes.update(note.id, draft);
-    setSaving(false);
-    setFailed(!!problem);
+    if (!draft || draft.saving) return;
+    edit(note.id, () => ({ ...draft, saving: true }));
+    const problem = await panel.notes.update(note.id, draft.text);
+    edit(note.id, (current) => {
+      if (!current || (!problem && current.revision === draft.revision)) return undefined;
+      return { ...current, saving: false, failed: !!problem };
+    });
     if (problem) panel.say(problem);
-    else setDraft(null);
   };
   return (
     <li class="note" data-id={note.id} {...row}>
@@ -86,32 +100,36 @@ function NoteItem({
             {
               label: t.edit,
               onSelect: () => {
-                setFailed(false);
-                setDraft(note.text);
+                edit(note.id, (current) =>
+                  current?.video === note.video ? current : { video: note.video, text: note.text, failed: false, saving: false, revision: 0 },
+                );
               },
             },
             { label: t.delete, hint: t.deleteHint, danger: true, onSelect: onDelete },
           ]}
         />
       </div>
-      {draft === null ? (
+      {!draft ? (
         <p class="note-text">{highlighted(note.text, query)}</p>
       ) : (
         <div class="note-edit">
           <textarea
             class="note-input"
             aria-label={t.content}
-            value={draft}
-            onInput={(event) => setDraft(event.currentTarget.value)}
+            value={draft.text}
+            onInput={(event) => {
+              const text = event.currentTarget.value;
+              edit(note.id, (current) => current && { ...current, text, revision: current.revision + 1 });
+            }}
             rows={4}
           />
           {failed && <p role="alert">{t.unsaved}</p>}
           <span class="state-actions">
-            <Button variant="primary" disabled={saving || !draft.trim()} onClick={() => void save()}>
+            <Button variant="primary" disabled={saving || !draft.text.trim()} onClick={() => void save()}>
               {failed ? t.retry : t.save}
             </Button>
-            {failed && <Button onClick={() => void copyText(panel, draft)}>{t.copy}</Button>}
-            <Button variant="text" onClick={() => setDraft(null)}>
+            {failed && <Button onClick={() => void copyText(panel, draft.text)}>{t.copy}</Button>}
+            <Button variant="text" disabled={saving} onClick={() => edit(note.id, () => undefined)}>
               {p.cancel}
             </Button>
           </span>
@@ -128,13 +146,33 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
   const needle = query.trim();
   const [limit, setLimit] = useState(50);
   const end = useRef<HTMLDivElement>(null);
-  const shown = state.notes.slice(0, limit);
+  const [drafts, setDrafts] = useState(() => new Map<string, Draft>());
+  const edit: Edit = (id, fn) =>
+    setDrafts((previous) => {
+      const next = new Map(previous);
+      const draft = fn(previous.get(id));
+      if (draft) next.set(id, draft);
+      else next.delete(id);
+      return next;
+    });
+  useLayoutEffect(
+    () =>
+      panel.notes.watchEditors?.({
+        ids: () => [...drafts.keys()],
+        remove: (id) => {
+          if (id) edit(id, () => undefined);
+          else setDrafts(new Map());
+        },
+      }),
+    [panel, drafts],
+  );
+  const shown = state.notes.filter((note, i) => i < limit || drafts.has(note.id));
   useEffect(() => {
-    if (!end.current || (!state.after && shown.length >= state.notes.length)) return;
+    if (!end.current || (!state.after && limit >= state.notes.length)) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
-        if (shown.length < state.notes.length) setLimit((n) => n + 50);
+        if (limit < state.notes.length) setLimit((n) => n + 50);
         else if (!state.searching) void panel.notes.more?.();
       },
       { rootMargin: "200px" },
@@ -149,6 +187,7 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
     exit.expect(id);
     void panel.notes.remove(id).then((problem) => {
       if (problem) exit.cancel(id);
+      else edit(id, () => undefined);
       panel.say(problem || panelText().notes.deleted);
     });
   };
@@ -175,7 +214,7 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
           <Button
             variant="text"
             onClick={() => void exportNotes()}
-            disabled={!shown.length || state.searching || !!state.skipped || !!state.error}
+            disabled={!shown.length || state.incomplete || state.searching || !!state.skipped || !!state.error}
           >
             {t.exportMarkdown}
           </Button>
@@ -198,13 +237,14 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
       </div>
       <p class="hint">{t.plain}</p>
       {state.searching && <p role="status">{t.searching}</p>}
+      {state.incomplete && <p role="alert">{t.incomplete}</p>}
       {!!state.skipped && <p role="alert">{t.damaged(state.skipped)}</p>}
       {state.error ? (
         <p class="error-line" role="alert">
           {state.error}
         </p>
       ) : null}
-      {state.loaded && !state.searching && !state.skipped && !state.error && !state.after && exit.rows.length === 0 ? (
+      {state.loaded && !state.searching && !state.incomplete && !state.skipped && !state.error && !state.after && exit.rows.length === 0 ? (
         needle ? (
           <p class="empty-line">{p.notFound(needle)}</p>
         ) : (
@@ -215,6 +255,8 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
           {exit.rows.map((row) => (
             <NoteItem
               key={row.key}
+              draft={drafts.get(row.item.id)}
+              edit={edit}
               panel={panel}
               note={row.item}
               showVideo={state.scope === "all"}

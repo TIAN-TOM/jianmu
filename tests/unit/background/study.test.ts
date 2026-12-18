@@ -44,3 +44,25 @@ test("原件格式错误不能被列表过滤后当作已成功迁移", () => {
   assert.throws(() => identity("imports", { videoKey: "youtube:example", cues: [] }));
   assert.throws(() => identity("jianmu_ratings", [{ video: "unexpected", stars: 5 }]));
 });
+
+import { intact } from "../../../src/core/backup/integrity.ts";
+test("字段丢失不能靠记录总数相等通过，安全白名单仍过滤陌生字段", () => {
+  const video = "youtube:sample";
+  const qa = {
+    id: "qa_sample",
+    video,
+    question: "问题",
+    answer: "回答",
+    citations: [{ startSeconds: 2, quote: "原句" }],
+    clickable: [2],
+    createdAt: 1,
+  };
+  assert.equal(intact("qa", { ...qa, untrusted: "extra" }), true);
+  assert.equal(intact("qa", { ...qa, citations: [...qa.citations, { startSeconds: "3", quote: "不能漏掉" }] }), false);
+  const overview = {
+    videoKey: video,
+    analysis: { chapters: [{ timestampSeconds: 0, title: "开头", summary: "A".repeat(1501) }] },
+    updatedAt: 2,
+  };
+  assert.equal(intact("overviews", overview), false);
+});

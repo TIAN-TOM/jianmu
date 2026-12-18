@@ -16,6 +16,7 @@ export interface NotesState {
   readonly loaded: boolean;
   readonly after?: [number, string];
   readonly skipped?: number;
+  readonly incomplete?: boolean;
   readonly searching?: boolean;
   readonly query?: string;
   readonly notes: readonly NoteItemView[];
@@ -24,6 +25,7 @@ export interface NotesState {
 
 export interface NotesStore {
   readonly state: ReadonlySignal<NotesState>;
+  watchEditors?(observer: { ids: () => string[]; remove: (id?: string) => void }): () => void;
   bind(video: VideoKey | null): void;
   setScope(scope: NotesScope): void;
   search?(query: string): void;
@@ -45,7 +47,9 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
   const state = signal<NotesState>({ video: null, scope: "video", loaded: false, notes: [], error: "" });
   let generation = 0;
   let changes = 0;
-  const off = api.on("notes.changed", ({ video, id }) => {
+  let editors: Parameters<NonNullable<NotesStore["watchEditors"]>>[0] | undefined;
+  const off = api.on("notes.changed", ({ video, id, deleted }) => {
+    if (deleted) editors?.remove(id);
     const now = state.peek();
     if (now.scope !== "all" && video !== undefined && video !== now.video) return;
     changes++;
@@ -87,6 +91,8 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
     fetching = true;
     let after = append ? previous.after : undefined;
     let skipped = append ? (previous.skipped ?? 0) : 0;
+    const pinned = new Set(editors?.ids().filter((id) => previous.notes.some((n) => n.id === id)) ?? []);
+    const moreNeeded = () => items.size < previous.notes.length || (!append && pinned.size > 0);
     const items = new Map((append ? previous.notes : []).map((n) => [n.id, n]));
     try {
       do {
@@ -102,26 +108,36 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
         }
         after = reply.value.after;
         skipped += reply.value.skipped ?? 0;
-        for (const note of reply.value.notes) items.set(note.id, note);
+        for (const note of reply.value.notes) {
+          items.set(note.id, note);
+          pinned.delete(note.id);
+        }
         // Retain mounted editors until their replacement has arrived.
-        if (!after || append || items.size >= previous.notes.length) {
+        if (!after || append || !moreNeeded()) {
           state.value = {
             ...previous,
             loaded: true,
             notes: sortNotes([...items.values()], scope),
             after,
             skipped,
+            incomplete: reply.value.incomplete,
             searching: !!(query && after),
             error: "",
           };
         }
-      } while (after && (query || items.size < previous.notes.length));
+      } while (after && (query || moreNeeded()));
     } finally {
       if (asked === generation) fetching = false;
     }
   }
 
   return {
+    watchEditors(observer) {
+      editors = observer;
+      return () => {
+        if (editors === observer) editors = undefined;
+      };
+    },
     search(query) {
       state.value = { ...state.peek(), query, notes: [], after: undefined, searching: !!query, loaded: false, skipped: 0 };
       void reload();
@@ -131,7 +147,7 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
     },
     async complete() {
       const snapshot = state.peek();
-      if (snapshot.error || snapshot.skipped || fetching) return null;
+      if (snapshot.error || snapshot.incomplete || snapshot.skipped || fetching) return null;
       const asked = generation,
         version = changes;
       const all = new Map(snapshot.notes.map((n) => [n.id, n]));
@@ -142,7 +158,7 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
           ...(snapshot.scope === "video" && snapshot.video ? { video: snapshot.video } : {}),
           ...(snapshot.query ? { query: snapshot.query } : {}),
         });
-        if (!reply.ok || reply.value.skipped || asked !== generation || version !== changes) return null;
+        if (!reply.ok || reply.value.incomplete || reply.value.skipped || asked !== generation || version !== changes) return null;
         for (const n of reply.value.notes) all.set(n.id, n);
         after = reply.value.after;
       }

@@ -98,6 +98,8 @@ export interface AnyPortSpec {
 }
 
 export interface RouterDeps {
+  readonly ready?:()=>Promise<boolean>;
+  readonly observeImport?:(since:ClearEpoch|undefined)=>()=>void;
   readonly clearEpoch: ClearGuard["epoch"];
   readonly routes: Readonly<Record<string, AnyRoute>>;
   readonly ports: Readonly<Record<string, AnyPortSpec>>;
@@ -209,6 +211,7 @@ export function createRouter(deps: RouterDeps): Router {
     };
     const end = (): void => {
       const ending = session;
+      if(!ending)unwatch?.();
       session = undefined;
       business.delete(id);
       if (ending?.onDisconnect) later(() => ending.onDisconnect?.());
@@ -224,11 +227,15 @@ export function createRouter(deps: RouterDeps): Router {
       id,
       since: deps.clearEpoch(),
       post: (message) => {
-        if (state === "open") quietly(() => port.postMessage(jsonCopy(message)));
+        if(state!=="open")return;
+        try {port.postMessage(jsonCopy(message));} catch {
+          if(name==="backup.export")close("BACKGROUND_DROPPED");
+        }
       },
       close: () => close(),
     };
 
+    const unwatch=name==="backup.import"?deps.observeImport?.(handle.since):undefined;
     async function receive(message: unknown): Promise<void> {
       if (state !== "open" || !session) return;
       if (!spec.validate(message, ctx)) {
@@ -255,6 +262,7 @@ export function createRouter(deps: RouterDeps): Router {
       end();
     });
     later(async () => {
+      if(deps.ready&&!await deps.ready())return close("BACKGROUND_FAILED");
       const refused = spec.beforeEnable === true ? null : await gate();
       if (refused) return close(refused);
       if (state !== "pending") return;
@@ -280,6 +288,7 @@ export function createRouter(deps: RouterDeps): Router {
     panelOpened: Promise<boolean> | undefined,
   ): Promise<Result<unknown>> {
     try {
+      if(deps.ready&&!await deps.ready()&&type!=="data.protection"&&type!=="data.clear")return fail("BACKGROUND_FAILED");
       const since = deps.clearEpoch();
       const revision = route.beforeEnable === true ? undefined : route.clearRevision?.();
       if (route.beforeEnable !== true && !(await deps.enabled())) return fail("NOT_ENABLED");

@@ -2,6 +2,7 @@
 // 导出：后台先报每类多少条，再一段段发记录，这里拼回整份。导入：这里先认格式、读出记录，
 // 再一段段发给后台合并，每段等后台回了才发下一段；计数按主键去重，和整份一次合并算出来的一样。
 // 导出交给下载、导入读所选文件也在这里，都回一句给用户看的结果。
+import { transferProof } from "../../core/backup/integrity.ts";
 import { BACKUP_KIND, BACKUP_VERSION, readBackup, type Backup } from "../../core/backup/format.ts";
 import type { TranslationRecord } from "../../core/notes/records.ts";
 import { joinParts, splitBackup, type BackupPart } from "../../core/backup/parts.ts";
@@ -48,6 +49,7 @@ function stopped(event: { readonly type: string; readonly code?: ErrorCode }): E
 
 /** 从后台取一份完整的备份：条数和开头报的对不上就算没传完。 */
 export async function receiveBackup(api: Pick<PageApi, "connect">, partial = false): Promise<Result<Backup & { skipped?: number }>> {
+  const proof = transferProof();
   const { port, next } = open(api, "backup.export");
   try {
     if (!port.post(partial ? { type: "start", partial: true } : { type: "start" })) return fail(stopped(await next()));
@@ -57,10 +59,12 @@ export async function receiveBackup(api: Pick<PageApi, "connect">, partial = fal
     for (;;) {
       const event = await next();
       if (event.type === "part") {
+        if (proof.add(event.part) !== event.seq) return fail("BACKGROUND_DROPPED");
         parts.push(event.part);
         continue;
       }
       if (event.type !== "end") return fail(stopped(event));
+      if (!(await proof.matches(event)) || event.unknownCount) return fail("BACKGROUND_DROPPED");
       const contents = joinParts(parts);
       const missing = RECORD_KINDS.reduce((n, k) => n + first.counts[k] - contents[k].length, 0);
       if (missing !== (partial ? (event.skipped ?? 0) : 0) || RECORD_KINDS.some((k) => contents[k].length > first.counts[k]))
@@ -151,12 +155,15 @@ export async function exportBackupFile(
   failureText: (failure: Failure) => string,
   lang: UiLang,
   partial = false,
+  legacy = false,
 ): Promise<Status> {
   const t = textOf(lang).backup;
+  const proof = transferProof();
   const { port, next } = open(api, "backup.export");
   const error = (code: ErrorCode): Status => ({ text: backupFailureText(fail(code), "export", failureText, lang), tone: "error" });
   try {
-    if (!port.post(partial ? { type: "start", partial: true } : { type: "start" })) return error(stopped(await next()));
+    if (!port.post(legacy ? { type: "start", partial: true, legacy: true } : partial ? { type: "start", partial: true } : { type: "start" }))
+      return error(stopped(await next()));
     const head = await next();
     if (head.type !== "head") return error(stopped(head));
     const counts = { notes: 0, overviews: 0, qa: 0, translations: 0 };
@@ -168,6 +175,7 @@ export async function exportBackupFile(
     for (;;) {
       const event = await next();
       if (event.type === "part") {
+        if (proof.add(event.part) !== event.seq) return error("BACKGROUND_DROPPED");
         const part = event.part;
         if (part.kind === "translations") {
           for (const record of part.records) {
@@ -181,6 +189,7 @@ export async function exportBackupFile(
         continue;
       }
       if (event.type !== "end") return error(stopped(event));
+      if (!(await proof.matches(event)) || (!partial && event.unknownCount)) return error("BACKGROUND_DROPPED");
       if (last) add("translations", last);
       const missing = RECORD_KINDS.reduce((n, k) => n + head.counts[k] - counts[k], 0);
       if (missing !== (partial ? (event.skipped ?? 0) : 0) || RECORD_KINDS.some((k) => counts[k] > head.counts[k]))
@@ -192,9 +201,13 @@ export async function exportBackupFile(
         chunks.push(counts[kind] ? "\n  ]" : "]");
       }
       chunks.push("\n}\n");
-      download((partial ? "partial-" : "") + t.fileName(stamp), chunks);
+
       const included = Object.values(counts).reduce((n, x) => n + x, 0);
-      return { text: partial ? textOf(lang).data.partialCount(included, missing) : t.exported(counts), tone: "ok" };
+      const copy = textOf(lang).data;
+      if (partial && !included) return { text: copy.noReadable, tone: "error" };
+      download((legacy ? "partial-legacy-" : partial ? "partial-" : "") + t.fileName(stamp), chunks);
+      const warning = legacy ? copy.legacy : event.unknownCount ? copy.unknownCount : "";
+      return { text: warning ? t.exported(counts)+" "+warning : (partial ? copy.partialCount(included, missing) : t.exported(counts)), tone: warning ? "error" : "ok" };
     }
   } finally {
     port.close();

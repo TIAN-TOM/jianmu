@@ -5,12 +5,12 @@ import type { RecordKind } from "../../core/backup/records.ts";
 import type { EmptyRequest } from "./core.ts";
 
 /** 导出：页面发一条开始，后台先报每类多少条，再一段段发记录，最后报完。 */
-export type BackupExportIn = { readonly type: "start"; readonly partial?:boolean };
+export type BackupExportIn = { readonly type: "start"; readonly partial?:boolean; readonly legacy?:true };
 
 export type BackupExportOut =
   | { readonly type: "head"; readonly exportedAt: string; readonly counts: Readonly<Record<RecordKind, number>> }
-  | { readonly type: "part"; readonly part: BackupPart }
-  | { readonly type: "end"; readonly skipped?: number };
+  | { readonly type: "part"; readonly seq:number; readonly part: BackupPart }
+  | { readonly type: "end"; readonly packets:number;readonly digest:string;readonly unknownCount?:boolean; readonly skipped?: number };
 
 /** 导入：页面读完文件、认过格式，一段段发；记录的形状后台再核对一遍。后台回完一段页面才发下一段。 */
 export type BackupImportIn = { readonly type: "part"; readonly seq: number; readonly kind: RecordKind; readonly records: readonly unknown[] };

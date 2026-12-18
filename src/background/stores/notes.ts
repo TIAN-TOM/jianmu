@@ -1,5 +1,6 @@
 // 笔记仓储：按创建时间倒序读。读出来的行不信：形状不对的滤掉，不认识的字段不往外带，
 // 链接只从身份现拼，库里存着什么链接都不交出去。
+import {deleted} from "./import-guard.ts";
 import type { ClearGuard } from "../../core/clear-guard.ts";
 import type { NoteRecord } from "../../core/notes/records.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
@@ -87,7 +88,10 @@ export function createNoteStore({ driver, guard, canonicalUrl }: NoteStoreDeps):
 
   const readAll = async (): Promise<NoteRecord[]> => readable(await driver.getAllByIndex("byCreated")).reverse();
 
-  const applyChange = ({ put = [], remove = [] }: NoteChange): Promise<void> => driver.write({ put: readable(put), remove });
+  const applyChange = async ({put=[],remove=[]}:NoteChange):Promise<void>=>{
+    await driver.write({put:readable(put),remove});
+    deleted(guard,"notes",remove);
+  };
 
   const paged = driver as Partial<StudyDriver<NoteRecord>>;
   return {

@@ -260,9 +260,10 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
       <div class="field">
         <span class="field-label">{t.apiKey}</span>
         {existing && <div class="key-management">
-          <p>{saved.keyLocked ? k.locked : saved.rememberApiKey ? k.open : k.session}</p>
+          <p>{saved.endpointUnavailable?optionsText().data.addressFailure:saved.keyLocked ? k.locked : saved.rememberApiKey ? k.open : k.session}</p>
           <div class="actions">
-            {saved.rememberApiKey && (saved.keyLocked ?
+            {saved.endpointUnavailable&&saved.hasKey&&<Button onClick={()=>void state.manageKey("lock")}>{k.lock}</Button>}
+            {!saved.endpointUnavailable&&saved.rememberApiKey && (saved.keyLocked ?
               <Button variant="primary" disabled={working} onClick={()=>void state.manageKey("unlock")}>{k.unlock}</Button> :
               <Button onClick={()=>void state.manageKey("lock")}>{k.lock}</Button>)}
             <Button disabled={working} onClick={()=>{setChanging(!changing);state.resetInput();}}>{changing ? optionsText().cancel : k.change}</Button>

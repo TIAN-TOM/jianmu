@@ -1,3 +1,4 @@
+import { intact } from "../../core/backup/integrity.ts";
 import { ensure, identity, token, type Kind } from "./cipher.ts";
 import { kinds, type Catalog } from "./catalog.ts";
 
@@ -19,6 +20,12 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
         const e = index(kind).get(key);
         ensure(e && identity(kind, raw[i]) === key && e.source === (await token(keys, "source", kind, raw[i])));
         ensure(e.edited || JSON.stringify(rows[i]) === JSON.stringify(raw[i]));
+        if (kind === "qa" || kind === "notes" || kind === "overviews" || kind === "translations") {
+          if (!intact(kind, raw[i]) || !intact(kind, rows[i])) {
+            c.errors.add(JSON.stringify([kind, key]));
+            throw new Error("StudyProjection");
+          }
+        }
       }),
     );
   }

@@ -174,6 +174,7 @@ export const PANEL_ZH = {
   },
 
   notes: {
+    incomplete:"部分目录无法读取，以下笔记可能不完整。",
     searching:"正在查找…",damaged:(n:number)=>`有 ${n} 条笔记暂时无法打开，原记录已保留。`,unsaved:"还没保存。内容已留在当前页面，请重试或复制。", retry:"重试",copy:"复制",plain:"导出的 Markdown 文件未加密，请妥善保管。",
     saved: "已存为笔记",
     duplicate: "这个时间点已经有一条笔记",

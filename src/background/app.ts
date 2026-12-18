@@ -1,6 +1,8 @@
+import {startRecovery} from "./study/startup.ts";
+import {observeImport} from "./stores/import-guard.ts";
 import {KEY_EPOCH} from "../shared/names.ts";
 /// <reference types="chrome" />
-// 后台的依赖在这里拼起来：第一个事件来了才建，建的时候也不碰存储、数据库和网络；按领域拆装配函数，这里只汇总，服务还没接上的事件什么都不做。
+// 后台的依赖在这里拼起来：第一个事件来了才建，业务消息等未完成的清除先收尾；按领域拆装配函数，这里只汇总，服务还没接上的事件什么都不做。
 import { createClearGuard, type ClearGuard } from "../core/clear-guard.ts";
 import { createLimiter, type Limiter } from "../core/concurrency.ts";
 import { videoKeyOrNull } from "../core/video-ref.ts";
@@ -297,7 +299,6 @@ function assembleTranslate(deps: AppDeps, parts: OverviewParts, translations: Tr
     log: deps.log,
   });
 }
-// 批次：粗筛的列表和官方总结存在扩展本机存储里；写结论和本窗口全部生成都排概览那道并发闸门。已授权的站（YouTube）的观看页也清点、也经页面读。
 function assembleBatch(deps: AppDeps, parts: OverviewParts, tabs: Tabs, keepAlive: KeepAlive, services: { readonly overview: OverviewService; readonly verdict: VerdictService; readonly pageTranscript: ReturnType<typeof pageTranscriptOf> }, watchPages: () => Promise<readonly string[]>): BatchService {
   return createBatchService({
     triage: createTriageStore({ storage: deps.study?.area ?? deps.storage.local, guard: parts.clearGuard, now: deps.timers.now }),
@@ -316,8 +317,6 @@ function assembleBatch(deps: AppDeps, parts: OverviewParts, tabs: Tabs, keepAliv
     log: deps.log,
   });
 }
-
-// 清除用的驱动单独建，每个仓库一份，第一次清除时才开库。
 function assembleData(deps: AppDeps, parts: OverviewParts, stores: ReturnType<typeof assembleStudyStores>, pages: Pick<DataServiceDeps, "openPages" | "toTabs">): DataService {
   const drivers = new Map<StoreName, ReturnType<typeof lazyDriver>>();
   const driverOf = (name: StoreName) => {
@@ -343,7 +342,6 @@ function assembleData(deps: AppDeps, parts: OverviewParts, stores: ReturnType<ty
     timers: deps.timers,
   });
 }
-
 function assembleCore(deps: AppDeps): Core {
   const tabs = createTabs({ tabs: deps.tabs, sidePanel: deps.sidePanel, runtime: deps.runtime, scripting: deps.scripting, ...(deps.windows ? { windows: deps.windows } : {}) });
   const contentTabs = createContentTabs();
@@ -405,10 +403,10 @@ function assembleCore(deps: AppDeps): Core {
     auto: createAutoWiring({ ...autoParts, now: deps.timers.now, broadcast: (message) => void messenger.toPages(message), log: deps.log }),
   };
 }
-
-function assembleRouter(deps: AppDeps, core: Core): Router {
+function assembleRouter(deps: AppDeps, core: Core,ready?:()=>Promise<boolean>): Router {
   const { settings, tabs, contentTabs } = core;
   return createRouter({
+    ready,observeImport:since=>observeImport(core.clearGuard,since).release,
     clearEpoch: core.clearGuard.epoch,
     routes: createRoutes({ ...core, sessionStorage: deps.storage.session, now: deps.timers.now, pageTranscript: pageTranscriptOf({ ask: core.tabs.ask, transcript: core.transcript, sites: deps.sites }), frame: FEATURE_FRAME_EXPLAIN ? createFrameParts({ ...core, storage: deps.storage.local, session: deps.storage.session, keepAlive: core.keepAlive, log: deps.log, now: deps.timers.now }) : null }),
     ports: deps.ports ?? createPorts({ ...core, log: deps.log }),
@@ -427,14 +425,13 @@ function assembleRouter(deps: AppDeps, core: Core): Router {
     log: deps.log,
   });
 }
-
 export function createApp(deps: AppDeps): App {
   const core = assembleCore(deps);
-  const router = assembleRouter(deps, core);
-  // 安装、更新和浏览器启动都设一次：这是持久的设置，不必每次醒来都设。安装时不打开设置页，清单里还没有设置页。
+  const {first,ready}=startRecovery(deps,core.data)??{};
+  const router = assembleRouter(deps, core,ready);
   const setPanelBehavior = () => core.tabs.setPanelBehavior().catch((error: unknown) => deps.log.error("设置侧边栏的打开方式失败", errorLabel(error)));
   const menu = createActionMenu({ menus: deps.contextMenus, runtime: deps.runtime, settings: core.settings, tabs: core.tabs, log: deps.log, uiLanguage: deps.uiLanguage });
-  const consider = () => void core.auto.consider().catch((error: unknown) => deps.log.error("打开就出结论的判断失败", errorLabel(error)));
+  const consider = () => void (ready?ready().then(ok=>ok?core.auto.consider():undefined):core.auto.consider()).catch((error: unknown) => deps.log.error("打开就出结论的判断失败", errorLabel(error)));
   const selfUpdate = wireSelfUpdate({ ...deps, busy: () => core.keepAlive.busy() || core.batch.busy() || core.data.busy() || core.tasks.list().some((task) => task.state === "running") });
   return {
     onWake: () => void selfUpdate?.check(),
@@ -442,7 +439,8 @@ export function createApp(deps: AppDeps): App {
     connect: router.connect,
     async onInstalled(reason) {
       if (reason === "update") await core.settings.load();
-      void core.data.recover?.(false);
+      if(first)await first;
+      void deps.study?.wake();
       // 扩展装上或换了版本，已开页面里的内容脚本不会自动换新；浏览器自己升级不影响它们。
       const reloaded = reason === "install" || reason === "update";
       // 浏览器在扩展更新时清掉动态注册：先按当前授权重新注册，再补注入。
@@ -450,7 +448,8 @@ export function createApp(deps: AppDeps): App {
       await Promise.all([setPanelBehavior(), menu.build(), reloaded ? core.reinject() : undefined]);
     },
     async onStartup() {
-      await core.data.recover?.(true);
+      if(first)await first;
+      await core.data.recover?.(true).catch(()=>{});
       await Promise.all([setPanelBehavior(), menu.build(), core.siteSwitch?.sync()]);
     },
     async onPermissionsChanged() {
@@ -460,7 +459,7 @@ export function createApp(deps: AppDeps): App {
     // 后台打开的标签页也算：地址变了或加载完成就把开着的视频标签页再过一遍；从它发起的翻译和整理字幕换了视频就停。
     onTabUpdated: (change, tabId) => (core.translate.tabChanged(tabId, change.url), Object.hasOwn(change, "url") || change.status === "complete" ? consider() : undefined),
     onFocusChanged: (windowId) => (windowId !== NO_WINDOW ? consider() : undefined),
-    onMenuClicked: (info) => menu.clicked(info),
+    onMenuClicked: async (info) => {if(!ready||await ready())await menu.clicked(info);},
     onPanelChanged: (windowId, open) => void core.panels.changed(windowId, open).catch((error: unknown) => deps.log.error("记下侧边栏的开关失败", errorLabel(error))),
     onTabRemoved(tabId) {
       core.translate.tabChanged(tabId, null);

@@ -1,3 +1,4 @@
+import { intact } from "../../core/backup/integrity.ts";
 import { type StoreName, STUDY_MARKER, STUDY_TABLES, STORE_NAMES, RATINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY } from "../../shared/names.ts";
 import { isQuotaError, readItem, type StorageArea } from "../../platform/storage.ts";
 import { request, studyDatabase } from "../../platform/study-db.ts";
@@ -26,7 +27,7 @@ export interface Entry {
   edited?: boolean;
 }
 export type Phase = "copy" | "waiting" | "verify" | "clean" | "ready";
-interface State {
+export interface State {
   id: "state";
   group: string;
   revision: string;
@@ -34,7 +35,7 @@ interface State {
   waitingAt: number;
   shards: Record<string, string>;
   remaining: Record<string, string>;
-  local: Record<string, "original" | "removing" | "absent">;
+  local: Record<string, "original" | "removing" | "absent" | "retire">;
   proof: string;
 }
 type Db = ReturnType<typeof studyDatabase>;
@@ -42,7 +43,7 @@ const shard = (e: Entry) => e.kind + "." + e.id[0];
 const binding = (e: Entry) => ["row", e.kind, e.version, e.video ?? null, e.second ?? null, e.time ?? null];
 const next = () => crypto.randomUUID();
 
-async function sign(keys: Keys, state: State) {
+export async function sign(keys: Keys, state: State) {
   state.proof = await token(keys, "state", { ...state, proof: "" });
   return state;
 }
@@ -63,7 +64,7 @@ export async function sources(db: Db, local: StorageArea) {
 async function inventory(pair: Keys, kind: StoreName, ids: Set<string>) {
   return token(pair, "legacy-keys", kind, [...ids].sort());
 }
-async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>) {
+async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>, allowCreate: boolean) {
   const legacy = [...old.values()].some((set) => set.size);
   const marker = await readItem(local, STUDY_MARKER);
   const saved = await db.tx(STUDY_TABLES, false, async (t) => ({
@@ -73,7 +74,7 @@ async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>) {
     count: await request(t("studyRows").count()),
   }));
   if (!saved.keys && !saved.state) {
-    ensure(!marker && !saved.pages.length && !saved.count);
+    ensure(allowCreate && !marker && !saved.pages.length && !saved.count);
     const pair = await generate();
     const remaining: Record<string, string> = {};
     for (const kind of STORE_NAMES) remaining[kind] = await inventory(pair, kind, old.get(kind)!);
@@ -92,8 +93,9 @@ async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>) {
     });
     try {
       await db.tx(STUDY_TABLES, true, async (t) => {
-        if (await request(t("studyState").count())) return;
-        for (const name of STUDY_TABLES) ensure(!(await request(t(name).count())));
+        if (await request(t("studyState").get("state"))) return;
+        ensure((await request(t("studyState").getAllKeys())).every((id) => id === "endpoint-key"));
+        for (const name of STUDY_TABLES) if (name !== "studyState") ensure(!(await request(t(name).count())));
         t("studyKeys").add(pair);
         t("studyState").add(initial);
       });
@@ -102,7 +104,7 @@ async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>) {
       // A failed candidate never encrypts records, and no write can target the old tables.
       if (!legacy || !isQuotaError(error)) throw error;
       await db.tx(STUDY_TABLES, false, async (t) => {
-        for (const name of STUDY_TABLES) ensure(!(await request(t(name).count())));
+        for (const name of STUDY_TABLES) if (name !== "studyState") ensure(!(await request(t(name).count())));
       });
       return {
         keys: pair,
@@ -110,6 +112,7 @@ async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>) {
         catalog: new Map<Kind, Map<string, Entry>>(kinds.map((k) => [k, new Map()])),
         buckets: new Map<string, Map<string, Entry>>(),
         missing: 0,
+        damaged: new Set<Kind>(),
         readOnly: true,
       };
     }
@@ -123,28 +126,34 @@ async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>) {
   for (const kind of STORE_NAMES) ensure(state.remaining[kind] === (await inventory(keys, kind, old.get(kind)!)));
   for (const kind of [TRIAGE_STORAGE_KEY, RATINGS_STORAGE_KEY] as const) {
     const status = state.local[kind];
-    ensure(status === "removing" || status === (old.get(kind)!.size ? "original" : "absent"));
+    ensure(status === "removing" || status === "retire" || status === (old.get(kind)!.size ? "original" : "absent"));
   }
-  ensure(pages.length === Object.keys(state.shards).length);
   const catalog = new Map<Kind, Map<string, Entry>>(kinds.map((k) => [k, new Map()]));
   const buckets = new Map<string, Map<string, Entry>>();
+  const damaged = new Set<Kind>();
+  const savedPages = new Map(pages.map((p) => [p.id, p]));
+  // 先验签总目录，再按分片隔离。任何一片损坏都不能触发原件清理或旧版回退。
   await Promise.all(
-    pages.map(async (box) => {
-      const stamp = state.shards[box.id];
-      ensure(stamp);
-      const entries = await unseal<Entry[]>(keys, box, box.id, ["index", stamp]);
-      const bucket = new Map<string, Entry>();
-      for (const e of entries) {
-        const rows = catalog.get(e.kind);
-        ensure(rows && !rows.has(e.key) && shard(e) === box.id);
-        rows.set(e.key, e);
-        bucket.set(e.key, e);
+    Object.entries(state.shards).map(async ([id, stamp]) => {
+      const kind = kinds.find((k) => id.startsWith(k + "."));
+      ensure(kind);
+      const rows = catalog.get(kind)!;
+      try {
+        const entries = await unseal<Entry[]>(keys, savedPages.get(id)!, id, ["index", stamp]);
+        const bucket = new Map<string, Entry>();
+        for (const e of entries) {
+          ensure(e.kind === kind && shard(e) === id && !rows.has(e.key) && !bucket.has(e.key));
+          bucket.set(e.key, e);
+        }
+        for (const e of entries) rows.set(e.key, e);
+        buckets.set(id, bucket);
+      } catch {
+        damaged.add(kind);
       }
-      buckets.set(box.id, bucket);
     }),
   );
-  const total = [...catalog.values()].reduce((n, map) => n + map.size, 0);
-  ensure(total >= count);
+  const total = [...catalog.values()].reduce((n, m) => n + m.size, 0);
+  if (pages.some((p) => !Object.hasOwn(state.shards, p.id)) || (!damaged.size && total < count)) for (const k of kinds) damaged.add(k);
   let readOnly = false;
   if (!marker) {
     try {
@@ -154,16 +163,16 @@ async function load(db: Db, local: StorageArea, old: Map<Kind, Set<string>>) {
       readOnly = true;
     }
   }
-  return { keys, state, catalog, buckets, missing: total - count, readOnly };
+  return { keys, state, catalog, buckets, missing: Math.max(0, total - count), damaged, readOnly };
 }
 
-export async function catalogFor(db: Db, local: StorageArea) {
+export async function catalogFor(db: Db, local: StorageArea, allowCreate = true) {
   const old = await sources(db, local);
   const legacy = [...old.values()].some((set) => set.size);
-  const first = await load(db, local, old);
-  const loaded = first ?? (await load(db, local, old));
+  const first = await load(db, local, old, allowCreate);
+  const loaded = first ?? (await load(db, local, old, allowCreate));
   ensure(loaded);
-  const { keys, catalog, buckets } = loaded;
+  const { keys, catalog, buckets, damaged } = loaded;
   let state = loaded.state;
   ensure(!legacy || state.phase !== "ready");
   const index = (k: Kind) => catalog.get(k)!;
@@ -208,7 +217,8 @@ export async function catalogFor(db: Db, local: StorageArea) {
     const meta = index(kind);
     const current = ids.filter((id) => meta.has(id));
     const legacyIds = ids.filter((id) => !meta.has(id) && old.get(kind)!.has(id));
-    const raw = await originals(kind, legacyIds);
+    if (damaged.has(kind) && !partial && current.length !== ids.length) throw new Error("StudyIndex");
+    const raw = damaged.has(kind) ? [] : await originals(kind, legacyIds);
     const boxes: Box[] = current.length
       ? await db.tx(["studyRows"], false, (t) => Promise.all(current.map((id) => request(t("studyRows").get(meta.get(id)!.id)))))
       : [];
@@ -218,6 +228,10 @@ export async function catalogFor(db: Db, local: StorageArea) {
       try {
         const value = await get();
         ensure(identity(kind, value) === key);
+        if (kind === "overviews" || kind === "qa" || kind === "notes") {
+          if (!intact(kind, value)) errors.add("projection" + tag);
+          else errors.delete("projection" + tag);
+        }
         values.set(key, value);
         errors.delete(tag);
       } catch {
@@ -249,6 +263,7 @@ export async function catalogFor(db: Db, local: StorageArea) {
     mode: "write" | "copy" | "clean" | "purge" = "write",
     phase?: Phase,
   ) {
+    ensure(!damaged.has(kind));
     await checkKeys();
     const meta = index(kind);
     const originalsSet = old.get(kind)!;
@@ -311,6 +326,11 @@ export async function catalogFor(db: Db, local: StorageArea) {
       for (const id of remove) remaining.delete(id);
       nextState.remaining = { ...state.remaining, [kind]: await inventory(keys, kind, remaining) };
     }
+    if (kind === RATINGS_STORAGE_KEY && mode === "write" && raw.length) {
+      const remaining = new Set((put[0] as Row[]).map((r) => r.video));
+      if (state.local[kind] === "retire" || (raw[0] as Row[]).some((r) => !remaining.has(r.video)))
+        nextState.local = { ...state.local, [kind]: "retire" };
+    }
     if (localKind(kind) && remove.length) nextState.local = { ...state.local, [kind]: "removing" };
     if (phase === "ready") nextState.local = { [TRIAGE_STORAGE_KEY]: "absent", [RATINGS_STORAGE_KEY]: "absent" };
     if (phase === "waiting") nextState.waitingAt = Date.now();
@@ -325,9 +345,9 @@ export async function catalogFor(db: Db, local: StorageArea) {
       }),
     );
     await sign(keys, nextState);
-    if (phase === "ready")
-      for (const name of [RATINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY]) ensure((await readItem(local, name)) === undefined);
+    if (phase === "ready") for (const name of [RATINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY]) ensure((await readItem(local, name)) === undefined);
     await db.tx([...STUDY_TABLES, ...(phase === "ready" ? STORE_NAMES : localKind(kind) ? [] : [kind])], true, async (t) => {
+      ensure(!(await request(t("studyState").get("clear"))));
       const active: State = await request(t("studyState").get("state"));
       ensure(active?.revision === state.revision && active.proof === state.proof && (await request(t("studyKeys").count())) === 1);
       if (!localKind(kind)) {
@@ -354,7 +374,7 @@ export async function catalogFor(db: Db, local: StorageArea) {
       associate(e, true);
     }
     if (localKind(kind) && remove.length) {
-      if (mode === "clean") {
+      if (mode === "clean" && originalsSet.has(kind)) {
         const original = await readItem(local, kind);
         ensure(meta.get(kind)?.source === (await token(keys, "source", kind, original)));
       }
@@ -370,7 +390,33 @@ export async function catalogFor(db: Db, local: StorageArea) {
     }
     for (const key of remove) originalsSet.delete(key);
   }
+  // 只在密文读回通过后清理旧评分。中断时，目录中与写入一同提交的意图可重放。
+  async function retireRatings(expected?: unknown) {
+    const kind = RATINGS_STORAGE_KEY;
+    if (damaged.has(kind) || loaded?.readOnly || !index(kind).get(kind)?.edited) return;
+    if (!old.get(kind)!.size && state.local[kind] !== "retire") return;
+    const [active] = await read(kind, [kind]);
+    ensure(Array.isArray(active));
+    if (expected) ensure(JSON.stringify(active) === JSON.stringify(expected));
+    if (state.local[kind] !== "retire") {
+      const [prior] = await originals(kind, [kind]);
+      const keep = new Set(active.map((r) => r.video));
+      if (!Array.isArray(prior) || !prior.some((r) => !keep.has(r.video))) return;
+    }
+    // 原键是一个数组，撤销后不能把剩余记录重写为明文。用新连接核对
+    // 持久密钥、签名目录及剩余评分的完整顺序，任一步失败都保留旧键。
+    db.close();
+    const persisted = await load(db, local, old, false);
+    ensure(persisted && !persisted.readOnly && !persisted.damaged.size && persisted.state.revision === state.revision);
+    const stored = persisted.catalog.get(kind)?.get(kind);
+    ensure(stored && stored.version === index(kind).get(kind)?.version);
+    const box = await db.tx(["studyRows"], false, (t) => request(t("studyRows").get(stored.id)));
+    const remaining = await unseal(persisted.keys, box, stored.id, binding(stored));
+    ensure(JSON.stringify(remaining) === JSON.stringify(active));
+    await change(kind, [], [kind], "clean");
+  }
   return {
+    retireRatings,
     keys,
     old,
     errors,
@@ -380,6 +426,7 @@ export async function catalogFor(db: Db, local: StorageArea) {
     originals,
     read,
     change,
+    damaged,
     missing: loaded.missing,
     readOnly: loaded.readOnly,
     get state() {

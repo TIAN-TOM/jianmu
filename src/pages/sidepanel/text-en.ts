@@ -163,6 +163,7 @@ export const PANEL_EN: PanelText = {
   },
 
   notes: {
+    incomplete:"Part of the index is unavailable. Some notes may be missing.",
     searching:"Searching…",damaged:(n:number)=>`Unable to open ${n} notes. Originals retained.`,unsaved:"Unsaved. Your text is still on this page. Retry or copy it.", retry:"Retry",copy:"Copy",plain:"Markdown exports are unencrypted. Keep them safe.",
     saved: "Saved as a note",
     duplicate: "There's already a note at this time",
