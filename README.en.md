@@ -112,6 +112,8 @@ npm run package
 
 **Before updating from 0.1.0, make sure you can retrieve or replace your API key.** Version 0.1.1 removes the old unencrypted copy. Backups exclude keys. Enter your key again after the update.
 
+Export a backup first and keep the original subtitle files separately. Version 0.1.1 encrypts study material automatically and checks the migration on the next browser startup. Check its status in Settings. If verification fails, keep your profile and avoid downgrading, uninstalling or clearing data. Chrome can decrypt the records automatically, so anyone with access to the full profile may still read them. Exported JSON, Markdown and subtitle files are unencrypted.
+
 Copy the new package contents over the existing files in the same folder. **Keep the extension installed.** Removing it deletes local data. Jianmu reloads when it detects the new files, waiting for any generation, export, restore or data clearing to finish. Reopen the side panel afterwards. Enter your session key again or unlock your encrypted key.
 
 Jianmu doesn’t check for updates. To receive notifications, select **Watch → Custom → Releases** on GitHub.

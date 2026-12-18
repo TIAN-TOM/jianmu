@@ -21,7 +21,7 @@ import {
 import { BUILD_ID_FILE } from "../src/shared/build-id.ts";
 import { RELEASE_FEATURES } from "../src/shared/features.ts";
 import { DATABASE_NAME } from "../src/shared/names.ts";
-import { STORAGE_PLAN } from "../src/shared/storage-plan.ts";
+import { STORAGE_PLAN, STUDY_PLAN } from "../src/shared/storage-plan.ts";
 import { readBuildFlags } from "./lib/build-flags.mjs";
 import {
   bumpVersion,
@@ -108,7 +108,7 @@ function packageInputEntries() {
 
 /** 隐私政策要列出的存储名：库名、仓库名和存储键。 */
 function storageNames() {
-  return [DATABASE_NAME, ...Object.keys(STORAGE_PLAN)];
+  return [DATABASE_NAME, ...Object.keys(STORAGE_PLAN), ...Object.keys(STUDY_PLAN)];
 }
 
 function manifestPermissions() {

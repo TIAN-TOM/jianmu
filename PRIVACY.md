@@ -96,7 +96,13 @@
 
 ### 本机存什么、存多久
 
-所有资料都存在这台电脑上、这个 Chrome 个人资料的扩展存储里，不随浏览器账号同步。除 0.1.1 可选的 API 密钥加密保存外，简幕不另外加密学习资料和设置。每一项的名称见文末的「存储明细」。
+简幕把资料保存在这台电脑的 Chrome 个人资料中，不通过浏览器账号同步。通行密钥提供方的同步方式见「API 密钥」。
+
+**0.1.1 的本机加密**
+
+- 简幕用 AES-256-GCM 自动加密笔记、概览、问答、译文、导入的字幕、频道模式、个人评分、视频缓存、稍后再看列表及其官方总结，也加密这些资料的检索索引。普通设置、模型能力记录和会话状态不在这套加密范围内。
+- 浏览器把不可导出的加密和校验密钥与资料保存在同一个人资料中。你不用另设密码。能使用这份完整浏览器资料的人仍可能读到内容。锁定 API 密钥只限制模型服务，学习资料仍能打开。
+- 0.1.0 没有给这些资料另加密。升级后简幕分批复制并加密旧记录，通常等下次启动浏览器复核后才清理已核对的旧副本。迁移期间旧副本可能仍是明文。可在设置页查看进度。若无法验证资料，请先保留当前浏览器资料，避免卸载、降级或清除数据。
 
 - **长期保存，直到你删掉**：概览和核心结论、问答、笔记、译文、导入的字幕、按频道记住的模式、设置。
 - **个人评分**只在你主动给视频打分后记录。简幕在本机保留最近评过的 500 个视频的星级、视频标识的摘要值，以及能识别出的频道标识摘要值和视频类型。同一视频改分会替换原记录。简幕用这些记录在本机按频道和类型调整后续推荐分，保留模型原分。评分记录不会上传，也不会发给模型服务。
@@ -115,6 +121,7 @@
 - **卸载扩展**：Chrome 会删掉扩展存在这台电脑上的数据。
 - 这里说的删除，是指简幕和浏览器都读不到了。浏览器的存储文件里可能还留着旧内容，简幕没法保证它从磁盘上消失。
 - **导出备份**（设置页）：备份文件里有笔记、概览、问答，以及译文和整理后的字幕，没有 API 密钥、设置、缓存、导入的字幕和按频道记住的模式。文件由浏览器下载到你的电脑上，由你自己保管。里面有你的笔记和问答，分享前留意。恢复备份只在本机合并。
+- 0.1.1 的本机加密不延伸到导出文件。JSON 备份、Markdown 笔记及字幕文件都是明文。导出可读资料时，请核对未导出的条数。原始字幕文件要单独保管。
 
 ### 权限
 
@@ -133,7 +140,7 @@
 
 ### API 密钥
 
-**0.1.1 验收版**
+**0.1.1**
 
 - 默认只在当前浏览器会话使用。重启浏览器、停用、重新加载或更新扩展后，需要重新填写密钥或验证身份解锁。关闭单个窗口不一定结束会话。同一 Chrome 个人资料的普通窗口共用解锁状态。
 - 选择「使用通行密钥加密保存」后，简幕通过浏览器请求身份验证，从凭据提供方返回的 PRF 结果派生加密密钥，用 AES-GCM 保护 API 密钥。本机保存密文、随机参数、服务绑定和凭据标识。简幕不取得指纹或人脸数据，不向开发者上传密钥、密文或凭据。系统或密码管理器可能按你的账户设置同步通行密钥。不能使用这种保护时，仍可选择仅本次使用。
@@ -175,7 +182,7 @@
 
 ### 存储明细
 
-IndexedDB 数据库 `jianmu` 里的仓库：
+下表按用途列出 IndexedDB 数据库 `jianmu` 中的资料。0.1.0 以这些名称分表存储。0.1.1 将加密记录写进 `studyRows`，加密索引写进 `studyIndex`，密钥保存在 `studyKeys`，迁移进度、校验信息和清除任务保存在 `studyState`。分项清除同时处理相关记录、索引和旧副本。清除全部数据会清掉这四张表中的资料和密钥。
 
 | 名称 | 存什么 | 清除缓存 | 清除全部数据 | 进备份 |
 | --- | --- | --- | --- | --- |
@@ -186,6 +193,8 @@ IndexedDB 数据库 `jianmu` 里的仓库：
 | `imports` | 导入的字幕 | 留 | 删 | 否 |
 | `channels` | 按频道记住的模式 | 留 | 删 | 否 |
 | `cache` | 字幕、视频信息、官方总结和 UP 主分段的缓存 | 删 | 删 | 否 |
+
+0.1.1 也将下表中的 `jianmu_triage` 和 `jianmu_ratings` 迁入加密数据库。本机的 `jianmu_study_installation` 是用于核对数据库的随机标识，清除全部数据时移除。`jianmu_study_clear` 是兼容旧清除任务的标记，任务完成时移除。这些内部记录不进备份。
 
 扩展存储里的键，都不进备份。「本机」写在磁盘上；「会话」只在内存里，浏览器关闭，或者扩展停用、重新加载、更新时清空：
 
@@ -317,7 +326,13 @@ Privacy policies of the preset services:
 
 ### What is stored on your computer, and for how long
 
-Everything is kept in the extension storage of this Chrome profile on this computer, and none of it is synced with your browser account. Apart from optional API key encryption in 0.1.1, Jianmu does not separately encrypt study material or settings. The name of each item is listed under "Storage details" at the end.
+Jianmu stores data in this Chrome profile on your computer. It does not sync that data through your browser account. Your passkey provider may sync your passkey as described under “API key”.
+
+**Local encryption in 0.1.1**
+
+- Jianmu automatically encrypts notes, overviews, Q&A, translations, imported subtitles, channel preferences, ratings, cached video data, the Watch Later list and its official summaries, and their lookup indexes with AES-256-GCM. This protection does not cover general settings, model capability records or session state.
+- Chrome keeps the non-extractable encryption and verification keys in the same profile. No extra password is needed. Anyone who can use the full browser profile may still be able to read your data. Locking the API key restricts model access only. You can still open your study material.
+- Version 0.1.0 did not separately encrypt this material. After an update, Jianmu copies and encrypts existing records in batches. It normally removes the old copies only after verifying them on a subsequent browser startup. Plaintext copies may remain during migration. Check progress in Settings. If verification fails, keep the current browser profile and avoid uninstalling, downgrading or clearing data.
 
 - **Kept until you delete it**: overviews and key takeaways, Q&A, notes, translations, imported subtitles, the mode remembered for each channel, and settings.
 - **Personal ratings** are recorded only when you choose a star rating. For the last 500 videos you rated, Jianmu keeps the star rating and a hash of the video ID on this device. It also keeps a hash of the channel ID and the video genre when available. Rating a video again replaces the previous entry. Jianmu uses these records locally to adjust future recommendations by channel and genre. It keeps the original model score. Your ratings are never uploaded or sent to a model provider.
@@ -336,6 +351,7 @@ You can remove a rating on the watch page or in the side panel. In Settings you 
 - **Uninstalling**: Chrome deletes the data the extension kept on this computer.
 - Deleting here means neither Jianmu nor the browser can read the data any more. Old content may still be left in the browser's storage files, and Jianmu cannot guarantee it is gone from the disk.
 - **Export backup** (in Settings): the backup file holds your notes, overviews, Q&A, translations and tidied subtitles. It leaves out the API key, settings, caches, imported subtitles and per-channel modes. The browser downloads the file to your computer and it is yours to look after. It contains your notes and Q&A, so take care before sharing it. Restoring a backup only merges it into what is already on this computer.
+- Local encryption in 0.1.1 does not cover exported files. JSON backups, Markdown notes and subtitle exports are plain text. If you export only readable records, check the number left out. Keep the original subtitle files separately.
 
 ### Permissions
 
@@ -354,7 +370,7 @@ Jianmu does not request `tabs`, `activeTab`, `cookies`, `downloads`, `debugger`,
 
 ### API key
 
-**0.1.1 test build**
+**0.1.1**
 
 - By default your API key lasts for this browser session. After restarting Chrome or disabling, reloading or updating Jianmu, enter the key again or unlock it. Ordinary windows in the same Chrome profile share the unlocked session. Closing one window may leave the session running.
 - If you choose “Encrypt and save with a passkey”, Jianmu asks the browser to verify your identity and derives a key from the passkey provider’s PRF output. It uses AES-GCM to protect the API key. Ciphertext, random parameters, a service binding and a credential ID are stored locally. Jianmu receives no fingerprints or face data. The developer receives none of these credentials. Your operating system or password manager may sync the passkey according to your account settings. You can still use session storage if passkey protection is unavailable.
@@ -396,7 +412,7 @@ Changes are recorded in this repository's commit history. If what is sent to a m
 
 ### Storage details
 
-Object stores in the IndexedDB database `jianmu`:
+The following table lists data by purpose in the `jianmu` IndexedDB database. Version 0.1.0 used these names as separate object stores. In 0.1.1, `studyRows` holds encrypted records, `studyIndex` holds encrypted indexes, `studyKeys` holds the keys and `studyState` tracks migration, verification and pending deletions. Clearing a category removes its records, index entries and old copies. Clearing all data removes the data and keys in these four stores.
 
 | Name | What it holds | Clear cache | Clear all data | In backups |
 | --- | --- | --- | --- | --- |
@@ -408,7 +424,9 @@ Object stores in the IndexedDB database `jianmu`:
 | `channels` | The mode remembered for each channel | Kept | Deleted | No |
 | `cache` | Cached subtitles, video details, official summaries and chapter markers | Deleted | Deleted | No |
 
-Keys in extension storage, none of which go into backups. "Local" is written to disk. "Session" is held in memory only and is cleared by closing the browser, or by turning off, reloading or updating the extension:
+Version 0.1.1 also migrates `jianmu_triage` and `jianmu_ratings` below into the encrypted database. The local `jianmu_study_installation` marker identifies the database and is removed when you clear all data. The legacy deletion marker `jianmu_study_clear` is removed on completion. These internal records are excluded from backups.
+
+Keys in extension storage are excluded from backups. "Local" is written to disk. "Session" is held in memory only and is cleared by closing the browser, or by turning off, reloading or updating the extension:
 
 | Name | What it holds | Where | Clear cache | Clear all data |
 | --- | --- | --- | --- | --- |
