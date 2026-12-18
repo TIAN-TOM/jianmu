@@ -56,6 +56,7 @@ export interface DataServiceDeps {
 export interface MergedPart {
   readonly added: string[];
   readonly updated: string[];
+  readonly omittedSegments?: number;
   readonly skipped: number;
 }
 
@@ -93,7 +94,7 @@ const CLEARING = Object.freeze({ code: "LOCAL_DATA_CLEARED" });
 const mergedPart = <T>(merged: MergeResult<T>, skipped: number): MergedPart => ({
   added: merged.addedKeys,
   updated: merged.updatedKeys,
-  skipped,
+  skipped: skipped+(merged.protectedCount??0),
 });
 
 export function createDataService(deps: DataServiceDeps): DataService {
@@ -163,6 +164,7 @@ export function createDataService(deps: DataServiceDeps): DataService {
   function openImport(since = guard.epoch()): ImportSession {
     const release = hold();
     const observed = observeImport(guard, since);
+    const omitted=new Map<string,Set<string>>();
     let changed = false;
 
     // 记录在页面已经核对过，这里再过一遍：后台只认自己核对过的记录。
@@ -208,8 +210,8 @@ export function createDataService(deps: DataServiceDeps): DataService {
           // 译文合并只按主键对本机的记录，只读这一段里的几条：大备份每段都读整个仓库太慢。
           return deps.translations.update(
             (current) => {
-              const merged = mergeTranslations(current, valid.kept, deps.now());
-              return { put: merged.changed, result: mergedPart(merged, valid.skipped) };
+              const merged = mergeTranslations(current, valid.kept, deps.now(),omitted);
+              return { put: merged.changed, result: {...mergedPart(merged, valid.skipped),...(merged.omittedSegments?{omittedSegments:merged.omittedSegments}:{})} };
             },
             { since, ids: valid.kept.map((record) => record.id) },
           );
@@ -295,7 +297,7 @@ export function createDataService(deps: DataServiceDeps): DataService {
     },
     protection: async (retry) => {
       if (!deps.study) return "ready";
-      if (retry) await resume();
+      if (retry) await resume().catch(()=>undefined);
       return deps.study.status(retry);
     },
     openExport,

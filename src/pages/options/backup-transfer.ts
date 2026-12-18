@@ -2,6 +2,7 @@
 // 导出：后台先报每类多少条，再一段段发记录，这里拼回整份。导入：这里先认格式、读出记录，
 // 再一段段发给后台合并，每段等后台回了才发下一段；计数按主键去重，和整份一次合并算出来的一样。
 // 导出交给下载、导入读所选文件也在这里，都回一句给用户看的结果。
+import { fileCheck, verifiedFile } from "../../core/backup/file-check.ts";
 import { transferProof } from "../../core/backup/integrity.ts";
 import { BACKUP_KIND, BACKUP_VERSION, readBackup, type Backup } from "../../core/backup/format.ts";
 import type { TranslationRecord } from "../../core/notes/records.ts";
@@ -106,6 +107,7 @@ async function sendBackup({ port, next }: Channel<"backup.import">, imported: Im
   const tallies = Object.fromEntries(
     RECORD_KINDS.map((kind) => [kind, { added: new Set<string>(), updated: new Set<string>(), skipped: imported.skipped[kind] }]),
   ) as Record<RecordKind, Tally>;
+  let omittedSegments = 0;
   const parts = splitBackup(imported.contents);
   for (const [seq, part] of parts.entries()) {
     if (!port.post({ type: "part", seq, kind: part.kind, records: part.records })) return fail(stopped(await next()));
@@ -115,11 +117,17 @@ async function sendBackup({ port, next }: Channel<"backup.import">, imported: Im
     for (const key of event.added) tally.added.add(key);
     for (const key of event.updated) tally.updated.add(key);
     tally.skipped += event.skipped;
+    if (part.kind === "translations") omittedSegments += event.omittedSegments ?? 0;
   }
   const counts = Object.fromEntries(
     RECORD_KINDS.map((kind) => {
       const { added, updated, skipped } = tallies[kind];
-      const count: ImportCount = { added: added.size, updated: [...updated].filter((key) => !added.has(key)).length, skipped };
+      const count: ImportCount = {
+        ...(kind === "translations" && omittedSegments ? { omittedSegments } : {}),
+        added: added.size,
+        updated: [...updated].filter((key) => !added.has(key)).length,
+        skipped,
+      };
       return [kind, count];
     }),
   ) as Record<RecordKind, ImportCount>;
@@ -168,7 +176,9 @@ export async function exportBackupFile(
     if (head.type !== "head") return error(stopped(head));
     const counts = { notes: 0, overviews: 0, qa: 0, translations: 0 };
     const fields: Record<RecordKind, string[]> = { notes: [], overviews: [], qa: [], translations: [] };
+    const file = fileCheck();
     const add = (kind: RecordKind, item: unknown) => {
+      file.add(kind, item);
       fields[kind].push((counts[kind]++ ? "," : "") + "\n    " + JSON.stringify(item, null, 2).replaceAll("\n", "\n    "));
     };
     let last: TranslationRecord | undefined;
@@ -200,14 +210,18 @@ export async function exportBackupFile(
         for (const chunk of fields[kind]) chunks.push(chunk);
         chunks.push(counts[kind] ? "\n  ]" : "]");
       }
-      chunks.push("\n}\n");
+      const manifest = await file.finish(BACKUP_KIND, BACKUP_VERSION, head.exportedAt);
+      chunks.push(',\n  "fileCheck": ' + JSON.stringify(manifest) + "\n}\n");
 
       const included = Object.values(counts).reduce((n, x) => n + x, 0);
       const copy = textOf(lang).data;
       if (partial && !included) return { text: copy.noReadable, tone: "error" };
       download((legacy ? "partial-legacy-" : partial ? "partial-" : "") + t.fileName(stamp), chunks);
       const warning = legacy ? copy.legacy : event.unknownCount ? copy.unknownCount : "";
-      return { text: warning ? t.exported(counts)+" "+warning : (partial ? copy.partialCount(included, missing) : t.exported(counts)), tone: warning ? "error" : "ok" };
+      return {
+        text: warning ? t.exported(counts) + " " + warning : partial ? copy.partialCount(included, missing) : t.exported(counts),
+        tone: warning ? "error" : "ok",
+      };
     }
   } finally {
     port.close();
@@ -235,11 +249,16 @@ export function importBackupFile(
     } catch {
       return { text: t.notBackup, tone: "error" };
     }
+    if (!(await verifiedFile(payload).catch(() => false)))
+      return { text: t.importFailed(failureText(fail("BACKUP_DAMAGED"))), tone: "error" };
     const read = readBackup(payload);
     if (!read.ok) return { text: t.importFailed(failureText(read)), tone: "error" };
     const reply = await send(read.value);
     return reply.ok
-      ? { text: importSummary(reply.value, lang), tone: "ok" }
+      ? {
+          text: importSummary(reply.value, lang),
+          tone: Object.values(reply.value.counts).some((v) => v.skipped || v.omittedSegments) ? "warn" : "ok",
+        }
       : { text: backupFailureText(reply, "import", failureText, lang), tone: "error" };
   });
 }

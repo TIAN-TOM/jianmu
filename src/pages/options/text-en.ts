@@ -280,7 +280,8 @@ export const OPTIONS_EN: OptionsText = {
         qa.skipped ? plural(qa.skipped, "Q&A entry", "Q&A entries") : "",
         translations.skipped ? plural(translations.skipped, "translation", "translations") : "",
       ].filter(Boolean);
-      if (skipped.length) parts.push(`Skipped ${skipped.join(", ")} in the backup because the format was wrong.`);
+      if (skipped.length) parts.push(`Skipped ${skipped.join(", ")} because the backup was incomplete or merging could remove local content.`);
+      if(translations.omittedSegments) parts.push(`The storage limit prevented ${translations.omittedSegments} translated or tidied segments from being restored. Keep the original backup.`);
       if (promptsDropped) parts.push("Custom prompts in the backup weren't imported, as only the built-in prompts are used now.");
       return parts.join(" ");
     },

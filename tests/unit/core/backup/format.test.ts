@@ -365,3 +365,16 @@ test("v2 恢复不能让高时间戳的损坏内容覆盖本机原件",()=>{
   assert.deepEqual(result.skipped,{notes:0,qa:1,overviews:1,translations:1});
   assert.deepEqual(result.contents,{notes:[],qa:[],overviews:[],translations:[]});
 });
+
+test("v1 和 v2 的空概览、被截短的章节和坏引文都在规整前拒绝，保留仅有结论的有效记录",()=>{
+  for(const version of [1,2]){
+    const record=(analysis:unknown)=>({...OVERVIEW,updatedAt:9000,analysis});
+    const result=read({kind:BACKUP_KIND,version,
+      overviews:[record({}),record({chapters:[],keyQuotes:[]}),record({chapters:[{title:"开头",timestampSeconds:0,summary:"长".repeat(1601)}]}),record({verdict:OVERVIEW.analysis.verdict})],
+      qa:[{...QA,citations:[...QA.citations,{quote:"有原文但缺时间"}]}]});
+    assert.equal(result.skipped.overviews,3);
+    assert.equal(result.skipped.qa,1);
+    assert.equal(result.contents.overviews.length,1);
+    assert.ok(result.contents.overviews[0]?.analysis.verdict);
+  }
+});

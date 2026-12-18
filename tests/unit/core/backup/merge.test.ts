@@ -224,3 +224,20 @@ test("文件里同一版字幕重复好几条也撑不大：合并后每条最�
   const future = mergeTranslations([], [translation(KEY_B, "en", { e5e5e5e5e5e5e5e5: "x" }, 1e300)], 5000);
   assert.equal(future.all[0]?.updatedAt, 5000);
 });
+
+test("较新的空壳概览不能覆盖本机章节",()=>{
+ const local=overview(KEY_A,100);
+ const empty={...local,updatedAt:200,analysis:{}};
+ assert.deepEqual(mergeOverviews([local],[empty]).all,[local]);
+});
+
+test("译文到达上限时只数真正缺失且未补入的段，同一哈希不重复计数",async()=>{
+ const {SEGMENTS_MAX}=await import("../../../../src/core/backup/records.ts");
+ const big=Object.fromEntries(Array.from({length:SEGMENTS_MAX-1},(_,i)=>[i.toString(16).padStart(16,"0"),"本机"]));
+ const local=translation(KEY_A,"zh",big);
+ const more=translation(KEY_A,"zh",{"0000000000000000":"重复",aaaaaaaa:"补入",bbbbbbbb:"超出"});
+ const result=mergeTranslations([local],[more,more]);
+ assert.equal(result.omittedSegments,1);
+ assert.equal(result.changed[0]?.segments.aaaaaaaa,"补入");
+ assert.equal(result.changed[0]?.segments.bbbbbbbb,undefined);
+});

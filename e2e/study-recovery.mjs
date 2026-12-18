@@ -151,11 +151,6 @@ try {
   const tabId = await run((u) => chrome.tabs.create({ url: u }).then((t) => t.id), watchPage(firstVideo));
   await wait(800);
   const rate = { type: "ratings.set", req: { tabId, video, kind: null, stars: null } };
-  assert.ok((await evaluate(panel, "chrome.runtime.sendMessage(" + JSON.stringify(rate) + ")")).ok);
-  assert.equal((await ask("ratings.count")).value.count, 1);
-  assert.deepEqual(await run('chrome.storage.local.get("jianmu_ratings")'), {});
-  console.log("✓ 撤销一条即移除旧评分副本，另一条可用");
-
   await run(
     'table("studyIndex",async s=>{globalThis.pg=(await req(s.getAll())).find(p=>p.id.startsWith("cache."));await req(s.delete(pg.id))})',
   );
@@ -163,6 +158,11 @@ try {
   assert.equal(await status(), "damaged");
   assert.deepEqual((await run("backup(true)")).notes, [note]);
   assert.equal((await ask("notes.list")).value.notes.length, 1);
+  assert.ok((await evaluate(panel, "chrome.runtime.sendMessage(" + JSON.stringify(rate) + ")")).ok);
+  assert.equal((await ask("ratings.count")).value.count, 1);
+  assert.deepEqual(await run('chrome.storage.local.get("jianmu_ratings")'), {});
+  console.log("✓ 缓存目录损坏时撤销一条也会移除旧评分副本，另一条可用");
+
   await run('table("studyIndex",s=>req(s.put(pg)))');
   assert.equal(await status(), "waiting");
   console.log("✓ 缓存目录损坏不影响独立核验的笔记");
@@ -196,6 +196,61 @@ try {
   await restart();
   assert.equal(await status(), "waiting");
   console.log("✓ 清除意图缺少另一份凭据时只允许恢复，不执行删除");
+  async function interrupt(scope, once) {
+    const id = await attach((await worker()).targetId);
+    await evaluate(
+      id,
+      `(()=>{
+      const original=IDBObjectStore.prototype.clear;
+      IDBObjectStore.prototype.clear=function(...args){
+        if(this.name===${JSON.stringify(scope)}){
+          if(${once})IDBObjectStore.prototype.clear=original;
+          this.transaction.abort();
+        }
+        return original.apply(this,args);
+      };
+      return true;
+    })()`,
+    );
+    assert.equal((await ask("data.clear", { scope })).ok, false);
+    await send("Target.detachFromTarget", { sessionId: id });
+  }
+  const sameWorker = (await worker()).targetId;
+  await interrupt("cache", true);
+  assert.equal((await ask("notes.list")).value.notes.length, 1);
+  assert.equal(await run('table("studyState",s=>req(s.get("clear")))'), undefined);
+  assert.equal((await worker()).targetId, sameWorker);
+  console.log("✓ 清缓存一次失败后，同一后台在下一次业务请求前完成收尾");
+
+  await interrupt("cache", false);
+  await run(
+    'table("studyIndex",async s=>{const p=(await req(s.getAll())).find(p=>p.id.startsWith("notes."));globalThis.bad=p;await req(s.delete(p.id))})',
+  );
+  await restart();
+  assert.equal(await status(), "clearing");
+  assert.equal((await ask("notes.save", { video, atSec: 97, text: "blocked" })).ok, false);
+  assert.ok(await run('table("studyState",s=>req(s.get("clear")))'));
+  await run('table("studyIndex",s=>req(s.put(bad)))');
+  assert.notEqual(await status(), "clearing");
+  assert.deepEqual((await run("backup(true)")).notes, [note]);
+  console.log("✓ 分项清除遇目录故障时保留意图，修复目录后可再次核验并续清");
+
+  await interrupt("notes", false);
+  await run(
+    'table("studyIndex",async s=>{const p=(await req(s.getAll())).find(p=>p.id.startsWith("jianmu_ratings."));await req(s.delete(p.id))})',
+  );
+  await restart();
+  assert.equal(await status(), "clearing");
+  assert.equal((await ask("notes.list")).ok, false);
+  const partial = await run("backup(true)");
+  assert.equal(partial.notes.length, 0);
+  assert.equal(partial.end.unknownCount, true);
+  assert.ok((await ask("data.clear", { scope: "all" })).ok);
+  assert.equal(await run('table("studyRows",s=>req(s.count()))'), 0);
+  console.log("✓ 待删笔记不能被抢救导出，只有新确认的全清可以接管受阻任务");
+  await ask("activation.confirm");
+  assert.ok((await ask("notes.save", { video, atSec: 1, text: "recreated" })).ok);
+
   const w = await attach((await worker()).targetId);
   await evaluate(
     w,
@@ -211,6 +266,29 @@ try {
 
   await ask("activation.confirm");
   assert.ok((await ask("notes.save", { video, atSec: 9, text: "new" })).ok);
+  const quotaWorker = await attach((await worker()).targetId);
+  await evaluate(
+    quotaWorker,
+    `(()=>{
+    const put=IDBObjectStore.prototype.put;
+    globalThis.mode="all";
+    IDBObjectStore.prototype.put=function(record,...args){
+      if(this.name==="studyState"&&record.id==="clear"&&(mode==="all"||record.stage==="database"))throw new DOMException("quota","QuotaExceededError");
+      return put.call(this,record,...args);
+    };
+    return true;
+  })()`,
+  );
+  assert.equal((await ask("data.clear", { scope: "all" })).ok, false);
+  assert.equal((await ask("notes.list")).value.notes.length, 1);
+  await evaluate(quotaWorker, 'globalThis.mode="initial"');
+  assert.ok((await ask("data.clear", { scope: "all" })).ok);
+  assert.equal(await run('table("studyRows",s=>req(s.count()))'), 0);
+  await send("Target.detachFromTarget", { sessionId: quotaWorker });
+  await restart();
+  await ask("activation.confirm");
+  assert.ok((await ask("notes.save", { video, atSec: 9, text: "new" })).ok);
+  console.log("✓ 清除意图配额故障走原子收尾，收尾写不进时数据库完整回滚");
   await run(async () => {
     const s = chrome.storage.local;
     await s.set({ fill: "x".repeat(s.QUOTA_BYTES - (await s.getBytesInUse(null)) - 6) });

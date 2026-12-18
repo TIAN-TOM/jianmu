@@ -407,7 +407,7 @@ export async function catalogFor(db: Db, local: StorageArea, allowCreate = true)
     // 持久密钥、签名目录及剩余评分的完整顺序，任一步失败都保留旧键。
     db.close();
     const persisted = await load(db, local, old, false);
-    ensure(persisted && !persisted.readOnly && !persisted.damaged.size && persisted.state.revision === state.revision);
+    ensure(persisted && !persisted.readOnly && !persisted.damaged.has(kind) && persisted.state.revision === state.revision);
     const stored = persisted.catalog.get(kind)?.get(kind);
     ensure(stored && stored.version === index(kind).get(kind)?.version);
     const box = await db.tx(["studyRows"], false, (t) => request(t("studyRows").get(stored.id)));

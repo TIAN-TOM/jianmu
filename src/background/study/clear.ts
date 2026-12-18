@@ -2,7 +2,7 @@
 import { settingsTicket, matchesSettings, type SettingsTicket } from "../../platform/clear-settings.ts";
 import type { ClearScope } from "../../core/clear-guard.ts";
 import { request, type studyDatabase } from "../../platform/study-db.ts";
-import { readItem, type StorageArea } from "../../platform/storage.ts";
+import { isQuotaError, readItem, type StorageArea } from "../../platform/storage.ts";
 import {
   STORE_NAMES,
   STUDY_TABLES,
@@ -86,29 +86,46 @@ export function clearance(db: Db, local: StorageArea, factory: IDBFactory) {
     const marker = ((await readItem(local, STUDY_MARKER)) ?? null) as string | null;
     if (resume) await validate(resume);
     const settings = scope === "all" ? await settingsTicket(local) : undefined;
-    active = await db.tx(names, true, async (t) => {
-      const found = conflict && !resume && scope === "all" ? undefined : await read(t);
-      if (resume) {
-        ensure(found && same(resume, found) && scope === found.scope);
-        ensure(marker === found.marker || (found.stage === "external" && scope === "all" && marker === null));
-        return found;
-      }
-      ensure(!found);
-      const store = t("studyState");
-      const state: State | undefined = await request(store.get("state"));
-      const task: Intent = {
-        id: "clear",
-        scope,
-        task: fresh(),
-        stage: "database",
-        marker,
-        settings,
-        group: state?.group ?? null,
-        revision: state?.revision ?? null,
-      };
-      persist(store, task);
-      return task;
-    });
+    // 若单独写入意图就配额不足，全清可在同一个事务内腾出空间并持久化
+    // 外部收尾凭据。任一步失败整个事务回滚，不会先清掉数据再尝试登记。
+    const save = async (combined: boolean) =>
+      db.tx(names, true, async (t) => {
+        const found = conflict && !resume && scope === "all" ? undefined : await read(t);
+        if (resume) {
+          match(found && same(resume, found) && scope === found.scope);
+          match(marker === found.marker || (found.stage === "external" && scope === "all" && marker === null));
+          return found;
+        }
+        // 只允许一次新的全清确认接管受阻的分项任务。自动续做必须精确匹配。
+        ensure(!found || (scope === "all" && found.scope !== "all"));
+        const store = t("studyState");
+        const state: State | undefined = await request(store.get("state"));
+        const task: Intent = {
+          id: "clear",
+          scope,
+          task: fresh(),
+          stage: "database",
+          marker,
+          settings,
+          group: state?.group ?? null,
+          revision: state?.revision ?? null,
+        };
+        if (combined) {
+          for (const name of names) t(name).clear();
+          task.stage = "external";
+          task.group = null;
+          task.revision = null;
+        }
+        persist(store, task);
+        return task;
+      });
+    try {
+      active = await save(false);
+    } catch (error) {
+      if (resume || scope !== "all" || !isQuotaError(error)) throw error;
+      match(settings && (await matchesSettings(local, settings, false)));
+      active = await save(true);
+    }
     conflict = false;
     checked = true;
     return active;
@@ -133,7 +150,7 @@ export function clearance(db: Db, local: StorageArea, factory: IDBFactory) {
     const outside: Intent = { ...task, stage: "external", group: next?.group ?? null, revision: next?.revision ?? null };
     await db.tx(names, true, async (t) => {
       const found = await read(t);
-      ensure(found && same(found, task));
+      match(found && same(found, task));
       if (task.scope === "all") {
         for (const name of names) t(name).clear();
       } else {
@@ -162,12 +179,27 @@ export function clearance(db: Db, local: StorageArea, factory: IDBFactory) {
     for (const key of remove) ensure((await readItem(local, key)) === undefined);
     await db.tx(names, true, async (t) => {
       const found = await read(t);
-      ensure(found && same(found, task));
+      match(found && same(found, task));
       t("studyState").delete("clear");
       t("studyState").delete("clear-epoch");
     });
     active = undefined;
   }
-  return { pending, begin, erase, complete, conflict: () => conflict };
+  function isolate(error: unknown): never {
+    if (error instanceof Mismatch) {
+      active = undefined;
+      conflict = true;
+      checked = true;
+    }
+    throw error;
+  }
+  return {
+    pending,
+    begin: (...args: Parameters<typeof begin>) => begin(...args).catch(isolate),
+    erase: (...args: Parameters<typeof erase>) => erase(...args).catch(isolate),
+    complete: (...args: Parameters<typeof complete>) => complete(...args).catch(isolate),
+    conflict: () => conflict,
+    excludes: (kind: string) => active?.scope === kind,
+  };
 }
 export type ClearIntent = Intent;

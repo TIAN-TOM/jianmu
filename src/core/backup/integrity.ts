@@ -1,3 +1,4 @@
+import type { LearningAnalysis } from "../notes/records.ts";
 import { sha256Hex } from "../task-keys.ts";
 import type { BackupPart } from "./parts.ts";
 import { checkNote, checkOverview, checkQa, checkTranslation, type RecordKind } from "./records.ts";
@@ -10,6 +11,15 @@ function preserved(raw: unknown, safe: unknown): boolean {
   if (!isRecord(raw) || !isRecord(safe)) return false;
   return Object.entries(raw).every(([k, v]) => k === "timestamp" || v === undefined || preserved(v, safe[k]));
 }
+export function meaningful(analysis: LearningAnalysis) {
+  const verdict = analysis.verdict;
+  return Boolean(
+    analysis.chapters?.some((ch) => typeof ch.title === "string" && ch.title.trim()) ||
+    analysis.keyQuotes?.some((item) => typeof item.quote === "string" && item.quote.trim()) ||
+    [verdict?.summary, verdict?.reason, verdict?.value].some((text) => typeof text === "string" && text.trim()),
+  );
+}
+
 const checked = { notes: checkNote, qa: checkQa, overviews: checkOverview, translations: checkTranslation };
 const fields: Record<RecordKind, string[]> = {
   notes: ["id", "kind", "origin", "video", "snapshot", "atSec", "text", "quote", "derived", "createdAt", "updatedAt"],
@@ -21,6 +31,7 @@ const fields: Record<RecordKind, string[]> = {
 export function intact(kind: RecordKind, raw: unknown): boolean {
   try {
     if (!isRecord(raw)) return false;
+    if (kind === "overviews" && !importable(kind, raw)) return false;
     const safe = checked[kind](raw);
     if (!safe) return false;
     return fields[kind].every((k) => preserved(raw[k], Reflect.get(safe, k)));
@@ -63,9 +74,10 @@ export function importable(kind: RecordKind, raw: unknown): boolean {
     }
     if (kind === "overviews") {
       const safe = checkOverview(raw);
-      if (!safe || !isRecord(raw.analysis)) return false;
+      if (!safe || !isRecord(raw.analysis) || !meaningful(safe.analysis)) return false;
       const input = raw.analysis;
       const verdict = isRecord(input.verdict) ? input.verdict : undefined;
+      if (verdict?.comments !== undefined && !preserved(verdict.comments, Reflect.get(safe.analysis.verdict ?? {}, "comments"))) return false;
       for (const field of ["summary", "value", "reason", "criteria"] as const) {
         if (verdict?.[field] !== undefined && verdict[field] !== "" && !preserved(verdict[field], safe.analysis.verdict?.[field]))
           return false;

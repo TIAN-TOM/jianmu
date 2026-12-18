@@ -78,7 +78,7 @@ const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"))
 const work = mkdtempSync(join(tmpdir(), "jianmu-self-reload-"));
 const extensionDir = join(work, "extension");
 const previous = process.argv[2] === "--from" ? process.argv[3] : null;
-const currentZip = join(ROOT, "dist", `jianmu-${version}.zip`);
+const currentZip = join(ROOT, "dist", `jianmu-${version}${process.argv.includes("--daily") ? "-daily" : ""}.zip`);
 prepareExtension({ zip: previous || currentZip, dir: extensionDir });
 const upgrade = join(work,"upgrade");
 if (previous) {

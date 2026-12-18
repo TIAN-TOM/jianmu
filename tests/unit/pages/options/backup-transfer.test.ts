@@ -169,7 +169,7 @@ test("导入完那一句和失败那一句：缺省中文，选英文时是英�
   const skipped = { ...reply, counts: { ...reply.counts, notes: count(0, 0, 1), translations: count(1, 2) } };
   assert.equal(
     importSummary(skipped, "en"),
-    "Merge complete. Notes: 0 added, 0 updated. Overviews: 0 added, 0 updated. Q&A: 2 added. Translations and tidied subtitles: 1 added, 2 filled in. Skipped 1 note in the backup because the format was wrong.",
+    "Merge complete. Notes: 0 added, 0 updated. Overviews: 0 added, 0 updated. Q&A: 2 added. Translations and tidied subtitles: 1 added, 2 filled in. Skipped 1 note because the backup was incomplete or merging could remove local content.",
   );
   const reason = () => "原因";
   assert.equal(backupFailureText(fail("BACKGROUND_DROPPED"), "export", reason, "zh"), "导出失败：简幕的后台中途断开了，没导出来，再点一次「导出备份」。");
@@ -200,5 +200,12 @@ test("跨包译文核对顺序、总包数和摘要，漏段、重放和改字�
     assert.equal(files.length,fault==="none"?1:0,fault);
     if(fault==="none")assert.deepEqual(JSON.parse(files[0]!).translations[0].segments,segments);
     else assert.equal(status.tone,"error");
+  }
+});
+
+test("译文超过容量时，三种语言均警告实际漏段数且提示保留备份",()=>{
+  const counts={notes:{added:0,updated:0,skipped:0},qa:{added:0,updated:0,skipped:0},overviews:{added:0,updated:0,skipped:0},translations:{added:0,updated:1,skipped:0,omittedSegments:17}};
+  for(const lang of ["zh","zh-Hant","en"] as const){
+    assert.match(importSummary({counts,promptsDropped:false},lang),/17.*(备份|備份|backup)/);
   }
 });

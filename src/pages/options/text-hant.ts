@@ -276,7 +276,8 @@ export const OPTIONS_HANT: OptionsText = {
         qa.skipped ? `${qa.skipped} 則問答` : "",
         translations.skipped ? `${translations.skipped} 份譯文` : "",
       ].filter(Boolean);
-      if (skipped.length) text += `備份裡有 ${skipped.join("、")}格式不對，已略過。`;
+      if (skipped.length) text += `備份裡有 ${skipped.join("、")}內容不完整或無法安全合併，已略過。`;
+      if(translations.omittedSegments) text+=`有 ${translations.omittedSegments} 段譯文或整理字幕因達到儲存上限未能合併，請保留原始備份。`;
       if (promptsDropped) text += "備份裡的自訂提示詞沒有匯入：現在只用內建的提示詞。";
       return text;
     },

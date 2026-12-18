@@ -715,7 +715,12 @@ test("设置页：导出的备份清除全部数据后能再导回来", async ({
   const exported = JSON.parse(await page.evaluate(`window.__downloads.at(-1).text()`));
   assert.equal(exported.kind, "jianmu-backup");
   assert.equal(exported.notes.length, 1);
-
+  assert.equal(exported.fileCheck.counts.notes,1);
+  exported.notes[0].text="不应覆盖本机";
+  exported.notes[0].updatedAt+=100;
+  await chooseBackup(page,JSON.stringify(JSON.stringify(exported)));
+  await statusStarts(page,"learning-data","恢复失败");
+  assert.equal((await send(page,"notes.list",{})).value.notes[0].text,"页面测试写的笔记");
   await clearAllAndEnable(page);
   await chooseBackup(page, `window.__downloads.at(-1)`);
   assert.match(await statusStarts(page, "learning-data", "合并完成"), /笔记新增 1 条/);
@@ -1163,3 +1168,26 @@ test("设置页：推理强度新安装全关；每项功能单独选，改了�
   assert.equal(await reopened.evaluate(`document.getElementById("advanced").open`), true, "有一项不是默认值，重新打开时展开着");
   assert.equal(await reopened.overflowsX(), false);
 });
+
+test("设置页：49,999 段加两段时，保留已存内容并明确报告最后一段没有恢复",async({open})=>{
+  const page=await freshOptions(open);
+  await enable(page);
+  await keepDownloads(page);
+  await page.call(`video=>{
+    const transcript={video,kind:"human",lang:"en",fingerprint:"limit-test"};
+    window.limitFile=segments=>new Blob([JSON.stringify({kind:"jianmu-backup",version:2,translations:[{
+      id:video+"|limit-test|en",target:"en",video,transcript,segments,updatedAt:1,derived:{basis:{source:"legacy-unknown"}}
+    }]})]);
+    return true;
+  }`,VIDEO);
+  await chooseBackup(page,'limitFile(Object.fromEntries(Array.from({length:49999},(_,i)=>[i.toString(16).padStart(16,"0"),"original"])))');
+  await page.waitFor("首份恢复完成",`${statusText("learning-data")}.includes("字幕新增 1 份")`,60000);
+  await chooseBackup(page,'limitFile({aaaaaaaa:"first",bbbbbbbb:"second"})');
+  await page.waitFor("提示未合入一段",`${statusText("learning-data")}.includes("有 1 段译文")`,60000);
+  await clickButton(page,"导出备份");
+  await statusStarts(page,"learning-data","已导出",60000);
+  assert.deepEqual(await page.evaluate(`window.__downloads.at(-1).text().then(text=>{
+    const s=JSON.parse(text).translations[0].segments;
+    return [Object.keys(s).length,s["0000000000000000"],s.aaaaaaaa,Object.hasOwn(s,"bbbbbbbb")];
+  })`),[50000,"original","first",false]);
+},{timeoutMs:120000});

@@ -403,7 +403,7 @@ function assembleCore(deps: AppDeps): Core {
     auto: createAutoWiring({ ...autoParts, now: deps.timers.now, broadcast: (message) => void messenger.toPages(message), log: deps.log }),
   };
 }
-function assembleRouter(deps: AppDeps, core: Core,ready?:()=>Promise<boolean>): Router {
+function assembleRouter(deps: AppDeps, core: Core,ready?:(action?:string)=>Promise<boolean>): Router {
   const { settings, tabs, contentTabs } = core;
   return createRouter({
     ready,observeImport:since=>observeImport(core.clearGuard,since).release,

@@ -166,6 +166,21 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
       }),
     [panel, drafts],
   );
+  // 同一 textarea 被排序挪动时，浏览器可能把焦点退回 body。
+  // 只恢复这次渲染仍在场的原节点，不抢走用户已经移给其他控件的焦点。
+  const list=useRef<HTMLOListElement>(null);
+  const focused=list.current?.ownerDocument.activeElement;
+  const selection=focused instanceof HTMLTextAreaElement&&list.current?.contains(focused)
+    ? {node:focused,start:focused.selectionStart,end:focused.selectionEnd,direction:focused.selectionDirection}
+    : undefined;
+  useLayoutEffect(()=>{
+    if(!selection||!list.current?.contains(selection.node))return;
+    const {node,start,end,direction}=selection;
+    const doc=node.ownerDocument;
+    if(doc.activeElement!==doc.body||!node.isConnected)return;
+    node.focus({preventScroll:true});
+    node.setSelectionRange(start,end,direction);
+  });
   const shown = state.notes.filter((note, i) => i < limit || drafts.has(note.id));
   useEffect(() => {
     if (!end.current || (!state.after && limit >= state.notes.length)) return;
@@ -251,7 +266,7 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
           <StateBlock title={t.emptyTitle} impact={t.emptyImpact} />
         )
       ) : (
-        <ol class="note-list exit-list">
+        <ol ref={list} class="note-list exit-list">
           {exit.rows.map((row) => (
             <NoteItem
               key={row.key}

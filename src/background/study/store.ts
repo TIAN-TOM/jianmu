@@ -64,25 +64,26 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
   function fault(error: unknown) {
     failure = isQuotaError(error) ? "quota" : error instanceof Error && error.message === "Blocked" ? "blocked" : "protected";
   }
-  async function open(clearing = false) {
-    if (!clearing) ensure(!(await pending()));
+  async function open(clearing = false, rescue?: StoreName) {
+    const task = await pending();
+    if (!clearing && task) ensure(rescue && task.scope !== "all" && task.scope !== rescue);
     if (catalog && !catalog.readOnly && !pinned && (await readItem(local, STUDY_MARKER)) !== catalog.keys.group) {
       pinned = true;
       failure = "protected";
     }
     if (!catalog) {
       try {
-        catalog = await catalogFor(db, local, !journal.conflict());
+        catalog = await catalogFor(db, local, !journal.conflict() && !task);
       } catch {
         db.close();
-        catalog = await catalogFor(db, local, !journal.conflict());
+        catalog = await catalogFor(db, local, !journal.conflict() && !task);
       }
     }
     if (journal.conflict()) {
       pinned = true;
       failure = "unconfirmed";
     }
-    if (!pinned && catalog !== checkedRatings && !clearing && !catalog.damaged.size) {
+    if (!pinned && catalog !== checkedRatings && !clearing && !task && !catalog.damaged.has(RATINGS_STORAGE_KEY)) {
       try {
         await catalog.retireRatings();
         checkedRatings = catalog;
@@ -114,10 +115,10 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
       12,
     );
   }
-  function use<T>(run: (c: Catalog) => Promise<T>) {
+  function use<T>(run: (c: Catalog) => Promise<T>, rescue?: StoreName) {
     return queue(async () => {
       try {
-        const c = await open();
+        const c = await open(false, rescue);
         if (c.state.phase !== "ready" && !job) schedule();
         return await run(c);
       } catch (error) {
@@ -226,7 +227,7 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
       close: () => db.close(),
       write: ({ put = [], remove = [] } = {}) =>
         put.length || remove.length ? use((c) => commit(c, k, put, remove.map(String))) : Promise.resolve(),
-      page: (q) => use((c) => page<T>(c, q)),
+      page: (q) => use((c) => page<T>(c, q), q.second === undefined ? "notes" : undefined),
     };
   }
   async function clear(
@@ -237,6 +238,7 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
     await queue(async () => {
       let current: Catalog | undefined;
       if (scope !== "all" && resume?.stage !== "external") {
+        if (resume && catalog && (pinned || catalog.damaged.size)) await reopen(true);
         current = await open(true);
         ensure(!pinned && !current.damaged.size);
         await current.checkKeys();
@@ -251,8 +253,8 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
     });
   }
   // 只有候选密钥和目录都验过且没有降低可读范围，才释放旧的内存现场。
-  async function reopen() {
-    if (await pending()) return;
+  async function reopen(recovering = false) {
+    if (!recovering && (await pending())) return;
     const previous = catalog;
     generation++;
     job = undefined;
@@ -317,18 +319,26 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
       }
     },
     async scan(kind: StoreName, keys?: string[], partial = false, legacy = false) {
+      const task = await pending();
+      if (task) {
+        ensure(partial && task.scope !== "all");
+        if (task.scope === kind) return [];
+      }
       if (legacy) {
-        ensure(partial && !(await pending()));
+        ensure(partial);
         return db.tx([kind], false, async (t) =>
           keys ? Promise.all(keys.map((id) => request(t(kind).get(id)))) : (request(t(kind).getAllKeys()) as Promise<string[]>),
         );
       }
-      return use(async (c) => {
-        if (!partial) ensure(!c.damaged.has(kind));
-        return keys ? c.read(kind, keys, partial) : ids(c, kind);
-      });
+      return use(
+        async (c) => {
+          if (!partial) ensure(!c.damaged.has(kind));
+          return keys ? c.read(kind, keys, partial) : ids(c, kind);
+        },
+        partial ? kind : undefined,
+      );
     },
-    incomplete: (kind: StoreName) => catalog?.damaged.has(kind) === true,
+    incomplete: (kind: StoreName) => journal.excludes(kind) || catalog?.damaged.has(kind) === true,
     async wake(browser = false) {
       if (browser) startup = created;
       await queue(async () => {

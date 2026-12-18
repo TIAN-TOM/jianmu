@@ -98,7 +98,7 @@ export interface AnyPortSpec {
 }
 
 export interface RouterDeps {
-  readonly ready?:()=>Promise<boolean>;
+  readonly ready?:(action?:string)=>Promise<boolean>;
   readonly observeImport?:(since:ClearEpoch|undefined)=>()=>void;
   readonly clearEpoch: ClearGuard["epoch"];
   readonly routes: Readonly<Record<string, AnyRoute>>;
@@ -262,7 +262,7 @@ export function createRouter(deps: RouterDeps): Router {
       end();
     });
     later(async () => {
-      if(deps.ready&&!await deps.ready())return close("BACKGROUND_FAILED");
+      if(deps.ready&&!await deps.ready(name))return close("BACKGROUND_FAILED");
       const refused = spec.beforeEnable === true ? null : await gate();
       if (refused) return close(refused);
       if (state !== "pending") return;
@@ -288,7 +288,7 @@ export function createRouter(deps: RouterDeps): Router {
     panelOpened: Promise<boolean> | undefined,
   ): Promise<Result<unknown>> {
     try {
-      if(deps.ready&&!await deps.ready()&&type!=="data.protection"&&type!=="data.clear")return fail("BACKGROUND_FAILED");
+      if(deps.ready&&!await deps.ready(type)&&type!=="data.protection"&&type!=="data.clear")return fail("BACKGROUND_FAILED");
       const since = deps.clearEpoch();
       const revision = route.beforeEnable === true ? undefined : route.clearRevision?.();
       if (route.beforeEnable !== true && !(await deps.enabled())) return fail("NOT_ENABLED");

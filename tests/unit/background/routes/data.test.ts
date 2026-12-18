@@ -370,3 +370,25 @@ test("已连接的恢复不能复活刚删除的笔记和问答，新的主动�
   assert.ok(again.ok);
   assert.deepEqual([again.value.counts.notes.added,again.value.counts.qa.added],[1,1]);
 });
+
+test("后台拒绝空壳概览，分段合并返回真实的超限漏段数",async()=>{
+  const bg=studyBackground({withoutAi:true});
+  pageApiOver(bg.fake,bg.app);
+  const port=bg.fake.connect("backup.import",senders.options());
+  const base={videoKey:VIDEO,updatedAt:1,snapshot:{title:"title",author:"author"},analysis:{chapters:[{title:"kept",summary:"content",timestampSeconds:2}]}};
+  port.send({type:"part",seq:0,kind:"overviews",records:[base]});
+  port.send({type:"part",seq:1,kind:"overviews",records:[{...base,updatedAt:2,analysis:{}}]});
+  assert.ok(await until(()=>port.posted.length===2));
+  assert.deepEqual(port.posted[1],{type:"merged",seq:1,added:[],updated:[],skipped:1});
+  port.disconnect();
+  const backup=await exportOver(bg.fake,bg.app);
+  assert.ok(backup.ok);
+  assert.equal(backup.value.overviews[0]?.analysis.chapters?.[0]?.title,"kept");
+  const transcript={video:VIDEO,kind:"auto",lang:"en",fingerprint:"test-limit"} as const;
+  const record={video:VIDEO,transcript,target:"en",id:translationId(transcript,"en"),derived:{basis:{source:"legacy-unknown"}},updatedAt:1};
+  const original=Object.fromEntries(Array.from({length:49999},(_,i)=>[i.toString(16).padStart(16,"0"),"a"]));
+  const file={kind:"jianmu-backup",version:2,translations:[{...record,segments:original},{...record,segments:{aaaaaaaa:"first",bbbbbbbb:"second"}}]};
+  const result=await importOver(bg.fake,bg.app,file);
+  assert.ok(result.ok);
+  assert.equal(result.value.counts.translations.omittedSegments,1);
+});

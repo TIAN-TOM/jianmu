@@ -293,7 +293,8 @@ export const OPTIONS_ZH = {
         qa.skipped ? `${qa.skipped} 条问答` : "",
         translations.skipped ? `${translations.skipped} 份译文` : "",
       ].filter(Boolean);
-      if (skipped.length) text += `备份里有 ${skipped.join("、")}格式不对，已跳过。`;
+      if (skipped.length) text += `备份里有 ${skipped.join("、")}内容不完整或无法安全合并，已跳过。`;
+      if(translations.omittedSegments) text+=`有 ${translations.omittedSegments} 段译文或整理字幕因达到存储上限未能合入，请保留原备份。`;
       if (promptsDropped) text += "备份里的自定义提示词没有导入：现在只用内置的提示词。";
       return text;
     },
