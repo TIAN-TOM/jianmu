@@ -138,7 +138,7 @@ test("相邻命中块的后邻居也会带上：跨块话题的续块不丢", ()
   );
 });
 
-test("预算超限时从尾部裁剪，至少保留一块", async () => {
+test("预算超限时按相关性筛选，至少保留一块", async () => {
   const chunks = [
     chunk(0, 0, "命中关键词 " + "字".repeat(5000)),
     chunk(1, 120, "也命中 关键词 " + "字".repeat(5000)),
@@ -309,4 +309,28 @@ test("末块的上界按视频总长向下取整，总长 1 秒也算数", () =>
   assert.equal(selectContext({ budgetChars: OLD_BUDGET, chunks, question: "", totalDurationSeconds: 400.7 }).timeRange?.max, 400);
   const tiny = [chunk(0, 0, "开场", 0)];
   assert.equal(selectContext({ budgetChars: OLD_BUDGET, chunks: tiny, question: "", totalDurationSeconds: 1 }).timeRange?.max, 1);
+});
+
+test("预算紧张时先保住后面得分最高的直接命中，再用剩余空间补邻块", () => {
+  const chunks = Array.from({ length: 12 }, (_, i) =>
+    chunk(i, i * 120, (i === 11 ? "光谱光谱光谱" : i % 2 === 0 ? "光谱" : "").padEnd(5800, "字")));
+  for (const budgetChars of [60_000, 12_000]) {
+    const result = selectContext({ chunks, question: "光谱", budgetChars });
+    assert.ok(result.chunks.some(c => c.index === 11));
+    assert.ok(result.chunks.map(c => c.text).join("\n\n").length <= budgetChars);
+    if (budgetChars === 12_000) assert.deepEqual(result.chunks.map(c => c.index), [0, 11]);
+  }
+});
+
+test("明确指定时间时优先选中该时刻的字幕，包括跨小时和两块之间的最后一句", () => {
+  const chunks = Array.from({ length: 10 }, (_, i) =>
+    chunk(i, i * 600, (i < 8 ? "实验实验实验" : "样品").padEnd(5000, "字"), i * 600 + 570));
+  for (const question of ["实验在 1:29:59 讲了什么？", "89:59 的实验", "看 89：59", "时间：89:59 的实验"]) {
+    const result = selectContext({ chunks, question, budgetChars: 5000, maxChunks: 1 });
+    assert.deepEqual(result.chunks.map(c => c.index), [8]);
+  }
+  for (const question of ["实验 89:69", "实验 120:00", "实验"]) {
+    const result = selectContext({ chunks, question, budgetChars: 5000, maxChunks: 1 });
+    assert.deepEqual(result.chunks.map(c => c.index), [0]);
+  }
 });

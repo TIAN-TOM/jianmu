@@ -193,7 +193,7 @@ test("引用全是幻觉时整条回答替换为兜底文案", async () => {
   const entry = answerOf(await h.ask("随便问点什么").result);
   assert.equal(entry.answer, FALLBACK_ANSWER);
   assert.deepEqual(entry.citations, []);
-  assert.match(entry.answer, /未能从字幕中找到/);
+  assert.match(entry.answer, /无法核实/);
 });
 
 test("取消问答任务返回 TASK_CANCELED 且不落历史", async () => {
@@ -358,7 +358,7 @@ test("只送字幕骨架时，引用不能用同一行被截掉的原文", async
   const cues = Array.from({ length: 30 }, (_, index) => cue(index * 60, long(index), 60));
   const fabricated = studyHarness({ transcripts: { [VIDEO]: cues }, qaBudget: OLD_BUDGET, ai: { replies: { qa: JSON.stringify({ answer: "开头讲的是种番茄 【0:00|末尾才提到番茄】" }) } } });
   const made = answerOf(await fabricated.ask("总结一下").result);
-  assert.equal(made.answer, FALLBACK_ANSWER, "送出的骨架只有行首，不能用同一行末尾的话作证");
+  assert.match(made.answer, /部分字幕.*无法核实/, "送出的骨架只有行首，不能用同一行末尾的话作证");
   assert.deepEqual(made.citations, []);
 
   const grounded = studyHarness({ transcripts: { [VIDEO]: cues }, qaBudget: OLD_BUDGET, ai: { replies: { qa: JSON.stringify({ answer: "开头讲田间管理 【0:00|第1分钟这一段讲的是普通的田间管理】" }) } } });
@@ -381,7 +381,7 @@ test("只挑了部分块时：紧挨着没送进去的块，它起点那一秒�
   };
 
   const outside = await ask("后面还讲了别的 【15:00|第16条：】");
-  assert.equal(outside.answer, FALLBACK_ANSWER, "第 15 分钟那句模型没看到，不能拿它当依据");
+  assert.match(outside.answer, /部分字幕.*无法核实/, "第 15 分钟那句模型没看到，不能拿它当依据");
   assert.deepEqual(outside.citations, []);
 
   const mixed = await ask("这一句来自第十五条 【14:00|第15条：】\n后面还讲了别的 【15:00|第16条：】");
@@ -497,4 +497,48 @@ test("别的 400 不缩小重发，照原样报", async () => {
   assert.equal(result.ok, false);
   assert.notEqual(!result.ok && result.code, "QA_INPUT_TOO_LONG");
   assert.equal(h.fake.calls.length, 1);
+});
+
+test("缩小预算时重新分块，保住指定时刻的原句，不能把整块超长字幕再发一次", async () => {
+  const cues = Array.from({ length: 20 }, (_, i) => cue(i * 60, "普通讲解。".repeat(42) + (i === 18 ? "最后先洗手。" : ""), 60));
+  let sent = 0;
+  const h = studyHarness({
+    transcripts: { [VIDEO]: cues },
+    qaBudget: { chars: 6000, fallbackChars: 1200 },
+    ai: { replies: { qa: async () => {
+      if (++sent === 1) throw tooLong();
+      return JSON.stringify({ answer: "先洗手。【18:00|最后先洗手】" });
+    } } },
+  });
+  const entry = answerOf(await h.ask("18:00 要做什么？").result);
+  assert.deepEqual(entry.clickable, [1080]);
+  assert.equal(sent, 2);
+  const retry = userMessage(h.fake.calls[1]!.request);
+  assert.ok(retry.length < 1400);
+  assert.doesNotMatch(retry, /\[0:00\]/);
+});
+
+test("区分按提示拒答、无法核实的引文和缺少回答字段，不显示未经核对的内容", async () => {
+  const ask = (reply: object) => studyHarness({ ai: { replies: { qa: JSON.stringify(reply) } } }).ask("说了什么？").result;
+  const refusal = answerOf(await ask({ answer: "给到的字幕里没有讲到这一点。还有未经核实的细节。" }));
+  assert.match(refusal.answer, /没有找到/);
+  assert.doesNotMatch(refusal.answer, /未经核实的细节/);
+  for (const answer of ["结论。【0:00|并不存在】", "【0:00|字幕句子】", "独立一行。\n【0:00|字幕句子】"]) {
+    const entry = answerOf(await ask({ answer }));
+    assert.match(entry.answer, /无法核实/);
+    assert.deepEqual(entry.clickable, []);
+  }
+  assert.equal(codeOf(await ask({ text: "错误字段" })), "QA_PARSE_FAILED");
+});
+
+test("英文拒答和英文引用失败分开提示，拒答附带的无依据说法不进入历史", async () => {
+  const run = async (answer: string) => {
+    const h = studyHarness({ outputLang: "en", ai: { replies: { qa: JSON.stringify({ answer }) } } });
+    const result = answerOf(await h.ask("What is covered?").result);
+    assert.equal((await h.qaStore.byVideo(VIDEO))[0]?.answer, result.answer);
+    assert.doesNotMatch(result.answer, /unsupported claim|\p{Script=Han}/u);
+    return result.answer;
+  };
+  assert.match(await run("The subtitles provided don't cover this. unsupported claim"), /no answer/);
+  assert.match(await run("unsupported claim【1:00|missing】"), /verifiable/);
 });

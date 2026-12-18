@@ -1,7 +1,7 @@
 // 卡片底部的提问：按回车或点框里的发送图标发出；上面摆这一次的问题和回答，回答里落在送给模型的范围内的时间点能点着跳。
 // 正在答时可以停止；规则在 ask.ts。
 import { useEffect, useRef, useState } from "preact/hooks";
-import { citationLabel, splitAnswerByTimestamps } from "../../core/qa/citations.ts";
+import { citationLabel, answerDisplayParts } from "../../core/qa/citations.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import { cardPanelText } from "../shared/card-panel-text.ts";
 import { sharedText } from "../shared/text.ts";
@@ -18,7 +18,7 @@ function Answer({ state, onSeek }: { readonly state: AskState; readonly onSeek: 
   if (!entry) return null;
   const shared = cardPanelText();
   const clickable = new Set(entry.clickable);
-  const parts = splitAnswerByTimestamps(entry.answer);
+  const parts = answerDisplayParts(entry.answer);
   const content = [];
   for (let index = 0; index < parts.length; index++) {
     const { text, seconds } = parts[index]!;
