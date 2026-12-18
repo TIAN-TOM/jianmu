@@ -101,6 +101,7 @@
 **0.1.1 的本机加密**
 
 - 简幕用 AES-256-GCM 自动加密笔记、概览、问答、译文、导入的字幕、频道模式、个人评分、视频缓存、稍后再看列表及其官方总结，也加密这些资料的检索索引。普通设置、模型能力记录和会话状态不在这套加密范围内。
+- 在设置中保存自定义服务地址时，简幕用独立的本机密钥加密该地址。升级时仅在加密和读回成功后替换旧地址。模型能力与看图能力缓存使用地址相关的摘要值作为索引。浏览器仍会记录已授权的网站。
 - 浏览器把不可导出的加密和校验密钥与资料保存在同一个人资料中。你不用另设密码。能使用这份完整浏览器资料的人仍可能读到内容。锁定 API 密钥只限制模型服务，学习资料仍能打开。
 - 0.1.0 没有给这些资料另加密。升级后简幕分批复制并加密旧记录，通常等下次启动浏览器复核后才清理已核对的旧副本。迁移期间旧副本可能仍是明文。可在设置页查看进度。若无法验证资料，请先保留当前浏览器资料，避免卸载、降级或清除数据。
 
@@ -182,7 +183,7 @@
 
 ### 存储明细
 
-下表按用途列出 IndexedDB 数据库 `jianmu` 中的资料。0.1.0 以这些名称分表存储。0.1.1 将加密记录写进 `studyRows`，加密索引写进 `studyIndex`，密钥保存在 `studyKeys`，迁移进度、校验信息和清除任务保存在 `studyState`。分项清除同时处理相关记录、索引和旧副本。清除全部数据会清掉这四张表中的资料和密钥。
+下表按用途列出 IndexedDB 数据库 `jianmu` 中的资料。0.1.0 以这些名称分表存储。0.1.1 将加密记录写进 `studyRows`，加密索引写进 `studyIndex`，密钥保存在 `studyKeys`，迁移进度、校验信息、清除任务和自定义地址密钥保存在 `studyState`。分项清除同时处理相关记录、索引和旧副本。清除全部数据会清掉这四张表中的资料和密钥。
 
 | 名称 | 存什么 | 清除缓存 | 清除全部数据 | 进备份 |
 | --- | --- | --- | --- | --- |
@@ -331,6 +332,7 @@ Jianmu stores data in this Chrome profile on your computer. It does not sync tha
 **Local encryption in 0.1.1**
 
 - Jianmu automatically encrypts notes, overviews, Q&A, translations, imported subtitles, channel preferences, ratings, cached video data, the Watch Later list and its official summaries, and their lookup indexes with AES-256-GCM. This protection does not cover general settings, model capability records or session state.
+- Jianmu encrypts custom service addresses in Settings with a separate local key. It replaces an old address only after successfully encrypting and reading it back. Model and image capability caches use hashed identifiers derived from the service address. Chrome still records which sites you have authorised.
 - Chrome keeps the non-extractable encryption and verification keys in the same profile. No extra password is needed. Anyone who can use the full browser profile may still be able to read your data. Locking the API key restricts model access only. You can still open your study material.
 - Version 0.1.0 did not separately encrypt this material. After an update, Jianmu copies and encrypts existing records in batches. It normally removes the old copies only after verifying them on a subsequent browser startup. Plaintext copies may remain during migration. Check progress in Settings. If verification fails, keep the current browser profile and avoid uninstalling, downgrading or clearing data.
 
@@ -412,7 +414,7 @@ Changes are recorded in this repository's commit history. If what is sent to a m
 
 ### Storage details
 
-The following table lists data by purpose in the `jianmu` IndexedDB database. Version 0.1.0 used these names as separate object stores. In 0.1.1, `studyRows` holds encrypted records, `studyIndex` holds encrypted indexes, `studyKeys` holds the keys and `studyState` tracks migration, verification and pending deletions. Clearing a category removes its records, index entries and old copies. Clearing all data removes the data and keys in these four stores.
+The following table lists data by purpose in the `jianmu` IndexedDB database. Version 0.1.0 used these names as separate object stores. In 0.1.1, `studyRows` holds encrypted records, `studyIndex` holds encrypted indexes, `studyKeys` holds the keys and `studyState` tracks migration, verification and pending deletions and holds the separate key for custom addresses. Clearing a category removes its records, index entries and old copies. Clearing all data removes the data and keys in these four stores.
 
 | Name | What it holds | Clear cache | Clear all data | In backups |
 | --- | --- | --- | --- | --- |
