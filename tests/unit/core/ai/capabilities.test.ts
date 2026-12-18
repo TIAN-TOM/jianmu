@@ -539,3 +539,30 @@ test("统一能力形状：兼容协议按域名和型号，DeepSeek 只有低�
     jsonSchema: false,
   });
 });
+
+test("并发读取不同模型时，晚返回的旧缓存不能让同一地址再拉一次列表", async () => {
+  const local = memoryStorage();
+  const slow = deferred();
+  let reads = 0;
+  let lists = 0;
+  const resolve = CAPS.createCapabilityResolver({
+    storage: {
+      ...local,
+      async get(key) {
+        const snapshot = local.get(key);
+        if (lists === 0 && ++reads === 2) await slow.promise;
+        return snapshot;
+      },
+    },
+    send: consented(async () => {
+      lists += 1;
+      return page([modelInfo(anthropicSettings.aiModel, { disabled: false, betweenTools: false })]);
+    }),
+  });
+  const first = resolve(anthropicSettings);
+  const other = resolve({ ...anthropicSettings, aiModel: "claude-unlisted" });
+  assert.equal((await first)?.thinking?.disabled, false);
+  slow.resolve();
+  assert.equal(await other, null);
+  assert.equal(lists, 1);
+});

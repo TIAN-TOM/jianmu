@@ -224,6 +224,7 @@ export interface CapabilitySaveOptions {
 }
 
 export interface CapabilityCache {
+  readonly lookupModels: (address: string) => Promise<ModelCapabilityMap | null>;
   readonly lookup: (settings: Pick<AiSettings, "aiBaseUrl" | "aiModel">) => Promise<CapabilityLookup>;
   readonly save: (
     settings: Pick<AiSettings, "aiBaseUrl">,
@@ -333,16 +334,19 @@ export function createCapabilityCache({
     }
   }
 
+  // null 表示要重新获取。空表也是有效缓存，包括短期内不重试的失败记录。
+  async function lookupModels(address: string): Promise<ModelCapabilityMap | null> {
+    const entry = (await privateKeys(await readAll()))[await cacheAddress(address)];
+    if (!entry) return null;
+    const age = now() - Number(entry.fetchedAt || 0);
+    return age >= 0 && age < (entry.failed ? FAILURE_TTL_MS : ttlMs) ? entry.models ?? {} : null;
+  }
+
   return {
-    /**
-     * fresh 为 false 表示缺失或过期，该重新拉了；model 是当前模型的能力，
-     * 列表里没有这个模型或服务没给能力时为 null。
-     */
+    lookupModels,
     async lookup(settings) {
-      const entry = (await privateKeys(await readAll()))[await cacheAddress(settings.aiBaseUrl)];
-      const age = now() - Number(entry?.fetchedAt || 0);
-      const fresh = Boolean(entry) && age >= 0 && age < (entry?.failed ? FAILURE_TTL_MS : ttlMs);
-      return { fresh, model: (fresh && entry?.models?.[settings.aiModel]) || null };
+      const models = await lookupModels(settings.aiBaseUrl);
+      return { fresh: models !== null, model: models?.[settings.aiModel] || null };
     },
     // 返回有没有写进去：清除过了、或者存储出错都回 false。
     async save(settings, models, { failed = false, since } = {}) {
@@ -445,12 +449,13 @@ export function createCapabilityResolver(deps: CapabilityResolverDeps): Capabili
 
   return async function capabilitiesFor(settings) {
     if (settings?.protocol !== PROTOCOLS.ANTHROPIC) return null;
-    const cached = await cache.lookup(settings);
-    if (cached.fresh) return cached.model;
     const key = settings.aiBaseUrl;
     let pending = inflight.get(key);
     if (!pending) {
-      pending = refresh(settings).finally(() => inflight.delete(key));
+      // 读缓存也包含异步地址摘要。先登记，再读，避免较慢的旧快照在刷新完成后重复发请求。
+      pending = cache.lookupModels(key)
+        .then((models) => models ?? refresh(settings))
+        .finally(() => inflight.delete(key));
       inflight.set(key, pending);
     }
     const capabilities = await pending;
