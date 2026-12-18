@@ -254,7 +254,11 @@ try {
   assert.equal((await ask("notes.save", { video, atSec: 97, text: "blocked" })).ok, false);
   assert.ok(await run('table("studyState",s=>req(s.get("clear")))'));
   assert.deepEqual((await run("backup(true,true)")).notes, [note]);
-  console.log("✓ 分项受阻时可单独取回未列入删除范围的旧笔记");
+  const rescueTarget = await send("Target.createTarget", { url: url + "pages/options.html" });
+  const rescuePage = await attach(rescueTarget.targetId);
+  await until(() => evaluate(rescuePage, `Boolean(document.querySelector("#learning-data .actions details button"))`));
+  await send("Target.closeTarget", { targetId: rescueTarget.targetId });
+  console.log("✓ 分项受阻时设置页可单独取回未列入删除范围的旧笔记");
   await run('table("studyIndex",s=>req(s.put(bad)))');
   assert.notEqual(await status(), "rescue");
   assert.deepEqual((await run("backup(true)")).notes, [note]);

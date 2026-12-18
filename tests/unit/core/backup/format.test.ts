@@ -383,3 +383,16 @@ test("v1 与 v2 的有损标题译名不能覆盖原结论",()=>{
  const row={...OVERVIEW,analysis:{...OVERVIEW.analysis,verdict:{...OVERVIEW.analysis.verdict,translatedTitle:"x".repeat(301)}}};
  for(const version of [1,2])assert.equal(read({kind:BACKUP_KIND,version,overviews:[row]}).skipped.overviews,1);
 });
+
+test("v2 文件校验识别整条丢失、字段替换和顺序变化，仍接受没有校验字段的历史备份",async()=>{
+ const {fileCheck,verifiedFile}=await import("../../../../src/core/backup/file-check.ts");
+ const source=buildBackup({notes:[NOTE,{...NOTE,id:"note_other"}]},EXPORTED_AT);
+ const digest=fileCheck();
+ for(const row of source.notes)digest.add("notes",row);
+ const file={...source,fileCheck:await digest.finish(source.kind,source.version,source.exportedAt)};
+ assert.ok(await verifiedFile(file));
+ assert.ok(await verifiedFile(source));
+ assert.equal(await verifiedFile({...file,notes:source.notes.slice(1)}),false);
+ assert.equal(await verifiedFile({...file,notes:[...source.notes].reverse()}),false);
+ assert.equal(await verifiedFile({...file,notes:[{...NOTE,text:"篡改"},source.notes[1]]}),false);
+});

@@ -2120,14 +2120,19 @@ test("侧边栏：保存后继续输入、跨窗口插入挤出第 50 行，未�
       await waitIn(panel,"前面已插入",`document.querySelector('[data-id="note_early_0"] .note-text')?.textContent==="较早的笔记"`);
       assert.equal(await panel.evaluate(`document.querySelector('[data-id="note_draft_49"] textarea')?.value`),"第 50 条的草稿");
       assert.equal(await panel.evaluate(`document.activeElement===document.querySelector('[data-id="note_draft_49"] textarea')`),true);
-      // 把正在编辑的同一行移到列表开头，光标和选择范围都要留下。
-      await panel.evaluate(`document.activeElement.setSelectionRange(1,4)`);
-      assert.equal((await restore([{...notes[49],atSec:0,updatedAt:10}])).updated.length,1);
+      // 换时间点必须被拒绝。切换到按更新时间排序的「全部」后再重排同一行。
+      const now=Date.now()+1000;
+      assert.equal((await restore([{...notes[49],atSec:0,updatedAt:now}])).skipped,1);
+      assert.equal((await restore([{...notes[49],updatedAt:now},{...notes[1],updatedAt:now+1}])).updated.length,2);
+      await tap(panel,".notes .segment:last-child");
+      await waitIn(panel,"全部笔记按更新时间排列",`document.querySelector(".notes .note")?.dataset.id==="note_draft_1"&&!!document.querySelector('[data-id="note_draft_49"] textarea')`);
+      await panel.evaluate(`(()=>{const t=document.querySelector('[data-id="note_draft_49"] textarea');t.focus();t.setSelectionRange(1,4)})()`);
+      assert.equal((await restore([{...notes[49],updatedAt:now+2}])).updated.length,1);
       await waitIn(panel,"正在编辑的笔记移到了第一行",`document.querySelector(".notes .note")?.dataset.id==="note_draft_49"`);
       assert.deepEqual(await panel.evaluate(`[document.activeElement===document.querySelector('[data-id="note_draft_49"] textarea'),document.activeElement.selectionStart,document.activeElement.selectionEnd]`),[true,1,4]);
       assert.ok((await from.evaluate(`chrome.runtime.sendMessage({type:"notes.delete",req:{id:"note_draft_49"}})`)).ok);
       await waitIn(panel,"已删除笔记的草稿已移除",`!document.querySelector('[data-id="note_draft_49"] textarea')`);
-      assert.equal((await restore([{...notes[49],atSec:0,text:"从备份恢复"}])).added.length,1);
+      assert.equal((await restore([{...notes[49],updatedAt:now+3,text:"从备份恢复"}])).added.length,1);
       await waitIn(panel,"恢复同 ID 不重用旧草稿",`document.querySelector('[data-id="note_draft_49"] .note-text')?.textContent==="从备份恢复"`);
     });
   }finally{await editDatabase(from,{}, {notes:notes.map(n=>n.id)});}

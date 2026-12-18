@@ -2,6 +2,14 @@ import { intact } from "../../core/backup/integrity.ts";
 import { ensure, identity, token, type Kind } from "./cipher.ts";
 import { kinds, type Catalog } from "./catalog.ts";
 
+// 仅按耗时缩小批次会把一次短暂的磁盘拥堵延续到整次升级。
+// 字节预算另行约束，遇到大记录不让后续批次突破本轮实测上限。
+export function nextBatch(limit: number, elapsed: number, ceiling: number) {
+  if (elapsed > 35) return Math.max(1, Math.ceil(limit / 2));
+  if (elapsed < 18) return Math.min(ceiling, limit + Math.max(1, Math.ceil(limit / 2)));
+  return limit;
+}
+
 // Source ids never leave memory. The encrypted directory doubles as the durable copy journal.
 // Reopening rechecks the committed copies before advancing to the next phase.
 export async function* migrate(c: Catalog, startup: number, live: () => boolean) {
@@ -37,6 +45,7 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
       const ids = [...legacy];
       // Legacy imports have no per-note size bound. Split a large batch before crypto.
       let limit = kind === "notes" ? 48 : 1;
+      let ceiling = limit;
       for (let offset = 0; offset < ids.length;) {
         yield;
         if (!live()) return;
@@ -51,7 +60,7 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
           const bytes = new TextEncoder().encode(JSON.stringify(raw)).byteLength;
           if (bytes > 512 * 1024 && limit > 1) {
             offset -= limit;
-            limit = Math.max(1, Math.floor(limit / 2));
+            ceiling = limit = Math.max(1, Math.floor(limit / 2));
             continue;
           }
           if (bytes > 512 * 1024) {
@@ -63,7 +72,7 @@ export async function* migrate(c: Catalog, startup: number, live: () => boolean)
         }
         await check(kind, batch);
         if (phase === "clean") await change(kind, [], batch, "clean");
-        if (performance.now() - start > 35 && limit > 1) limit = Math.ceil(limit / 2);
+        limit = nextBatch(limit, performance.now() - start, ceiling);
       }
       if (phase === "verify") {
         const active = [...index(kind).keys()].filter((key) => !legacy.has(key));

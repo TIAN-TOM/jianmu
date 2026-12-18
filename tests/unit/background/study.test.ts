@@ -66,3 +66,15 @@ test("字段丢失不能靠记录总数相等通过，安全白名单仍过滤�
   };
   assert.equal(intact("overviews", overview), false);
 });
+
+import { nextBatch } from "../../../src/background/study/migration.ts";
+test("迁移遇瞬时拥堵会让出时间，恢复后在条数与字节上限内逐步提速", () => {
+  let limit = 48;
+  for (let i = 0; i < 8; i++) limit = nextBatch(limit, 40, 48);
+  assert.equal(limit, 1);
+  assert.equal(nextBatch(1, 25, 48), 1);
+  for (let i = 0; i < 12; i++) limit = nextBatch(limit, 10, 48);
+  assert.equal(limit, 48);
+  assert.equal(nextBatch(4, 7, 5), 5);
+  assert.equal(nextBatch(1, 1, 1), 1);
+});
