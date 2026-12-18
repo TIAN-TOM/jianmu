@@ -6,6 +6,8 @@ import type { ResponseSchema } from "../schemas.ts";
 import type { Protocol } from "./endpoint.ts";
 
 export interface AiSettings {
+  readonly keyEpoch?: string;
+  readonly keyLocked?: true;
   readonly presetId?: string;
   readonly protocol: Protocol;
   readonly aiApiKey: string;

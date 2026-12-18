@@ -1,3 +1,5 @@
+import {unlockPanel} from "./unlock.ts";
+import {keyText} from "../shared/key-text.ts";
 // 侧边栏外壳：没确认启用时只有启用说明；没有视频时说明怎么用；有视频时是头部（含模式切换）、一行提示、
 // 当前模式的内容（速读或精读）和底部工具条（提问框在最左）。问答抽屉和笔记层挂在最外面，切模式时不卸载，草稿和在途回答都留着。
 // 视频页没连上扩展、还没设置 AI 服务、字幕和视频对不上、打开就出结论停着，都放在头部下面的一行提示里；这一行和模式切换一起吸顶。
@@ -217,7 +219,11 @@ function notices(panel: Panel): (NoticeEntry | null)[] {
       ? { id: AUTO_SWITCHED, priority: 1.5, text: t.switchedToStudy, tone: "accent", action: { label: t.backToSkim, run: () => void panel.mode.undo() } }
       : null,
     now.state === "ready" && now.view.subtitleMismatch ? { id: "mismatch", priority: 2, text: errorCopy("SUBTITLE_MISMATCH", undefined, uiLang.value).cause, tone: "warn" } : null,
-    config.state === "checked" && !config.view.ready
+    now.state==="failed" && now.failure.code==="NEED_LOGIN"
+      ? {id:"login",priority:3,text:sharedText().setup.login,tone:"plain"}
+      : config.state==="checked" && config.view.missing==="locked"
+      ? {id:"locked",priority:3,text:keyText(uiLang.value).notice,tone:"plain",action:{label:keyText(uiLang.value).unlock,run:()=>void unlockPanel(panel)}}
+      : config.state === "checked" && !config.view.ready && (now.state!=="failed" || now.failure.code==="NOT_CACHED")
       ? { id: "config", priority: 3, text: setupNotice(config, uiLang.value), tone: "plain", action: { label: cardPanelText().openSettings, run: () => panel.openSettingsAt("ai-service") } }
       : null,
     FEATURE_KEEP_CONSENT ? carriedNotice(panel) : null,

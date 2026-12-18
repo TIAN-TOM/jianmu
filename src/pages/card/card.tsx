@@ -329,7 +329,7 @@ export function Card({
   const task = view.task;
   const withOverview = hasOverview(view.analysis);
   const canGenerate = view.phase === "loaded" && !view.noCaptions && !view.needLogin && !view.notRead && !withOverview && !task;
-  const needsSetup = aiReady === false && (canGenerate || canWriteFromOfficial(view, true));
+  const needsSetup = aiReady === false && (canGenerate || canWriteFromOfficial(view, true) || view.canAsk);
   const analysis = view.analysis && (view.analysis.verdict || withOverview || view.verdictPending) ? view.analysis : null;
   const official = view.official?.status === "ok" ? view.official : null;
   const t = cardText();
@@ -467,7 +467,7 @@ export function Card({
               {shared.overview.failedParts}{" "}<button type="button" class="card-link" onClick={actions.retryFailed}>{shared.overview.retryFailed}</button>
             </p>
           ) : null}
-          {(view.phase === "loaded" && aiReady === true && view.canAsk) || ask.phase !== "idle" ? <CardAskBox state={ask} onAsk={actions.ask} onCancel={actions.cancelAsk} onSeek={actions.seek} /> : null}
+          {(view.phase === "loaded" && view.canAsk) || ask.phase !== "idle" ? <CardAskBox blocked={aiReady!==true} state={ask} onAsk={actions.ask} onCancel={actions.cancelAsk} onSeek={actions.seek} /> : null}
         </div>
       </Fold>
     </div>

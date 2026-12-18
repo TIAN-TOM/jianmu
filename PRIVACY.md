@@ -69,7 +69,7 @@
 - 平时只在你操作时发，比如点「生成概览」、提问、点「解释」、点「整理字幕」、点「解释当前画面」，或者记笔记（笔记存下以后，会请模型润色那一刻的字幕）。翻译和整理字幕点了以后在后台分批发完，关掉侧边栏也继续，直到做完、你点停止，或者视频所在的标签页换了视频或关掉。
 - 「本窗口全部生成」和速览，你先确认数量，之后发送，同时进行的请求最多 6 个。
 - 简幕要知道画面解释的模型能不能看图。认不出这个模型、服务拒收了画面，或者你在设置页点「检测能不能看图」时，会发一张 64×64 的红色小图问它是什么颜色（不是视频画面），答得出才算能看。
-- 启用「打开时生成概览」以后：在 B 站打开超过设定时长的视频，简幕会自动发送这个视频的字幕、标题和时长、UP 主名和简介，生成概览和核心结论。这个开关新安装时是关的，打开前要先同意数据说明；设定时长默认 10 分钟，可以在 0 到 180 分钟之间调。在后台打开、还没切过去看的标签页也算，打开开关时已经开着的也算；它们排队生成，正在看的那个先生成，同时最多生成两个，10 分钟最多 40 个。一次开的标签页越多，花的 API 额度越多。已有概览的视频不再生成，同一个视频在一次浏览器会话里只自动试一次。外文字幕不自动翻译。服务商说额度用完或密钥不对时，或者本机的服务拒绝了来自浏览器扩展的请求时，自动生成会停下。你手动生成成功一次、点「恢复」，或者重新开一下开关，它就接着做；因为密钥不对停下的，存好新的密钥或地址也会接着做。简幕只在这次浏览器会话里记着它停了，所以重启浏览器，或者扩展重新加载、更新以后，它也会重新开始。
+- 启用「打开时生成概览」以后：在 B 站打开超过设定时长的视频，简幕会自动发送这个视频的字幕、标题和时长、UP 主名和简介，生成概览和核心结论。这个开关新安装时是关的，打开前要先同意数据说明；设定时长默认 10 分钟，可以在 0 到 180 分钟之间调。在后台打开、还没切过去看的标签页也算，打开开关时已经开着的也算；它们排队生成，正在看的那个先生成，同时最多生成两个，10 分钟最多 40 个。一次开的标签页越多，花的 API 额度越多。已有概览的视频不再生成，同一个视频在一次浏览器会话里只自动试一次。外文字幕不自动翻译。服务商说额度用完或密钥不对时，或者本机的服务拒绝了来自浏览器扩展的请求时，自动生成会停下。你手动生成成功一次、点「恢复」，或者重新开一下开关，它就接着做；0.1.0 因为密钥不对停下时，存好新的密钥或地址也会接着做。0.1.1 只解锁或重填不会恢复暂停。简幕只在这次浏览器会话里记着它停了，所以重启浏览器，或者扩展重新加载、更新以后，它也会重新开始。
 
 **不会发送的**：B 站的 Cookie 和其他登录凭证，平台返回的字幕文件地址。
 
@@ -96,12 +96,12 @@
 
 ### 本机存什么、存多久
 
-所有资料都存在这台电脑上、这个 Chrome 个人资料的扩展存储里，不随浏览器账号同步。简幕不另外加密这些资料。每一项的名称见文末的「存储明细」。
+所有资料都存在这台电脑上、这个 Chrome 个人资料的扩展存储里，不随浏览器账号同步。除 0.1.1 可选的 API 密钥加密保存外，简幕不另外加密学习资料和设置。每一项的名称见文末的「存储明细」。
 
 - **长期保存，直到你删掉**：概览和核心结论、问答、笔记、译文、导入的字幕、按频道记住的模式、设置。
 - **个人评分**只在你主动给视频打分后记录。简幕在本机保留最近评过的 500 个视频的星级、视频标识的摘要值，以及能识别出的频道标识摘要值和视频类型。同一视频改分会替换原记录。简幕用这些记录在本机按频道和类型调整后续推荐分，保留模型原分。评分记录不会上传，也不会发给模型服务。
 - **缓存**：字幕、视频信息、B 站官方总结和 UP 主分段最多留 500 个视频，超过 90 天或超出条数的，在下次存新内容时删掉。速览读到的稍后再看列表和官方总结、各个模型能做什么（比如能不能看图）、画面解释的模型能不能看图的检测结果，过了有效期就不再使用，但要等重新读取或你清除缓存时才从存储里删掉。字幕文件的地址不存。
-- **只留到浏览器关闭**：正在看的视频用哪个模式、播放了多久，「打开时生成概览」试过哪些视频，最近几次画面解释的文字（超过半小时就不再显示，下次打开侧边栏或解释画面时删掉），每项功能最近一次模型请求用了多少 token，以及默认方式下的 API 密钥（见「API 密钥」一节）。B 站限流以后要等多久，也只留到浏览器关闭。
+- **只留到浏览器关闭**：正在看的视频用哪个模式、播放了多久，「打开时生成概览」试过哪些视频，最近几次画面解释的文字（超过半小时就不再显示，下次打开侧边栏或解释画面时删掉），每项功能最近一次模型请求用了多少 token，以及本次使用或解锁后的 API 密钥（见「API 密钥」一节）。B 站限流以后要等多久，也只留到浏览器关闭。
 - **不存**：解释当前画面截下的画面只用于这一次请求，哪里都不存，也不进备份。
 
 ### 删除和备份
@@ -132,6 +132,15 @@
 简幕不申请 `tabs`、`activeTab`、`cookies`、`downloads`、`debugger`、`tabCapture`、`desktopCapture`，也不申请访问所有网站和麦克风。没有 `tabs` 权限，简幕只看得到已授权网站的标签页的地址和标题。
 
 ### API 密钥
+
+**0.1.1 验收版**
+
+- 默认只在当前浏览器会话使用。重启浏览器、停用、重新加载或更新扩展后，需要重新填写密钥或验证身份解锁。关闭单个窗口不一定结束会话。同一 Chrome 个人资料的普通窗口共用解锁状态。
+- 选择「使用通行密钥加密保存」后，简幕通过浏览器请求身份验证，从凭据提供方返回的 PRF 结果派生加密密钥，用 AES-GCM 保护 API 密钥。本机保存密文、随机参数、服务绑定和凭据标识。简幕不取得指纹或人脸数据，不向开发者上传密钥、密文或凭据。系统或密码管理器可能按你的账户设置同步通行密钥。不能使用这种保护时，仍可选择仅本次使用。
+- 锁定会移除会话中的密钥、停止排队和重试，并尝试中止已发请求。已发送的内容无法撤回，已发请求仍可能计费。开启自动生成后，解锁或重填密钥不会补发当时已打开的视频。为此简幕会在会话内暂记标签页编号和已授权的视频标识。只解锁不会调用模型。点击明确包含提问或生成的解锁按钮时，在验证完成且原视频等条件未改变后才执行指定操作。
+- 从 0.1.0 升级前，请确认能重新取得或换发密钥。升级会移除旧明文副本。删除密钥或清除全部数据会删除简幕保存的密文和会话密钥，不会撤销服务商的密钥，也不会删除密码管理器里的通行密钥。旧磁盘记录或备份仍可能残留，担心泄露时请在服务商处换发。无法解锁可用新 API 密钥重新配置。学习资料备份不含密钥或密文。
+
+**0.1.0**
 
 - 默认只存在本次浏览器会话里，不写入磁盘。重启浏览器，或者扩展停用、重新加载、更新以后，要重新填。
 - 在设置页勾选「在这台电脑上记住密钥」并保存以后，密钥会存进这台电脑的扩展存储，重启浏览器后还能用。**这份本机副本没有加密。** 能读这台电脑浏览器数据的程序或人，可能拿到它，共用电脑上别开。简幕会先把这份存储限制成只有扩展自己的页面和后台能读，限制不成就不记住。这项限制只挡住简幕放在网页里运行的页面脚本，不等于加密。
@@ -183,8 +192,11 @@ IndexedDB 数据库 `jianmu` 里的仓库：
 | 名称 | 存什么 | 在哪 | 清除缓存 | 清除全部数据 |
 | --- | --- | --- | --- | --- |
 | `jianmu_settings` | 设置，不含密钥；包括启用确认和数据同意 | 本机 | 留 | 删 |
-| `jianmu_api_key` | 默认方式下的 API 密钥 | 会话 | 留 | 删 |
-| `jianmu_api_key_local` | 选了记住时的 API 密钥，没有加密 | 本机 | 留 | 删 |
+| `jianmu_api_key` | 本次使用或解锁后的 API 密钥 | 会话 | 留 | 删 |
+| `jianmu_api_key_encrypted_v1` | 0.1.1 的密钥密文和解密所需的公开参数 | 本机 | 留 | 删 |
+| `jianmu_key_epoch` | 使旧请求失效的随机版本标识 | 本机 | 留 | 删 |
+| `jianmu_auto_skipped_tabs` | 恢复密钥时跳过的标签页编号和视频标识 | 会话 | 留 | 删 |
+| `jianmu_api_key_local` | 0.1.0 记住的明文密钥，0.1.1 升级时移除 | 本机 | 留 | 删 |
 | `jianmu_triage` | 速览读到的稍后再看列表和官方总结 | 本机 | 删 | 删 |
 | `jianmu_ratings` | 最近 500 个主动评分的视频的星级、视频和频道标识摘要值、识别到的视频类型 | 本机 | 留 | 删 |
 | `jianmu_model_caps` | 各个模型能做什么 | 本机 | 删 | 删 |
@@ -278,7 +290,7 @@ First you need to read the data notice and agree, either by ticking the box in t
 - Normally only when you do something, such as clicking "Generate overview", asking a question, clicking "Explain", clicking "Tidy up subtitles", clicking "Explain this frame", or taking a note (once a note is saved, the model is asked to tidy up the subtitle line from that moment). Once you start a translation or subtitle tidy-up, it keeps sending batches in the background, even after you close the side panel, until it finishes, you click stop, or the tab with that video moves to another video or is closed.
 - For "Generate all in this window" and Watch Later overview, you confirm how many videos first. They are then sent, with up to 6 requests at a time.
 - Jianmu needs to know whether the frame-analysis model can read images. When it does not recognise the model, when the service rejects a frame, or when you click "Check image support" in Settings, it sends one 64×64 red image (not a frame from the video) and asks what colour it is. Only a correct answer counts.
-- With "Summarise on open" switched on: when you open a Bilibili video longer than the set length, Jianmu automatically sends that video's subtitles, title and duration, uploader name and description to generate an overview and a key takeaway. The switch is off on a new install, and you have to agree to the data notice before turning it on. The set length is 10 minutes by default and can be anywhere from 0 to 180 minutes. Tabs opened in the background that you haven't looked at yet count too, and so do tabs that were already open when you switched it on. They are queued, with the video you are watching going first. At most two are generated at a time, and at most 40 in any 10 minutes. The more tabs you open at once, the more of your API quota it uses. Videos that already have an overview are skipped, and each video is tried automatically at most once per browser session. Foreign-language subtitles are not translated automatically. If the service says your quota has run out or your key is wrong, or a service on your computer refuses requests from the browser extension, automatic generation pauses. It starts again when you generate an overview by hand successfully, click "Resume", or switch the setting off and on again. If it paused because of the key, saving a new key or address also starts it again. Jianmu remembers the pause only for the current browser session, so it also starts again after you restart the browser, or after the extension is reloaded or updated.
+- With "Summarise on open" switched on: when you open a Bilibili video longer than the set length, Jianmu automatically sends that video's subtitles, title and duration, uploader name and description to generate an overview and a key takeaway. The switch is off on a new install, and you have to agree to the data notice before turning it on. The set length is 10 minutes by default and can be anywhere from 0 to 180 minutes. Tabs opened in the background that you haven't looked at yet count too, and so do tabs that were already open when you switched it on. They are queued, with the video you are watching going first. At most two are generated at a time, and at most 40 in any 10 minutes. The more tabs you open at once, the more of your API quota it uses. Videos that already have an overview are skipped, and each video is tried automatically at most once per browser session. Foreign-language subtitles are not translated automatically. If the service says your quota has run out or your key is wrong, or a service on your computer refuses requests from the browser extension, automatic generation pauses. It starts again when you generate an overview by hand successfully, click "Resume", or switch the setting off and on again. In 0.1.0, saving a new key or address also resumes generation after a key error. In 0.1.1, unlocking or re-entering a key alone does not resume paused work. Jianmu remembers the pause only for the current browser session, so it also starts again after you restart the browser, or after the extension is reloaded or updated.
 
 **Never sent**: your Bilibili cookies or other sign-in credentials, and the subtitle file addresses the platform returns.
 
@@ -305,7 +317,7 @@ Privacy policies of the preset services:
 
 ### What is stored on your computer, and for how long
 
-Everything is kept in the extension storage of this Chrome profile on this computer, and none of it is synced with your browser account. Jianmu does not add its own encryption to this data. The name of each item is listed under "Storage details" at the end.
+Everything is kept in the extension storage of this Chrome profile on this computer, and none of it is synced with your browser account. Apart from optional API key encryption in 0.1.1, Jianmu does not separately encrypt study material or settings. The name of each item is listed under "Storage details" at the end.
 
 - **Kept until you delete it**: overviews and key takeaways, Q&A, notes, translations, imported subtitles, the mode remembered for each channel, and settings.
 - **Personal ratings** are recorded only when you choose a star rating. For the last 500 videos you rated, Jianmu keeps the star rating and a hash of the video ID on this device. It also keeps a hash of the channel ID and the video genre when available. Rating a video again replaces the previous entry. Jianmu uses these records locally to adjust future recommendations by channel and genre. It keeps the original model score. Your ratings are never uploaded or sent to a model provider.
@@ -341,6 +353,15 @@ After you switch to a different AI service address and the settings are saved, J
 Jianmu does not request `tabs`, `activeTab`, `cookies`, `downloads`, `debugger`, `tabCapture` or `desktopCapture`, and does not request access to all websites or to the microphone. Without the `tabs` permission it can only see the addresses and titles of tabs on sites it has permission for.
 
 ### API key
+
+**0.1.1 test build**
+
+- By default your API key lasts for this browser session. After restarting Chrome or disabling, reloading or updating Jianmu, enter the key again or unlock it. Ordinary windows in the same Chrome profile share the unlocked session. Closing one window may leave the session running.
+- If you choose “Encrypt and save with a passkey”, Jianmu asks the browser to verify your identity and derives a key from the passkey provider’s PRF output. It uses AES-GCM to protect the API key. Ciphertext, random parameters, a service binding and a credential ID are stored locally. Jianmu receives no fingerprints or face data. The developer receives none of these credentials. Your operating system or password manager may sync the passkey according to your account settings. You can still use session storage if passkey protection is unavailable.
+- Locking removes the session key, stops queued work and retries, and attempts to cancel requests in flight. Data already sent cannot be recalled and charges may apply. When automatic generation is enabled, unlocking or re-entering your key skips videos already open. To do this, Jianmu keeps tab IDs and authorised video identifiers for the session. Unlocking on its own makes no model request. An explicit combined action such as unlocking and asking runs only if the video and relevant context are unchanged.
+- Before updating from 0.1.0, make sure you can retrieve or replace your key. The update removes the old unencrypted copy. Deleting the key or clearing all data removes the local ciphertext and session key. It does not revoke the API key or remove the passkey from your password manager. Old disk records and backups may retain data. Rotate the key with your provider if necessary. If you lose access to your passkey, you can enter a replacement API key. Study backups contain neither the key nor its ciphertext.
+
+**0.1.0**
 
 - By default the key lives only in the current browser session and never goes to disk. Restarting the browser, or turning off, reloading or updating the extension, clears it, and you have to enter it again.
 - If you tick "Remember the key on this computer" in Settings and save, the key is written to the extension's storage on this computer and still works after a browser restart. **This copy is not encrypted.** Programs or people that can read this computer's browser data may be able to get it, so don't turn this on on a shared computer. Jianmu first limits that storage so only its own pages and background can read it, and won't remember the key if the limit can't be set. The limit only keeps out the page scripts Jianmu runs inside websites. It is not encryption.
@@ -392,8 +413,11 @@ Keys in extension storage, none of which go into backups. "Local" is written to 
 | Name | What it holds | Where | Clear cache | Clear all data |
 | --- | --- | --- | --- | --- |
 | `jianmu_settings` | Settings, without the key; includes your enable confirmation and data consent | Local | Kept | Deleted |
-| `jianmu_api_key` | The API key in the default setup | Session | Kept | Deleted |
-| `jianmu_api_key_local` | The API key when you chose to remember it, not encrypted | Local | Kept | Deleted |
+| `jianmu_api_key` | Session or unlocked API key | Session | Kept | Deleted |
+| `jianmu_api_key_encrypted_v1` | Optional ciphertext and public parameters in 0.1.1 | Local | Kept | Deleted |
+| `jianmu_key_epoch` | Random version identifier to invalidate old requests | Local | Kept | Deleted |
+| `jianmu_auto_skipped_tabs` | Tab and video IDs skipped on key recovery | Session | Kept | Deleted |
+| `jianmu_api_key_local` | Unencrypted remembered key in 0.1.0, removed on upgrade to 0.1.1 | Local | Kept | Deleted |
 | `jianmu_triage` | The Watch Later list and official summaries read for Watch Later | Local | Deleted | Deleted |
 | `jianmu_ratings` | Star ratings, hashed video and channel IDs and detected genres for up to 500 videos you rated | Local | Kept | Deleted |
 | `jianmu_model_caps` | What each model can do | Local | Deleted | Deleted |

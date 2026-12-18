@@ -12,7 +12,7 @@
 // 「新版」是把这份发行包里的构建标识整个换成另一个：编进各个包的和标识文件里的一起换，和真的换了一版一样对得上。
 // 第一个加载：装的是发行包，之后导入的产品模块按发行构建的开关取值算。
 import "../scripts/lib/release-globals.mjs";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +29,7 @@ const STEP_TIMEOUT_MS = 20_000;
 const HARD_TIMEOUT_MS = 180_000;
 // 重新加载以后看这么久，确认没有接着再重载。
 const SETTLE_MS = 5000;
-const NEW_BUILD = "0e2e0e2e0e2e0e2e";
+let NEW_BUILD = "0e2e0e2e0e2e0e2e";
 const [VIDEO_ID = "", BACKGROUND_VIDEO_ID = ""] = Object.keys(VIDEOS);
 const VIDEO = videoKey({ platform: "bilibili", videoId: VIDEO_ID });
 
@@ -77,7 +77,15 @@ if (!executable) throw new Error("用 CHROME_PATH 指定 Chrome for Testing 的�
 const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const work = mkdtempSync(join(tmpdir(), "jianmu-self-reload-"));
 const extensionDir = join(work, "extension");
-prepareExtension({ zip: join(ROOT, "dist", `jianmu-${version}.zip`), dir: extensionDir });
+const previous = process.argv[2] === "--from" ? process.argv[3] : null;
+const currentZip = join(ROOT, "dist", `jianmu-${version}.zip`);
+prepareExtension({ zip: previous || currentZip, dir: extensionDir });
+const upgrade = join(work,"upgrade");
+if (previous) {
+  if(JSON.parse(readFileSync(join(extensionDir,"manifest.json"),"utf8")).version!=="0.1.0") throw new Error("需要 0.1.0 发行包");
+  prepareExtension({zip:currentZip,dir:upgrade});
+  NEW_BUILD=readFileSync(join(upgrade,BUILD_ID_FILE),"utf8").trim();
+}
 const oldBuild = readFileSync(join(extensionDir, BUILD_ID_FILE), "utf8").trim();
 
 const mock = await startMockServer({ dir: work });
@@ -244,7 +252,17 @@ try {
   const shown = await Promise.all([video, background].map((page) => evaluate(page.sessionId, "document.visibilityState")));
   if (shown.join() !== "visible,hidden") throw new Error(`两个视频页不是一前一后：${shown.join()}`);
 
-  const touched = overwriteWithNewBuild(extensionDir, oldBuild);
+  if (previous) {
+    // 只在此脚本创建的临时资料中放入旧版明文样本，不接触用户的浏览器数据。
+    await evaluate(options.sessionId,`(async()=>{
+      const old=await chrome.storage.local.get("jianmu_settings");
+      await chrome.storage.local.set({jianmu_settings:{...old.jianmu_settings,rememberApiKey:true},
+        jianmu_api_key_local:{version:1,key:"demo-old-only",origin:"https://api.anthropic.com/"}});
+    })()`);
+    cpSync(upgrade,extensionDir,{recursive:true});
+    step("已用新发行包覆盖旧版的临时目录，原版存储包含一条测试明文");
+  }
+  const touched = previous ? readdirSync(upgrade).length : overwriteWithNewBuild(extensionDir, oldBuild);
   if (touched < 3) throw new Error(`覆盖新版只换了 ${touched} 个文件，构建标识没写进包里`);
   // 后台一分钟最多看一次文件：等过这一分钟，下一个事件就会看。
   await sleep(CHECK_INTERVAL_MS + 1000);
@@ -293,6 +311,17 @@ try {
   // 资料直接在 worker 里读：启用确认在本机设置里，笔记在数据库里。
   const fresh = await until("新的 worker", () => workers(id).find((info) => info.targetId !== worker.targetId));
   const { sessionId: freshSession } = await cdp.send("Target.attachToTarget", { targetId: fresh.targetId, flatten: true });
+  if(previous){
+    const migrated=await evaluate(freshSession,`(async()=>{
+      const local=await chrome.storage.local.get(null);
+      const session=await chrome.storage.session.get(null);
+      return chrome.runtime.getManifest().version===${JSON.stringify(version)}
+        && local.jianmu_settings?.legacyRemoved===true && !local.jianmu_settings?.rememberApiKey
+        && !("jianmu_api_key_local" in local) && !JSON.stringify([local,session]).includes("demo-old-only");
+    })()`);
+    if(!migrated) throw new Error("原版明文未清除或缺少升级提示");
+    step("真实 0.1.0 升级后旧明文已清除，保留重填提示");
+  }
   const kept = await evaluate(
     freshSession,
     `(async () => {

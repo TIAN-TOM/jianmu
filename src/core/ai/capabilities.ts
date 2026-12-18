@@ -404,7 +404,9 @@ export function createJsonGetter(fetchImpl: JsonFetch, timeoutMs = FETCH_TIMEOUT
  */
 export function createConsentGuardedGetter({ getSettings, settingsRules, send }: ConsentGuardDeps): ConsentGuardedSend {
   const guarded: ModelsSend = async (request, settings) => {
-    if (!dataConsentGiven(await getSettings(), settingsRules)) {
+    const current = await getSettings() as StoredDataConsent & Pick<AiSettings,"keyLocked" | "keyEpoch">;
+    if (current.keyLocked || current.keyEpoch !== settings?.keyEpoch) throw Object.assign(new Error("Credential changed"),{code:"TASK_CANCELED"});
+    if (!dataConsentGiven(current, settingsRules)) {
       const error: ProviderError = withEnglish(new Error(settingsRules.dataConsentError), dataConsentErrorText("en"), dataConsentErrorText("zh-Hant"));
       error.code = "NO_DATA_CONSENT";
       throw error;

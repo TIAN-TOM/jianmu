@@ -1,3 +1,4 @@
+import {fakePasskey} from "../../helpers/passkey.ts";
 // 模型服务接线：传输层按设置规则建，按功能和按任务取模型，模型能力和参数放宽的缓存，密钥、同意和清除闸门的约定。
 // 设置读取、传输层和能力查询都是真的，只有网络换成替身；经路由的几条走真实的后台分发。
 import assert from "node:assert/strict";
@@ -336,22 +337,22 @@ test("后台：会话清空后配置检查回没设置好", async () => {
   assert.deepEqual(service.sent, []);
 });
 
-test("后台：选了记住时 service worker 和浏览器重启后照常能用 AI；没选记住的重启后报没设置好", async () => {
+test("后台：加密保存后完整重启需要先解锁；没选记住的重启后报没设置好", async () => {
   async function savedThenRestarted(rememberApiKey: boolean) {
     const before = createFakeChrome();
     const store = createSettingsStore({ storage: { local: before.local, session: before.session }, locks: createLocks() });
     const { settingsRevision } = await store.load();
-    await store.save({ ...DEEPSEEK, ...SETTINGS.DATA_CONSENT_CONFIRMED, aiApiKey: "sk-ds", rememberApiKey }, settingsRevision);
+    await store.save({ ...DEEPSEEK, ...SETTINGS.DATA_CONSENT_CONFIRMED, aiApiKey: "sk-ds", rememberApiKey }, settingsRevision, fakePasskey());
     await store.confirmActivation();
     // 重启以后本机存储还在，会话存储是空的；新的后台从头建。
     const restarted = setup({ local: structuredClone(before.local.data) });
     const check = await restarted.ask("config.check");
     assert.ok(check.ok);
-    return (check.value as { ready: boolean }).ready;
+    return (check.value as { missing?:string }).missing;
   }
 
-  assert.equal(await savedThenRestarted(true), true);
-  assert.equal(await savedThenRestarted(false), false);
+  assert.equal(await savedThenRestarted(true), "locked");
+  assert.equal(await savedThenRestarted(false), "key");
 });
 
 test("后台请求的超时跟着设置规则里的默认超时走：规则改了，接线建的传输层跟着变", async (t: TestContext) => {

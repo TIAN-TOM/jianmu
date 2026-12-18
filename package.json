@@ -1,6 +1,6 @@
 {
   "name": "jianmu",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "简幕：提炼 B 站和 YouTube 长视频的核心内容，按章节速读、对照原片精读的 Chrome 扩展",
   "license": "MIT",

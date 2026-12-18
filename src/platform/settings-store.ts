@@ -1,4 +1,5 @@
-// 设置的读写。密钥默认只进会话存储；用户勾了记住并保存，才写进独立的本机记录。其余设置长期存在本机存储。
+import { ownerOf, validVault, type KeyProtector, type VaultRecord } from "./vault.ts";
+// 设置的读写。密钥默认只进会话存储；用户勾了记住并保存，才将密文写进独立的本机记录。其余设置长期存在本机存储。
 // 一次保存分几步写，失败还要把密钥换回去，交错起来会互相冲掉，所以写都排在同一把独占锁里；
 // 读用共享锁，不会读到保存做到一半的状态。
 import type { ActivationKind, NoticeStatus } from "../core/consent.ts";
@@ -6,6 +7,9 @@ import { describe } from "../core/errors.ts";
 import { SETTINGS_ERROR_CODES, type SettingsErrorCode } from "../core/errors/settings.ts";
 import {
   API_KEY_LOCAL_KEY,
+  VAULT_KEY,
+  AUTO_SKIP_KEY,
+  KEY_EPOCH,
   API_KEY_SESSION_KEY,
   SETTINGS_LOCK_NAME,
   SETTINGS_REVISION_KEY,
@@ -27,6 +31,7 @@ import type { Locks } from "./locks.ts";
 import { readItem, restrictToTrustedContexts, type ExtensionStorage } from "./storage.ts";
 
 export interface SettingsStoreDeps {
+  readonly openVideos?: () => Promise<Record<string, string | null>>;
   readonly storage: ExtensionStorage;
   readonly locks: Locks;
 }
@@ -34,6 +39,9 @@ export interface SettingsStoreDeps {
 /** 读出的设置带着当时的修订号。修订号在规整时丢掉，不进存储。 */
 export interface LoadedSettings extends NormalizedSettings {
   readonly settingsRevision: string;
+  readonly keyEpoch?: string;
+  readonly legacyRemoved?: true;
+  readonly hasKey?: boolean;
 }
 
 export interface WrittenSettings extends LoadedSettings {
@@ -92,7 +100,9 @@ export interface SettingsStore {
    * expectedRevision 用表单打开时记下的修订号，不用这次 load 读到的，在锁里核对，对不上就整次不存（SETTINGS_STALE）：
    * 别处清过密钥或全部数据之后，旧表单写不回去。
    */
-  readonly save: (form: SettingsInput, expectedRevision: string) => Promise<WrittenSettings>;
+  readonly save: (form: SettingsInput, expectedRevision: string, protector?: KeyProtector, rotate?: boolean) => Promise<WrittenSettings>;
+  readonly lock: () => Promise<WrittenSettings>;
+  readonly unlock: (protector: KeyProtector, expectedRevision?: string) => Promise<WrittenSettings>;
   /**
    * 在已存的设置上改几项再存，读和写在同一次排队里做完。SettingsPatch 之外的字段带来也不认。
    * 不核对修订号：调用方拿 previousRevision 和自己记着的比，判断别的页面改过没有。
@@ -111,65 +121,47 @@ export interface SettingsStore {
   readonly clearAll: () => Promise<void>;
 }
 
-/** 本机记录的结构版本，对不上就当作没填。 */
-const LOCAL_KEY_VERSION = 1;
-
 /** 一次读到的存储内容。 */
 interface Snapshot {
   readonly stored: unknown;
   readonly localRecord: unknown;
+  readonly vault: unknown;
+  readonly epoch: string;
   readonly sessionRecord: unknown;
   readonly revision: string;
 }
 
-const fieldsOf = (value: unknown): Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null ? { ...value } : {};
+const fieldsOf = (value: unknown): Readonly<Record<string, unknown>> => (typeof value === "object" && value !== null ? { ...value } : {});
 
 function settingsError(code: SettingsErrorCode, cause?: unknown): SettingsError {
   return Object.assign(new Error(describe(code, undefined, "zh"), { cause }), { code });
 }
 
-const remembers = ({ stored }: Snapshot): boolean => fieldsOf(stored)["rememberApiKey"] === true;
-
-// 用哪一份只看记住开关，不按「哪边有值用哪边」挑：开关切到一半失败时两边都可能留着东西。
-function secretOf(snapshot: Snapshot): unknown {
-  if (!remembers(snapshot)) return snapshot.sessionRecord;
-  return fieldsOf(snapshot.localRecord)["version"] === LOCAL_KEY_VERSION ? snapshot.localRecord : null;
-}
-
-// 没选记住、本机却留着一份：上次关开关中途失败留下的，读的时候要删掉。
-const hasLeftover = (snapshot: Snapshot): boolean => !remembers(snapshot) && snapshot.localRecord !== undefined;
-
-// 密钥只认会话或本机记录里的那份：设置里就算多出密钥字段也被这里盖掉，下次写入时消失。
-// 记录没有来源就按没填：规整时「没记来源归到当前地址」只给表单刚填的密钥用，存着的密钥不能这样跟到别家。
 function compose(snapshot: Snapshot): NormalizedSettings {
-  const { key, origin } = fieldsOf(secretOf(snapshot));
-  const bound = typeof origin === "string" && origin !== "";
-  return normalize({ ...fieldsOf(snapshot.stored), aiApiKey: bound ? key : "", aiApiKeyOrigin: bound ? origin : "" });
+  const record = fieldsOf(snapshot.sessionRecord);
+  const stored = fieldsOf(snapshot.stored);
+  const encrypted = snapshot.vault != null;
+  const matches = snapshot.epoch ? record["epoch"] === snapshot.epoch : !record["epoch"] && !stored["rememberApiKey"];
+  const key = matches && typeof record["origin"] === "string" && record["origin"] ? record["key"] : "";
+  const result = normalize({ ...stored, keyLocked: false, rememberApiKey: encrypted, aiApiKey: key, aiApiKeyOrigin: record["origin"] });
+  if (encrypted && (!validVault(snapshot.vault, ownerOf(result)) || !result.aiApiKey)) return { ...result, aiApiKey: "", aiApiKeyOrigin: "", keyLocked: true };
+  return result;
 }
 
-function withoutApiKey({ aiApiKey: _key, aiApiKeyOrigin: _origin, ...rest }: NormalizedSettings) {
+function withoutApiKey({ aiApiKey: _key, aiApiKeyOrigin: _origin, keyLocked: _locked, ...rest }: NormalizedSettings) {
   return rest;
 }
 
-// 启用确认只由 confirmActivation 写：表单里带的旧值写不回来，没带也不会把确认抹掉。
 function activationOf({ activationVersion, activationFingerprint }: NormalizedSettings) {
   return { activationVersion, activationFingerprint };
 }
 
 function credentialChanged(next: NormalizedSettings, before: NormalizedSettings): boolean {
-  return (
-    next.aiApiKey !== before.aiApiKey ||
-    next.aiApiKeyOrigin !== before.aiApiKeyOrigin ||
-    next.rememberApiKey !== before.rememberApiKey
-  );
+  return next.aiApiKey !== before.aiApiKey || next.aiApiKeyOrigin !== before.aiApiKeyOrigin || next.rememberApiKey !== before.rememberApiKey;
 }
 
 function consentChanged(next: NormalizedSettings, before: NormalizedSettings): boolean {
-  return (
-    next.dataConsentVersion !== before.dataConsentVersion ||
-    next.dataConsentFingerprint !== before.dataConsentFingerprint
-  );
+  return next.dataConsentVersion !== before.dataConsentVersion || next.dataConsentFingerprint !== before.dataConsentFingerprint;
 }
 
 // 表单没写来源时，规整把密钥归到当前地址，这只给刚填的密钥用：还是已存的那把，就按它绑定的来源核对。
@@ -192,135 +184,182 @@ function allowedFields(patch: SettingsPatch): SettingsInput {
   };
 }
 
-export function createSettingsStore({ storage, locks }: SettingsStoreDeps): SettingsStore {
+export function createSettingsStore({ storage, locks, openVideos }: SettingsStoreDeps): SettingsStore {
   const exclusive = <T>(work: () => T) => locks.exclusive(SETTINGS_LOCK_NAME, work);
   const shared = <T>(work: () => T) => locks.shared(SETTINGS_LOCK_NAME, work);
 
   // 下面三个只能在锁里调用，锁里不能再走 load、save。
   async function read(): Promise<Snapshot> {
     const [local, session] = await Promise.all([
-      storage.local.get([SETTINGS_STORAGE_KEY, API_KEY_LOCAL_KEY, SETTINGS_REVISION_KEY]),
+      storage.local.get([SETTINGS_STORAGE_KEY, API_KEY_LOCAL_KEY, SETTINGS_REVISION_KEY, VAULT_KEY, KEY_EPOCH]),
       storage.session.get(API_KEY_SESSION_KEY),
     ]);
     const revision = local[SETTINGS_REVISION_KEY];
     return {
       stored: local[SETTINGS_STORAGE_KEY],
       localRecord: local[API_KEY_LOCAL_KEY],
+      vault: local[VAULT_KEY],
+      epoch: typeof local[KEY_EPOCH] === "string" ? local[KEY_EPOCH] : "",
       sessionRecord: session[API_KEY_SESSION_KEY],
       revision: typeof revision === "string" ? revision : "",
     };
   }
 
-  async function writeRemembered(settings: NormalizedSettings, rewrite: boolean, entries: Record<string, unknown>) {
-    const { aiApiKey: key, aiApiKeyOrigin: origin } = settings;
-    if (rewrite) {
-      // 地址不合法时规整不核对来源，所以这里再比一次：写进磁盘的只能是绑定当前地址的那把。
-      if (!origin || origin !== originOf(settings.aiBaseUrl)) {
-        throw settingsError("REMEMBER_KEY_UNBOUND");
-      }
-      try {
-        await restrictToTrustedContexts(storage.local);
-      } catch (cause) {
-        throw settingsError("REMEMBER_KEY_UNPROTECTED", cause);
-      }
-    }
-    // 一次写完：记录、开关和修订号要么都写进去，要么都没写（比如存储写满）。
-    await storage.local.set({
-      ...(rewrite ? { [API_KEY_LOCAL_KEY]: { version: LOCAL_KEY_VERSION, key, origin } } : {}),
-      ...entries,
-    });
-    try {
+  // 旧版只读一次是否有记录，任何路径都不能把明文装进新表单或请求。
+  async function clean(snapshot: Snapshot): Promise<Snapshot> {
+    if (snapshot.localRecord === undefined) return snapshot;
+    const settings = fieldsOf(snapshot.stored);
+    if (!snapshot.vault && settings["rememberApiKey"] === true) {
+      const { aiApiKey: _key, aiApiKeyOrigin: _origin, ...rest } = settings;
+      await storage.local.set({
+        [SETTINGS_STORAGE_KEY]: { ...rest, rememberApiKey: false, legacyRemoved: true },
+        [KEY_EPOCH]: crypto.randomUUID(),
+        [SETTINGS_REVISION_KEY]: crypto.randomUUID(),
+      });
       await storage.session.remove(API_KEY_SESSION_KEY);
-    } catch {
-      // 记住时只认本机记录，会话里那份删不掉也照常算保存成功。
     }
+    await storage.local.remove(API_KEY_LOCAL_KEY);
+    return read();
   }
 
-  // 先写会话，监听本机存储的页面收到变化时就能读到新密钥。
-  async function writeSessionOnly(settings: NormalizedSettings, current: Snapshot, entries: Record<string, unknown>) {
-    const { aiApiKey: key, aiApiKeyOrigin: origin } = settings;
-    // 要删密钥时先换修订号：删到一半失败或后台被杀，之前打开的表单也核对不过，写不回来。
-    const removing = current.localRecord !== undefined || (!key && current.sessionRecord !== undefined);
-    const renewed = entries[SETTINGS_REVISION_KEY];
-    if (removing && renewed !== undefined) await storage.local.set({ [SETTINGS_REVISION_KEY]: renewed });
-    if (key) await storage.session.set({ [API_KEY_SESSION_KEY]: { key, origin } });
-    else await storage.session.remove(API_KEY_SESSION_KEY);
-    try {
-      // 确认本机记录删掉了才把开关写成关：删不掉就整次报错，不会显示已关闭、记录却还在。
-      // 删掉之后写设置失败时不把记录写回去。
-      if (current.localRecord !== undefined) await storage.local.remove(API_KEY_LOCAL_KEY);
-      await storage.local.set(entries);
-    } catch (error) {
-      // 本机存储写不进去（比如写满了）时把会话里的密钥换回原样：不然留下新密钥配旧服务商，
-      // 密钥按来源对不上被丢掉，原来能用的那把也没了。
-      try {
-        if (current.sessionRecord) await storage.session.set({ [API_KEY_SESSION_KEY]: current.sessionRecord });
-        else await storage.session.remove(API_KEY_SESSION_KEY);
-      } catch {
-        // 换不回去也照常报原来的错。
-      }
-      throw error;
-    }
+  function loaded(s: Snapshot): LoadedSettings {
+    const settings = compose(s);
+    return {
+      ...settings,
+      settingsRevision: s.revision,
+      ...(s.epoch ? { keyEpoch: s.epoch } : {}),
+      ...(fieldsOf(s.stored)["legacyRemoved"] && !settings.aiApiKey && !s.vault ? { legacyRemoved: true as const } : {}),
+    };
+  }
+  async function currentSnapshot() {
+    const s = await shared(read);
+    return s.localRecord === undefined ? s : exclusive(async () => clean(await read()));
+  }
+  function check(s: Snapshot, expected: string) {
+    if (s.revision !== expected) throw settingsError("SETTINGS_STALE");
   }
 
-  async function write(next: NormalizedSettings, current: Snapshot): Promise<WrittenSettings> {
-    // 没有密钥就没有可记的：清空密钥时开关跟着关，下一把密钥不会悄悄记到磁盘上。记住过密钥，就不用再问要不要记住。
-    // 原来有密钥、这次存成空的（删空输入框再保存），和「清除密钥」一样回到没问过；重启以后会话里本来就没有密钥，不算。
+  async function write(
+    next: NormalizedSettings,
+    current: Snapshot,
+    change: { box?: VaultRecord; clear?: boolean; transition?: boolean } = {},
+  ): Promise<WrittenSettings> {
     const before = compose(current);
-    const settings = next.aiApiKey
-      ? { ...next, rememberKeyAsked: next.rememberKeyAsked || next.rememberApiKey }
-      : { ...next, rememberApiKey: false, ...(before.aiApiKey ? { rememberKeyAsked: false } : {}) };
-    const changed = credentialChanged(settings, before);
+    const keep = !change.clear && next.rememberApiKey && ownerOf(next) === ownerOf(before) && current.vault != null;
+    const box = change.box ?? (keep ? current.vault : undefined);
+    const rememberApiKey = box != null;
+    const settings = { ...next, rememberApiKey, rememberKeyAsked: rememberApiKey || (before.aiApiKey && !next.aiApiKey ? false : next.rememberKeyAsked) };
+    const changed = !!change.transition || !!change.box || credentialChanged(settings, before) || (!settings.aiApiKey && current.sessionRecord !== undefined);
     const revision = changed || consentChanged(settings, before) ? crypto.randomUUID() : current.revision;
-    const entries = {
-      [SETTINGS_STORAGE_KEY]: withoutApiKey(settings),
+    const entries: Record<string, unknown> = {
+      [SETTINGS_STORAGE_KEY]: { ...withoutApiKey(settings), ...(!changed && fieldsOf(current.stored)["legacyRemoved"] ? { legacyRemoved: true } : {}) },
       ...(revision === current.revision ? {} : { [SETTINGS_REVISION_KEY]: revision }),
     };
-    if (settings.rememberApiKey) {
-      // 密钥、来源和开关都没变时（改外观、改模型这类写入）不重写密钥，也不重新申请访问限制。
-      await writeRemembered(settings, changed, entries);
-    } else {
-      await writeSessionOnly(settings, current, entries);
-    }
-    return { ...settings, settingsRevision: revision, previousRevision: current.revision };
+    if (changed) {
+      const epoch = crypto.randomUUID();
+      entries[KEY_EPOCH] = epoch;
+      if (box) entries[VAULT_KEY] = box;
+      const { aiApiKey: key, aiApiKeyOrigin: origin } = settings;
+      // 把会话记录和本机版本绑定。写到一半退出，版本不匹配，旧值和新值都不能误用。
+      const recovering = key && !before.aiApiKey && settings.autoOverview && activationStatus(settings).state === "current";
+      const skip = recovering && openVideos ? await openVideos() : undefined;
+      if (!key) await storage.local.set({ [SETTINGS_REVISION_KEY]: revision, [KEY_EPOCH]: epoch });
+      else if (current.sessionRecord && !change.box) await storage.local.set({ [SETTINGS_REVISION_KEY]: revision });
+      if (key) {
+        try {
+          await storage.session.set({ [API_KEY_SESSION_KEY]: { key, origin, epoch }, ...(skip ? { [AUTO_SKIP_KEY]: skip } : {}) });
+        } catch (error) {
+          if (current.sessionRecord && !change.box) await storage.local.set({ [SETTINGS_REVISION_KEY]: current.revision });
+          throw error;
+        }
+      } else await storage.session.remove(API_KEY_SESSION_KEY);
+      try {
+        if (!box && current.vault != null) entries[VAULT_KEY] = null;
+        await storage.local.set(entries);
+      } catch (error) {
+        if (current.sessionRecord && key) await storage.session.set({ [API_KEY_SESSION_KEY]: current.sessionRecord }).catch(() => {});
+        else await storage.session.remove(API_KEY_SESSION_KEY).catch(() => {});
+        throw error;
+      }
+      if (!box && current.vault != null) await storage.local.remove(VAULT_KEY);
+    } else await storage.local.set(entries);
+    if (before.autoOverview && !settings.autoOverview) await storage.session.remove(AUTO_SKIP_KEY);
+    return { ...loaded(await read()), previousRevision: current.revision };
   }
 
   return {
-    load: async () => {
-      let snapshot = await shared(read);
-      if (hasLeftover(snapshot)) {
-        // 要写存储才能读对：换成独占锁重读一遍，读到之后别处保存过也不会删错。
-        snapshot = await exclusive(async () => {
-          const fresh = await read();
-          if (hasLeftover(fresh)) await storage.local.remove(API_KEY_LOCAL_KEY);
-          return fresh;
-        });
-      }
-      return { ...compose(snapshot), settingsRevision: snapshot.revision };
-    },
-    save: (form, expectedRevision) =>
-      exclusive(async () => {
-        const current = await read();
-        if (expectedRevision !== current.revision) {
-          throw settingsError("SETTINGS_STALE");
+    load: async () => loaded(await currentSnapshot()),
+    save: async (form, expectedRevision, protector, rotate = false) => {
+      const prepare = (s: Snapshot) => {
+        check(s, expectedRevision);
+        const before = compose(s);
+        const restore = form.aiApiKey === undefined && ownerOf(before) === ownerOf(normalize(form));
+        const next = settingsFromForm(
+          { ...form, keyLocked: false, ...(restore ? { aiApiKey: before.aiApiKey, aiApiKeyOrigin: before.aiApiKeyOrigin } : {}) },
+          before,
+        );
+        return { ...next, ...activationOf(before) };
+      };
+      let box: VaultRecord | undefined;
+      let sealed: NormalizedSettings | undefined;
+      if (form.rememberApiKey === true) {
+        const s = await currentSnapshot();
+        const next = prepare(s);
+        if (next.aiApiKey && (rotate || !s.vault || credentialChanged(next, compose(s)) || ownerOf(next) !== ownerOf(compose(s)))) {
+          if (!next.aiApiKeyOrigin || next.aiApiKeyOrigin !== originOf(next.aiBaseUrl)) throw settingsError("REMEMBER_KEY_UNBOUND");
+          try {
+            await restrictToTrustedContexts(storage.local);
+          } catch (cause) {
+            throw settingsError("REMEMBER_KEY_UNPROTECTED", cause);
+          }
+          if (!protector) throw settingsError("REMEMBER_KEY_UNPROTECTED");
+          box = await protector.seal(next.aiApiKey, ownerOf(next));
+          if (!validVault(box, ownerOf(next))) throw settingsError("REMEMBER_KEY_UNPROTECTED");
+          sealed = next;
         }
-        const before = compose(current);
-        return write({ ...settingsFromForm(form, before), ...activationOf(before) }, current);
+      }
+      return exclusive(async () => {
+        const s = await clean(await read());
+        const next = prepare(s);
+        if (sealed && (ownerOf(next) !== ownerOf(sealed) || next.aiApiKey !== sealed.aiApiKey)) throw settingsError("SETTINGS_STALE");
+        if (!box && next.rememberApiKey && next.aiApiKey && (!s.vault || credentialChanged(next, compose(s)) || ownerOf(next) !== ownerOf(compose(s))))
+          throw settingsError("SETTINGS_STALE");
+        return write(next, s, { box, clear: form.aiApiKey !== undefined && !next.aiApiKey });
+      });
+    },
+    lock: () =>
+      exclusive(async () => {
+        const s = await clean(await read());
+        return write({ ...compose(s), aiApiKey: "", aiApiKeyOrigin: "" }, s, { transition: true });
       }),
+    unlock: async (protector, expectedRevision) => {
+      const s = await currentSnapshot();
+      if (expectedRevision !== undefined) check(s, expectedRevision);
+      const settings = compose(s);
+      if (!settings.keyLocked || !validVault(s.vault, ownerOf(settings))) throw settingsError("SETTINGS_STALE");
+      await restrictToTrustedContexts(storage.local);
+      const key = await protector.open(s.vault);
+      if (!key) throw settingsError("REMEMBER_KEY_UNBOUND");
+      return exclusive(async () => {
+        const fresh = await read();
+        check(fresh, s.revision);
+        if (JSON.stringify(s.vault) !== JSON.stringify(fresh.vault)) throw settingsError("SETTINGS_STALE");
+        return write(normalize({ ...compose(fresh), keyLocked: false, aiApiKey: key }), fresh, { transition: true });
+      });
+    },
     update: (patch) =>
       exclusive(async () => {
-        const current = await read();
+        const current = await clean(await read());
         const before = compose(current);
         const fields = allowedFields(patch);
-        // 推理强度按功能合并：只带来一项时，别的功能不被规整成关。
-        const efforts = Object.hasOwn(fields, "featureEfforts")
-          ? { featureEfforts: { ...before.featureEfforts, ...fieldsOf(fields.featureEfforts) } }
-          : {};
-        return write(normalize({ ...before, ...fields, ...efforts }), current);
+        const efforts = fields.featureEfforts !== undefined ? { featureEfforts: { ...before.featureEfforts, ...fieldsOf(fields.featureEfforts) } } : {};
+        const clear = fields.aiApiKey === "";
+        if (before.keyLocked && fields.rememberApiKey === false && !clear) throw settingsError("SETTINGS_STALE");
+        return write(normalize({ ...before, ...fields, ...efforts }), current, { clear, transition: clear });
       }),
     setDataConsent: (given) =>
       exclusive(async () => {
-        const current = await read();
+        const current = await clean(await read());
         const { dataConsentVersion, dataConsentFingerprint } = given === true ? DATA_CONSENT_CONFIRMED : DEFAULTS;
         return write({ ...compose(current), dataConsentVersion, dataConsentFingerprint }, current);
       }),
@@ -328,7 +367,7 @@ export function createSettingsStore({ storage, locks }: SettingsStoreDeps): Sett
     activation: () => shared(async () => activationStatus(await readItem(storage.local, SETTINGS_STORAGE_KEY))),
     confirmActivation: () =>
       exclusive(async () => {
-        const current = await read();
+        const current = await clean(await read());
         // 开发者本人的日用包：侧边栏「说明更新了」看过以后也走这里，同意过的数据说明一起记成当前这一版。
         const consent = FEATURE_KEEP_CONSENT ? refreshedConsent(compose(current)) : {};
         return activationStatus(await write({ ...compose(current), ...ACTIVATION_CONFIRMED, ...consent }, current));

@@ -1,3 +1,6 @@
+import {fakePasskey} from "../../helpers/passkey.ts";
+import {ownerOf, validVault} from "../../../src/platform/vault.ts";
+const protector=fakePasskey();
 // 设置的读写：密钥默认只在会话存储、记住密钥的本机记录、设置修订号、写入排队、读不到写到一半的状态、
 // 启用确认的读写和失效、保存密钥以后问没问过要不要记住。
 // 后台路由不在这一层，带密钥的请求用真实的传输层守到发出之前。
@@ -17,6 +20,7 @@ import {
 import type { ExtensionStorage } from "../../../src/platform/storage.ts";
 import {
   API_KEY_LOCAL_KEY,
+  KEY_EPOCH, VAULT_KEY,
   API_KEY_SESSION_KEY,
   SETTINGS_LOCK_NAME,
   SETTINGS_REVISION_KEY,
@@ -59,7 +63,10 @@ function areas(local: Record<string, unknown> = {}, session: Record<string, unkn
 }
 
 const storeOn = (storage: ExtensionStorage, locks = createLocks()): SettingsStore =>
-  createSettingsStore({ storage, locks });
+  (() => {
+    const store=createSettingsStore({storage,locks});
+    return {...store,save:(form,expected,provider=protector,rotate=false)=>store.save(form,expected,provider,rotate)};
+  })();
 
 /** 本机存储写满的样子。 */
 const writesFail = (world: Areas): ExtensionStorage => ({
@@ -168,7 +175,7 @@ test("没选记住时，保存的密钥只进会话存储，storage.local 里没
   assertNoKeyFields(local);
   assert.equal(local["presetId"], "deepseek");
   assert.doesNotMatch(JSON.stringify(world.local.data), /sk-ds/);
-  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN });
+  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN, ...(world.local.data[KEY_EPOCH] ? {epoch:world.local.data[KEY_EPOCH]} : {}) });
 
   const loaded = await store.load();
   assert.equal(loaded.aiApiKey, "sk-ds");
@@ -235,7 +242,7 @@ test("清除密钥时会话里那份删不掉：整次报错，设置不写，�
 
   assert.deepEqual(savedSettings(world), settingsBefore, "设置没写进去");
   const loaded = await storeOn(world).load();
-  assert.equal(loaded.aiApiKey, "sk-ds", "密钥还在，读到的就是它，不会以为已经清掉");
+  assert.equal(loaded.aiApiKey, "", "删除中断后保留的会话记录已经失效");
 });
 
 test("会话清空以后（浏览器重启、扩展更新）其余设置还在，密钥要重填", async () => {
@@ -277,7 +284,7 @@ test("改外观这类即改即存的设置，不会把旧密钥写回 storage.lo
   assert.equal(local["autoOverview"], true);
   assert.equal(local["autoOverviewMinutes"], 25);
   assertNoKeyFields(local);
-  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN });
+  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN, ...(world.local.data[KEY_EPOCH] ? {epoch:world.local.data[KEY_EPOCH]} : {}) });
 });
 
 test("推理强度和概览分块即改即存：只改带来的那项功能，别的功能照旧；修订号和密钥都不动", async () => {
@@ -299,7 +306,7 @@ test("推理强度和概览分块即改即存：只改带来的那项功能，�
   assert.equal(revisionOf(world), before, "不换修订号：开着的表单照样能保存");
   assert.equal(updated.settingsRevision, updated.previousRevision);
   assertNoKeyFields(local);
-  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN });
+  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN, ...(world.local.data[KEY_EPOCH] ? {epoch:world.local.data[KEY_EPOCH]} : {}) });
 });
 
 test("语言即改即存：存下选的那项，修订号和密钥都不动；认不出的值按跟随浏览器", async () => {
@@ -418,7 +425,7 @@ test("设置只存在 SETTINGS_STORAGE_KEY 这一个键下", async () => {
   await storeOn(world).save({ ...DEEPSEEK, aiApiKey: "sk-ds" }, NO_REVISION);
 
   assert.equal(SETTINGS_STORAGE_KEY, "jianmu_settings");
-  assert.deepEqual(Object.keys(world.local.data).sort(), [SETTINGS_STORAGE_KEY, SETTINGS_REVISION_KEY].sort());
+  assert.deepEqual(Object.keys(world.local.data).sort(), [SETTINGS_STORAGE_KEY, SETTINGS_REVISION_KEY,KEY_EPOCH].sort());
   assert.equal(typeof world.local.data[SETTINGS_REVISION_KEY], "string", "另一个键只放修订号");
   assert.equal((await storeOn(world).load()).aiApiKey, "sk-ds");
 });
@@ -450,7 +457,7 @@ const REMEMBERED_RECORD = { version: 1, key: "sk-ds", origin: DEEPSEEK_ORIGIN };
 // 访问限制只挡内容脚本，报错不能写成只有扩展读得到：记住的密钥在磁盘上是原文。
 const UNPROTECTED = {
   code: "REMEMBER_KEY_UNPROTECTED",
-  message: "没能限制本机存储的访问范围。密钥没有记到这台电脑上，这次的修改也没有保存。先取消勾选「在这台电脑上记住密钥」再保存，密钥只留在这次会话里。",
+  message: "没能限制本机存储的访问范围。密钥没有记到这台电脑上，这次的修改也没有保存。先取消勾选「使用通行密钥加密保存」再保存，密钥只留在这次会话里。",
 };
 
 /** 访问限制申请不下来的环境。 */
@@ -483,23 +490,28 @@ test("默认不记住：没有这一项、或写成别的值，都按没选", ()
   assert.equal(normalize({ rememberApiKey: true }).rememberApiKey, true);
 });
 
-test("勾上记住并保存：密钥和来源存进本机那份，设置里没有密钥，会话里也不留；重启后还能用", async () => {
+test("勾上记住并保存：本机只存密文，重启后要解锁", async () => {
   const world = restrictable({}, { [API_KEY_SESSION_KEY]: { key: "sk-old", origin: DEEPSEEK_ORIGIN } });
   const saved = await storeOn(world).save({ ...DEEPSEEK, aiApiKey: "sk-ds", rememberApiKey: true }, NO_REVISION);
 
   assert.equal(saved.rememberApiKey, true);
   assert.deepEqual(world.accessLevels, [{ accessLevel: "TRUSTED_CONTEXTS" }], "写磁盘之前先限制访问");
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], REMEMBERED_RECORD);
+  assert.ok(validVault(world.local.data[VAULT_KEY],ownerOf(normalize(DEEPSEEK))));
+  assert.doesNotMatch(JSON.stringify(world.local.data),/sk-ds/);
   const local = savedSettings(world);
   assertNoKeyFields(local);
   assert.doesNotMatch(JSON.stringify(local), /sk-ds/);
   assert.equal(local["rememberApiKey"], true);
-  assert.equal(Object.hasOwn(world.session.data, API_KEY_SESSION_KEY), false, "会话里那份删掉");
+  assert.equal(Object.hasOwn(world.session.data, API_KEY_SESSION_KEY), true);
 
-  const loaded = await storeOn(restarted(world)).load();
-  assert.equal(loaded.aiApiKey, "sk-ds");
-  assert.equal(loaded.rememberApiKey, true);
-  assert.equal(validate(loaded, "zh").ok, true);
+  const fresh = storeOn(restarted(world));
+  const locked = await fresh.load();
+  assert.equal(locked.keyLocked,true);
+  assert.equal(locked.aiApiKey,"");
+  assert.equal(validate(locked,"zh").ok,false);
+  const loaded = await fresh.unlock(protector);
+  assert.equal(loaded.aiApiKey,"sk-ds");
+  assert.equal(validate(loaded,"zh").ok,true);
 });
 
 test("没法限制本机存储的访问：整次不存，原来只在会话里的密钥和设置都不动", async () => {
@@ -538,49 +550,25 @@ test("取消记住：本机那份删掉，密钥挪回会话，本次会话照�
   assert.equal(saved.rememberApiKey, false);
   assert.equal(Object.hasOwn(world.local.data, API_KEY_LOCAL_KEY), false);
   assert.equal(savedSettings(world)["rememberApiKey"], false);
-  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN });
+  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN, ...(world.local.data[KEY_EPOCH] ? {epoch:world.local.data[KEY_EPOCH]} : {}) });
   assert.equal((await storeOn(world).load()).aiApiKey, "sk-ds");
   assert.equal((await storeOn(restarted(world)).load()).aiApiKey, "");
 });
 
-test("取消记住时本机那份删不掉：整次报错，开关还开着，不会显示已关闭、磁盘上却还有密钥", async () => {
-  const world = await remembered();
-  const stuck = {
-    ...world,
-    local: {
-      ...world.local,
-      async remove() {
-        throw new Error("IO error");
-      },
-    },
-  };
-
-  await assert.rejects(storeOn(stuck).update({ rememberApiKey: false }), /IO error/);
-
-  assert.equal(savedSettings(world)["rememberApiKey"], true);
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], REMEMBERED_RECORD);
-  const loaded = await storeOn(restarted(world)).load();
-  assert.equal(loaded.rememberApiKey, true, "照旧是记住的状态");
-  assert.equal(loaded.aiApiKey, "sk-ds");
+test("清理空键失败时不留下可恢复密文，也不会报告成功",async()=>{
+  const world=await remembered();
+  const stuck={...world,local:{...world.local,async remove(){ throw new Error("IO error"); }}};
+  await assert.rejects(storeOn(stuck).update({rememberApiKey:false}),/IO error/);
+  assert.equal(world.local.data[VAULT_KEY],null);
+  assert.equal((await storeOn(restarted(world)).load()).aiApiKey,"");
 });
 
-test("取消记住时本机那份已删、开关没写进去：不把那份写回磁盘，密钥要重填", async () => {
-  const world = await remembered();
-  const full = {
-    ...world,
-    local: {
-      ...world.local,
-      async set(entries: Record<string, unknown>) {
-        if (entries[SETTINGS_STORAGE_KEY]) throw new Error("Resource::kQuotaBytes quota exceeded");
-        return world.local.set(entries);
-      },
-    },
-  };
-
-  await assert.rejects(storeOn(full).update({ rememberApiKey: false }), /quota exceeded/);
-
-  assert.equal(Object.hasOwn(world.local.data, API_KEY_LOCAL_KEY), false, "删掉的不再恢复");
-  assert.equal((await storeOn(world).load()).aiApiKey, "", "记住状态下只认本机那份，没有就当没填");
+test("取消加密保存失败，保留原密文以及解锁能力",async()=>{
+  const world=await remembered();
+  const record=structuredClone(world.local.data[VAULT_KEY]);
+  await assert.rejects(storeOn(writesFail(world)).update({rememberApiKey:false}),/quota exceeded/);
+  assert.deepEqual(world.local.data[VAULT_KEY],record);
+  assert.equal((await storeOn(restarted(world)).unlock(protector)).aiApiKey,"sk-ds");
 });
 
 /**
@@ -627,13 +615,13 @@ test("清掉密钥的每一步失败或中断：密钥已经没了的话，之�
           const world = await setup();
           const store = storeOn(world);
           const opened = await store.load();
-          const hadRecord = Object.hasOwn(world.local.data, API_KEY_LOCAL_KEY);
+          const hadRecord = !!world.local.data[VAULT_KEY];
           const faulty = failsAtStep(world, step, interrupted);
 
           await clear(storeOn(faulty.storage), opened).catch(() => undefined);
           if (faulty.writes() < step) break;
 
-          const recordGone = hadRecord && !Object.hasOwn(world.local.data, API_KEY_LOCAL_KEY);
+          const recordGone = hadRecord && !world.local.data[VAULT_KEY];
           const keyGone = (await store.load()).aiApiKey !== opened.aiApiKey;
           if (recordGone || keyGone) {
             await assert.rejects(store.save(opened, opened.settingsRevision), { code: "SETTINGS_STALE" }, label);
@@ -673,7 +661,8 @@ test("没选记住、会话是空的、本机留着完整记录：不用它，�
 test("选了记住时只认本机那份：会话里残留的另一把不用", async () => {
   const world = await remembered();
   world.session.data[API_KEY_SESSION_KEY] = { key: "sk-stale", origin: DEEPSEEK_ORIGIN };
-  assert.equal((await storeOn(world).load()).aiApiKey, "sk-ds");
+  assert.equal((await storeOn(world).load()).keyLocked,true);
+  assert.equal((await storeOn(world).unlock(protector)).aiApiKey,"sk-ds");
 });
 
 test("选了记住、本机记录缺失或版本不对：读到的是空密钥，不回落到会话里的另一把", async () => {
@@ -714,7 +703,7 @@ test("本机那份格式不对也删得掉：读取、清除密钥、取消记�
     ["开关关着时取消记住", false, (store) => store.update({ rememberApiKey: false })],
     ["开关开着时清除密钥", true, (store) => store.update({ aiApiKey: "" })],
     ["开关开着时取消记住", true, (store) => store.update({ rememberApiKey: false })],
-    ["开关开着时表单取消记住", true, (store) => store.save(form, NO_REVISION)],
+    ["开关开着时表单取消记住", true, async (store) => store.save(form, (await store.load()).settingsRevision)],
   ];
   for (const record of records) {
     for (const [path, rememberApiKey, act] of paths) {
@@ -772,7 +761,8 @@ test("记住时改外观、开关卡片：不重写那份密钥，也不重新�
 
   assert.deepEqual(writes, [[SETTINGS_STORAGE_KEY], [SETTINGS_STORAGE_KEY]]);
   assert.deepEqual(world.accessLevels, []);
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], REMEMBERED_RECORD);
+  assert.ok(validVault(world.local.data[VAULT_KEY],ownerOf(normalize(DEEPSEEK))));
+  assert.doesNotMatch(JSON.stringify(world.local.data),/sk-ds/);
   assert.equal((await storeOn(restarted(world)).load()).accentTheme, "redblack");
 });
 
@@ -782,8 +772,8 @@ test("记住时换密钥：重写本机记录，重新申请访问限制，修�
 
   await storeOn(world).save({ ...DEEPSEEK, aiApiKey: "sk-ds-2", rememberApiKey: true }, before);
 
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], { ...REMEMBERED_RECORD, key: "sk-ds-2" });
   assert.deepEqual(world.accessLevels, [{ accessLevel: "TRUSTED_CONTEXTS" }]);
+  assert.equal((await storeOn(restarted(world)).unlock(protector)).aiApiKey,"sk-ds-2");
   assert.notEqual(revisionOf(world), before);
 });
 
@@ -797,7 +787,7 @@ test("记住时同一把密钥写明新来源换服务商：本机记录改绑�
   );
 
   assert.equal(saved.aiApiKey, "sk-ds");
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], { ...REMEMBERED_RECORD, origin: ANTHROPIC_ORIGIN });
+  assert.ok(validVault(world.local.data[VAULT_KEY],ownerOf(saved)));
   assert.notEqual(revisionOf(world), before);
 });
 
@@ -811,7 +801,7 @@ test("记住时换密钥、访问限制申请不下来：旧记录和设置原�
   assert.deepEqual(contents(world), before);
 });
 
-test("打开记住时记录、开关和修订号一次写完：只有一次写入，三个键都在里面", async () => {
+test("打开记住时记录、开关和修订号一次写完：只有一次写入，密文与锁定版本同时提交", async () => {
   const world = restrictable();
   await storeOn(world).save({ ...DEEPSEEK, aiApiKey: "sk-ds" }, NO_REVISION);
   const writes: string[][] = [];
@@ -828,7 +818,7 @@ test("打开记住时记录、开关和修订号一次写完：只有一次写�
 
   await storeOn(watched).save({ ...DEEPSEEK, aiApiKey: "sk-ds", rememberApiKey: true }, revisionOf(world));
 
-  assert.deepEqual(writes, [[API_KEY_LOCAL_KEY, SETTINGS_STORAGE_KEY, SETTINGS_REVISION_KEY].sort()]);
+  assert.deepEqual(writes, [[VAULT_KEY, KEY_EPOCH, SETTINGS_STORAGE_KEY, SETTINGS_REVISION_KEY].sort()]);
 });
 
 test("记住和数据同意分开算：没同意也能记住，撤销同意不删记录，同意字段只由同意改", async () => {
@@ -839,13 +829,15 @@ test("记住和数据同意分开算：没同意也能记住，撤销同意不�
     NO_REVISION,
   );
 
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], REMEMBERED_RECORD);
+  assert.ok(validVault(world.local.data[VAULT_KEY],ownerOf(normalize(DEEPSEEK))));
+  assert.doesNotMatch(JSON.stringify(world.local.data),/sk-ds/);
   assert.equal(saved.dataConsentVersion, 0);
   assert.deepEqual(validate(saved, "zh").errors, [DATA_CONSENT_ERROR]);
 
   await store.setDataConsent(true);
   await store.setDataConsent(false);
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], REMEMBERED_RECORD);
+  assert.ok(validVault(world.local.data[VAULT_KEY],ownerOf(normalize(DEEPSEEK))));
+  assert.doesNotMatch(JSON.stringify(world.local.data),/sk-ds/);
 });
 
 test("没选记住时改外观、开关卡片、改数据说明的确认：都不会把会话里的密钥写进磁盘", async () => {
@@ -876,7 +868,7 @@ test("只勾选、没保存：改设置和确认启用都打不开记住，密�
   assert.equal(Object.hasOwn(world.local.data, API_KEY_LOCAL_KEY), false);
   assert.doesNotMatch(JSON.stringify(world.local.data), /sk-ds/);
   assert.deepEqual(world.accessLevels, []);
-  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN });
+  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN, ...(world.local.data[KEY_EPOCH] ? {epoch:world.local.data[KEY_EPOCH]} : {}) });
 });
 
 test("改设置写不回密钥、来源和服务商：清除全部之后，过时页面的补丁不生效", async () => {
@@ -921,7 +913,8 @@ test("记住时改设置换不了密钥绑定的地址：本机记录原样，�
   // @ts-expect-error 换地址走 save
   await store.update({ ...evil, aiApiKeyOrigin: "https://evil.example/" });
 
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], REMEMBERED_RECORD);
+  assert.ok(validVault(world.local.data[VAULT_KEY],ownerOf(normalize(DEEPSEEK))));
+  assert.doesNotMatch(JSON.stringify(world.local.data),/sk-ds/);
   assert.equal(savedSettings(world)["presetId"], "deepseek");
   assert.equal(savedSettings(world)["rememberApiKey"], true);
   assert.deepEqual(world.accessLevels, []);
@@ -968,11 +961,10 @@ test("表单没写来源、地址改成不合法的：记住的那把留着，�
   const world = await remembered();
   const typo = { presetId: "custom", aiBaseUrl: "http://typo.example.com", aiModel: "m", ...DATA_CONSENT_CONFIRMED };
 
-  const saved = await storeOn(world).save({ ...typo, aiApiKey: "sk-ds", rememberApiKey: true }, revisionOf(world));
-
-  assert.equal(saved.aiApiKey, "sk-ds");
-  assert.equal(saved.aiApiKeyOrigin, DEEPSEEK_ORIGIN);
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], REMEMBERED_RECORD);
+  await assert.rejects(storeOn(world).save({ ...typo, aiApiKey:"sk-ds", rememberApiKey:true },revisionOf(world)), {code:"REMEMBER_KEY_UNBOUND"});
+  assert.equal((await storeOn(world).load()).aiApiKeyOrigin,DEEPSEEK_ORIGIN);
+  assert.ok(validVault(world.local.data[VAULT_KEY],ownerOf(normalize(DEEPSEEK))));
+  assert.doesNotMatch(JSON.stringify(world.local.data),/sk-ds/);
 });
 
 test("勾了记住但密钥没有所属来源：整次不存，也不申请访问限制", async () => {
@@ -1437,14 +1429,12 @@ test("读到本机残留时换独占锁重读：读的时候开了记住，不�
   await nextTurn();
   held.release();
   await saving;
-  const loaded = await reading;
-
-  assert.equal(loaded.aiApiKey, "sk-ds");
-  assert.deepEqual(world.local.data[API_KEY_LOCAL_KEY], REMEMBERED_RECORD);
-  assert.deepEqual(
-    requests.map(({ mode }) => mode),
-    ["shared", "exclusive", "exclusive"],
-  );
+  await reading;
+  assert.equal((await storeOn(world).load()).aiApiKey,"sk-ds");
+  assert.ok(validVault(world.local.data[VAULT_KEY],ownerOf(normalize(DEEPSEEK))));
+  assert.doesNotMatch(JSON.stringify(world.local.data),/sk-ds/);
+  assert.equal(requests[0]?.mode,"shared");
+  assert.equal(requests.at(-1)?.mode,"exclusive");
 });
 
 test("读设置用共享锁：读和读不互相等，和写排同一把锁", async () => {
@@ -1574,7 +1564,7 @@ test("启用确认和数据同意分开记：确认启用不算同意，也不�
   assert.equal(confirmed.dataConsentVersion, 0);
   assert.equal(confirmed.aiApiKey, "sk-ds");
   assert.equal(confirmed.accentTheme, "redblack");
-  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN });
+  assert.deepEqual(world.session.data[API_KEY_SESSION_KEY], { key: "sk-ds", origin: DEEPSEEK_ORIGIN, ...(world.local.data[KEY_EPOCH] ? {epoch:world.local.data[KEY_EPOCH]} : {}) });
   assertNoKeyFields(savedSettings(world));
 });
 
@@ -1720,4 +1710,75 @@ test("清除全部数据以后回到没问过；这一项和设置一起不进�
   assert.equal((await store.load()).rememberKeyAsked, false);
   assert.equal(STORAGE_PLAN[SETTINGS_STORAGE_KEY].backup, false);
   assert.equal(STORAGE_PLAN[SETTINGS_STORAGE_KEY].clearAll, "clear");
+});
+
+test("旧版记住的明文和会话残留首次读取即移除，其他设置保留", async()=>{
+  const world=restrictable({[SETTINGS_STORAGE_KEY]:{...DEEPSEEK,rememberApiKey:true,accentTheme:"redblack"},[API_KEY_LOCAL_KEY]:REMEMBERED_RECORD},
+    {[API_KEY_SESSION_KEY]:REMEMBERED_RECORD});
+  const store=storeOn(world);
+  const result=await store.load();
+  assert.equal(result.legacyRemoved,true);
+  assert.equal(result.accentTheme,"redblack");
+  assert.equal(result.aiApiKey,"");
+  assert.equal(result.rememberApiKey,false);
+  assert.doesNotMatch(JSON.stringify(contents(world)),/sk-ds/);
+  assert.deepEqual(await store.load(),result);
+});
+
+test("在锁定状态改语言和保存模型不会抹去密文，手动锁定使旧表单失效",async()=>{
+  const world=await remembered();
+  const store=storeOn(world);
+  const opened=await store.load();
+  const old=structuredClone(world.local.data[VAULT_KEY]);
+  const locked=await store.lock();
+  assert.equal(locked.keyLocked,true);
+  assert.equal(locked.aiApiKey,"");
+  assert.notEqual(locked.keyEpoch,opened.keyEpoch);
+  await assert.rejects(store.save(opened, opened.settingsRevision),{code:"SETTINGS_STALE"});
+  await store.update({language:"en"});
+  await store.save({...locked,aiApiKey:undefined,aiModel:"model2"},locked.settingsRevision);
+  assert.deepEqual(world.local.data[VAULT_KEY],old);
+  assert.equal((await store.unlock(protector)).aiApiKey,"sk-ds");
+});
+
+test("解锁正在等待身份验证时另一窗口删除或清除全部，迟到的结果不能恢复密钥", async()=>{
+  for (const all of [true,false]) {
+    const world=await remembered();
+    const store=storeOn(world);
+    await store.lock();
+    const started=deferred(),done=deferred();
+    const unlocking=store.unlock({...protector,async open(r){started.resolve();await done.promise;return protector.open(r);}});
+    await started.promise;
+    if(all) await store.clearAll();else await store.update({aiApiKey:""});
+    done.resolve();
+    await assert.rejects(unlocking,{code:"SETTINGS_STALE"});
+    assert.equal((await store.load()).aiApiKey,"");
+    assert.equal(world.local.data[VAULT_KEY],undefined);
+    assert.equal(world.session.data[API_KEY_SESSION_KEY],undefined);
+  }
+});
+
+test("更换通行密钥取消时保留原密文，旧凭据丢失可填新密钥替换",async()=>{
+  const world=await remembered();
+  const store=storeOn(world);
+  const before=await store.load();
+  const old=contents(world);
+  await assert.rejects(store.save({...before,aiApiKey:undefined},before.settingsRevision,{...protector,seal:async()=>{throw new Error("cancel");}},true),/cancel/);
+  assert.deepEqual(contents(world),old);
+  const locked=await store.lock();
+  await assert.rejects(store.unlock(fakePasskey()),/unknown/);
+  const next=fakePasskey();
+  await store.save({...locked,aiApiKey:"sk-replaced"},locked.settingsRevision,next);
+  await store.lock();
+  await assert.rejects(store.unlock(protector),/unknown/);
+  assert.equal((await store.unlock(next)).aiApiKey,"sk-replaced");
+  assert.doesNotMatch(JSON.stringify(world.local.data),/sk-replaced|sk-ds/);
+});
+
+test("带密钥的本机服务在锁定时不允许按无密钥服务发送",async()=>{
+  const store=storeOn(restrictable());
+  await store.save({...DATA_CONSENT_CONFIRMED,presetId:"custom",aiBaseUrl:"http://localhost:11434/v1",aiApiKey:"local",aiModel:"m",rememberApiKey:true},"");
+  const locked=await store.lock();
+  assert.equal(validate(locked,"zh").ok,false);
+  assert.equal(validate(await store.unlock(protector),"zh").ok,true);
 });

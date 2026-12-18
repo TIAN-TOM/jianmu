@@ -793,7 +793,7 @@ test("卡片：配好过、密钥随浏览器重启清空时，说明直说要�
     settings: document.querySelector("#card-body > :first-child > #card-setup + #card-settings")?.getAttribute("data-variant") ?? null,
     generate: Boolean(document.getElementById("card-generate")),
   }))()`);
-  assert.equal(shown.setup, "API 密钥随浏览器重启或扩展更新清空了，生成概览要先到设置页重新填；勾选「在这台电脑上记住密钥」就不用每次填。");
+  assert.equal(shown.setup, "API 密钥已清空，请重新填写。下次可选择「使用通行密钥加密保存」。");
   assert.equal(shown.settings, "primary");
   assert.equal(shown.generate, false);
   const officialOnly = await open(`${SAMPLE}?setup=key#official-no-captions`);

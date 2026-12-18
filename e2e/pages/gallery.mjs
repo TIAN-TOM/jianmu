@@ -311,8 +311,8 @@ test("组件样张：首次启用说明按三节列出完整说明；说明更�
         const button = root.querySelector(".activation-foot button");
         return {
           title: root.querySelector("h2").textContent,
-          headings: [...root.querySelectorAll(":scope > .activation-section h3")].map((h) => h.textContent),
-          lines: [...root.querySelectorAll(":scope > .activation-section li")].map((li) => li.textContent),
+          headings: [...root.querySelectorAll(":is(:scope, :scope > details) > .activation-section h3")].map((h) => h.textContent),
+          lines: [...root.querySelectorAll(":scope > .activation-section li, :scope:not([data-updated]) > details > .activation-section li")].map((li) => li.textContent),
           full: root.querySelector("details summary")?.textContent ?? null,
           button: [button.textContent, button.disabled],
           alert: root.querySelector("[role='alert']")?.textContent ?? null,
@@ -329,7 +329,7 @@ test("组件样张：首次启用说明按三节列出完整说明；说明更�
   assert.match(fresh.personal, /只在本机.*500.*不上传.*不进备份/);
   assert.deepEqual(fresh.headings, ["会读取什么", "用来做什么", "本机存什么"]);
   assert.deepEqual(fresh.lines.toSorted(), items.map((item) => item.text).toSorted());
-  assert.deepEqual([fresh.full, fresh.button, fresh.alert, fresh.icon], [null, ["启用简幕", false], null, ""]);
+  assert.deepEqual([fresh.full, fresh.button, fresh.alert, fresh.icon], ["查看读取范围、用途和保存期限", ["启用简幕", false], null, ""]);
   assert.equal(fresh.footnote, "启用只在本机读取和处理。发给模型服务要另外在设置页同意。");
 
   const updated = await read("activation-updated");

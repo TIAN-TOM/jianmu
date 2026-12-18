@@ -10,8 +10,8 @@
 // 页面上没有文字稿、播放器有字幕的视频：点读取时简幕替用户开一下播放器的字幕，接住播放器自己取回的那份，读完关上，生成概览。
 // 确实没有字幕的视频：卡片展开时问一句页面播放器上的字幕轨，直接说没有字幕，不摆「生成概览」，页面上什么都没点。
 // 最后打开「打开就出结论」：新开的视频不用点，简幕替用户点开文字稿读完、关上，生成概览。
-// 第一个加载：装的是日用包，之后导入的产品模块按日用构建的开关取值算。
-import "../scripts/lib/daily-globals.mjs";
+// 第一个加载：装的是对应版本，确认指纹和构建开关必须一致。
+import { release } from "./youtube-build.mjs";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -56,7 +56,7 @@ if (!executable) throw new Error("用 CHROME_PATH 指定 Chrome for Testing 的�
 const { version } = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 const work = mkdtempSync(join(tmpdir(), "jianmu-e2e-youtube-"));
 const extensionDir = join(work, "extension");
-prepareExtension({ zip: join(ROOT, "dist", `jianmu-${version}-daily.zip`), dir: extensionDir, origins: [ANTHROPIC.origin, `https://${TUBE_HOST}`] });
+prepareExtension({ zip: join(ROOT, "dist", `jianmu-${version}${release ? "" : "-daily"}.zip`), dir: extensionDir, origins: [ANTHROPIC.origin, `https://${TUBE_HOST}`] });
 
 const mock = await startMockServer({ dir: work });
 const browser = launchChrome({ executable, profileDir: join(work, "profile"), hostRules: mock.hostRules, extensionDir });
@@ -314,21 +314,26 @@ async function flow(launcher, panelUrl, worker) {
   await until("卡片上也有章节", async () => (await cardText(card)).includes("模拟服务写的章节"));
   if ((await cardCollapsed(card)) !== "false") throw new Error("卡片该展开着");
   console.log("✓ 侧边栏生成的概览，卡片跟着摆出结论和章节");
-  if ((await textOf(panel, ".comment-block .section-title")) !== "已读 2 条评论" || !(await cardText(card)).includes("已读 2 条评论")) {
-    throw new Error("先读字幕，再从侧边栏生成概览，两处都应显示已读 2 条评论");
+  if (release) {
+    if (await textOf(panel, ".comment-block .section-title")) throw new Error("发行包不得读取评论");
+    console.log("✓ 发行包没有日用版评论");
+  } else {
+    if ((await textOf(panel, ".comment-block .section-title")) !== "已读 2 条评论" || !(await cardText(card)).includes("已读 2 条评论")) {
+      throw new Error("先读字幕，再从侧边栏生成概览，两处都应显示已读 2 条评论");
+    }
+    console.log("✓ 已有字幕时，从侧边栏生成概览，卡片和侧边栏只统计本页的两条顶层评论");
+    await evaluate(video, `(() => {
+      const list = document.getElementById("comments");
+      const next = list.firstElementChild.cloneNode(true);
+      next.querySelector("#content-text").textContent = "第三条补充了步骤";
+      list.append(next);
+      return true;
+    })()`);
+    await until("点重新生成", () => clickIn(panel, ".overview-actions button", "重新生成"));
+    await until("重新生成后两处都能读到第三条", async () =>
+      (await textOf(panel, ".comment-block .section-title")) === "已读 3 条评论" && (await cardText(card)).includes("已读 3 条评论"));
+    if (tubeCalls() !== tubeBefore) throw new Error("读本页评论不应向 YouTube 发请求");
   }
-  console.log("✓ 已有字幕时，从侧边栏生成概览，卡片和侧边栏只统计本页的两条顶层评论");
-  await evaluate(video, `(() => {
-    const list = document.getElementById("comments");
-    const next = list.firstElementChild.cloneNode(true);
-    next.querySelector("#content-text").textContent = "第三条补充了步骤";
-    list.append(next);
-    return true;
-  })()`);
-  await until("点重新生成", () => clickIn(panel, ".overview-actions button", "重新生成"));
-  await until("重新生成后两处都能读到第三条", async () =>
-    (await textOf(panel, ".comment-block .section-title")) === "已读 3 条评论" && (await cardText(card)).includes("已读 3 条评论"));
-  if (tubeCalls() !== tubeBefore) throw new Error("读本页评论不应向 YouTube 发请求");
   // 只在手动点开过的卡片上试：没点过的卡片再点一下，就不跟模式和侧边栏走了，后面的步骤要它跟。
   if (yields) {
     await frameFollowsFold(video, card);
@@ -391,21 +396,22 @@ async function flow(launcher, panelUrl, worker) {
   const firstAgain = await evaluate(panel, `chrome.runtime.sendMessage(${JSON.stringify({ type: "transcript.get", req: { video: FIRST, mode: "cache-only" } })})`);
   if (!firstAgain?.ok || !firstAgain.value.transcript.cues.some((cue) => cue.text === lineOne)) throw new Error(`上一个视频的字幕被改了：${JSON.stringify(firstAgain)}`);
   console.log("✓ 站内换视频：卡片跟到新视频；面板没更新时不认，更新后读到新视频的，上一个视频的字幕不受影响");
-  // 换了字幕但上一条视频的评论还留在页面上。不能把它们归给新视频，也不能报成零条。
-  const readComments = () => evaluate(worker, `chrome.tabs.sendMessage(${tabId}, ${JSON.stringify({ type: "youtube.comments", req: { videoId: SECOND_ID } })}, { frameId: 0 })`);
-  const old = await readComments();
-  if (old?.videoId || old?.comments?.length !== 0) throw new Error("换视频后交出了上一条视频的评论");
-  await evaluate(video, `(() => {
-    const list = document.getElementById("comments");
-    const next = list.firstElementChild.cloneNode(true);
-    next.querySelector("#content-text").textContent = "新视频的评论";
-    list.replaceChildren(next);
-    return true;
-  })()`);
-  const fresh = await readComments();
-  if (fresh?.videoId !== SECOND_ID || fresh?.readCount !== 1 || fresh.comments[0]?.text !== "新视频的评论") throw new Error("更新后的评论没有跟到新视频");
-  console.log("✓ 重新生成更新评论数，站内换视频时跳过旧评论，新评论加载后可以正常读取");
-
+  if (!release) {
+    // 换了字幕但上一条视频的评论还留在页面上。不能把它们归给新视频，也不能报成零条。
+    const readComments = () => evaluate(worker, `chrome.tabs.sendMessage(${tabId}, ${JSON.stringify({ type: "youtube.comments", req: { videoId: SECOND_ID } })}, { frameId: 0 })`);
+    const old = await readComments();
+    if (old?.videoId || old?.comments?.length !== 0) throw new Error("换视频后交出了上一条视频的评论");
+    await evaluate(video, `(() => {
+      const list = document.getElementById("comments");
+      const next = list.firstElementChild.cloneNode(true);
+      next.querySelector("#content-text").textContent = "新视频的评论";
+      list.replaceChildren(next);
+      return true;
+    })()`);
+    const fresh = await readComments();
+    if (fresh?.videoId !== SECOND_ID || fresh?.readCount !== 1 || fresh.comments[0]?.text !== "新视频的评论") throw new Error("更新后的评论没有跟到新视频");
+    console.log("✓ 重新生成更新评论数，站内换视频时跳过旧评论，新评论加载后可以正常读取");
+  }
   await modernFlow(launcher, panel, worker, windowId);
 }
 
@@ -597,7 +603,7 @@ async function autoFlow(launcher, panel, worker, windowId) {
   const verdict = () => evaluate(panel, `chrome.runtime.sendMessage(${JSON.stringify({ type: "overview.get", req: { video } })}).then((reply) => reply?.value?.overview?.analysis?.verdict?.summary ?? "")`);
   await until("不用点就生成了结论", async () => (await verdict()).includes("模拟服务写的核心结论"));
   const count = await evaluate(panel, `chrome.runtime.sendMessage(${JSON.stringify({ type: "overview.get", req: { video } })}).then((reply) => reply?.value?.overview?.analysis?.verdict?.comments?.readCount)`);
-  if (count !== 2) throw new Error(`自动生成应读到本视频的两条顶层评论，实际为 ${count}`);
+  if (release ? count!==undefined : count !== 2) throw new Error(`自动生成应读到本视频的两条顶层评论，实际为 ${count}`);
   await until("简幕读完关上了文字稿", () => evaluate(page, `document.body.hasAttribute("data-e2e-panel-closed")`));
   const visibility = await evaluate(page, `document.getElementById("e2e-open-panel").getAttribute("visibility")`);
   if (visibility !== "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN") throw new Error(`读完面板还开着：${visibility}`);
@@ -612,7 +618,7 @@ try {
   await cdp.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: true, flatten: true });
   await cdp.send("Target.setDiscoverTargets", { discover: true });
   const { id } = await browser.loadExtension(TIMEOUT_MS);
-  console.log(`✓ ${product} 装上了日用包 ${id}`);
+  console.log(`✓ ${product} 装上了${release?"发行包":"日用包"} ${id}`);
   const worker = await until("service worker 启动", () => findSession("service_worker", `chrome-extension://${id}/background.js`));
 
   const pageUrl = `chrome-extension://${id}/pages/sidepanel.html`;

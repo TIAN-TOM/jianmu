@@ -613,3 +613,17 @@ details.field[open] {
 a.button {
   text-decoration: none;
 }
+
+.key-management {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.key-menu > summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.key-menu[open] > summary {
+  margin-bottom: var(--space-2);
+}

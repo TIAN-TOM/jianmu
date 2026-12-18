@@ -3,6 +3,9 @@
 import type { ClearScope } from "../core/clear-guard.ts";
 import {
   API_KEY_LOCAL_KEY,
+  VAULT_KEY,
+  AUTO_SKIP_KEY,
+  KEY_EPOCH,
   API_KEY_SESSION_KEY,
   APPEARANCE_CACHE_KEY,
   AUTO_LEDGER_KEY,
@@ -55,6 +58,9 @@ export const STORAGE_PLAN = {
   [USAGE_STORAGE_KEY]: { area: "session", clearCache: "clear", clearAll: "clear", backup: false },
   [SETTINGS_STORAGE_KEY]: { area: "local", clearCache: "keep", clearAll: "clear", backup: false },
   [API_KEY_SESSION_KEY]: { area: "session", clearCache: "keep", clearAll: "clear", backup: false },
+  [AUTO_SKIP_KEY]: { area: "session", clearCache: "keep", clearAll: "clear", backup: false },
+  [VAULT_KEY]: { area: "local", clearCache: "keep", clearAll: "clear", backup: false },
+  [KEY_EPOCH]: { area: "local", clearCache: "keep", clearAll: "clear", backup: false },
   [API_KEY_LOCAL_KEY]: { area: "local", clearCache: "keep", clearAll: "clear", backup: false },
   [TRANSCRIPT_MODES_KEY]: { area: "session", clearCache: "keep", clearAll: "clear", backup: false },
   [WATCH_SESSIONS_KEY]: { area: "session", clearCache: "keep", clearAll: "clear", backup: false },

@@ -1,5 +1,5 @@
 // 设置页：确认启用之前只有启用说明、资料和「关于」两节，「关于」里的版本号、构建标识和四个链接都对；确认以后能保存服务商、密钥和模型，拉模型列表（状态行说已保存，框里的型号不在列表里时提醒）、测试连接对着模拟的模型服务走通，
-// 密钥只进会话存储，保存了密钥以后问一次要不要记住（答「不用」不再问，答「记住」就记下）；本机 http 地址不填密钥也能保存、拉列表和测试连接，Ollama 预设不填密钥也能保存，本机服务回 403 时报来源被拒；导出的备份清除全部数据后能再导回来，
+// 密钥默认只进会话存储，保存后不再回填或二次询问；本机 http 地址不填密钥也能保存、拉列表和测试连接，Ollama 预设不填密钥也能保存，本机服务回 403 时报来源被拒；导出的备份清除全部数据后能再导回来，
 // 超过单条消息上限的备份也一样；清除数据的确认框同一时间只开一个。各测试开头先清除全部数据，从没启用的状态开始。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -197,15 +197,8 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   // 没勾同意先保存：提示还差同意。勾上以后这句话跟着变，不留着「请勾选」。
   await clickButton(page, "保存");
   assert.match(await statusStarts(page, "ai-service", "已保存，但 AI 功能暂时用不了"), /我已了解/);
-  // 保存了密钥、没记住：按钮下面问要不要记住，下面照写不加密的说明，两个按钮一样分量；答「不用」就收起，之后再保存也不问。
-  await page.waitFor("问要不要记住密钥", `document.getElementById("rememberAsk") !== null`);
-  const ask = await page.evaluate(`(() => { const box = document.getElementById("rememberAsk"); return { question: box.querySelector(".confirm-question").textContent, hint: box.querySelector(".hint").textContent, buttons: [...box.querySelectorAll("button")].map((node) => [node.textContent.trim(), node.dataset.variant]) }; })()`);
-  assert.equal(ask.question, "要把密钥记在这台电脑上吗？");
-  assert.match(ask.hint, /不加密/);
-  assert.deepEqual(ask.buttons, [["记住", "secondary"], ["不用", "secondary"]]);
-  assert.equal(await page.evaluate(`document.getElementById("rememberApiKey").checked`), false, "默认照旧不记住");
-  await clickButton(page, "不用", "#rememberAsk");
-  await page.waitFor("那一问收起", `document.getElementById("rememberAsk") === null`);
+  assert.equal(await page.evaluate('document.querySelector("#rememberAsk") === null'),true);
+  assert.equal(await page.evaluate('document.querySelector("#aiApiKey") === null'),true);
   await page.click("#dataConsent");
   await page.waitFor("同意记下了", `document.getElementById("dataConsent").checked`);
   await page.waitFor("那句还差同意的提示换掉了", `${statusText("ai-service")} === "已保存。"`);
@@ -283,16 +276,11 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   await page.waitFor("点候选填进模型框", `document.getElementById("aiModel").value === ${JSON.stringify(ANTHROPIC.model)}`);
   assert.equal(await page.overflowsX(), false);
 
-  // 勾记住密钥：要点保存才算数的那句话写在勾选框下面；取消以后也写在那里。没保存过，密钥还是只在会话里。
-  await page.click("#rememberApiKey");
-  assert.equal(await statusStarts(page, "ai-service", "点「保存」以后"), "点「保存」以后，密钥才会记在这台电脑上。");
-  const remembering = await placedStatus(page, "#rememberApiKey");
-  assert.deepEqual({ at: remembering.at, inView: remembering.inView, shown: remembering.shown }, { at: "remember", inView: true, shown: 1 });
-  assert.ok(remembering.gap >= 0 && remembering.gap <= 16, `离勾选框 ${remembering.gap} 像素`);
-  await page.click("#rememberApiKey");
-  await statusStarts(page, "ai-service", "已不再记住密钥");
-  assert.equal((await placedStatus(page, "#rememberApiKey")).at, "remember");
-
+  if(await page.evaluate('!!document.querySelector("#rememberApiKey")')){
+    await page.click("#rememberApiKey");
+    assert.equal(await page.evaluate('document.querySelector("#rememberApiKey").checked'),true);
+    await page.click("#rememberApiKey");
+  }
   await clickButton(page, "保存");
   assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存。");
   assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true, "答过不用，不再问");
@@ -314,7 +302,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   // 重新打开设置页，表单按存着的设置填回来。
   const reopened = await open(PAGE_PATHS.options, { width: WIDTH });
   await reopened.waitFor("重新打开后表单填回来", `document.getElementById("aiModel")?.value === ${JSON.stringify(ANTHROPIC.model)}`);
-  assert.equal(await reopened.evaluate(`document.getElementById("aiApiKey").value`), ANTHROPIC.key);
+  assert.equal(await reopened.evaluate(`document.getElementById("aiApiKey")`), null);
   assert.equal(await statusOf(reopened, "ai-service"), "", "密钥还在，不提示");
 
   // 浏览器重启以后会话里的密钥没了：再打开设置页，密钥框下面直接说要重新填，也不再摆「先选一类服务」。
@@ -333,34 +321,22 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   assert.equal(await restarted.evaluate(`document.getElementById("rememberAsk") === null`), true);
 });
 
-test("设置页：保存后问要不要记住密钥，能限制本机存储的访问才记住，否则只留在会话里", async ({ open }) => {
-  const page = await freshOptions(open);
+test("设置页：只在保存前选择加密，默认不打扰，保存后不回填明文", async ({open})=>{
+  const page=await freshOptions(open);
   await enable(page);
-  await fill(page, "#preset", ANTHROPIC.presetId);
-  await fill(page, "#aiApiKey", ANTHROPIC.key);
+  await fill(page,"#preset",ANTHROPIC.presetId);
+  await fill(page,"#aiApiKey",ANTHROPIC.key);
+  assert.equal(await page.evaluate('!!document.querySelector("#rememberApiKey")?.checked'),false);
   await page.click("#dataConsent");
-  await page.waitFor("同意记下了", `document.getElementById("dataConsent").checked`);
-  await clickButton(page, "保存");
-  await page.waitFor("问要不要记住密钥", `document.getElementById("rememberAsk") !== null`);
-  await clickButton(page, "记住", "#rememberAsk");
-  if (await page.evaluate('typeof chrome.storage.local.setAccessLevel !== "function"')) {
-    assert.match(await statusStarts(page, "ai-service", "没有保存"), /没能限制本机存储的访问范围/);
-    const [local, session] = await page.evaluate(`Promise.all([chrome.storage.local.get(${JSON.stringify(API_KEY_LOCAL_KEY)}), chrome.storage.session.get(${JSON.stringify(API_KEY_SESSION_KEY)})])`);
-    assert.equal(local[API_KEY_LOCAL_KEY], undefined);
-    assert.equal(session[API_KEY_SESSION_KEY]?.key, ANTHROPIC.key);
-    return;
-  }
-  assert.equal(await statusStarts(page, "ai-service", "已保存，密钥"), "已保存，密钥已记在这台电脑上。");
-  assert.equal(await page.evaluate(`document.getElementById("rememberApiKey").checked`), true);
-  assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true);
-  const local = await page.evaluate(`chrome.storage.local.get(${JSON.stringify(API_KEY_LOCAL_KEY)})`);
-  assert.equal(local[API_KEY_LOCAL_KEY]?.key, ANTHROPIC.key);
-  // 取消记住、再保存：记住过就算问过，不再问。
-  await page.click("#rememberApiKey");
-  await statusStarts(page, "ai-service", "已不再记住密钥");
-  await clickButton(page, "保存");
-  assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存。");
-  assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true);
+  await clickButton(page,"保存");
+  await statusStarts(page,"ai-service","已保存");
+  assert.equal(await page.evaluate('!!document.querySelector("#rememberAsk, #aiApiKey")'),false);
+  assert.equal(await page.evaluate('JSON.stringify(document.body.innerText).includes('+JSON.stringify(ANTHROPIC.key)+')'),false);
+  const data=await page.evaluate("chrome.storage.local.get(null)");
+  assert.equal(data[API_KEY_LOCAL_KEY],undefined);
+  assert.equal(JSON.stringify(data).includes(ANTHROPIC.key),false);
+  await clickButton(page,"更换 API 密钥");
+  await page.waitFor("输入新密钥", 'document.querySelector("#aiApiKey")?.value===""');
 });
 
 /** 本机的 OpenAI 兼容服务，只开 http、不要密钥。记下每个请求的地址和认证头。models 是它列出的模型。 */

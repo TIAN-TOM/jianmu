@@ -25,6 +25,9 @@ const ROWS: readonly (readonly [string, Plan])[] = [
   ["jianmu_frame_results", { area: "session", clearCache: "clear", clearAll: "clear", backup: false }],
   ["jianmu_settings", { area: "local", clearCache: "keep", clearAll: "clear", backup: false }],
   ["jianmu_api_key", { area: "session", clearCache: "keep", clearAll: "clear", backup: false }],
+  ["jianmu_api_key_encrypted_v1", { area: "local", clearCache: "keep", clearAll: "clear", backup: false }],
+  ["jianmu_key_epoch", { area: "local", clearCache: "keep", clearAll: "clear", backup: false }],
+  ["jianmu_auto_skipped_tabs", { area: "session", clearCache: "keep", clearAll: "clear", backup: false }],
   ["jianmu_api_key_local", { area: "local", clearCache: "keep", clearAll: "clear", backup: false }],
   ["jianmu_transcript_modes", { area: "session", clearCache: "keep", clearAll: "clear", backup: false }],
   ["jianmu_watch_sessions", { area: "session", clearCache: "keep", clearAll: "clear", backup: false }],
@@ -43,10 +46,13 @@ function seeded() {
       jianmu_settings: { accent: "redblack" },
       jianmu_triage: { items: [] },
       jianmu_model_caps: { models: {} },
+      jianmu_api_key_encrypted_v1: {version:1,ciphertext:[1]},
+      jianmu_key_epoch: "version",
       jianmu_api_key_local: { version: 1, key: "test-key" },
       jianmu_settings_revision: "revision-old",
     }),
     session: memoryStorage({
+      jianmu_auto_skipped_tabs: {"1":null},
       jianmu_api_key: { key: "test-key" },
       jianmu_relaxed_params: { someModel: { temperature: false } },
       jianmu_usage: { analysis: { effort: "high", model: "some-model", usage: { input: 10, output: 5 } } },
@@ -75,13 +81,16 @@ test("清除缓存：只清字幕缓存、粗筛、模型能力、放宽记录�
 
   assert.deepEqual([...world.stores], ["notes", "overviews", "qa", "translations", "imports", "channels"]);
   assert.deepEqual(Object.keys(world.local.data).sort(), [
+    "jianmu_api_key_encrypted_v1",
     "jianmu_api_key_local",
+    "jianmu_key_epoch",
     "jianmu_settings",
     "jianmu_settings_revision",
   ]);
   assert.deepEqual(Object.keys(world.session.data).sort(), [
     "jianmu_api_key",
     "jianmu_auto_ledger",
+    "jianmu_auto_skipped_tabs",
     "jianmu_transcript_modes",
     "jianmu_watch_sessions",
   ]);

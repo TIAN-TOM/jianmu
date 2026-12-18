@@ -1,3 +1,5 @@
+import {unlockPanel} from "./unlock.ts";
+import {keyText} from "../shared/key-text.ts";
 // 速读：一句话结论在最上面，然后是模型生成的章节，每章展开看要点、金句和这一段的字幕，再是 B 站的官方总结和 UP 主分段。
 // 还没有概览时先摆官方总结和 UP 主分段，下面是「生成概览」和字幕。长视频边生成边显示，能停止、补上缺的部分、重新生成；
 // 没有结论时可以只用官方总结写一句。换过字幕时，依据旧字幕写的结论和章节标「基于旧字幕」，不删不改。
@@ -318,6 +320,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const hasOverview = Boolean(analysis && (hasChapters || analysis.keyQuotes?.length));
   const notReady = ready ? undefined : setupReason(config, uiLang.value);
   const setup = needsSetup(config);
+  const locked = config.state==="checked" && config.view.missing==="locked";
   // YouTube 上本机还没有字幕：能代开文字稿面板的构建里，点「生成概览」先经视频页读字幕。
   const { tabId, video } = panel.follow.target.value;
   const readFirst = FEATURE_YOUTUBE_OPEN_PANEL ? readsFirst(transcript, tabId) : false;
@@ -418,7 +421,9 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
         {/* 这个视频正在生成时，这排只留「本窗口全部生成」：别的视频照样能一起清点。 */}
         {state.loaded && (!running || (!setup && panel.batch.state.value.phase === "idle")) ? (
           <div class="state-actions overview-actions">
-            {running ? null : setup ? (
+            {running ? null : locked && canGenerate && !hasOverview && !config.view.needsConsent ? (
+              <Button variant="primary" disabled={panel.unlockBusy.value} onClick={()=>void unlockPanel(panel,()=>generate(false))}>{keyText(uiLang.value).generate}</Button>
+            ) : setup && (locked || (transcript.state==="failed" && transcript.failure.code!=="NOT_CACHED")) ? null : setup ? (
               <Button variant={hasOverview ? "secondary" : "primary"} onClick={() => panel.openSettingsAt("ai-service")}>
                 {setupAction(config, uiLang.value)}
               </Button>

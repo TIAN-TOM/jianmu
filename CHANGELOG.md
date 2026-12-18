@@ -1,5 +1,22 @@
 # 更新记录
 
+## 0.1.1
+
+**从 0.1.0 升级前，请确认你能重新取得或换发 API 密钥。** 升级会移除旧版保存在本机的明文密钥，学习资料和其他设置会保留。备份不含密钥。
+
+- 密钥默认仅在本次浏览器会话中使用。支持的设备可以选择用通行密钥加密保存 API 密钥，重启 Chrome 后验证身份即可解锁。
+- 立即锁定会停止排队的任务，并尝试取消已发出的请求。已经发送的部分仍可能计费。解锁或重新填写密钥时，简幕会跳过此前已打开的视频。
+- 首次启用时可展开查看详细说明。侧边栏在你前往设置时保留原视频的问题，返回后可以继续输入。
+- 改善了未登录时的提示和窄侧边栏中的字幕操作。
+
+### English
+
+Before updating from 0.1.0, make sure you can retrieve or replace your API key. The update removes the old unencrypted copy. Your study material and other settings are kept. Backups exclude keys.
+
+- Session storage remains the default. On supported devices, you can use a passkey to encrypt and save your API key locally. Verify your identity after restarting Chrome.
+- Locking stops queued work and attempts to cancel requests in progress. Providers may still charge for requests already sent. Unlocking or re-entering your key skips videos already open.
+- Expand the details on first use, keep a question while opening settings from the side panel and use subtitle controls in narrower windows.
+
 ## 0.1.0
 
 简幕的第一个公开版本。它帮你用更短的时间看懂长视频：先读结论和章节摘要，再按时间点回到原片核对。

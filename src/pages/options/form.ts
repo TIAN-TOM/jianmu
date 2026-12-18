@@ -32,24 +32,13 @@ export function formOf(settings: LoadedSettings): AiForm {
     presetId: settings.presetId,
     protocol: settings.protocol,
     aiBaseUrl: settings.aiBaseUrl,
-    aiApiKey: settings.aiApiKey,
+    aiApiKey: "",
     keyTyped: false,
     aiModel: settings.aiModel,
     featureModels: { ...settings.featureModels },
     rememberApiKey: settings.rememberApiKey,
   };
 }
-
-/** 两份表单的服务商、协议、地址和密钥都一样：「要不要记住密钥」问的还是同一把。 */
-export const sameCredentials = (a: AiForm, b: AiForm): boolean =>
-  a.presetId === b.presetId && a.protocol === b.protocol && a.aiBaseUrl === b.aiBaseUrl && a.aiApiKey === b.aiApiKey;
-
-/**
- * 保存完要不要问「记住密钥」：存下的有密钥、没记住也没问过，而且眼下的表单还是刚存的那一把、勾选框没被勾上。
- * 保存收尾要等后台回话，这期间用户可能改了密钥、换了服务商或者自己勾了记住：都以眼下的表单为准，不再问。
- */
-export const asksRememberAfterSave = (now: AiForm | null, written: LoadedSettings): boolean =>
-  written.aiApiKey !== "" && !written.rememberApiKey && !written.rememberKeyAsked && now !== null && !now.rememberApiKey && sameCredentials(now, formOf(written));
 
 /**
  * 换服务商：预设的地址和协议跟着换，模型换成预设给的；密钥只属于原来的来源，换到别家就清空，换回来再填上。
@@ -66,21 +55,18 @@ export function withPreset(form: AiForm, presetId: string, saved: LoadedSettings
     aiBaseUrl: custom ? form.aiBaseUrl : preset.baseUrl,
     aiModel: preset.id === saved.presetId ? saved.aiModel : preset.model,
   };
-  return rebound(form, next, saved);
+  return rebound(form, next);
 }
 
 /** 自定义地址或协议改了以后：来源变了，密钥和按功能选的模型跟着走。 */
-export function withAddress(form: AiForm, patch: Pick<AiForm, "aiBaseUrl"> | Pick<AiForm, "protocol">, saved: LoadedSettings): AiForm {
-  return rebound(form, { ...form, ...patch }, saved);
+export function withAddress(form: AiForm, patch: Pick<AiForm, "aiBaseUrl"> | Pick<AiForm, "protocol">, _saved: LoadedSettings): AiForm {
+  return rebound(form, { ...form, ...patch });
 }
 
-function rebound(before: AiForm, next: AiForm, saved: LoadedSettings): AiForm {
+function rebound(before: AiForm, next: AiForm): AiForm {
   const origin = originOf(next.aiBaseUrl);
   let key = { aiApiKey: next.aiApiKey, keyTyped: next.keyTyped };
-  if (origin !== originOf(before.aiBaseUrl)) {
-    // 回到已存密钥所属的来源就把它填回来；别的来源一律清空，免得把这家的密钥发给那家。
-    key = origin !== null && origin === saved.aiApiKeyOrigin ? { aiApiKey: saved.aiApiKey, keyTyped: false } : { aiApiKey: "", keyTyped: false };
-  }
+  if (origin !== originOf(before.aiBaseUrl) || next.presetId !== before.presetId || next.protocol !== before.protocol) key = { aiApiKey: "", keyTyped: false };
   const owner = featureModelsOwnerOf(next);
   const models = owner === featureModelsOwnerOf(before) ? next.featureModels : {};
   return { ...next, ...key, featureModels: models };
@@ -92,6 +78,11 @@ export function settingsInput(form: AiForm, saved: LoadedSettings): SettingsInpu
   return {
     ...saved,
     ...fields,
+    aiApiKey: keyTyped ? fields.aiApiKey : undefined,
+    rememberApiKey:
+      keyTyped || (form.presetId === saved.presetId && form.protocol === saved.protocol && originOf(form.aiBaseUrl) === originOf(saved.aiBaseUrl))
+        ? form.rememberApiKey
+        : false,
     aiApiKeyOrigin: keyTyped ? (originOf(form.aiBaseUrl) ?? "") : "",
     featureModels: { ...form.featureModels },
     featureModelsOwner: featureModelsOwnerOf(form),
@@ -108,14 +99,13 @@ export function chosenFeatures(form: AiForm): FeatureSlotId[] {
  * 同意过的人配过一轮了：密钥随重启清空以后不再摆，免得点一下把服务商换掉。
  */
 export function showsRegionChooser(saved: LoadedSettings): boolean {
-  if (saved.aiApiKey) return false;
+  if (saved.hasKey || saved.aiApiKey || saved.keyLocked) return false;
   if (saved.dataConsentVersion > 0) return false;
   if (Object.keys(saved.featureModels).length > 0) return false;
   return REGION_PRESETS.some((region) => region.presetId === saved.presetId);
 }
 
-const trimmedModels = (models: AiForm["featureModels"]): string =>
-  JSON.stringify(FEATURE_MODEL_SLOTS.map(({ id }) => (models[id] ?? "").trim()));
+const trimmedModels = (models: AiForm["featureModels"]): string => JSON.stringify(FEATURE_MODEL_SLOTS.map(({ id }) => (models[id] ?? "").trim()));
 
 /**
  * 表单上的服务商、地址、协议或模型和已保存的不一样。实际档位是后台按已保存的服务和模型算的，

@@ -14,6 +14,9 @@ export const IMAGE_PROBE_STORAGE_KEY = "jianmu_image_probe";
 // 解释当前画面的结果（只有文字，没有截图），在会话存储里，同样只有打开这项功能的构建会写。
 export const FRAME_RESULTS_KEY = "jianmu_frame_results";
 export const API_KEY_SESSION_KEY = "jianmu_api_key";
+export const AUTO_SKIP_KEY = "jianmu_auto_skipped_tabs";
+export const VAULT_KEY = "jianmu_api_key_encrypted_v1";
+export const KEY_EPOCH = "jianmu_key_epoch";
 export const API_KEY_LOCAL_KEY = "jianmu_api_key_local";
 export const SETTINGS_REVISION_KEY = "jianmu_settings_revision";
 export const AUTO_LEDGER_KEY = "jianmu_auto_ledger";
@@ -89,6 +92,9 @@ export const STORAGE_KEYS = [
   FRAME_RESULTS_KEY,
   API_KEY_SESSION_KEY,
   API_KEY_LOCAL_KEY,
+  VAULT_KEY,
+  AUTO_SKIP_KEY,
+  KEY_EPOCH,
   SETTINGS_REVISION_KEY,
   AUTO_LEDGER_KEY,
   WATCH_SESSIONS_KEY,

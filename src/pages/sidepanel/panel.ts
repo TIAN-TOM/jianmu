@@ -34,6 +34,8 @@ export interface Toast {
 }
 
 export interface Panel {
+  readonly unlockBusy: Signal<boolean>;
+  intent(): number;
   readonly api: PageApi;
   readonly activation: Activation;
   readonly config: ConfigWatch;
@@ -105,6 +107,17 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
   const qaOpen = signal(false);
   const notesOpen = signal(false);
   const draft = signal("");
+  const unlockBusy = signal(false);
+  let intent = 0;
+  let away: { target: string; question: string; open: boolean; tabId: number } | null = null;
+  function keepDraft() {
+    const { tabId, video } = follow.target.peek();
+    if (tabId !== null && video && draft.peek()) away = { target: current.peek(), question: draft.peek(), open: qaOpen.peek(), tabId };
+  }
+  function forgetRemoved(id: number) {
+    if (away?.tabId === id) away = null;
+  }
+  if (typeof chrome !== "undefined") chrome.tabs?.onRemoved?.addListener(forgetRemoved);
   const message = signal<(() => Toast) | null>(null);
   const toast = computed(() => message.value?.() ?? null);
   const followHold = signal(0);
@@ -148,6 +161,12 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
 
   const disposers = [
     effect(() => {
+      void current.value;
+      void qaOpen.value;
+      void draft.value;
+      intent++;
+    }),
+    effect(() => {
       const enabled = current.value !== "";
       const { tabId, video } = follow.target.peek();
       const active = enabled ? video : null;
@@ -164,7 +183,13 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
         qa.refresh();
       } else {
         // 换了视频：给上一个视频打的问题不带过来；带按钮的提示（「不记」）说的是上一个视频，也撤下。
-        draft.value = "";
+        const restore = active && away?.target === current.peek() ? away : null;
+        draft.value = restore?.question ?? "";
+        qaOpen.value = restore?.open ?? false;
+        if (restore?.question && typeof document !== "undefined") {
+          requestAnimationFrame(() => document.querySelector<HTMLInputElement>(restore.open ? ".qa-form input" : ".ask-entry input")?.focus());
+        }
+        if (active || !enabled) away = null;
         if (toast.peek()?.action) clearToast();
       }
       if (active) void transcript.load(active, tabId, readsOnClick(active) ? { localOnly: true } : {});
@@ -206,6 +231,8 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
 
   return {
     api,
+    unlockBusy,
+    intent: () => intent,
     activation,
     config,
     follow,
@@ -249,11 +276,13 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
       if (!reply.ok) say(playerFailureText(reply.code, lang()));
     },
     openOptions() {
+      keepDraft();
       void api.send("options.open", {}).then((reply) => {
         if (!reply.ok) say(panelTextOf(lang()).optionsFailed);
       });
     },
     openSettingsAt(section) {
+      keepDraft();
       void api.send("options.open", { section }).then((reply) => {
         if (!reply.ok) say(panelTextOf(lang()).optionsFailed);
       });
@@ -264,6 +293,9 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
       void config.check();
     },
     stop() {
+      intent++;
+      away = null;
+      if (typeof chrome !== "undefined") chrome.tabs?.onRemoved?.removeListener(forgetRemoved);
       clearToast();
       for (const dispose of disposers) dispose();
       frame?.stop();

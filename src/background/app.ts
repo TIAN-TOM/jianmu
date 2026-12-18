@@ -1,3 +1,4 @@
+import {KEY_EPOCH} from "../shared/names.ts";
 /// <reference types="chrome" />
 // 后台的依赖在这里拼起来：第一个事件来了才建，建的时候也不碰存储、数据库和网络；按领域拆装配函数，这里只汇总，服务还没接上的事件什么都不做。
 import { createClearGuard, type ClearGuard } from "../core/clear-guard.ts";
@@ -58,7 +59,6 @@ import { createBatchService, type BatchService } from "./services/batch/index.ts
 import { createTriageStore } from "./stores/triage.ts";
 import { createRatingsStore, type RatingsStore } from "./stores/ratings.ts";
 import { CLAIM_MS, createTaskRunner, type TaskRunner, type Timers } from "./tasks.ts";
-
 export interface AppDeps {
   readonly runtime: RuntimeMessaging & TabsDeps["runtime"] & ContextMenusDeps["runtime"] & { readonly id: string; reload?(): void };
   /** 工具栏图标的右键菜单。 */
@@ -89,7 +89,6 @@ export interface AppDeps {
   /** 浏览器的界面语言，语言设置是跟随浏览器时用。 */
   readonly uiLanguage: () => string;
 }
-
 export interface App {
   /** 后台每个事件先调一次：看看扩展目录里的文件是不是换成了别的构建。 */
   readonly onWake: () => void;
@@ -110,10 +109,8 @@ export interface App {
   /** 一个窗口的侧边栏开了或关了。 */
   readonly onPanelChanged: (windowId: number, open: boolean) => void;
 }
-
 /** 焦点离开了全部 Chrome 窗口。 */
 const NO_WINDOW = -1;
-
 interface Core {
   readonly settings: SettingsStore;
   /** 清除本机数据和各处本机写入之间的闸门，全后台一份。 */
@@ -156,7 +153,6 @@ interface Core {
   /** 打开就出结论。 */
   readonly auto: AutoGenerate;
 }
-
 function assembleAi(deps: AppDeps, settings: SettingsStore, clearGuard: ClearGuard): AiWiring {
   return createAiWiring({
     settings,
@@ -168,12 +164,10 @@ function assembleAi(deps: AppDeps, settings: SettingsStore, clearGuard: ClearGua
     uiLanguage: deps.uiLanguage,
   });
 }
-
 // 全后台一份保活（任务、批次、画面解释、笔记润色）：哪一份还在，就隔一会儿调一次扩展接口；文件换了自己重载前也看它忙不忙。
 function assembleKeepAlive({ ping, timers }: AppDeps): KeepAliveState {
   return createKeepAlive({ ping, now: timers.now, setTimeout: timers.setTimeout, clearTimeout: (timer) => timers.clearTimeout(timer) });
 }
-
 function assembleTasks(deps: AppDeps, ai: AiWiring, messenger: Messenger, keepAlive: KeepAlive): TaskRunner {
   const { timers } = deps;
   return createTaskRunner({
@@ -184,7 +178,6 @@ function assembleTasks(deps: AppDeps, ai: AiWiring, messenger: Messenger, keepAl
     newId: () => crypto.randomUUID(),
   });
 }
-
 function assembleSessions(deps: AppDeps, clearGuard: ClearGuard, messenger: Messenger) {
   const channels = createChannelStore({
     driver: lazyDriver<ChannelRecord>("channels", deps.indexedDB),
@@ -201,7 +194,6 @@ function assembleSessions(deps: AppDeps, clearGuard: ClearGuard, messenger: Mess
   });
   return { channels, sessions, playbackLimits: createPlaybackLimits({ now: deps.timers.now }) };
 }
-
 // 取字幕：缓存、导入字幕两个仓储的驱动第一次读写时才建；概览仓储和概览服务共用一份，轻量读取只读它带回已有的。
 // 官方总结附带的字幕兜底按官方总结模块的开关。移除导入的字幕以后读到了新字幕，告诉各页面这个视频的字幕换了。
 function assembleTranscript(deps: AppDeps, clearGuard: ClearGuard, tabs: Tabs, overviews: OverviewStore, messenger: Messenger): TranscriptService {
@@ -218,7 +210,6 @@ function assembleTranscript(deps: AppDeps, clearGuard: ClearGuard, tabs: Tabs, o
     replaced: (video) => void messenger.toPages({ type: "transcript.changed", video }),
   });
 }
-
 /** 概览和用官方总结写结论共用的部件：同一个概览仓储、同一道模型请求的并发闸门。 */
 export interface OverviewParts {
   readonly settings: SettingsStore;
@@ -380,7 +371,7 @@ function assembleCore(deps: AppDeps): Core {
   const sleep = (ms: number) => new Promise<void>((resolve) => void deps.timers.setTimeout(resolve, ms));
   const watchPages = watchPagesOf(tabs, siteSwitch?.grantedScripts);
   const pageTranscript = pageTranscriptOf({ ask: tabs.ask, transcript, sites: deps.sites });
-  const autoParts = { settings, tabs, watchPages, pageTranscript, sleep, rules: deps.siteRules, ai, tasks, overviews, transcript, overview, storage: deps.storage.session, guard: clearGuard };
+  const autoParts = { locks:deps.locks,settings, tabs, watchPages, pageTranscript, sleep, rules: deps.siteRules, ai, tasks, overviews, transcript, overview, storage: deps.storage.session, guard: clearGuard };
   const targets = createContentTargets({ registered: contentTabs, tabs, siteScripts: siteSwitch?.grantedScripts, enabled });
   return {
     settings,
@@ -453,6 +444,7 @@ export function createApp(deps: AppDeps): App {
     dispatch: router.dispatch,
     connect: router.connect,
     async onInstalled(reason) {
+      if (reason === "update") await core.settings.load();
       // 扩展装上或换了版本，已开页面里的内容脚本不会自动换新；浏览器自己升级不影响它们。
       const reloaded = reason === "install" || reason === "update";
       // 浏览器在扩展更新时清掉动态注册：先按当前授权重新注册，再补注入。
@@ -478,6 +470,11 @@ export function createApp(deps: AppDeps): App {
       void core.sessions.onTabRemoved(tabId).catch((error: unknown) => deps.log.error("删掉关闭标签页的观看会话失败", errorLabel(error)));
     },
     async onStorageChanged(changes, area) {
+      if (area === "local" && changes[KEY_EPOCH]) {
+        core.ai.abortRequests?.();
+        core.batch.stopAll();
+        core.tasks.cancelAll({code:"TASK_CANCELED"});
+      }
       // 先停端口和页面跟随。本机确认已经删掉时，后续清会话即便失败也不能再读标签页。
       if (activationLost(changes, area)) router.closeBusinessPorts("NOT_ENABLED");
       const dropped = activationDropped(changes, area);

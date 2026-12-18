@@ -50,6 +50,8 @@ export const SHARED_EN: SharedText = {
   },
 
   activation: {
+    intro: "Jianmu reads video details, subtitles and playback on enabled sites to help you study and check summaries. Subtitles and notes stay on this device. Only after separate consent will it send content to your chosen AI service as configured.",
+    full: "What Jianmu reads, why and for how long",
     sections: { read: "What it reads", purpose: "What it's used for", store: "What's stored on this computer" },
     title: "See what Jianmu reads first",
     titleUpdated: "Jianmu needs to read something new",
@@ -62,7 +64,7 @@ export const SHARED_EN: SharedText = {
 
   stale: {
     title: "Jianmu needs to reload",
-    impact: "Jianmu's files were updated, but the background is still running the old version, so this page can't be used yet. Your notes and overviews are kept when you reload. If you didn't tick “Remember the key on this computer”, you'll need to enter the key again.",
+    impact: "Jianmu's files were updated, but the background is still running the old version, so this page can't be used yet. Your notes and overviews are kept when you reload. If you didn't tick “Encrypt and save with a passkey”, you'll need to enter the key again.",
     reload: "Reload Jianmu",
     note: "Open Jianmu pages will close. Just open them again.",
   },
@@ -77,8 +79,9 @@ export const SHARED_EN: SharedText = {
   },
 
   setup: {
+    login: "Sign in to Bilibili and retry, or import subtitles. Neither requires an API key.",
     notice: {
-      key: "Your API key was cleared when the browser restarted or the extension updated. Enter it again in settings, or tick “Remember the key on this computer” so you don't have to",
+      key: "Enter your API key again or save it with a passkey.",
       consent: "Subtitles work without setup. Overviews and Q&A need you to agree to the data notice in settings first",
       none: "Subtitles work without setup. Overviews and Q&A need an AI service set up first",
     },
@@ -88,7 +91,7 @@ export const SHARED_EN: SharedText = {
       none: "Set up an AI service in settings first",
     },
     card: {
-      key: "Your API key was cleared when the browser restarted or the extension updated. Enter it again in settings to generate an overview, or tick “Remember the key on this computer” so you don't have to.",
+      key: "Enter your API key again or save it with a passkey.",
       consent: "To generate an overview, agree to the data notice in settings first.",
       none: "No AI service is set up yet. To generate an overview, add a provider and API key first.",
     },

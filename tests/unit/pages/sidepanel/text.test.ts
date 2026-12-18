@@ -61,7 +61,7 @@ test("没设置好时的说法：按语言写，缺什么说什么", () => {
   const keyGone: ConfigState = { state: "checked", view: { ready: false, errors: [], missing: "key" } };
   const consent: ConfigState = { state: "checked", view: { ready: false, errors: [], missing: "consent" } };
   const fresh: ConfigState = { state: "checked", view: { ready: false, errors: [] } };
-  assert.match(setupNotice(keyGone, "en"), /API key.*Remember the key on this computer/);
+  assert.match(setupNotice(keyGone, "en"), /API key.*passkey/);
   assert.match(setupNotice(consent, "en"), /data notice/);
   assert.equal(setupReason(fresh, "en"), "Set up an AI service in settings first");
   assert.equal(setupReason({ state: "checked", view: { ready: true, errors: [] } }, "en"), undefined);

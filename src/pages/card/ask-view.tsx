@@ -52,11 +52,13 @@ function Answer({ state, onSeek }: { readonly state: AskState; readonly onSeek: 
 }
 
 export function CardAskBox({
+  blocked,
   state,
   onAsk,
   onCancel,
   onSeek,
 }: {
+  readonly blocked?: boolean;
   readonly state: AskState;
   readonly onAsk: (question: string, event: { readonly isTrusted: boolean }) => void;
   readonly onCancel: () => void;
@@ -110,10 +112,10 @@ export function CardAskBox({
           aria-keyshortcuts="Enter"
           title={shared.ask.send}
           data-ready={draft.trim() ? "" : undefined}
-          disabled={asking}
+          disabled={asking || blocked}
           onClick={(event) => {
             // 框里按回车也会触发这个按钮。用点击事件判断是不是用户发的。
-            if (!event.isTrusted || asking || !input.current) return;
+            if (blocked || !event.isTrusted || asking || !input.current) return;
             const question = input.current.value;
             if (!question.trim()) {
               input.current.focus();

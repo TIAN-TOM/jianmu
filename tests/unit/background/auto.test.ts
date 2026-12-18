@@ -9,7 +9,7 @@ import { stopsReading } from "../../../src/background/auto.ts";
 import { AUTO_READ_GAP_MS } from "../../../src/background/services/auto-generate.ts";
 import { PROTOCOLS } from "../../../src/core/ai/provider/index.ts";
 import { videoKey } from "../../../src/core/video-ref.ts";
-import { AUTO_LEDGER_KEY, SETTINGS_REVISION_KEY, SETTINGS_STORAGE_KEY } from "../../../src/shared/names.ts";
+import { AUTO_SKIP_KEY, AUTO_LEDGER_KEY, SETTINGS_REVISION_KEY, SETTINGS_STORAGE_KEY } from "../../../src/shared/names.ts";
 import { readFileSync } from "node:fs";
 import { createFakeChrome, senders, TUBE_ORIGIN, watchUrl, tubeUrl } from "../../helpers/chrome.ts";
 import { deferred } from "../../helpers/deferred.ts";
@@ -317,4 +317,21 @@ test("密钥被拒停着：设置页保存了新的密钥或地址就自己恢�
   assert.ok(await until(async () => (await broke.ask("config.check")).value?.autoPaused === "quota"));
   await broke.app.onStorageChanged({ [SETTINGS_REVISION_KEY]: { oldValue: "旧的修订号", newValue: "新的修订号" } }, "local");
   assert.equal((await broke.ask("config.check")).value?.autoPaused, "quota");
+});
+
+test("恢复密钥时跳过原有标签与延迟恢复的视频，主动重开仍能生成",async()=>{
+  const {fake,ai,app,windows,pumped,overviewOf}=appOn();
+  fake.session.data[AUTO_SKIP_KEY]={"3":LONG,"4":null};
+  app.onTabActivated();
+  app.onTabUpdated({status:"complete"},4);
+  app.onFocusChanged(FOCUSED);
+  assert.ok(await until(()=>fake.calls.tabQueries.length>0));
+  assert.ok(await stillFalse(()=>ai.sent.length>0));
+  assert.deepEqual(fake.session.data[AUTO_SKIP_KEY],{"3":LONG,"4":OTHER});
+  delete windows.urlTabs[3];
+  app.onTabRemoved(3);
+  windows.urlTabs[5]=watchUrl(LONG_ID);
+  app.onTabUpdated({url:watchUrl(LONG_ID)},5);
+  assert.ok(await pumped(async()=>!!(await overviewOf())));
+  assert.equal(await overviewOf(OTHER),undefined);
 });

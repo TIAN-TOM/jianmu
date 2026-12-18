@@ -346,6 +346,7 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
         <TranslateRow panel={panel} view={view} />
       </div>
       <TidyRow panel={panel} segments={segments.length} />
+      <div class="cue-region">
       <ol class="cues" ref={list} onWheel={() => setFollowing(false)} onTouchMove={() => setFollowing(false)} onMouseUp={onSelectEnd} onKeyUp={onSelectEnd}>
         {shown.map(({ segment, index, main, sub, extra }) => (
           <li key={segment.id} class="cue" data-index={index} data-active={index === active ? "true" : undefined} data-saved={saved.has(index) ? "true" : undefined}>
@@ -389,6 +390,7 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
         <Icon name="target" />
         <span>{t.backToCurrent}</span>
       </button>
+      </div>
       <ExplainSheet panel={panel} />
     </>
   );

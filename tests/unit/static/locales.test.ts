@@ -13,17 +13,17 @@ const messagesOf = (locale: string): Messages => JSON.parse(readFileSync(new URL
 
 const ENGLISH = {
   extensionName: "Jianmu: Make Long Videos Short",
-  extensionDescription: "Read the key ideas from long YouTube and Bilibili videos. Jump to the source, ask questions and take notes with your own API key.",
+  extensionDescription: "Key ideas from long videos, for Bilibili and YouTube™. Jump to the source, ask questions and take notes with your own API key.",
   actionTitle: "Open Jianmu",
 };
 const CHINESE = {
   extensionName: "简幕：AI 视频速读与学习助手",
-  extensionDescription: "用更短的时间看懂 B 站和 YouTube 长视频。连读章节摘要，点击时间回到原片，还能对照字幕提问、记笔记。",
+  extensionDescription: "用更短的时间看懂长视频，适用于 B 站和 YouTube™。连读章节摘要，点击时间回到原片，还能对照字幕提问、记笔记。",
   actionTitle: "打开简幕",
 };
 const TRADITIONAL = {
   extensionName: "簡幕：AI 影片速讀與學習助手",
-  extensionDescription: "用更短的時間看懂 B 站和 YouTube 長影片。連讀章節摘要，點選時間回到原片，還能對照字幕提問、做筆記。",
+  extensionDescription: "用更短的時間看懂長影片，適用於 B 站和 YouTube™。連讀章節摘要，點選時間回到原片，還能對照字幕提問、做筆記。",
   actionTitle: "打開簡幕",
 };
 // 缺省是英文；zh_TW 是繁体，zh、zh_CN 是简体。浏览器只认 zh_CN、zh_TW 两个带地区的中文区域，不认 zh_HK：
