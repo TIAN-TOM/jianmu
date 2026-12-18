@@ -50,7 +50,7 @@ export const SHARED_HANT: SharedText = {
 
   activation: {
     protection:"學習資料會在本機自動加密，無需另設密碼。能使用這份瀏覽器資料的人仍可讀取。鎖定 API 金鑰只會限制模型服務。",
-    intro: "簡幕會讀取已啟用網站的影片資訊、字幕和播放狀態，幫你讀摘要、對照原文。字幕與學習資料儲存在本機。只有另行同意後，才會依你的設定向所選模型服務傳送內容。",
+    intro: "簡幕會讀取已啟用網站的影片資訊、字幕和播放狀態，協助你閱讀摘要、核對原文。YouTube 需要另外授權。",
     full: "查看讀取範圍、用途與保存期限",
     sections: { read: "會讀取什麼", purpose: "用來做什麼", store: "本機存什麼" },
     title: "先看看簡幕會讀取什麼",
@@ -58,7 +58,7 @@ export const SHARED_HANT: SharedText = {
     confirm: "啟用簡幕",
     confirmUpdated: "繼續使用簡幕",
     saving: "正在啟用",
-    footnote: "啟用後只在本機讀取和處理。要傳送給模型服務，得另外在設定頁同意。",
+    footnote: "啟用後可以從影片網站讀取資料。向模型服務傳送內容需要另行同意。",
     showFull: "查看完整說明",
   },
 

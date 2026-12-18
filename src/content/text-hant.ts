@@ -2,7 +2,7 @@
 import type { ContentText } from "./text.ts";
 
 export const CONTENT_HANT: ContentText = {
-  noteTitle: "在目前時間點記一則筆記（快速鍵 n）",
+  noteTitle: "在目前時間點做筆記（快速鍵 N）。同意使用模型後，自動潤飾可能產生費用。",
   cardTitle: "簡幕總結卡片",
   reloadHint: "已更新，重新整理頁面後可用",
   reloadTitle: "簡幕已更新，重新整理頁面後可用",

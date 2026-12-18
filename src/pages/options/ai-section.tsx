@@ -43,7 +43,9 @@ export function ConsentLines({ items }: { readonly items: readonly NoticeItem<Da
         return texts.length ? (
           <div key={kind} class="consent-row">
             <dt>{t.headings[kind]}</dt>
-            <dd>{texts.join(t.joiner)}</dd>
+            {kind === "trigger"
+              ? texts.map((text) => <dd key={text}>{text}</dd>)
+              : <dd>{texts.join(t.joiner)}</dd>}
           </div>
         ) : null;
       })}

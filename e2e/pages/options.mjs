@@ -578,7 +578,12 @@ test("设置页：打开时生成概览默认关；没同意时勾开关先列�
   await page.click("#autoOverview");
   await page.waitFor("列出数据说明", `document.querySelector("#auto-overview .consent-lines") !== null`);
   const listed = await page.evaluate(`document.querySelector("#auto-overview .consent-lines").textContent`);
-  assert.match(listed, /启用「打开时生成概览」以后/);
+  const consent = await page.evaluate(`document.getElementById("dataConsentBox").innerText`);
+  for (const line of [listed, consent]) {
+    assert.match(line, /21 条字幕/);
+    assert.match(line, /后台.*已打开.*费用/);
+  }
+  assert.match(sectionText, /后台.*已打开.*费用/);
   assert.equal(await page.evaluate(`document.getElementById("autoOverview").checked`), false, "同意之前不打开");
   assert.equal((await stored()).autoOverview, false);
 
@@ -959,6 +964,9 @@ test("设置页：繁体下数据说明的条目、勾选框、校验提示和�
   const listed = await page.evaluate(`document.querySelector("#auto-overview .consent-lines").innerText`);
   assert.deepEqual(simplified(listed), [], listed);
   assert.ok(listed.includes(DATA_CONSENT_HANT_FIRST), listed);
+  for (const line of [listed, consent]) {
+    for (const word of ["21 條字幕", "背景", "已開啟", "費用"]) assert.ok(line.includes(word), word);
+  }
 
   // 测试连接（放在整页检查之前，状态行也算在整页里）：发给模型的是繁体那句，模型回的词显示在状态行里。
   await page.click("#dataConsent");
@@ -1027,6 +1035,9 @@ test("设置页：English 下数据说明的条目、勾选框和校验提示都
   const listed = await page.evaluate(`document.querySelector("#auto-overview .consent-lines").innerText`);
   assert.doesNotMatch(listed, han, listed);
   assert.ok(listed.includes(DATA_CONSENT_EN_FIRST), listed);
+  for (const line of [listed, consent]) {
+    for (const word of ["21 subtitle", "Background", "already open", "charges"]) assert.ok(line.includes(word), word);
+  }
 
   // 测试连接（放在整页检查之前，状态行也算在整页里）：发给模型的那句话是英文，模型回的词显示在状态行里，也是英文。
   await page.click("#dataConsent");

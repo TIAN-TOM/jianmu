@@ -330,7 +330,7 @@ test("组件样张：首次启用说明按三节列出完整说明；说明更�
   assert.deepEqual(fresh.headings, ["会读取什么", "用来做什么", "本机存什么"]);
   assert.deepEqual(fresh.lines.toSorted(), items.map((item) => item.text).toSorted());
   assert.deepEqual([fresh.full, fresh.button, fresh.alert, fresh.icon], ["查看读取范围、用途和保存期限", ["启用简幕", false], null, ""]);
-  assert.equal(fresh.footnote, "启用只在本机读取和处理。发给模型服务要另外在设置页同意。");
+  assert.equal(fresh.footnote, "启用后可以从视频网站读取资料。向模型服务发送内容需要另行同意。");
 
   const updated = await read("activation-updated");
   assert.equal(updated.title, "简幕要多读一样东西");

@@ -51,7 +51,7 @@ export const SHARED_EN: SharedText = {
 
   activation: {
     protection:"Study data is encrypted automatically on this device. Anyone with access to this browser profile can still read it. Locking the API key only restricts model access.",
-    intro: "Jianmu reads video details, subtitles and playback on enabled sites to help you study and check summaries. Subtitles and notes stay on this device. Only after separate consent will it send content to your chosen AI service as configured.",
+    intro: "Jianmu reads video details, subtitles and playback on enabled sites to help you study and check summaries. YouTube requires separate permission.",
     full: "What Jianmu reads, why and for how long",
     sections: { read: "What it reads", purpose: "What it's used for", store: "What's stored on this computer" },
     title: "See what Jianmu reads first",
@@ -59,7 +59,7 @@ export const SHARED_EN: SharedText = {
     confirm: "Turn on Jianmu",
     confirmUpdated: "Keep using Jianmu",
     saving: "Turning on…",
-    footnote: "Turning it on only reads and processes things on this computer. Sending anything to a model service needs your separate consent in settings.",
+    footnote: "Enabling Jianmu allows it to read data from video sites. Sending content to a model service requires separate consent.",
     showFull: "See the full notice",
   },
 

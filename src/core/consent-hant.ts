@@ -4,31 +4,29 @@ import type { ActivationHant, DataConsentHant } from "./consent.ts";
 
 /** 数据说明的条目。 */
 export const DATA_CONSENT_HANT: DataConsentHant = {
-  "category:transcript": { text: "字幕文字" },
+  "category:transcript": { text: "字幕文字、相關時間點和語言資訊" },
   "category:selection": { text: "你選取的文字" },
   "category:question": { text: "你的問題" },
   "category:video-title": { text: "影片標題" },
   "category:uploader-and-description": { text: "UP 主名稱或頻道名稱，和簡介" },
   "category:official-summary": { text: "「從官方總結擷取重點」和速覽用到的 B 站官方總結" },
-  "category:api-key": { text: "你的 API 金鑰" },
+  "category:api-key": { text: "你為該服務填寫的 API 金鑰（如有）" },
   "purpose:ai-features": { text: "翻譯、概覽、核心結論、選字解釋、筆記潤飾、問答和速覽寫結論" },
   "recipient:chosen-provider": {
-    text: "傳到你選的服務商網址，也可以是你自己電腦上的服務。開發者沒有伺服器，收不到這些內容；服務商怎麼處理，以它的隱私權政策為準",
+    text: "直接傳給你選擇的模型服務，包括你在本機設定的服務。部分服務會轉送請求。開發者不經手。請查看服務商的隱私權政策。",
   },
-  "trigger:on-click": { text: "這些請求只在你點選按鈕時發出" },
+  "trigger:on-click": { text: "使用模型功能時依需要傳送。做筆記時，若需從字幕產生內文，簡幕可能自動傳送影片標題和最多 21 條字幕進行潤飾，並產生費用。直接儲存已有文字不會觸發潤飾。" },
   "category:imported-transcript": { text: "你匯入的字幕檔案裡的文字" },
   "category:video-duration": { text: "影片長度", combined: "影片標題和長度" },
   "trigger:auto-on-open-tabs": {
-    text: "啟用「開啟時產生概覽」以後，在 B 站和已啟用的 YouTube 上打開超過設定長度的影片，包括在背景打開、還沒切過去看的分頁和開啟這個選項時已經開著的，會自動傳送字幕、影片標題和長度、UP 主名稱或頻道名稱和簡介，生成概覽和核心結論",
-    combined:
-      "平時只在你點選按鈕時發出；啟用「開啟時產生概覽」以後，在 B 站和已啟用的 YouTube 上打開超過設定長度的影片，包括在背景打開、還沒切過去看的分頁和開啟這個選項時已經開著的，會自動傳送字幕、影片標題和長度、UP 主名稱或頻道名稱和簡介，生成概覽和核心結論",
+    text: "「開啟時產生概覽」預設關閉。開啟後，對 B 站和已啟用的 YouTube 上超過設定長度的影片，簡幕會自動傳送字幕、影片標題和長度、UP 主名稱或頻道名稱和簡介。背景分頁和當時已開啟的影片也會排入佇列，觀看前就可能產生費用。",
   },
   "purpose:tidy-transcript": {
     text: "整理字幕：點選「整理字幕」時傳送字幕和影片標題，替字幕補標點、改明顯的同音錯字",
     combined: "翻譯、整理字幕（補標點、改同音錯字）、概覽、核心結論、選字解釋、筆記潤飾、問答和速覽寫結論",
   },
   "trigger:keep-running": {
-    text: "翻譯和整理字幕點了以後會在背景把整部影片分批傳送完，關掉側邊欄也會繼續，會接著用 API 額度；做完、你點選停止，或者影片所在的分頁換了影片或關掉時才停",
+    text: "翻譯和整理字幕會分批傳送字幕文字，關閉側邊欄後仍會使用 API 額度。工作完成、你點選停止、分頁切換影片或關閉時就會停止。",
   },
 };
 

@@ -52,7 +52,7 @@ export const SHARED_ZH = {
 
   activation: {
     protection:"学习资料会在本机自动加密，无需另设密码。能使用这份浏览器资料的人仍可读取。锁定 API 密钥只会限制模型服务。",
-    intro: "简幕会读取已启用站点的视频信息、字幕和播放状态，帮你读摘要、对照原文。字幕和学习资料保存在本机。只有另行同意后，才会按你的设置向所选模型服务发送内容。",
+    intro: "简幕会读取已启用站点的视频信息、字幕和播放状态，帮助你阅读摘要、核对原文。YouTube 需要单独授权。",
     full: "查看读取范围、用途和保存期限",
     sections: { read: "会读取什么", purpose: "用来做什么", store: "本机存什么" } satisfies Readonly<Record<ActivationKind, string>>,
     title: "先看看简幕会读什么",
@@ -60,7 +60,7 @@ export const SHARED_ZH = {
     confirm: "启用简幕",
     confirmUpdated: "继续使用简幕",
     saving: "正在启用",
-    footnote: "启用只在本机读取和处理。发给模型服务要另外在设置页同意。",
+    footnote: "启用后可以从视频网站读取资料。向模型服务发送内容需要另行同意。",
     showFull: "查看完整说明",
   },
 

@@ -108,13 +108,13 @@ export interface DataConsentRules {
 }
 
 const DATA_CONSENT_V1 = [
-  { kind: "category", id: "transcript", text: "字幕文本", en: "Subtitle text" },
+  { kind: "category", id: "transcript", text: "字幕文本、相关时间点和语言信息", en: "Subtitle text, relevant timestamps and language information" },
   { kind: "category", id: "selection", text: "你选中的文字", en: "Text you select" },
   { kind: "category", id: "question", text: "你的问题", en: "Your questions" },
   { kind: "category", id: "video-title", text: "视频标题", en: "Video title" },
   { kind: "category", id: "uploader-and-description", text: "UP 主名或频道名，和简介", en: "Creator or channel name, and the video description" },
   { kind: "category", id: "official-summary", text: "「从官方总结提炼要点」和速览用到的 B 站官方总结", en: "Bilibili official summaries used by “Get key points from the official summary” and Watch Later overview" },
-  { kind: "category", id: "api-key", text: "你的 API 密钥", en: "Your API key" },
+  { kind: "category", id: "api-key", text: "你为该服务填写的 API 密钥（如有）", en: "Your API key for this service, if supplied" },
   {
     kind: "purpose",
     id: "ai-features",
@@ -124,10 +124,15 @@ const DATA_CONSENT_V1 = [
   {
     kind: "recipient",
     id: "chosen-provider",
-    text: "发到你选的服务商地址，也可以是你自己电脑上的服务。开发者没有服务器，收不到这些内容；服务商怎么处理，以它的隐私政策为准",
-    en: "The provider address you choose, which can also be a service on your own computer. The developer has no server and never receives any of this. How the provider handles it is governed by its privacy policy",
+    text: "直接发给你选择的模型服务，包括你在本机配置的服务。部分服务会转发请求。开发者不经手。请查看服务商的隐私政策。",
+    en: "Requests go directly to your chosen model service, which may be local. Some services forward requests. The developer does not receive them. Check your provider’s privacy policy.",
   },
-  { kind: "trigger", id: "on-click", text: "这些请求只在你点按钮时发出", en: "These requests are only sent when you click a button" },
+  {
+    kind: "trigger",
+    id: "on-click",
+    text: "使用模型功能时按需发送。记笔记时，若需从字幕生成正文，简幕可能把视频标题和最多 21 条字幕发给模型自动润色，并产生费用。直接保存已有文字不会触发润色。",
+    en: "When you use a model feature, Jianmu sends the data it needs. To polish a note based on subtitles, it may automatically send the video title and up to 21 subtitle entries. This may incur charges. Saving existing text does not trigger polishing.",
+  },
   { kind: "category", id: "imported-transcript", text: "你导入的字幕文件里的文字", en: "Text from subtitle files you import" },
   {
     kind: "category",
@@ -139,15 +144,8 @@ const DATA_CONSENT_V1 = [
   {
     kind: "trigger",
     id: "auto-on-open-tabs",
-    text: "启用「打开时生成概览」以后，在 B 站和已启用的 YouTube 上打开超过设定时长的视频，包括在后台打开、还没切过去看的标签页和打开开关时已经开着的，会自动发送字幕、视频标题和时长、UP 主名或频道名和简介，生成概览和核心结论",
-    en: "With “Summarise on open” turned on, opening a video longer than the set length on Bilibili, or on YouTube once it's turned on, automatically sends its subtitles, title and length, creator or channel name, and description to generate an overview and a key takeaway. This includes tabs opened in the background that you haven't switched to yet, and tabs already open when you turn it on",
-    shownWith: {
-      id: "on-click",
-      combined:
-        "平时只在你点按钮时发出；启用「打开时生成概览」以后，在 B 站和已启用的 YouTube 上打开超过设定时长的视频，包括在后台打开、还没切过去看的标签页和打开开关时已经开着的，会自动发送字幕、视频标题和时长、UP 主名或频道名和简介，生成概览和核心结论",
-      combinedEn:
-        "Normally only when you click a button. With “Summarise on open” turned on, opening a video longer than the set length on Bilibili, or on YouTube once it's turned on, automatically sends its subtitles, title and length, creator or channel name, and description to generate an overview and a key takeaway. This includes tabs opened in the background that you haven't switched to yet, and tabs already open when you turn it on",
-    },
+    text: "「打开时生成概览」默认关闭。开启后，对 B 站和已启用的 YouTube 上超过设定时长的视频，简幕会自动发送字幕、视频标题和时长、UP 主名或频道名和简介。后台标签页和开启时已打开的视频也会排队，观看前就可能产生费用。",
+    en: "“Summarise on open” is off by default. For videos over the threshold on Bilibili or on YouTube if enabled, it sends subtitles, title, duration, uploader or channel name and description. Background tabs and videos already open when you enable it may incur charges before you watch.",
   },
   {
     kind: "purpose",
@@ -163,8 +161,8 @@ const DATA_CONSENT_V1 = [
   {
     kind: "trigger",
     id: "keep-running",
-    text: "翻译和整理字幕点了以后在后台把整个视频分批发完，关掉侧边栏也继续，会接着用 API 额度；做完、你点停止，或者视频所在的标签页换了视频或关掉时才停",
-    en: "Once started, translation and subtitle tidy-up send the whole video in batches in the background and keep going after you close the side panel, using more API credit as they go. They only stop when they finish, when you click Stop, or when the video's tab switches to another video or is closed",
+    text: "翻译和整理字幕会分批发送字幕文本，关掉侧边栏也继续使用 API 额度。任务完成、你点停止、标签页换了视频或关掉时停止。",
+    en: "Translation and subtitle tidy-up send subtitle text in batches and keep using API credit after you close the side panel. They stop when finished, when you select Stop or when the tab closes or switches videos.",
   },
 ] as const satisfies readonly NoticeItem<DataConsentKind>[];
 

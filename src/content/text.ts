@@ -5,7 +5,7 @@ import { inLang, type OutputLang } from "../core/output-lang.ts";
 import { CONTENT_HANT } from "./text-hant.ts";
 
 const CONTENT_ZH = {
-  noteTitle: "在当前时间点记一条笔记（快捷键 n）",
+  noteTitle: "在当前时间点记笔记（快捷键 N）。同意使用模型后，自动润色可能产生费用。",
   cardTitle: "简幕总结卡片",
   reloadHint: "已更新，刷新页面后可用",
   reloadTitle: "简幕已更新，刷新页面后可用",
@@ -28,7 +28,7 @@ const CONTENT_ZH = {
 export type ContentText = typeof CONTENT_ZH;
 
 const CONTENT_EN: ContentText = {
-  noteTitle: "Add a note at the current time (shortcut: n)",
+  noteTitle: "Add a note at the current time (shortcut N). Once you consent to model requests, automatic polishing may incur charges.",
   cardTitle: "Jianmu summary card",
   reloadHint: "Updated. Refresh the page to use it",
   reloadTitle: "Jianmu was updated. Refresh the page to use it",

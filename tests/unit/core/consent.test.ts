@@ -33,6 +33,8 @@ import {
   noticeStatus,
   versionStamps,
   type NoticeItem,
+  type NoticeLine,
+  type DataConsentKind,
   type NoticeTable,
 } from "../../../src/core/consent.ts";
 import * as SETTINGS from "../../../src/shared/settings-schema.ts";
@@ -459,21 +461,32 @@ test("完整说明：从没同意过的人看到「视频标题和时长」一�
   const status = noticeStatus(DATA_CONSENT_TABLE, {});
   assert.ok(status.state === "needed" && !status.updated);
   const shown = lines(status.items);
-  assert.equal(shown.length, status.items.length - 4, "时长并进标题，自动发送并进点了才发，整理字幕和解释当前画面并进用途");
+  assert.equal(shown.length, status.items.length - 3, "时长并进标题，整理字幕和解释当前画面并进用途，三种触发方式分开显示");
   assert.deepEqual(shown.find(({ text }) => text === "视频标题和时长"), { ids: ["video-title", "video-duration"], text: "视频标题和时长" });
   assert.equal(shown.some(({ text }) => text === "视频时长"), false);
   assert.equal(shown.some(({ text }) => text === "视频标题"), false);
   assert.deepEqual(shown.flatMap(({ ids: lineIds }) => lineIds).sort(), ids(status.items).sort(), "每个条目都在某一行里");
 });
 
-test("完整说明里的并显示：自动发送和「只在你点按钮时发出」并成一行，整理字幕和用途并成一行，关掉侧边栏也接着发另起一行", () => {
+test("三种界面语言都区分笔记润色、打开时生成和后台翻译，保留费用和发送范围", () => {
   const full = noticeStatus(DATA_CONSENT_TABLE, {});
   assert.ok(full.state === "needed");
-  const trigger = noticeLines(full.items, "zh").filter((line) => line.kind === "trigger");
-  assert.deepEqual(trigger.map((line) => line.ids), [["on-click", "auto-on-open-tabs"], ["keep-running"]]);
-  assert.match(trigger[0]?.text ?? "", /^平时只在你点按钮时发出；启用「打开时生成概览」以后/);
-  for (const word of ["字幕", "视频标题和时长", "UP 主名或频道名和简介", "超过设定时长", "B 站和已启用的 YouTube"]) assert.ok(trigger[0]?.text.includes(word), word);
-  for (const word of ["关掉侧边栏也继续", "API 额度", "点停止", "标签页换了视频或关掉"]) assert.ok(trigger[1]?.text.includes(word), word);
+  for (const [lang, note, auto, background] of [
+    ["zh", ["笔记", "视频标题", "21 条字幕", "已有文字", "费用"], ["打开时生成概览", "默认关闭", "后台", "已打开", "费用", "字幕", "视频标题和时长", "UP 主名或频道名和简介", "超过设定时长", "B 站和已启用的 YouTube"], ["分批发送字幕文本", "关掉侧边栏也继续", "API 额度", "点停止", "标签页换了视频或关掉"]],
+    ["zh-Hant", ["筆記", "影片標題", "21 條字幕", "已有文字", "費用"], ["開啟時產生概覽", "預設關閉", "背景", "已開啟", "費用", "字幕", "頻道名稱"], ["分批傳送字幕文字", "側邊欄", "API 額度", "停止"]],
+    ["en", ["note", "video title", "21 subtitle", "existing text", "charges"], ["Summarise on open", "off by default", "Background", "already open", "charges", "subtitles", "channel name"], ["send subtitle text in batches", "side panel", "API credit", "Stop"]],
+  ] as const) {
+    const triggers: NoticeLine<DataConsentKind>[] = noticeLines(full.items, lang).filter((line) => line.kind === "trigger");
+    assert.deepEqual(triggers.map((line) => line.ids), [["on-click"], ["auto-on-open-tabs"], ["keep-running"]]);
+    for (const [i, words] of [note, auto, background].entries()) {
+      for (const word of words) assert.ok(triggers[i]?.text.includes(word), lang + " 缺少 " + word);
+    }
+  }
+});
+
+test("完整说明把整理字幕和解释当前画面并进用途", () => {
+  const full = noticeStatus(DATA_CONSENT_TABLE, {});
+  assert.ok(full.state === "needed");
   const purpose = noticeLines(full.items, "zh").find((line) => line.ids.includes("ai-features"));
   assert.deepEqual(purpose?.ids, ["ai-features", "tidy-transcript", "frame-explain"]);
   assert.match(purpose?.text ?? "", /整理字幕（补标点、改同音错字）/);
