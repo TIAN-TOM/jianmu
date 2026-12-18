@@ -87,8 +87,8 @@ const TOAST_WITH_ACTION_MS = 6000;
 export function createPanel(api: PageApi, storageChanged?: Parameters<typeof createConfigWatch>[0]["storageChanged"]): Panel {
   const activation = createActivation({ api });
   const config = createConfigWatch({ api, enabled: activation.enabled, ...(storageChanged ? { storageChanged } : {}) });
-  const follow = createFollow({ api, enabled: activation.enabled });
   const player = createPlayer();
+  const follow = createFollow({ api, enabled: activation.enabled, onPageLoaded: player.pageLoaded });
   const mode = createModeStore({ api });
   const undoLine = createUndoLine({ mode: mode.view });
   const pageVisible = signal(typeof document === "undefined" || document.visibilityState === "visible");

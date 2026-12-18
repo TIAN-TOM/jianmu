@@ -44,6 +44,9 @@ function fakeBrowser(tabs: Map<number, { windowId: number; url?: string; title?:
       active.id = id;
       for (const listener of activated) (listener as (i: { tabId: number; windowId: number }) => void)({ tabId: id, windowId: tabs.get(id)?.windowId ?? 0 });
     },
+    complete(id: number) {
+      for (const listener of updated) (listener as (t: number, c: { status: string }, tab: unknown) => void)(id, { status: "complete" }, info(id));
+    },
     navigate(id: number, url: string) {
       const tab = tabs.get(id);
       if (tab) tab.url = url;
@@ -60,6 +63,23 @@ function fakeBrowser(tabs: Map<number, { windowId: number; url?: string; title?:
     },
   };
 }
+
+test("同一视频刷新完成只重新探测当前页，失效或其他标签页不触发", async () => {
+  const { api } = setup();
+  const page = fakeBrowser(new Map([[5, { windowId: 1, url: WATCH }], [6, { windowId: 1, url: WATCH }]]), { id: 5 });
+  const enabled = signal(true);
+  const loaded: number[] = [];
+  const follow = createFollow({ api, browser: page.browser, enabled, onPageLoaded: (id) => loaded.push(id) });
+  await nextTurn();
+  const target = follow.target.peek();
+  page.complete(6);
+  page.complete(5);
+  assert.equal(follow.target.peek(), target);
+  enabled.value = false;
+  page.complete(5);
+  follow.stop();
+  assert.deepEqual(loaded, [5]);
+});
 
 test("认视频：B 站播放页认得出，别的地址认不出", () => {
   assert.equal(videoOfUrl(WATCH), FIRST);

@@ -35,6 +35,7 @@ export interface Player {
   readonly position: ReadonlySignal<PlayPosition | null>;
   /** 换视频或换标签页：清空连接状态和位置，马上问一次。 */
   watch(tabId: number | null, video: VideoKey | null): void;
+  pageLoaded(tabId: number, video: VideoKey): void;
   /** 读播放位置的轮询，只在需要跟着播放滚动时开。 */
   setPolling(on: boolean): void;
   /** 点击存笔记时向原视频重新取一次位置，不用上一轮字幕跟随的时间。 */
@@ -110,6 +111,12 @@ export function createPlayer({
       current = next;
       connected.value = null;
       position.value = null;
+      restart();
+    },
+    pageLoaded(tabId, video) {
+      if (current?.tabId !== tabId || current.video !== video || connected.peek() === true) return;
+      // 旧页面的迟到回复不能覆盖本次连接结果。
+      current = { tabId, video };
       restart();
     },
     async positionForNote(tabId, video) {

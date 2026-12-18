@@ -110,3 +110,20 @@ test("同一标签页切换视频后，上一条迟到的回复不能使新页�
   assert.equal(player.connected.value, false);
   player.stop();
 });
+
+test("重连用尽后，同一视频重新加载完成会重新探测，晚到的其他页事件不探测", async () => {
+  const { player, pending, asks } = setup(RECONNECT_MS.length + 1);
+  player.watch(7, VIDEO);
+  for (const _ of RECONNECT_MS) {
+    assert.ok(await until(() => pending.length === 1));
+    pending.shift()?.run();
+  }
+  await nextTurn();
+  assert.equal(player.connected.peek(), false);
+  player.pageLoaded(8, VIDEO);
+  player.pageLoaded(7, OTHER);
+  assert.equal(asks(), RECONNECT_MS.length + 1);
+  player.pageLoaded(7, VIDEO);
+  assert.ok(await until(() => player.connected.peek() === true));
+  player.stop();
+});
