@@ -1,6 +1,6 @@
 // 设置页的状态和动作：设置直接经设置仓库读写（排在同一把锁里，明文密钥不落盘），拉模型、测试连接、备份和清除发给后台。
 // 主机权限的申请要在用户点击的同一个调用栈里发起，所以保存先同步发起申请，再等别的。
-import {passkeys} from "../shared/passkey.ts";
+import { passkeys, UnsupportedPasskey } from "../shared/passkey.ts";
 import {keyText} from "../shared/key-text.ts";
 import {ownerOf} from "../../platform/vault.ts";
 import { signal, type ReadonlySignal } from "@preact/signals";
@@ -255,6 +255,7 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
           return result;
         } catch (error) {
           if (isStale(error)) await reloadStale(at);
+          else if (error instanceof UnsupportedPasskey) say(at, keyText(lang()).unsupported(error.credentialName), "error");
           else say(at, current.rememberApiKey ? keyText(lang()).fallback : status().notSaved(errorText(error)), "error");
           return null;
         } finally {
@@ -397,8 +398,9 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
         if (!written) return;
         form.value = formOf(written);
         say("key",action==="session"?t.session:t.open,"ok");
-      } catch {
+      } catch (error) {
         if (revision !== (await store.load()).settingsRevision) await reloadStale("key");
+        else if (error instanceof UnsupportedPasskey) say("key", t.unsupported(error.credentialName), "error");
         else say("key",t.failed,"error");
       } finally { busy.value = null; }
     },

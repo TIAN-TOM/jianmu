@@ -7,6 +7,7 @@ export const KEY_HANT = {
   generate: "解鎖並生成概覽",
   unavailable: "目前的環境無法安全儲存金鑰，仍可僅在本次工作階段使用。",
   failed: "驗證未完成。請重試或到設定頁更換金鑰。",
+  unsupported: (name: string) => `無法加密儲存。新的通行密鑰不支援加密，可在密碼管理器中刪除「${name}」。請改用其他提供者，或僅在本次工作階段使用 API 金鑰。`,
   fallback: "無法加密儲存。請重試，或取消勾選後僅在本次工作階段使用。",
   rotate: "更換通行密鑰",
   change: "更換 API 金鑰",

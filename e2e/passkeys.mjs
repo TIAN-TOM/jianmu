@@ -94,9 +94,16 @@ try {
         opt,
       );
     const unsupported = await create(false);
+    await read(opt, `(() => {
+      const get = navigator.credentials.get.bind(navigator.credentials);
+      globalThis.assertionCount = 0;
+      navigator.credentials.get = (...args) => { globalThis.assertionCount++; return get(...args); };
+    })()`);
     await read(opt, 'document.getElementById("rememberApiKey").click()');
     await click(opt, "保存");
     await has(opt, "未能加密保存");
+    assert.equal(await read(opt, "globalThis.assertionCount"), 0, "不支持 PRF 时不能再次请求验证");
+    assert.match(await read(opt, "document.body.innerText"), /密码管理器.*Jianmu [a-f0-9]{8}/);
     await verifyDisk(false);
     assert.equal(await inSession(), false);
     console.log("✓ 无 PRF 时拒绝保存，未降级为明文");
