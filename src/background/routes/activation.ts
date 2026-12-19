@@ -8,7 +8,7 @@ import { wasEnabled } from "../../core/consent-carry.ts";
 import { activationStatus } from "../../shared/settings-schema.ts";
 import type { Reinject } from "../reinject.ts";
 import type { SiteSwitch } from "../site-switch.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import type { StorageChange } from "./appearance.ts";
 import { isEmptyRequest } from "./validate.ts";
 
@@ -22,7 +22,7 @@ export interface ActivationRouteDeps {
   readonly siteSwitch?: Pick<SiteSwitch, "sync"> | null;
 }
 
-type ActivationRoutes = { readonly [K in "activation.get" | "activation.confirm"]: Route<K> };
+type ActivationRoutes = Pick<Routes, "activation.get" | "activation.confirm">;
 
 export function activationRoutes({ settings, messenger, contentTargets, reinject, siteSwitch }: ActivationRouteDeps): ActivationRoutes {
   return {

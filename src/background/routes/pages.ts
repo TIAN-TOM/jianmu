@@ -4,7 +4,7 @@ import type { Messenger } from "../../platform/messaging.ts";
 import type { Tabs } from "../../platform/tabs.ts";
 import { isOptionsSection, type OptionsOpenRequest } from "../../shared/messages/core.ts";
 import type { OpenPanels } from "../open-panels.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import { isEmptyRequest } from "./validate.ts";
 
 export interface PageRouteDeps {
@@ -13,7 +13,7 @@ export interface PageRouteDeps {
   readonly panels: Pick<OpenPanels, "isOpen">;
 }
 
-type PageRoutes = { readonly [K in "options.open" | "panel.open" | "panel.state"]: Route<K> };
+type PageRoutes = Pick<Routes, "options.open" | "panel.open" | "panel.state">;
 
 /** 空对象，或者只带一个白名单里的节名。 */
 function isOptionsOpenRequest(req: unknown): req is OptionsOpenRequest {

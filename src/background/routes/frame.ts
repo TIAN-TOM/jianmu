@@ -5,11 +5,11 @@
 import { fail, ok } from "../../core/errors.ts";
 import { videoKeyOrNull } from "../../core/video-ref.ts";
 import { CONTENT_SENDERS } from "../../shared/messages.ts";
-import type { FrameExplainRequest, FrameHereRequest, FrameRecentRequest } from "../../shared/messages/frame.ts";
+import type { FrameExplainRequest, FrameHereRequest, FrameRecentRequest, FrameRouteName } from "../../shared/messages/frame.ts";
 import type { Messenger } from "../../platform/messaging.ts";
 import type { AiWiring } from "../ai.ts";
 import type { ImageSupport } from "../image-support.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import { configFailure, type FrameExplainService } from "../services/frame-explain.ts";
 import { hasOnly, isEmptyRequest, isPlainObject, isTabId, isVideoKey } from "./validate.ts";
 
@@ -19,8 +19,6 @@ export interface FrameRouteDeps {
   readonly messenger: Messenger;
 }
 
-type FrameRoutes = { readonly [K in "frame.explain" | "frame.explainHere" | "frame.recent" | "ai.probeImage"]: Route<K> };
-
 const isExplainRequest = (req: unknown): req is FrameExplainRequest =>
   isPlainObject(req) && hasOnly(req, ["video", "tabId"]) && isVideoKey(req.video) && isTabId(req.tabId);
 
@@ -28,7 +26,7 @@ const isHereRequest = (req: unknown): req is FrameHereRequest => isPlainObject(r
 
 const isRecentRequest = (req: unknown): req is FrameRecentRequest => isPlainObject(req) && hasOnly(req, ["tabId"]) && isTabId(req.tabId);
 
-export function frameRoutes({ frame, ai, messenger }: FrameRouteDeps): FrameRoutes | Record<string, never> {
+export function frameRoutes({ frame, ai, messenger }: FrameRouteDeps): Required<Pick<Routes, FrameRouteName>> | Record<string, never> {
   if (!frame) return {};
   const { service, images } = frame;
   return {

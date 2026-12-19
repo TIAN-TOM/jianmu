@@ -3,7 +3,7 @@ import { fail, ok } from "../../core/errors.ts";
 import { isRatingChannel, isStars, isVideoKind } from "../../core/ratings.ts";
 import type { Messenger } from "../../platform/messaging.ts";
 import type { RateRequest, RatingRequest, RatingsApi } from "../../shared/messages/ratings.ts";
-import type { HandlerCtx, Route } from "../router.ts";
+import type { HandlerCtx, Routes } from "../router.ts";
 import type { SenderCtx } from "../senders.ts";
 import type { RatingsStore } from "../stores/ratings.ts";
 import { isEmptyRequest, isPlainObject, isTabId, isVideoKey, keysWithin } from "./validate.ts";
@@ -12,8 +12,6 @@ export interface RatingRouteDeps {
   readonly ratings: RatingsStore;
   readonly messenger: Pick<Messenger, "toPages">;
 }
-
-type RatingRoutes = { readonly [K in keyof RatingsApi]: Route<K> };
 
 function valid(req: unknown, sender: SenderCtx, write: boolean): boolean {
   if (!isPlainObject(req)) return false;
@@ -26,7 +24,7 @@ function valid(req: unknown, sender: SenderCtx, write: boolean): boolean {
     (!write || req.stars === null || isStars(req.stars));
 }
 
-export function ratingRoutes({ ratings, messenger }: RatingRouteDeps): RatingRoutes {
+export function ratingRoutes({ ratings, messenger }: RatingRouteDeps): Pick<Routes, keyof RatingsApi> {
   let revision = 0;
   const clearRevision = () => revision;
   const changed = () => void messenger.toPages({ type: "ratings.changed" });

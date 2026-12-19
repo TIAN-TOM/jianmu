@@ -3,19 +3,17 @@
 // 这里只拿接线给的入口，不直接碰传输层，所以路由层发不出不核对同意的请求。
 import { EFFORTS } from "../../core/ai/effort-level.ts";
 import { ok } from "../../core/errors.ts";
-import type { EffortPreviewRequest, TestConnectionRequest } from "../../shared/messages/ai.ts";
+import type { AiApi, EffortPreviewRequest, TestConnectionRequest } from "../../shared/messages/ai.ts";
 import { FEATURE_MODEL_SLOTS } from "../../shared/settings-schema.ts";
 import type { AiWiring } from "../ai.ts";
 import type { AutoGenerate } from "../services/auto-generate.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import { isEmptyRequest, isRecord } from "./validate.ts";
 
 export interface AiRouteDeps {
   readonly ai: Pick<AiWiring, "configCheck" | "listModels" | "testConnection" | "effortPreview">;
   readonly auto?: Pick<AutoGenerate, "paused" | "resume" | "consider">;
 }
-
-type AiRoutes = { readonly [K in "config.check" | "models.list" | "ai.testConnection" | "ai.effortPreview" | "auto.resume"]: Route<K> };
 
 const FEATURES: readonly unknown[] = FEATURE_MODEL_SLOTS.map(({ id }) => id);
 
@@ -38,7 +36,7 @@ function isEffortPreviewRequest(req: unknown): req is EffortPreviewRequest {
   );
 }
 
-export function aiRoutes({ ai, auto }: AiRouteDeps): AiRoutes {
+export function aiRoutes({ ai, auto }: AiRouteDeps): Pick<Routes, keyof AiApi> {
   return {
     "config.check": {
       senders: ["panel", "page", "card"],

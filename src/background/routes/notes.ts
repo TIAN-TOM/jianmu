@@ -10,8 +10,9 @@ import type {
   NoteListRequest,
   NoteSaveRequest,
   NoteUpdateRequest,
+  NotesApi,
 } from "../../shared/messages/notes.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import type { NotesService } from "../services/notes.ts";
 import { isBoundedSeconds, isId, isPlainObject, isText, isVideoKey, keysWithin } from "./validate.ts";
 
@@ -20,8 +21,6 @@ export interface NoteRouteDeps {
   /** 播放页来的笔记这会儿还能不能润色。 */
   readonly playerNotePolish: () => boolean;
 }
-
-type NoteRoutes = { readonly [K in "notes.save" | "notes.saveAtTime" | "notes.list" | "notes.update" | "notes.delete"]: Route<K> };
 
 const PAGES = ["options", "triage"] as const;
 
@@ -57,7 +56,7 @@ const isUpdateRequest = (req: unknown): req is NoteUpdateRequest =>
 
 const isDeleteRequest = (req: unknown): req is NoteDeleteRequest => isPlainObject(req) && keysWithin(req, ["id"]) && isId(req.id);
 
-export function noteRoutes({ notes, playerNotePolish }: NoteRouteDeps): NoteRoutes {
+export function noteRoutes({ notes, playerNotePolish }: NoteRouteDeps): Pick<Routes, keyof NotesApi> {
   return {
     "notes.save": {
       senders: ["panel", "page"],

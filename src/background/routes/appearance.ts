@@ -4,16 +4,14 @@ import type { SettingsStore } from "../../platform/settings-store.ts";
 import { CONTENT_SENDERS, type Broadcast } from "../../shared/messages.ts";
 import { SETTINGS_STORAGE_KEY } from "../../shared/names.ts";
 import { activationStatus, normalize } from "../../shared/settings-schema.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import { isEmptyRequest } from "./validate.ts";
 
 export interface AppearanceRouteDeps {
   readonly settings: Pick<SettingsStore, "loadPublic">;
 }
 
-type AppearanceRoutes = { readonly [K in "appearance.get"]: Route<K> };
-
-export function appearanceRoutes({ settings }: AppearanceRouteDeps): AppearanceRoutes {
+export function appearanceRoutes({ settings }: AppearanceRouteDeps): Pick<Routes, "appearance.get"> {
   return {
     "appearance.get": {
       senders: ["panel", "page", ...CONTENT_SENDERS],
