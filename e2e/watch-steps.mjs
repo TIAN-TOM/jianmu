@@ -187,6 +187,17 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
       // 页面给了控制栏信号就跟着信号，鼠标在不在播放器上都不算；信号没了退回看鼠标。
       await setControlsHidden("false");
       await until("控制栏露出来，图标跟着露", async () => (await icon()).visibility === "visible");
+      // 模拟矮播放器。即使宿主从右往左排版，笔记仍在最右边，两枚按钮都能点到。
+      const host = `document.getElementById("${INJECTED.overlay}").parentElement`;
+      await evaluate(page, `(Object.assign(${host}.style, { height: "120px", direction: "rtl" }), true)`);
+      await until("矮播放器里两个图标完整并排", () => evaluate(page, `(() => {
+        const [note, frame] = document.querySelectorAll("#${INJECTED.overlay} > button");
+        const a = note.getBoundingClientRect(), b = frame.getBoundingClientRect();
+        const hit = (node, box) => node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+        return a.top === b.top && b.right < a.left && a.bottom <= ${host}.getBoundingClientRect().bottom && hit(note, a) && hit(frame, b);
+      })()`));
+      await evaluate(page, `(Object.assign(${host}.style, { height: "", direction: "" }), true)`);
+      await until("播放器恢复后图标重新竖排", async () => (await rectOf(page, `#${INJECTED.frameButton}`))?.y > button.y + button.height);
       await setControlsHidden("true");
       await until("控制栏藏了，图标跟着藏", async () => (await icon()).visibility === "hidden");
       await moveAndWait(player.x + player.width / 2, player.y + player.height / 2);
