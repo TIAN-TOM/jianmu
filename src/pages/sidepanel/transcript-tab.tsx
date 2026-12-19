@@ -288,7 +288,9 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
       if (next >= 0) atSec = startAt(segment, offset + next);
     }
     const citation = view.subtitleMismatch ? null : subtitleExcerpt({
-      text: note.text, atSec, video: view.video, title: view.info.title, source: part.source,
+      text: note.text, atSec, video: view.video, source: part.source,
+      // 读不到片名时，界面可能用本机文件名代替。分享引用时只保留来源和时间。
+      title: view.info.title === view.transcript.fileName ? "" : view.info.title,
     }, videoLink);
     const rect = range.getBoundingClientRect();
     const offset = listNode.getBoundingClientRect().top - listNode.scrollTop;
