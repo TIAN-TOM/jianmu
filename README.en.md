@@ -32,7 +32,7 @@ The yellow sections show where the key chapters fall in the video. Reading time 
 
 | Task | Where to start |
 | --- | --- |
-| Try it without a key | [Sign in to Bilibili or grant access to YouTube](#platform-access), then open a video with subtitles. Choose **Study** in the side panel. On YouTube, select **Read subtitles**. Select a timestamp to jump to that line in the video. Highlight some text and choose **Save note**. |
+| Try it without a key | [Sign in to Bilibili or grant access to YouTube](#platform-access), then open a video with subtitles. Choose **Study** in the side panel. On YouTube, select **Read subtitles**. Select a timestamp to jump to that line in the video. Highlight a passage and use the button next to the selection to save it as a note. |
 | Get the gist | Open the side panel, choose **Skim** and select **Generate overview**. Read the main finding, then choose **Summaries** to read through the chapters. |
 | Read to a time limit | In **Skim**, choose **30 sec** for the answer and up to two supporting points, **3 min** for a breakdown by topic or **10 min** to follow the video in order and check excerpts. **Full** restores the chapter list. |
 | Pick a section | Choose **Key** to read the highlights. **Key (3) · Video 18:13** means those three chapters run for 18 minutes and 13 seconds in the video. The time is hidden if the list is incomplete or chapter boundaries are unclear. Select a timestamp to jump to the video or a chapter title to check the transcript. |
@@ -85,10 +85,10 @@ Version 0.1.0 was tested by hand on real video pages in Chrome 159 on macOS 27.
 
 ### Install
 
-1. Under **Assets** on the [release page](https://github.com/TIAN-TOM/jianmu/releases/latest), download `jianmu-<version>.zip` and its matching `.sha256` file. [Verify the package](.github/SUPPORT.md#verify-the-package) before installing. GitHub’s **Source code** archives require a separate build.
+1. Under **Assets** on the [release page](https://github.com/TIAN-TOM/jianmu/releases/latest), select `jianmu-<version>.zip` and its matching `.sha256` file. [Verify the package](.github/SUPPORT.md#verify-the-package) before installing. Skip **Source code (zip)**. It can download with the same filename, but Chrome can’t load it directly.
 2. Unzip the package into a folder you’ll keep, with `manifest.json` at the top level.
 3. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked** and choose that folder. See [Chrome’s installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
-4. Open Jianmu from Chrome’s Extensions menu. Read the notice and select **Turn on Jianmu**. You can pin the icon to your toolbar. Right-click it to open Watch Later or manage the player card.
+4. Open Jianmu from Chrome’s Extensions menu. Read the notice, scroll down if needed and select **Turn on Jianmu**. You can pin the icon to your toolbar. Right-click it to open Watch Later or manage the player card.
 5. You can read subtitles, save excerpts and rate videos without a model. For overviews and answers, choose a service and model in Settings, enter an API key if required, review the data notice, give consent and save.
 
 <details>
