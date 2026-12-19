@@ -55,11 +55,11 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
         `JSON.stringify({ visibility: getComputedStyle(document.getElementById(${JSON.stringify(INJECTED.noteButton)})).visibility, text: document.getElementById(${JSON.stringify(INJECTED.noteButton)}).textContent })`,
       ),
     );
-  /** 鼠标移到播放器里，等页面收到这一下才回：简幕听的那一层在容器里面，事件冒到容器时它已经处理完。 */
-  async function moveAndWait(x, y) {
-    await evaluate(page, `(window.__playerMoved = new Promise((done) => document.querySelector("${PLAYER}").addEventListener("pointermove", () => done(true), { once: true })), true)`);
+  /** 确认播放器真的收到了移动或移出事件，再核对图标。 */
+  async function moveAndWait(x, y, event = "pointermove") {
+    await evaluate(page, `(window.__playerMoved = false, document.querySelector("${PLAYER}").addEventListener("${event}", () => { window.__playerMoved = true; }, { once: true }), true)`);
     await moveTo(x, y);
-    await evaluate(page, `window.__playerMoved`);
+    await until(`播放器收到 ${event}`, () => evaluate(page, "window.__playerMoved"));
   }
   /** 改播放器容器上标的控制栏状态，null 是去掉标记。 */
   const setControlsHidden = (value) =>
@@ -148,6 +148,8 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
 
       // 鼠标没碰播放器：图标挂着但藏着，上面没有字。
       const player = await until("播放器有了尺寸", () => rectOf(page, PLAYER));
+      // 右下方可能落进刚展开的卡片框架，主页面收不到移出事件。用播放页左边的留白。
+      const leavePlayer = () => moveAndWait(player.x / 2, player.y + player.height / 2, "pointerleave");
       const button = await until("笔记图标挂上", () => rectOf(page, `#${INJECTED.noteButton}`));
       // 解释当前画面首发带上：发行包的浮层里笔记图标下面是解释当前画面的图标。
       const buttons = await evaluate(page, `document.querySelectorAll("#${INJECTED.overlay} > button").length`);
@@ -164,7 +166,7 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
         const reply = await ask("notes.list", { video });
         return reply?.ok && reply.value.notes.some((note) => note.atSec === WATCH_PAGE_AT_SEC);
       });
-      await moveTo(player.x + player.width + 40, player.y + player.height + 40);
+      await leavePlayer();
       await until("鼠标移出播放器、提示闪完，图标收起", async () => {
         const now = await icon();
         return now.visibility === "hidden" && now.text === "";
@@ -177,7 +179,7 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
       await until("控制栏藏了，图标跟着藏", async () => (await icon()).visibility === "hidden");
       await moveAndWait(player.x + player.width / 2, player.y + player.height / 2);
       if (!(await stillFalse(async () => (await icon()).visibility !== "hidden", 20))) throw new Error("页面说控制栏藏着时，鼠标在播放器上动不该让图标露出来");
-      await moveTo(player.x + player.width + 40, player.y + player.height + 40);
+      await leavePlayer();
       await setControlsHidden(null);
 
       await evaluate(page, `(async () => {
