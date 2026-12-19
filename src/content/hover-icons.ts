@@ -159,9 +159,11 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
     const hints = states.filter((state) => state.hinting);
     hints.forEach(({ label }, index) => {
       if (!label) return;
+      // 最矮的可用区域有 44px，给单条提示留两行。两条并存时把第一条排在它上面。
+      const edge = hints.length === 1 ? "inset-block:-2px;margin-block:auto;height:max-content" : index === 0 ? "bottom:28px" : "top:6px";
       label.style.cssText = row
-        ? `${limit}position:absolute;right:calc(100% + ${BUTTON_GAP}px);top:${hints.length > 1 ? index * 22 : 6}px;line-height:20px;
-            padding:0 8px;border-radius:10px;background:inherit;pointer-events:none;`
+        ? `${limit}position:absolute;right:calc(100% + ${BUTTON_GAP}px);${edge};width:max-content;white-space:normal;text-wrap:balance;
+            line-height:16px;max-height:36px;padding:2px 8px;border-radius:10px;background:inherit;pointer-events:none;`
         : `${limit}display:inline;`;
     });
     show(reveal.shown());

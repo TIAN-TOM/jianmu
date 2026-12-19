@@ -189,14 +189,21 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
       await until("控制栏露出来，图标跟着露", async () => (await icon()).visibility === "visible");
       // 模拟矮播放器。即使宿主从右往左排版，笔记仍在最右边，两枚按钮都能点到。
       const host = `document.getElementById("${INJECTED.overlay}").parentElement`;
-      await evaluate(page, `(Object.assign(${host}.style, { height: "120px", direction: "rtl" }), true)`);
-      await until("矮播放器里两个图标完整并排", () => evaluate(page, `(() => {
+      await evaluate(page, `(Object.assign(${host}.style, { width: "192px", height: "108px", direction: "rtl" }), true)`);
+      const narrow = await until("矮播放器里两个图标完整并排", () => evaluate(page, `(() => {
         const [note, frame] = document.querySelectorAll("#${INJECTED.overlay} > button");
         const a = note.getBoundingClientRect(), b = frame.getBoundingClientRect();
         const hit = (node, box) => node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
-        return a.top === b.top && b.right < a.left && a.bottom <= ${host}.getBoundingClientRect().bottom && hit(note, a) && hit(frame, b);
+        return a.top === b.top && b.right < a.left && a.bottom <= ${host}.getBoundingClientRect().bottom && hit(note, a) && hit(frame, b)
+          ? { x: a.left + a.width / 2, y: a.top + a.height / 2 } : null;
       })()`));
-      await evaluate(page, `(Object.assign(${host}.style, { height: "", direction: "" }), true)`);
+      await click(narrow.x, narrow.y);
+      await until("并排的笔记图标能点击，重复提示没有被截断", () => evaluate(page, `(() => {
+        const label = document.querySelector(".${INJECTED.noteLabel}");
+        return label.textContent === "这里已经记过了" && label.scrollWidth <= label.clientWidth && label.scrollHeight <= label.clientHeight;
+      })()`));
+      await leavePlayer();
+      await evaluate(page, `(Object.assign(${host}.style, { width: "", height: "", direction: "" }), true)`);
       await until("播放器恢复后图标重新竖排", async () => (await rectOf(page, `#${INJECTED.frameButton}`))?.y > button.y + button.height);
       await setControlsHidden("true");
       await until("控制栏藏了，图标跟着藏", async () => (await icon()).visibility === "hidden");
