@@ -361,6 +361,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const hasMaterial = useMemo(() => learningExport(material, "zh") !== null, [state.saved, official, chapters]);
   const notes = panel.notes.state.value;
   const open = panel.notesOpen.value;
+  const videoRevision = panel.notes.videoRevision.value;
   const filtered = notes.scope !== "video" || !!notes.query;
   const [hasFilteredOutNotes, setHasFilteredOutNotes] = useState(false);
   const hasNotes = filtered ? hasFilteredOutNotes : notes.notes.length > 0;
@@ -373,7 +374,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       if (!stale) setHasFilteredOutNotes(reply.ok && reply.value.notes.length > 0);
     });
     return () => { stale = true; };
-  }, [video, hasMaterial, notes, filtered, open]);
+  }, [video, hasMaterial, videoRevision, filtered, open]);
   const exportLearning = async (): Promise<void> => {
     if (!video || state.video !== video || exporting) return;
     setExporting(true);

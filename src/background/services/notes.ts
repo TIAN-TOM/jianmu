@@ -16,6 +16,7 @@ import { isQuotaError } from "../../platform/storage.ts";
 import type { Broadcast } from "../../shared/messages.ts";
 import type { EmptyRequest } from "../../shared/messages/core.ts";
 import type { NoteItemView, NoteListView, NoteSaveView, NoteUpdateView } from "../../shared/messages/notes.ts";
+import { noteSnapshot } from "../stores/import-guard.ts";
 import type { TranscriptReply, TranscriptView } from "../../shared/messages/transcript.ts";
 import { taskKeepAliveMs, type AiWiring } from "../ai.ts";
 import { errorLabel, type Log } from "../log.ts";
@@ -232,8 +233,15 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
     async list(video, after, query = "", id) {
       const matches = noteMatcher(query);
       if (deps.notes.page) {
+        const before = noteSnapshot(deps.guard);
         const page = await deps.notes.page({ video, after, id });
-        return ok({ notes: page.rows.filter(matches).map(shown), after: page.after, skipped: page.skipped, incomplete: page.incomplete });
+        return ok({
+          notes: page.rows.filter(matches).map(shown),
+          after: page.after,
+          skipped: page.skipped,
+          incomplete: page.incomplete,
+          snapshot: before === noteSnapshot(deps.guard) ? before : null,
+        });
       }
       const notes = video === undefined ? await deps.notes.all() : await deps.notes.byVideo(video);
       return ok({ notes: notes.filter((note) => (!id || note.id === id) && matches(note)).map(shown) });

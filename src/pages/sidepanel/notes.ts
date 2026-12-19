@@ -25,6 +25,7 @@ export interface NotesState {
 
 export interface NotesStore {
   readonly state: ReadonlySignal<NotesState>;
+  readonly videoRevision: ReadonlySignal<number>;
   watchEditors?(observer: { ids: () => string[]; remove: (id?: string) => void }): () => void;
   bind(video: VideoKey | null): void;
   setScope(scope: NotesScope): void;
@@ -48,12 +49,14 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
   const state = signal<NotesState>({ video: null, scope: "video", loaded: false, notes: [], error: "" });
   let generation = 0;
   let changes = 0;
+  const videoRevision = signal(0);
   // 同一条笔记只接收最后一次刷新。不同笔记的请求仍可独立完成。
   const pendingRefresh = new Map<string, number>();
   let editors: Parameters<NonNullable<NotesStore["watchEditors"]>>[0] | undefined;
   const off = api.on("notes.changed", ({ video, id, deleted }) => {
     if (deleted) editors?.remove(id);
     const now = state.peek();
+    if (video === undefined || video === now.video) videoRevision.value++;
     if (now.scope !== "all" && video !== undefined && video !== now.video) return;
     changes++;
     if (!id || fetching || !now.loaded || now.skipped || now.error) {
@@ -161,21 +164,25 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
         if (!snapshot.loaded || snapshot.error || snapshot.incomplete || snapshot.skipped || fetching || pendingRefresh.size) return null;
         if (!snapshot.after) return snapshot.notes;
       }
-      const asked = generation,
-        version = changes;
+      const asked = generation;
+      const version = video ? videoRevision.peek() : changes;
       const target = video ?? (snapshot.scope === "video" ? snapshot.video : null);
       const query = video ? "" : snapshot.query;
       // 抽屉里的列表可能经过筛选，甚至来自别的视频。学习稿从第一页单独读，不改变抽屉。
       const all = new Map<string, NoteItemView>();
       if (!video) for (const note of snapshot.notes) all.set(note.id, note);
       let after = video ? undefined : snapshot.after;
+      let token: string | undefined;
       do {
         const reply = await api.send("notes.list", {
           ...(after ? { after } : {}),
           ...(target ? { video: target } : {}),
           ...(query ? { query } : {}),
         });
-        if (!reply.ok || reply.value.incomplete || reply.value.skipped || asked !== generation || version !== changes) return null;
+        if (!reply.ok || reply.value.incomplete || reply.value.skipped) return null;
+        if (video ? version !== videoRevision.peek() : asked !== generation || version !== changes) return null;
+        if (reply.value.snapshot === null || (video && after && token !== reply.value.snapshot)) return null;
+        token = reply.value.snapshot;
         for (const n of reply.value.notes) {
           if (target && n.video !== target) return null;
           all.set(n.id, n);
@@ -185,8 +192,10 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
       return [...all.values()];
     },
     state,
+    videoRevision,
     bind(video) {
       if (video === state.peek().video) return;
+      videoRevision.value++;
       state.value = {
         ...state.peek(),
         video,
@@ -220,6 +229,7 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
       return "";
     },
     stop() {
+      videoRevision.value++;
       generation += 1;
       pendingRefresh.clear();
       fetching = false;

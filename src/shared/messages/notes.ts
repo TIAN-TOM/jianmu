@@ -39,6 +39,8 @@ export interface NoteListRequest {
 }
 
 export interface NoteListView {
+  /** 仅供本机跨页导出比对。恢复备份期间不能导出。 */
+  readonly snapshot?: string | null;
   readonly after?: [number,string];
   readonly skipped?: number;
   readonly incomplete?:boolean;
