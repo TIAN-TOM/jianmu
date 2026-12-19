@@ -2,11 +2,11 @@
 // 同一个问题连点两下接上同一个任务。卡片只能登记概览、写结论和问答，新起的要过每分钟 3 次的限频，凭一次性令牌开始；
 // 接上已经在跑的同一个任务不算一次。卡片开关在分发时已经查过。
 import { fail, ok, type Result } from "../../core/errors.ts";
-import type { TaskCancelRequest, TaskStartRequest, StartableTaskKind } from "../../shared/messages/tasks.ts";
+import type { StartableTaskKind, TaskApi, TaskCancelRequest, TaskStartRequest } from "../../shared/messages/tasks.ts";
 import type { FeatureSlotId } from "../../shared/settings-schema.ts";
 import type { AiWiring } from "../ai.ts";
 import type { CardLimits } from "../limits.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import { selectionInput } from "../services/explain.ts";
 import { questionInput } from "../services/qa.ts";
 import type { TaskRunner } from "../tasks.ts";
@@ -17,8 +17,6 @@ export interface TaskRouteDeps {
   readonly cardLimits: CardLimits;
   readonly ai: Pick<AiWiring, "freeze">;
 }
-
-type TaskRoutes = { readonly [K in "task.list" | "task.start" | "task.cancel"]: Route<K> };
 
 interface StartableKindRule {
   /** 这种任务用哪项功能的模型。 */
@@ -59,7 +57,7 @@ function isCancelRequest(req: unknown): req is TaskCancelRequest {
   return isPlainObject(req) && hasOnly(req, ["taskId"]) && isId(req.taskId);
 }
 
-export function taskRoutes({ tasks, cardLimits, ai }: TaskRouteDeps): TaskRoutes {
+export function taskRoutes({ tasks, cardLimits, ai }: TaskRouteDeps): Pick<Routes, keyof TaskApi> {
   return {
     "task.list": {
       senders: ["panel", "page", "card"],

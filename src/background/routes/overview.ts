@@ -7,7 +7,7 @@ import { fail, type Failure } from "../../core/errors.ts";
 import { parseVideoKey, type VideoKey } from "../../core/video-ref.ts";
 import type { OverviewGetRequest, OverviewResultView, OverviewRetryRequest, OverviewStartRequest } from "../../shared/messages/overview.ts";
 import type { CardLimits } from "../limits.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import type { AutoGenerate } from "../services/auto-generate.ts";
 import type { OverviewService } from "../services/overview/index.ts";
 import type { PageTranscript } from "../services/page-transcript.ts";
@@ -23,7 +23,7 @@ export interface OverviewRouteDeps {
   readonly pageTranscript?: PageTranscript | null;
 }
 
-type OverviewRoutes = { readonly [K in "overview.start" | "overview.retryFailed" | "overview.get"]: Route<K> };
+type OverviewRoutes = Pick<Routes, "overview.start" | "overview.retryFailed" | "overview.get">;
 
 /** 已有字幕的侧边栏请求只附带评论页。与读字幕的 tabId 二选一。 */
 function validCommentPage(req: Record<string, unknown>, video: VideoKey): boolean {

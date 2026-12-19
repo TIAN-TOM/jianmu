@@ -1,8 +1,8 @@
 // 问答和划词解释：凭登记时拿到的任务号开始，服务核对任务的种类和视频；问答历史按视频读、按条删。
 // 卡片只能提问，只认登记时拿到的一次性令牌，登记时已经过了卡片开关和限频；问答历史和划词解释不收卡片。
-import type { ExplainRequest, QaAskRequest, QaDeleteRequest, QaHistoryRequest } from "../../shared/messages/qa.ts";
+import type { ExplainRequest, QaApi, QaAskRequest, QaDeleteRequest, QaHistoryRequest } from "../../shared/messages/qa.ts";
 import type { CardLimits } from "../limits.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import type { ExplainService } from "../services/explain.ts";
 import type { QaService } from "../services/qa.ts";
 import { claimTaskId, hasTaskIdOrToken } from "./task-claim.ts";
@@ -13,8 +13,6 @@ export interface QaRouteDeps {
   readonly explain: ExplainService;
   readonly cardLimits: Pick<CardLimits, "redeemToken">;
 }
-
-type QaRoutes = { readonly [K in "qa.ask" | "qa.history" | "qa.delete" | "explain.selection"]: Route<K> };
 
 const PAGES = ["options", "triage"] as const;
 
@@ -29,7 +27,7 @@ const isHistoryRequest = (req: unknown): req is QaHistoryRequest => isPlainObjec
 
 const isDeleteRequest = (req: unknown): req is QaDeleteRequest => isPlainObject(req) && hasOnly(req, ["id"]) && isId(req.id);
 
-export function qaRoutes({ qa, explain, cardLimits }: QaRouteDeps): QaRoutes {
+export function qaRoutes({ qa, explain, cardLimits }: QaRouteDeps): Pick<Routes, keyof QaApi> {
   return {
     "qa.ask": {
       senders: ["panel", "page", "card"],

@@ -7,9 +7,9 @@ import { RECORD_KINDS, type RecordKind } from "../../core/backup/records.ts";
 import { ok, type ErrorCode } from "../../core/errors.ts";
 import { isQuotaError } from "../../platform/storage.ts";
 import type { PortNotice } from "../../shared/messages.ts";
-import type { BackupExportIn, BackupImportIn, DataClearRequest } from "../../shared/messages/data.ts";
+import type { BackupExportIn, BackupImportIn, DataApi, DataClearRequest } from "../../shared/messages/data.ts";
 import { errorLabel, type Log } from "../log.ts";
-import type { PortHandle, PortSpec, Route } from "../router.ts";
+import type { PortHandle, PortSpec, Routes } from "../router.ts";
 import type { DataService } from "../services/data.ts";
 import { hasOnly, isRecord } from "./validate.ts";
 
@@ -129,10 +129,7 @@ export function dataPorts({ data, log }: DataRouteDeps): DataPorts {
   };
 }
 
-export function dataRoutes({ data }: Pick<DataRouteDeps, "data">): {
-  readonly "data.clear": Route<"data.clear">;
-  readonly "data.protection": Route<"data.protection">;
-} {
+export function dataRoutes({ data }: Pick<DataRouteDeps, "data">): Pick<Routes, keyof DataApi> {
   return {
     "data.protection": {
       senders: ["page"],

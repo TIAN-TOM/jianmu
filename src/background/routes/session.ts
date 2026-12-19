@@ -9,14 +9,15 @@ import type {
   CardOverrideRequest,
   ChannelForgetRequest,
   PlaybackInfoRequest,
-  SessionDescribeRequest,
   PlaybackMilestoneRequest,
+  SessionApi,
+  SessionDescribeRequest,
   SessionGetRequest,
   SessionSetModeRequest,
 } from "../../shared/messages/session.ts";
 import type { PlaybackLimits } from "../limits.ts";
 import type { OpenPanels } from "../open-panels.ts";
-import type { HandlerCtx, Route } from "../router.ts";
+import type { HandlerCtx, Routes } from "../router.ts";
 import type { SenderCtx } from "../senders.ts";
 import type { Sessions } from "../sessions.ts";
 import type { OverviewService } from "../services/overview/index.ts";
@@ -31,10 +32,6 @@ export interface SessionRouteDeps {
   /** 内容脚本所在窗口的侧边栏开没开：开着时先不自动切到精读。 */
   readonly panels: Pick<OpenPanels, "isOpen">;
 }
-
-type SessionRoutes = {
-  readonly [K in "playback.info" | "playback.milestone" | "session.get" | "session.describe" | "session.setMode" | "card.setOverride" | "card.chapters" | "channels.clear" | "channels.forget" | "channels.count"]: Route<K>;
-};
 
 // 频道编号只用来记偏好，按两站都可能出现的字符收，长度设上限；YouTube 的频道 @ 名开头带 @。
 const CHANNEL_ID = /^@?[A-Za-z0-9_.-]{1,64}$/;
@@ -102,7 +99,7 @@ function contentTab({ sender }: HandlerCtx, claimed: VideoKey): ContentTab | "FO
   return actual === claimed ? { tabId: sender.tabId, site: sender.site, video: actual } : "VIDEO_CHANGED";
 }
 
-export function sessionRoutes({ sessions, channels, playbackLimits, panels, overview }: SessionRouteDeps): SessionRoutes {
+export function sessionRoutes({ sessions, channels, playbackLimits, panels, overview }: SessionRouteDeps): Pick<Routes, keyof SessionApi> {
   // 内容脚本所在窗口的侧边栏开着：人可能正读着速读，先不自动切。不知道窗口时当关着。
   const panelOpen = ({ sender }: HandlerCtx): Promise<boolean> => (sender.windowId === undefined ? Promise.resolve(false) : panels.isOpen(sender.windowId));
 

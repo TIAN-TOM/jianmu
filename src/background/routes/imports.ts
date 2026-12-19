@@ -1,8 +1,8 @@
 // 导入和移除字幕文件：只收侧边栏。解析、存储和作废缓存都在取字幕服务里做，这里只核对请求形状，做成了告诉各页面这个视频的字幕换了。
 import type { VideoKey } from "../../core/video-ref.ts";
-import type { ImportAddRequest, ImportRemoveRequest } from "../../shared/messages/imports.ts";
+import type { ImportAddRequest, ImportRemoveRequest, ImportsApi } from "../../shared/messages/imports.ts";
 import type { Messenger } from "../../platform/messaging.ts";
-import type { Route } from "../router.ts";
+import type { Routes } from "../router.ts";
 import type { TranscriptService } from "../services/transcript/index.ts";
 import { hasOnly, isPlainObject, isVideoKey, refOf } from "./validate.ts";
 
@@ -10,8 +10,6 @@ export interface ImportRouteDeps {
   readonly transcript: Pick<TranscriptService, "importFile" | "removeImport">;
   readonly messenger: Pick<Messenger, "toPages">;
 }
-
-type ImportRoutes = { readonly [K in "imports.add" | "imports.remove"]: Route<K> };
 
 // 文件名只用来认扩展名和显示，过长的截掉；正文的大小由解析时核对，给出能看懂的原因。
 const MAX_FILE_NAME = 1000;
@@ -34,7 +32,7 @@ function isRemoveRequest(req: unknown): req is ImportRemoveRequest {
 
 // 形状核对时已经确认解析得出。
 
-export function importRoutes({ transcript, messenger }: ImportRouteDeps): ImportRoutes {
+export function importRoutes({ transcript, messenger }: ImportRouteDeps): Pick<Routes, keyof ImportsApi> {
   // 只是通知，发不出去不挡导入本身。
   const announce = async <R extends { readonly ok: boolean }>(video: string, reply: R): Promise<R> => {
     if (reply.ok) await messenger.toPages({ type: "transcript.changed", video: video as VideoKey }).catch(() => undefined);

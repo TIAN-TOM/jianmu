@@ -4,8 +4,8 @@
 import { fail, ok } from "../../core/errors.ts";
 import { parseVideoKey } from "../../core/video-ref.ts";
 import type { Tabs } from "../../platform/tabs.ts";
-import type { OpenTranscriptRequest, OpenTranscriptResult } from "../../shared/messages/youtube.ts";
-import type { Route } from "../router.ts";
+import type { OpenTranscriptRequest, OpenTranscriptResult, YoutubeRouteName } from "../../shared/messages/youtube.ts";
+import type { Routes } from "../router.ts";
 import { isPlainObject, isVideoKey } from "./validate.ts";
 
 /** 同一个标签页两次代开之间至少隔这么久。 */
@@ -15,8 +15,6 @@ export interface YoutubeRouteDeps {
   readonly tabs: Pick<Tabs, "ask">;
   readonly now: () => number;
 }
-
-type YoutubeRoutes = { readonly [K in "youtube.openTranscript"]: Route<K> };
 
 const isOpenRequest = (req: unknown): req is OpenTranscriptRequest =>
   isPlainObject(req) &&
@@ -33,7 +31,7 @@ function outcomeOf(value: unknown): OpenTranscriptResult {
   return typeof outcome === "string" && OUTCOMES.includes(outcome) ? (outcome as OpenTranscriptResult) : "no-page";
 }
 
-export function youtubeRoutes({ tabs, now }: YoutubeRouteDeps): YoutubeRoutes {
+export function youtubeRoutes({ tabs, now }: YoutubeRouteDeps): Required<Pick<Routes, YoutubeRouteName>> {
   const lastAsked = new Map<number, number>();
   return {
     "youtube.openTranscript": {

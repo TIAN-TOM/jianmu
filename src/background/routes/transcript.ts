@@ -1,8 +1,8 @@
 // 取字幕和查原视频还在不在。卡片只能用轻量读取，而且只带视频和读取方式；轻量读取不看语言、刷新和标签页，带了也拒。
 // 卡片的轻量读取要问页面时只问卡片自己所在的那个标签页，按发送方认，不由消息指定。
 import { ok } from "../../core/errors.ts";
-import { isTranscriptMode, type TranscriptGetRequest, type TranscriptModeRequest, type VideoCheckRequest } from "../../shared/messages/transcript.ts";
-import type { Route } from "../router.ts";
+import { isTranscriptMode, type TranscriptApi, type TranscriptGetRequest, type TranscriptModeRequest, type VideoCheckRequest } from "../../shared/messages/transcript.ts";
+import type { Routes } from "../router.ts";
 import type { SenderCtx } from "../senders.ts";
 import type { TranscriptService } from "../services/transcript/index.ts";
 import type { ClearGuard } from "../../core/clear-guard.ts";
@@ -15,8 +15,6 @@ export interface TranscriptRouteDeps {
   readonly clearGuard: ClearGuard;
   readonly transcript: Pick<TranscriptService, "get" | "light" | "checkAvailable">;
 }
-
-type TranscriptRoutes = { readonly [K in "transcript.get" | "transcript.displayMode" | "video.checkAvailable"]: Route<K> };
 
 const MODES: ReadonlySet<unknown> = new Set(["full", "cache-only", "local", "light"]);
 // 语言码只用来在列出的字幕轨里找同名的那条。
@@ -40,7 +38,7 @@ function isCheckRequest(req: unknown): req is VideoCheckRequest {
 
 // 形状核对时已经确认解析得出。
 
-export function transcriptRoutes({ transcript, sessionStorage, clearGuard }: TranscriptRouteDeps): TranscriptRoutes {
+export function transcriptRoutes({ transcript, sessionStorage, clearGuard }: TranscriptRouteDeps): Pick<Routes, keyof TranscriptApi> {
   const transcriptModes = createTranscriptModes({ storage: sessionStorage, guard: clearGuard });
   return {
     "transcript.get": {

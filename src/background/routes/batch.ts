@@ -2,9 +2,9 @@
 // 页面断开只退订它自己。读粗筛状态收侧边栏、设置页和粗筛页。
 import { ok } from "../../core/errors.ts";
 import { triageRef } from "../../core/triage/state.ts";
-import type { BatchIn, TriageStep } from "../../shared/messages/batch.ts";
+import type { BatchApi, BatchIn, TriageStep } from "../../shared/messages/batch.ts";
 import type { SenderCtx } from "../senders.ts";
-import type { PortSpec, Route } from "../router.ts";
+import type { PortSpec, Routes } from "../router.ts";
 import type { BatchService } from "../services/batch/index.ts";
 import { hasOnly, isEmptyRequest, isPlainObject, isVideoKey } from "./validate.ts";
 
@@ -56,7 +56,7 @@ export function batchPort({ batch }: BatchRouteDeps): { readonly batch: PortSpec
   };
 }
 
-export function batchRoutes({ batch }: BatchRouteDeps): { readonly "triage.state": Route<"triage.state"> } {
+export function batchRoutes({ batch }: BatchRouteDeps): Pick<Routes, keyof BatchApi> {
   return {
     "triage.state": {
       senders: ["panel", "page"],
