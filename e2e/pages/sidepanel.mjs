@@ -233,6 +233,8 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     await waitIn(panel, "只留命中的段落", `document.querySelectorAll(".cue").length === 1 && document.querySelector(".cue mark")?.textContent === "台词二"`);
     assert.equal(await panel.evaluate(`document.querySelector(".cue mark")?.closest(".cue-line")?.textContent`), "样例台词二", "高亮落在第二行里");
     assert.equal(await panel.evaluate(textOf(".search-count")), "找到 1 段");
+    assert.ok(await panel.evaluate(`document.querySelector(".follow-pill").getBoundingClientRect().top >=
+      document.querySelector(".cue").getBoundingClientRect().bottom - 1`), "回到当前句不会遮住唯一一段字幕");
     assert.equal(await pressAtFocus(panel, "/"), true, "搜索框自己能输入斜杠");
     assert.equal(await pressAtFocus(panel, "Escape"), false);
     await waitIn(panel, "搜索收起并恢复全部段落", `!document.querySelector("${search}") && !document.querySelector(".cue mark")`);

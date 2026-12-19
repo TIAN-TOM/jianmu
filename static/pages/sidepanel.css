@@ -895,7 +895,8 @@ body {
     visibility 0s linear var(--dur-fast);
 }
 
-/* 用键盘读字幕时，浮动按钮回到列表末尾，给时间戳和选区操作让出位置。 */
+/* 只有一段时无需悬浮。用键盘读长列表时，也要给时间戳和选区操作让出位置。 */
+.cues:has(> .cue:only-child) ~ .follow-pill,
 .cues:focus-within ~ .follow-pill {
   position: static;
 }
