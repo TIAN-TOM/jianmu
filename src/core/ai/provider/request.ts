@@ -163,6 +163,7 @@ export function buildChatRequest({
   const url = chatCompletionsUrl(settings);
   if (!url) throw badBaseUrl();
 
+  let body: ChatRequestBody;
   if (settings.protocol === PROTOCOLS.ANTHROPIC) {
     const split = splitSystemMessages(messages);
     const traits = claudeRequestTraits(settings.aiModel, {
@@ -170,7 +171,7 @@ export function buildChatRequest({
       capabilities,
     });
     const thinking = relax.thinking === true ? "adaptive" : relax.thinking || traits.thinking;
-    const body: ChatRequestBody = {
+    body = {
       model: settings.aiModel,
       // Anthropic 的 max_tokens 是必填项。
       max_tokens: maxTokens,
@@ -209,70 +210,43 @@ export function buildChatRequest({
     ) {
       body.temperature = temperature;
     }
-    withEffort(settings.protocol, body, effort?.patch, relax);
-
-    return {
-      url,
-      headers: {
-        "Content-Type": "application/json",
-        ...keyHeader(settings),
-        "anthropic-version": apiVersionFor(settings),
-        // 没有这个头，浏览器里的请求会被 CORS 挡掉；它就是为用户自带密钥的场景设计的。
-        "anthropic-dangerous-direct-browser-access": "true",
-      },
-      body,
-    };
-  }
-
-  if (settings.protocol === PROTOCOLS.RESPONSES) {
-    const body = buildResponsesBody({ settings, messages, maxTokens, temperature, responseFormat, relax });
-    withEffort(settings.protocol, body, effort?.patch, relax);
-    return {
-      url,
-      headers: {
-        "Content-Type": "application/json",
-        ...keyHeader(settings),
-      },
-      body,
-    };
-  }
-
-  const openaiReasoning = isOpenAiReasoningModel(settings.aiModel);
-  const list: readonly ChatMessage[] = Array.isArray(messages) ? messages : [];
-  const body: ChatRequestBody = {
-    model: settings.aiModel,
-    messages: withProtocolContent(PROTOCOLS.OPENAI, list),
-    ...vendorExtras(settings.aiBaseUrl),
-  };
-  if (openaiReasoning) {
-    body.max_completion_tokens = maxTokens;
+  } else if (settings.protocol === PROTOCOLS.RESPONSES) {
+    body = buildResponsesBody({ settings, messages, maxTokens, temperature, responseFormat, relax });
   } else {
-    body.max_tokens = maxTokens;
-    if (typeof temperature === "number") body.temperature = temperature;
+    const openaiReasoning = isOpenAiReasoningModel(settings.aiModel);
+    const list: readonly ChatMessage[] = Array.isArray(messages) ? messages : [];
+    body = {
+      model: settings.aiModel,
+      messages: withProtocolContent(PROTOCOLS.OPENAI, list),
+      ...vendorExtras(settings.aiBaseUrl),
+    };
+    if (openaiReasoning) {
+      body.max_completion_tokens = maxTokens;
+    } else {
+      body.max_tokens = maxTokens;
+      if (typeof temperature === "number") body.temperature = temperature;
+    }
+    // 兼容服务商大多只认 json_object（DeepSeek 就不支持 json_schema），
+    // 调用方传了 schema 也只发 json_object，靠提示词约束字段。
+    // 有的网关连 json_object 也拒收：放宽后不发这个参数，在最后一条用户消息里补一句只输出 JSON。
+    if (responseFormat && !relax.responseFormat) body.response_format = JSON_OBJECT_FORMAT;
+    else if (responseFormat) body.messages = withProtocolContent(PROTOCOLS.OPENAI, withJsonMention(list));
   }
-  // 兼容服务商大多只认 json_object（DeepSeek 就不支持 json_schema），
-  // 调用方传了 schema 也只发 json_object，靠提示词约束字段。
-  // 有的网关连 json_object 也拒收：放宽后不发这个参数，在最后一条用户消息里补一句只输出 JSON。
-  if (responseFormat && !relax.responseFormat) body.response_format = JSON_OBJECT_FORMAT;
-  else if (responseFormat) body.messages = withProtocolContent(PROTOCOLS.OPENAI, withJsonMention(list));
   withEffort(settings.protocol, body, effort?.patch, relax);
-
-  return {
-    url,
-    headers: {
-      "Content-Type": "application/json",
-      ...keyHeader(settings),
-    },
-    body,
-  };
+  return { url, headers: { "Content-Type": "application/json", ...protocolHeaders(settings) }, body };
 }
 
-// 密钥放哪个头由协议决定。本机服务可以不填密钥，这时不带这个头：发一个空的 Bearer 反倒会被有的服务当成填错了。
-function keyHeader(settings: Pick<AiSettings, "protocol" | "aiApiKey">): Record<string, string> {
-  if (!settings.aiApiKey) return {};
-  return settings.protocol === PROTOCOLS.ANTHROPIC
-    ? { "x-api-key": settings.aiApiKey }
-    : { Authorization: `Bearer ${settings.aiApiKey}` };
+// 对话和模型列表共用协议头。本机服务可以不填密钥，没填就不发鉴权头。
+function protocolHeaders(settings: Pick<AiSettings, "protocol" | "aiApiKey" | "aiBaseUrl">): Record<string, string> {
+  if (settings.protocol === PROTOCOLS.ANTHROPIC) {
+    return {
+      ...(settings.aiApiKey ? { "x-api-key": settings.aiApiKey } : {}),
+      "anthropic-version": apiVersionFor(settings),
+      // 没有这个头，浏览器里的请求会被 CORS 挡掉；它就是为用户自带密钥的场景设计的。
+      "anthropic-dangerous-direct-browser-access": "true",
+    };
+  }
+  return settings.aiApiKey ? { Authorization: `Bearer ${settings.aiApiKey}` } : {};
 }
 
 /**
@@ -293,14 +267,5 @@ export function buildModelsRequest(
     if (search) url = `${url}?${search}`;
   }
 
-  const headers: Record<string, string> =
-    settings.protocol === PROTOCOLS.ANTHROPIC
-      ? {
-          ...keyHeader(settings),
-          "anthropic-version": apiVersionFor(settings),
-          "anthropic-dangerous-direct-browser-access": "true",
-        }
-      : keyHeader(settings);
-
-  return { url, headers };
+  return { url, headers: protocolHeaders(settings) };
 }
