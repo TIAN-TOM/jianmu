@@ -5,6 +5,7 @@
 import { describe as describeFailure } from "../../core/errors.ts";
 import { AI_CONCURRENCY } from "../../shared/settings-schema.ts";
 import { Button } from "../shared/ui/button.tsx";
+import { Icon } from "../shared/ui/icon.tsx";
 import { busyOf, confirmText, countsOf, progressText, RETRYABLE } from "./batch.ts";
 import type { Panel } from "./panel.ts";
 import { setupReason } from "../shared/config.ts";
@@ -145,6 +146,7 @@ export function BatchStart({ panel, ready }: { readonly panel: Panel; readonly r
           requestAnimationFrame(() => document.querySelector(".skim .batch-bar")?.scrollIntoView({ block: "nearest" }));
         }}
       >
+        <Icon name="stack" />
         {panelText().batch.label}
       </Button>
     </span>

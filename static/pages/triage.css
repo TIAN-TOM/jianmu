@@ -7,24 +7,32 @@
 
 .page-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
-.back-link {
-  font-size: var(--fs-ui);
-  font-weight: var(--fw-medium);
-  color: var(--accent-text);
-  text-decoration-line: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
-  white-space: nowrap;
-  transition: var(--tint);
+.page-head h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  line-height: var(--lh-tight);
+  text-wrap: balance;
 }
 
-.back-link:hover {
-  text-decoration-color: currentColor;
+#triage-list:has(+ #triage-steps) .status:empty {
+  display: none;
+}
+
+.step > .confirm {
+  background: var(--bg-subtle);
+  border-color: var(--border);
+  padding: var(--space-4);
+}
+
+.step > .confirm[data-step="verdict"] {
+  border-inline-start: 3px solid var(--warn);
 }
 
 .lede {
@@ -90,8 +98,13 @@
 }
 
 .filter {
-  min-height: 30px;
-  padding: var(--space-1) var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 2rem;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
   font: inherit;
   font-size: var(--fs-meta);
   font-weight: var(--fw-medium);
@@ -101,6 +114,21 @@
   border-radius: var(--radius-md);
   cursor: pointer;
   transition: var(--tint);
+}
+
+.filter-count {
+  flex: none;
+  min-width: 1.25rem;
+  padding-inline: 0.125rem;
+  background: var(--bg-subtle);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.filter[aria-pressed="true"] .filter-count {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* 按下去当场变色，松开才用 --dur-fast 回去。 */
@@ -246,7 +274,19 @@
 }
 
 .video-note a {
-  color: var(--accent-text);
+  display: inline-block;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--accent-text-strong);
+  text-decoration: none;
+  font-weight: var(--fw-medium);
+  padding: var(--space-1) var(--space-2);
+}
+
+.video-note a:hover {
+  background: var(--bg-hover);
+  border-color: var(--accent-text);
 }
 
 .video-error {

@@ -4,6 +4,7 @@ import type { OptionsText } from "./text-zh.ts";
 
 export const OPTIONS_HANT: OptionsText = {
   title: "簡幕設定",
+  jump: "跳到設定項目",
   retry: "重試",
   cancel: "取消",
   activationLoading: "正在讀取啟用狀態……",

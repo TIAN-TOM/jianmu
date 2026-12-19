@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { BUILD_ID } from "../../shared/build-id.ts";
 import { ISSUES_URL, PRIVACY_POLICY_URL, RELEASES_URL, SOURCE_URL } from "../../shared/names.ts";
 import { IconButton } from "../shared/ui/button.tsx";
+import { Icon } from "../shared/ui/icon.tsx";
 import { optionsText } from "./text.ts";
 
 export function AboutSection({ version }: { readonly version: string }) {
@@ -48,15 +49,19 @@ export function AboutSection({ version }: { readonly version: string }) {
       <p class="about-links">
         <a id="aboutReleases" href={RELEASES_URL} target="_blank" rel="noopener noreferrer">
           {t.releases}
+          <Icon name="external" size={14} />
         </a>
         <a id="aboutSource" href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
           {t.source}
+          <Icon name="external" size={14} />
         </a>
         <a id="aboutPrivacy" href={PRIVACY_POLICY_URL} target="_blank" rel="noopener noreferrer">
           {t.privacy}
+          <Icon name="external" size={14} />
         </a>
         <a id="aboutIssues" href={ISSUES_URL} target="_blank" rel="noopener noreferrer">
           {t.issues}
+          <Icon name="external" size={14} />
         </a>
       </p>
     </section>

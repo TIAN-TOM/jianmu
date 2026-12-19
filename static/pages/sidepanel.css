@@ -11,13 +11,83 @@ body {
   --panel-top-h: 40px;
   --chapter-bar-h: 0px;
   display: flex;
+  box-sizing: border-box;
   flex-direction: column;
   min-height: 100vh;
   padding: 0 var(--panel-pad);
 }
 
 .panel-gate {
-  padding-top: var(--space-4);
+  padding: var(--space-2) var(--space-5) var(--space-5);
+}
+
+.panel-gate > .activation {
+  padding-inline: 0;
+}
+
+.start {
+  max-width: 34rem;
+  width: 100%;
+  align-self: center;
+  padding-block: var(--space-3);
+}
+
+.start-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.start-brand h1 {
+  margin-right: auto;
+  font-size: var(--fs-title);
+  font-weight: var(--fw-semibold);
+}
+
+.start .state-block {
+  padding-inline: 0;
+}
+
+.start .state-title {
+  font-size: var(--fs-heading);
+  text-wrap: balance;
+}
+
+.start .state-impact,
+.start-mode p {
+  line-height: var(--lh-body);
+  color: var(--text-muted);
+}
+
+.start-mode {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr;
+  gap: var(--space-1) var(--space-3);
+  border-top: 1px solid var(--border);
+  padding-block: var(--space-4);
+}
+
+.start-mode > .icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.125rem;
+  color: var(--accent-text);
+}
+
+.start-mode h2 {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+}
+
+.start-mode p,
+.start-mode > .control {
+  grid-column: 2;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.start-mode > .control {
+  margin-top: var(--space-2);
 }
 
 .panel-loading {
@@ -96,6 +166,21 @@ body {
   font-size: var(--fs-meta);
 }
 
+.video-meta .menu-anchor {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.video-meta .button[data-variant="text"] {
+  min-height: 1.75rem;
+  padding: 0 var(--space-2);
+  gap: var(--space-1);
+}
+
+.menu-anchor .button[aria-haspopup] .icon {
+  order: 1;
+}
+
 .video-author {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -105,6 +190,7 @@ body {
   padding: 0 var(--space-2);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
+  overflow-wrap: anywhere;
 }
 
 /* 模式切换压在头部的分隔线上，和下面那一行提示一起吸顶，铺满侧边栏的宽。 */
@@ -160,12 +246,44 @@ body {
   overflow-wrap: anywhere;
 }
 
+.layer-toast > .control {
+  flex: none;
+  white-space: nowrap;
+}
+
+.layer-toast > span:first-child {
+  min-width: 0;
+}
+
+/* 切换频道后的可撤销提示比「已删除」长。窄栏把它放到标题下面，不把一个词拆成几行。 */
+@media (max-width: 440px) {
+  .layer .overlay-head:has(.layer-toast .control) {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    padding-block: var(--space-1) var(--space-2);
+  }
+
+  .layer .overlay-actions:has(.layer-toast .control) {
+    flex-basis: 100%;
+  }
+
+  .layer .layer-toast {
+    flex: 1;
+  }
+}
+
 .mode-view {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-3) 0 var(--space-6);
+}
+
+/* 浏览器将焦点滚入视口时，要为仍停在上下沿的工具栏留位置。 */
+.mode-view :where(button, input, summary, a, textarea) {
+  scroll-margin-block: calc(var(--panel-top-h) + var(--chapter-bar-h) + var(--space-2))
+    calc(var(--dock-height, var(--dock-h)) + var(--space-2));
 }
 
 .skim,
@@ -239,6 +357,7 @@ body {
 .chapter-bar-place {
   align-self: flex-start;
   padding: 0;
+  min-height: 1.5rem;
   border: 0;
   background: transparent;
   color: var(--text-muted);
@@ -284,13 +403,39 @@ body {
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
   flex: 1;
-  min-width: 10rem;
+  min-width: min(100%, 8rem);
+}
+
+.ask-entry:lang(en) {
+  min-width: min(100%, 10rem);
+}
+
+.study-actions {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+.study-actions .control {
+  flex: 1 1 auto;
+  align-items: stretch;
+}
+
+.study-actions .button {
+  flex: 1;
+  text-wrap: balance;
+  overflow-wrap: normal;
 }
 
 .ask-entry .search-input {
   grid-area: 1 / 1;
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-pill);
+}
+
+.panel > .dock .button {
+  min-height: 2rem;
+  padding-inline: var(--space-2);
 }
 
 .ask-entry:has(.ask-send) .search-input {
@@ -317,6 +462,8 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* 字幕上面那几行：工具行、搜索框、翻译进度。 */
@@ -338,6 +485,36 @@ body {
   background: var(--panel-bg);
 }
 
+.study :is(.cue, .cue-time, .tidy-row button) {
+  scroll-margin-block: calc(var(--panel-top-h) + var(--chapter-bar-h) + var(--cue-tools-h, 0px) + var(--space-2))
+    calc(var(--dock-height, var(--dock-h)) + var(--space-2));
+}
+
+/* 小窗或很矮的分屏里，保留整段正文的阅读空间。 */
+@media (max-height: 519px) {
+  .panel .chapter-bar,
+  .panel .study .cue-tools,
+  .panel > .dock {
+    position: static;
+  }
+
+  .panel .mode-view {
+    --chapter-bar-h: 0px;
+    --cue-tools-h: 0px;
+    --dock-height: 0px;
+  }
+}
+
+@media (max-height: 359px) {
+  .panel .panel-top {
+    position: static;
+  }
+
+  .panel .mode-view {
+    --panel-top-h: 0px;
+  }
+}
+
 .search-row {
   display: flex;
   align-items: center;
@@ -354,6 +531,13 @@ body {
   background: var(--input);
   color: var(--text);
   font: inherit;
+}
+
+.search-input:focus,
+.note-input:focus {
+  outline: var(--focus-ring);
+  outline-offset: 1px;
+  background: var(--input);
 }
 
 /* 单行输入框：正好 2 倍的屏上，行高取偶数像素、上下留白取整像素，框高是整像素，文字落在框的正中，
@@ -526,6 +710,8 @@ body {
 
 .stamp {
   flex: none;
+  min-height: 1.5rem;
+  min-width: 1.5rem;
   padding: 0 var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
@@ -575,6 +761,8 @@ body {
 
 .cue-time {
   grid-row: span 2;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
   align-self: start;
   padding: 0 var(--space-1);
   border: 0;
@@ -624,6 +812,9 @@ body {
 /* 选中字以后在选区下面长出来的两个按钮：从右上角长出来，点了就走，不留离场。 */
 .explain-pick {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
   gap: var(--space-1);
   position: absolute;
   right: 0;
@@ -633,18 +824,20 @@ body {
   animation: pop-in var(--dur-fast) var(--ease);
 }
 
-/* 「回到当前句」一直挂着：离开当前句时从下面浮上来，点了或者又跟上时沉下去；藏着时不进 Tab 顺序也不进读屏。
- * 居中用 translate，浮上沉下用 transform，两者互不覆盖。 */
+/* 「回到当前句」用自身宽度居中，窄屏里的长标签也留在字幕区。 */
 .cue-region {
   position: relative;
   isolation: isolate;
 }
 .follow-pill {
   position: sticky;
-  bottom: calc(var(--dock-h) + var(--space-3));
-  left: 50%;
+  bottom: calc(var(--dock-height, var(--dock-h)) + var(--space-2));
   z-index: 3;
-  display: inline-flex;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-3);
@@ -653,7 +846,6 @@ body {
   background: var(--card);
   box-shadow: var(--shadow-md);
   cursor: pointer;
-  translate: -50% 0;
   opacity: 0;
   visibility: hidden;
   transform: translateY(0.5rem);
@@ -661,6 +853,11 @@ body {
     var(--tint),
     transform var(--dur-fast) var(--ease-exit),
     visibility 0s linear var(--dur-fast);
+}
+
+/* 用键盘读字幕时，浮动按钮回到列表末尾，给时间戳和选区操作让出位置。 */
+.cues:focus-within ~ .follow-pill {
+  position: static;
 }
 
 .follow-pill[data-shown] {
@@ -698,8 +895,10 @@ body {
   }
 }
 
-.ai-overview .chapters :is(button, a, input) {
-  scroll-margin-block: calc(var(--panel-top-h) + 6rem) 6rem;
+@media (min-height: 520px) {
+  .ai-overview .chapters :is(button, a, input) {
+    scroll-margin-block: calc(var(--panel-top-h) + 6rem) calc(var(--dock-height, var(--dock-h)) + var(--space-2));
+  }
 }
 
 .overview,
@@ -776,6 +975,23 @@ body {
   gap: var(--space-3);
 }
 
+.overview-actions {
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.overview-actions > .control:has(.control-note) {
+  width: 100%;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.overview-actions .control-note {
+  flex: 1 1 8rem;
+}
+
 .reading-time {
   display: flex;
   flex-wrap: wrap;
@@ -798,7 +1014,7 @@ body {
   min-width: 0;
   padding: 3px;
   border-radius: var(--radius-md);
-  background: var(--bg-active);
+  background: var(--bg-subtle);
 }
 
 .reading-options button {
@@ -819,10 +1035,11 @@ body {
 }
 
 .reading-options button[aria-pressed="true"] {
-  color: var(--accent-text);
+  color: var(--accent-text-strong);
   background: var(--card);
   border-color: var(--border);
   font-weight: var(--fw-semibold);
+  box-shadow: var(--shadow-sm);
 }
 
 .reading-estimate {
@@ -906,6 +1123,25 @@ body {
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+.note-head .stamp {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--space-2);
+  background: var(--bg-subtle);
+  color: var(--accent-text-strong);
+  font-weight: var(--fw-medium);
+}
+
+.note-head .stamp:hover {
+  background: var(--bg-hover);
+}
+
+.notes > .hint {
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
 }
 
 .note-head,
@@ -962,8 +1198,13 @@ body {
 
 .qa-form {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2);
+}
+
+.qa-form .search-input {
+  flex-basis: 10rem;
 }
 
 .qa-question {

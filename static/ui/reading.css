@@ -165,9 +165,9 @@
 
 .chapters-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  gap: 0 var(--space-2);
+  gap: var(--space-1) var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -180,12 +180,13 @@
 .chapter-range button,
 .chapter-digest-toggle {
   min-height: var(--hit);
-  padding-inline: var(--space-1);
+  padding-inline: var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--accent-text);
-  font-size: var(--fs-ui);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-medium);
   cursor: pointer;
 }
 
@@ -196,11 +197,20 @@
 
 .chapter-range button[aria-pressed="true"] {
   color: var(--text);
-  font-weight: var(--fw-medium);
-  text-decoration: underline;
-  text-decoration-color: var(--accent-text);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.32em;
+  background: var(--bg-active);
+  font-weight: var(--fw-semibold);
+}
+
+.chapter-digest-toggle {
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: var(--radius-md);
+}
+
+.chapter-digest-toggle[aria-expanded="true"] {
+  background: var(--bg-subtle);
+  border-color: var(--accent-text);
 }
 
 .chapter-tools {

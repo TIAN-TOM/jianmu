@@ -18,8 +18,12 @@ function Stamp({ at, onSeek }: { readonly at: number | null; readonly onSeek: (a
   );
 }
 
-export function OfficialSummary({ official, onSeek }: { readonly official: OfficialSummaryView | undefined; readonly onSeek: (atSec: number) => void }) {
-  if (!official) return null;
+export function OfficialSummary({ official, onSeek, loginExplained }: {
+  readonly official: OfficialSummaryView | undefined;
+  readonly onSeek: (atSec: number) => void;
+  readonly loginExplained?: boolean;
+}) {
+  if (!official || (loginExplained && official.status === "need-login")) return null;
   const t = panelText().guides;
   if (official.status !== "ok") {
     const text = statusText(official.status, t);

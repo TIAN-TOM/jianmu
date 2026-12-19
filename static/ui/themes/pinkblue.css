@@ -115,33 +115,13 @@
 
 /* ---------- 按钮和输入框 ---------- */
 
-:root[data-accent-theme="pinkblue"] .button:not([data-variant="primary"], [data-variant="text"], [data-variant="danger"]),
-:root[data-accent-theme="pinkblue"] .overview-actions .button[data-variant="text"] {
-  min-height: 2rem;
-  padding: 0 0.75rem;
-  border: 0;
-  border-radius: var(--radius-md);
+:root[data-accent-theme="pinkblue"] .button:is([data-variant="secondary"], [data-variant="text"]) {
   background: var(--bg-subtle);
-  color: var(--text);
-  text-decoration-line: none;
+  border-color: transparent;
 }
 
-:root[data-accent-theme="pinkblue"] .button:not([data-variant="primary"], [data-variant="text"], [data-variant="danger"]):hover:not(:disabled),
-:root[data-accent-theme="pinkblue"] .overview-actions .button[data-variant="text"]:hover:not(:disabled) {
-  background: var(--bg-subtle);
-  color: var(--accent-text);
-}
-
-/* 精读的工具开关是胶囊。 */
 :root[data-accent-theme="pinkblue"] .toolbar-actions .menu-anchor > .button {
-  min-height: auto;
-  padding: 0.25rem 0.75rem;
-  border: 0;
   border-radius: var(--radius-pill);
-  background: var(--bg-subtle);
-  color: var(--text);
-  font-size: 0.78125rem;
-  text-decoration-line: none;
 }
 
 :root[data-accent-theme="pinkblue"] .search-input,

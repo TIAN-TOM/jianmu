@@ -28,10 +28,13 @@ export const PANEL_EN: PanelText = {
 
   noVideo: {
     title: "Open a Bilibili video",
-    impact: "Generate an overview, read the key points and select a timestamp to revisit the video.",
+    impact: "Sign in to Bilibili and open a video with subtitles, or import a subtitle file.",
+    study: "Press / to search subtitles. Select a timestamp to jump back or highlight text to save a note. No API key needed.",
+    skim: "Set up a model service to generate an overview and read key points by chapter. Your provider may charge for overviews and questions.",
   },
 
   dock: {
+    open: "Open Q&A and keep this draft",
     history: "Q&A history",
     saveNote: "Save note",
     noPosition: "Jianmu doesn't know where the video is up to yet. Try again once the video page connects.",
@@ -188,7 +191,7 @@ export const PANEL_EN: PanelText = {
     searchPlaceholder: "Search notes, titles or creators",
     searchLabel: "Search notes",
     emptyTitle: "No notes yet",
-    emptyImpact: "Save key quotes from the overview as notes, or click the notes icon on the player or press n.",
+    emptyImpact: "In Study, highlight subtitle text and choose Save note. You can also press n on the video page to mark the current time.",
   },
 
   qa: {
@@ -243,7 +246,7 @@ export const PANEL_EN: PanelText = {
     translateStopped: "Translation stopped",
     continueTranslate: "Keep translating",
     searchPlaceholder: "Search subtitles (original and translation)",
-    matches: (count) => plural(count, "match", "matches"),
+    matches: (count) => plural(count, "matching segment", "matching segments"),
     backToCurrent: "Back to current line",
     loading: "Loading subtitles…",
     waitForPage: "You can read subtitles once the video page connects. If the page has finished loading, check the connection.",

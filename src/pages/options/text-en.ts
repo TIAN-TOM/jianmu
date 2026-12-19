@@ -5,6 +5,7 @@ import type { OptionsText } from "./text-zh.ts";
 
 export const OPTIONS_EN: OptionsText = {
   title: "Jianmu settings",
+  jump: "Jump to a section",
   retry: "Try again",
   cancel: "Cancel",
   activationLoading: "Checking whether Jianmu is turned on…",

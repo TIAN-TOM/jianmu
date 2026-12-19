@@ -41,10 +41,13 @@ export const PANEL_ZH = {
 
   noVideo: {
     title: "打开一个 B 站视频",
-    impact: "在播放页生成概览，先读结论和章节摘要，点时间回看原片。",
+    impact: "登录 B 站，打开有字幕的视频。也可以导入自己的字幕文件。",
+    study: "不用密钥。按 / 搜索字幕，点时间回看原片。选中文字就能存笔记。",
+    skim: "设置好模型服务后，生成概览就能按章节读重点。生成概览和提问可能产生费用。",
   },
 
   dock: {
+    open: "打开问答并保留草稿",
     history: "问答记录",
     saveNote: "存笔记",
     noPosition: "还不知道播放到哪，等视频页连上简幕再记",
@@ -199,7 +202,7 @@ export const PANEL_ZH = {
     searchPlaceholder: "搜索笔记、标题或 UP 主",
     searchLabel: "搜索笔记",
     emptyTitle: "还没有笔记",
-    emptyImpact: "在概览里把金句存为笔记，或者在播放器上点笔记图标、按 n。",
+    emptyImpact: "在「精读」里选中字幕，点「存笔记」。也可以在播放页按 n 记下当前时间点。",
   },
 
   qa: {
@@ -254,7 +257,7 @@ export const PANEL_ZH = {
     translateStopped: "翻译停了",
     continueTranslate: "接着翻译",
     searchPlaceholder: "搜索字幕（原文和译文都会搜）",
-    matches: (count: number) => `${count} 处`,
+    matches: (count: number) => `找到 ${count} 段`,
     backToCurrent: "回到当前句",
     loading: "正在读取字幕…",
     waitForPage: "视频页连上后就能读取字幕。等页面加载完，如果还不能读取，请检查连接。",

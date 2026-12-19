@@ -32,55 +32,55 @@
 /* 荧光笔（marker，默认）：白纸、近黑的墨水字、钢笔蓝的时间戳和主按钮，判断档位也是钢笔蓝。
  * 写在 :root 上，还没写下 data-accent-theme 的首屏也是这一套。 */
 :root {
-  --l-bg: #ffffff;
+  --l-bg: #f4f7fb;
   --l-surface: #ffffff;
-  --l-sunken: #f6f8fa;
-  --l-hover: #f6f8fa;
-  --l-active: #f6f8fa;
-  --l-border: #d1d9e0;
-  --l-border-strong: #818b98;
-  --l-text: #1f2328;
-  --l-text-muted: #59636e;
-  --l-text-faint: #59636e;
+  --l-sunken: #f2f5fa;
+  --l-hover: #eaf1fb;
+  --l-active: #e5eefb;
+  --l-border: #d3ddea;
+  --l-border-strong: #7486a0;
+  --l-text: #182538;
+  --l-text-muted: #53637a;
+  --l-text-faint: #53637a;
   --l-accent: #0969da;
-  --l-accent-strong: #0969da;
-  --l-accent-text: #0969da;
-  --l-accent-text-strong: #0969da;
+  --l-accent-strong: #0757ba;
+  --l-accent-text: #1455ae;
+  --l-accent-text-strong: #123f83;
   --l-on-accent: #ffffff;
   --l-mark: #0969da;
   --l-key: #0969da;
-  --l-verdict: #0969da;
+  --l-verdict: #1455ae;
   --l-shadow: 28 38 64;
   /* 荧光笔：只划字的下半截，hl 是笔迹，on-hl 是划过的字 */
-  --l-hl: #fae17d;
-  --l-on-hl: #1f2328;
+  --l-hl: #ffe277;
+  --l-on-hl: #182538;
 
-  --d-bg: #0d1117;
-  --d-surface: #0d1117;
-  --d-sunken: #151b23;
-  --d-hover: #151b23;
-  --d-active: #151b23;
-  --d-border: #3d444d;
-  --d-border-strong: #656c76;
-  --d-text: #f0f6fc;
-  --d-text-muted: #9198a1;
-  --d-text-faint: #9198a1;
-  --d-accent: #4493f8;
-  --d-accent-strong: #4493f8;
-  --d-accent-text: #4493f8;
-  --d-accent-text-strong: #4493f8;
-  --d-on-accent: #0d1117;
-  --d-mark: #4493f8;
-  --d-key: #4493f8;
-  --d-verdict: #4493f8;
+  --d-bg: #101620;
+  --d-surface: #161e2b;
+  --d-sunken: #1e293a;
+  --d-hover: #233249;
+  --d-active: #283a53;
+  --d-border: #35445b;
+  --d-border-strong: #7a8da8;
+  --d-text: #eaf1fc;
+  --d-text-muted: #a8b9ce;
+  --d-text-faint: #a8b9ce;
+  --d-accent: #79b3ff;
+  --d-accent-strong: #9ac7ff;
+  --d-accent-text: #91c1ff;
+  --d-accent-text-strong: #bedbff;
+  --d-on-accent: #101620;
+  --d-mark: #79b3ff;
+  --d-key: #79b3ff;
+  --d-verdict: #91c1ff;
   --d-shadow: 0 0 0;
   --d-hl: #5c471b;
   --d-on-hl: #f8e3a1;
 
   /* 圆角：小标记、按钮和输入框、卡片和抽屉 */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 12px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 14px;
 }
 
 /* 时间码（timecode）：冷灰的头部和页面底、纯白卡片、近黑字，只有播放头是一道红。

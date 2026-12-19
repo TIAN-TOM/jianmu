@@ -113,6 +113,7 @@ test("设置页：确认启用之前只有启用说明和资料一节，确认�
     buttons: [...document.querySelectorAll("#learning-data button")].map((node) => node.textContent.trim()),
   })`);
   assert.equal(before.hasPreset, false);
+  assert.equal(await page.evaluate('document.querySelector(".settings-index") === null'), true);
   assert.deepEqual(before.sections, ["学习资料", "关于"]);
   assert.deepEqual(before.buttons, ["导出备份", "清除缓存", "删除全部笔记", "清除全部数据"], "确认前不能恢复备份");
   await enable(page);
@@ -121,6 +122,32 @@ test("设置页：确认启用之前只有启用说明和资料一节，确认�
   // 测试构建里 YouTube 开关打开；没给过授权，这一节只有启用按钮。
   await page.waitFor("YouTube 的启用按钮", `[...document.querySelectorAll("#youtube button")].map((node) => node.textContent.trim()).join() === "在 YouTube 上启用"`);
   assert.equal(await page.overflowsX(), false);
+});
+
+test("设置页：宽屏目录和窄屏跳转指向同一组设置，操作后焦点落在选中的一节", async ({ open }) => {
+  const page = await freshOptions(open);
+  await enable(page);
+  await page.setWidth(1140, 760);
+  const sections = await page.evaluate('[...document.querySelectorAll(".page > .card[id]")].map(card => [card.id, card.querySelector("h2").textContent])');
+  assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".settings-index a")].map(a => [a.hash.slice(1), a.textContent])'), sections);
+  assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".settings-index option:enabled")].map(o => [o.value, o.textContent])'), sections);
+  for (const id of ["appearance", "learning-data", "about", "ai-service"]) {
+    await page.click(`.settings-index a[href="#${id}"]`);
+    await page.waitFor(`导航到 ${id}`, `document.activeElement?.id === "${id}" && document.querySelector(".settings-index [aria-current]")?.hash === "#${id}"`);
+    assert.ok(await page.evaluate('document.activeElement.getBoundingClientRect().top >= 0 && document.activeElement.getBoundingClientRect().top < innerHeight'));
+  }
+  await page.click('.settings-index a[href="#about"]');
+  await page.evaluate('document.querySelector("#learning-data button:last-of-type").focus(),true');
+  await page.waitFor("焦点回到学习资料时同步目录", 'document.querySelector(".settings-index [aria-current]")?.hash === "#learning-data"');
+  await page.setWidth(320, 480);
+  await page.setAppearance({ accentTheme: "marker", themeMode: "dark", uiFontScale: 125 });
+  await fill(page, ".settings-index select", "appearance");
+  await page.waitFor("选中外观后焦点转到外观", 'document.activeElement.id === "appearance"');
+  assert.equal(await page.overflowsX(), false);
+  assert.ok(await page.evaluate(`[...document.querySelectorAll("#preset,#themeMode,#language,#uiFontScale")].every(node => {
+    const box = node.getBoundingClientRect();
+    return box.right <= node.parentElement.getBoundingClientRect().right + 1 && box.left >= 0;
+  })`));
 });
 
 test("设置页：「关于」一节显示清单里的版本号和这次构建的标识，更新记录、源码、隐私政策和反馈问题在新标签页打开", async ({ open, extensionDir }) => {
@@ -432,6 +459,11 @@ test("设置页：拉到很多模型时，候选列表自己滚、长名字折�
     await page.click(`button[data-model-pick="aiModel"]`);
     await page.waitFor("再点箭头收起", expanded(false));
     assert.equal((await page.focused()).id, "aiModel");
+    await page.press("ArrowDown");
+    await page.waitFor("键盘重新打开长列表", expanded(true));
+    await page.press("Tab");
+    await page.waitFor("离开模型框后关闭列表，焦点不落到滚动容器", expanded(false));
+    assert.equal((await page.focused()).text, "获取模型列表");
 
     // 打字：按空白隔开的每一段筛，不分大小写，命中的字标出来；不替人选第一个，回车只收起，框里还是打的字。
     await fill(page, "#aiModel", "FAST small");

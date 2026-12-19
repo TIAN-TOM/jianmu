@@ -374,7 +374,8 @@ export function Card({
         </button>
         {!view.panelOpen ? (
           <button type="button" class="card-head-panel" id="card-panel" title={t.openPanel} onClick={actions.openPanel}>
-            {t.headPanel}
+            <Icon name="panel" />
+            <span>{t.headPanel}</span>
           </button>
         ) : null}
         {!view.collapsed ? (
@@ -395,15 +396,17 @@ export function Card({
             <>
               {canRedo && !view.holdActions ? (
                 <button type="button" id="card-regenerate" ref={regenerateButton} onClick={actions.askRegenerate}>
+                  <Icon name="refresh" />
                   {shared.overview.regenerate}<small>{t.regenerateNote}</small>
                 </button>
               ) : null}
               {withOverview && official ? (
                 <button type="button" aria-expanded={view.officialOpen} aria-controls={view.officialOpen ? "card-official" : undefined} id="card-toggle-official" onClick={toggleOfficial}>
+                  <Icon name="chapters" />
                   {t.official}
                 </button>
               ) : null}
-              <button type="button" onClick={actions.openSettings}>{t.settings}</button>
+              <button type="button" onClick={actions.openSettings}><Icon name="settings" />{t.settings}</button>
             </>
           )}
         </div>

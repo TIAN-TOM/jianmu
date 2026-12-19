@@ -8,7 +8,7 @@ import { translatedTitleOf } from "../../core/ai/verdict.ts";
 import { noticeLines, noticeStatus, ACTIVATION_TABLE } from "../../core/consent.ts";
 import { ActivationNotice } from "../shared/ui/activation-notice.tsx";
 import { carriedList, carriedNotice } from "./carried.tsx";
-import { activationSections } from "../shared/ui/activation.ts";
+import { ACTIVATION_ICON, activationSections } from "../shared/ui/activation.ts";
 import { Button, IconButton } from "../shared/ui/button.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
 import { Dock } from "../shared/ui/dock.tsx";
@@ -17,7 +17,7 @@ import { ModeSwitch } from "../shared/ui/mode-switch.tsx";
 import { PersonalRating } from "../shared/ui/personal-rating.tsx";
 import { Notice } from "../shared/ui/notice.tsx";
 import { pickNotice, type NoticeEntry } from "../shared/ui/notice.ts";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { StateBlock } from "../shared/ui/state-block.tsx";
 import { stateCopy } from "../shared/ui/state.ts";
 import { Layer, Sheet } from "../shared/ui/overlay.tsx";
@@ -31,7 +31,7 @@ import { StudyView } from "./study.tsx";
 import { trackLabel } from "./files.ts";
 import { FrameButton, FrameResults } from "./frame-view.tsx";
 import { YoutubeNoVideo } from "./youtube-gate.tsx";
-import { setupNotice } from "../shared/config.ts";
+import { needsSetup, setupAction, setupNotice } from "../shared/config.ts";
 import { cardPanelText } from "../shared/card-panel-text.ts";
 import { sharedText } from "../shared/text.ts";
 import { uiLang } from "../shared/ui-lang.ts";
@@ -140,6 +140,8 @@ function AskBox({ panel }: { readonly panel: Panel }) {
   const input = useRef<HTMLInputElement>(null);
   const ask = cardPanelText().ask;
   const t = panelText();
+  const ready = canSend(askReason(panel), question);
+  const label = ready ? ask.send : t.dock.open;
   const open = (): void => {
     panel.qaOpen.value = true;
   };
@@ -158,8 +160,8 @@ function AskBox({ panel }: { readonly panel: Panel }) {
       <form class="ask-entry" onSubmit={submit}>
         <input ref={input} class="search-input" type="text" aria-label={ask.label} placeholder={ask.placeholder} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
         {question.trim() ? (
-          <button class="ask-send" data-ready="" type="submit" aria-label={ask.send} aria-keyshortcuts="Enter" title={ask.send}>
-            <Icon name="enter" />
+          <button class="ask-send" data-ready={ready ? "true" : undefined} type="submit" aria-label={label} aria-keyshortcuts="Enter" title={label}>
+            <Icon name={ready ? "enter" : "message"} />
           </button>
         ) : null}
       </form>
@@ -170,6 +172,7 @@ function AskBox({ panel }: { readonly panel: Panel }) {
 
 /** 底部工具条：提问框两种模式都在同一个位置；精读多一个「存笔记」，记下播放到的这一句。 */
 function Toolbar({ panel }: { readonly panel: Panel }) {
+  const dock = useStickyHeight<HTMLDivElement>("--dock-height");
   const study = panel.mode.view.value.mode === "study";
   const t = panelText().dock;
   const saveNote = async (): Promise<void> => {
@@ -185,14 +188,17 @@ function Toolbar({ panel }: { readonly panel: Panel }) {
     panel.say(await panel.notes.save(at, line));
   };
   return (
-    <Dock>
+    <Dock dockRef={dock}>
       <AskBox panel={panel} />
       {study ? (
-        <Button variant="text" onClick={() => void saveNote()}>
-          {t.saveNote}
-        </Button>
+        <div class="study-actions">
+          <Button variant="text" onClick={() => void saveNote()}>
+            <Icon name="note" />
+            {t.saveNote}
+          </Button>
+          {FEATURE_FRAME_EXPLAIN && panel.frame ? <FrameButton panel={panel} frame={panel.frame} /> : null}
+        </div>
       ) : null}
-      {FEATURE_FRAME_EXPLAIN && study && panel.frame ? <FrameButton panel={panel} frame={panel.frame} /> : null}
     </Dock>
   );
 }
@@ -222,8 +228,11 @@ function notices(panel: Panel): (NoticeEntry | null)[] {
       ? { id: AUTO_SWITCHED, priority: 1.5, text: t.switchedToStudy, tone: "accent", action: { label: t.backToSkim, run: () => void panel.mode.undo() } }
       : null,
     now.state === "ready" && now.view.subtitleMismatch ? { id: "mismatch", priority: 2, text: errorCopy("SUBTITLE_MISMATCH", undefined, uiLang.value).cause, tone: "warn" } : null,
-    now.state==="failed" && now.failure.code==="NEED_LOGIN"
-      ? {id:"login",priority:3,text:sharedText().setup.login,tone:"plain"}
+    // 速读已有概览时没有字幕区，才需要在上方另说一次登录方法。
+    now.state === "failed" && now.failure.code === "NEED_LOGIN"
+      ? panel.mode.view.value.mode === "skim" && panel.overview.state.value.saved
+        ? { id: "login", priority: 3, text: sharedText().setup.login, tone: "plain" }
+        : null
       : config.state==="checked" && config.view.missing==="locked"
       ? {id:"locked",priority:3,text:keyText(uiLang.value).notice,tone:"plain",action:{label:keyText(uiLang.value).unlock,run:()=>void unlockPanel(panel)}}
       : config.state === "checked" && !config.view.ready && (now.state!=="failed" || now.failure.code==="NOT_CACHED")
@@ -278,6 +287,39 @@ function BilibiliNoVideo(_props: { readonly panel: Panel }) {
 // 关掉 YouTube 开关的构建里 YouTube 那一份连同授权按钮一起裁掉。
 const NoVideo = FEATURE_YOUTUBE ? YoutubeNoVideo : BilibiliNoVideo;
 
+function StartHere({ panel }: { readonly panel: Panel }) {
+  // 用户可能在长说明的底部按下启用。新页面从标题和设置入口开始。
+  useLayoutEffect(() => window.scrollTo({ top: 0, behavior: "instant" }), []);
+  const t = panelText();
+  const config = panel.config.state.value;
+  const modes = sharedText().modes;
+  return (
+    <div class="start">
+      <header class="start-brand">
+        <img src={ACTIVATION_ICON} alt="" width={24} height={24} />
+        <h1>{t.title}</h1>
+        <IconButton icon="settings" label={cardPanelText().openSettings} onClick={panel.openOptions} />
+      </header>
+      <NoVideo panel={panel} />
+      <section class="start-mode">
+        <Icon name="transcript" size={20} />
+        <h2>{modes.study}</h2>
+        <p>{t.noVideo.study}</p>
+      </section>
+      <section class="start-mode">
+        <Icon name="chapters" size={20} />
+        <h2>{modes.skim}</h2>
+        <p>{t.noVideo.skim}</p>
+        {needsSetup(config) ? (
+          <Button onClick={() => panel.openSettingsAt("ai-service")}>
+            {config.state === "checked" && config.view.missing === "locked" ? cardPanelText().openSettings : setupAction(config, uiLang.value)}
+          </Button>
+        ) : null}
+      </section>
+    </div>
+  );
+}
+
 export function App({ panel }: { readonly panel: Panel }) {
   // 三种样子各带自己的 key：换样子时整页是新挂上的，淡进来，不是在旧节点上换孩子。
   if (!panel.activation.enabled.value) {
@@ -293,7 +335,7 @@ export function App({ panel }: { readonly panel: Panel }) {
       <main key="no-video" class="panel panel-gate">
         <Notice notices={[panel.toast.value ? { id: "toast", priority: 0, text: panel.toast.value.text, tone: "accent" } : null, FEATURE_KEEP_CONSENT ? carriedNotice(panel) : null]} />
         {FEATURE_KEEP_CONSENT ? carriedList(panel) : null}
-        <NoVideo panel={panel} />
+        <StartHere panel={panel} />
       </main>
     );
   }

@@ -18,6 +18,7 @@ import { charsIn, SIMPLIFIED_ONLY } from "../../tests/helpers/hant-chars.ts";
 import { stillFalse } from "../../tests/helpers/wait-until.ts";
 import { PANEL_HANT } from "../../src/pages/sidepanel/text-hant.ts";
 import { SHARED_HANT } from "../../src/pages/shared/text-hant.ts";
+import { sharedTextOf } from "../../src/pages/shared/text.ts";
 import { CARD_PANEL_HANT } from "../../src/pages/shared/card-panel-text-hant.ts";
 import { scenario, until } from "./harness.mjs";
 
@@ -120,10 +121,25 @@ test("侧边栏：确认启用前只有启用说明，点启用以后说明怎�
     await restoreSettings(panel, beforeHant);
   }
   await waitIn(panel, "界面换回简体", `document.documentElement.lang === "zh-CN"`);
-  await tap(panel, ".activation .button");
+  const size = await panel.evaluate("[innerWidth, innerHeight]");
+  await panel.setWidth(340, 450);
+  await tap(panel, ".activation-full summary");
+  await waitIn(panel, "展开后的说明超过窗口高度", 'document.querySelector(".activation-full").open && document.documentElement.scrollHeight > innerHeight');
+  await panel.evaluate(`(() => {
+    const button = document.querySelector(".activation .button");
+    button.scrollIntoView({ block: "center", behavior: "instant" });
+    button.focus({ preventScroll: true });
+  })()`);
+  await waitIn(panel, "从说明末尾的启用按钮开始", 'scrollY > 0 && document.activeElement.matches(".activation .button")');
+  await panel.pressEnter();
   await waitIn(panel, "没有视频时的说明", `${appText}.includes("打开一个 B 站或 YouTube 视频")`);
+  await waitIn(panel, "从长说明末尾启用后，欢迎页从标题开始", 'scrollY === 0 && document.querySelector(".start-brand")?.getBoundingClientRect().top >= 0');
+  await panel.setWidth(...size);
   // 测试构建里 YouTube 开关打开；没给过授权，认不出视频的页面都带启用按钮。
   await waitIn(panel, "YouTube 的启用按钮", `[...document.querySelectorAll(".state-block .button")].map((node) => node.textContent.trim()).join() === "在 YouTube 上启用"`);
+  await waitIn(panel, "能找到独立的模型设置入口", '!!document.querySelector(".start-mode .button")');
+  assert.match(await panel.evaluate(textOf(".start-mode")), /不用密钥.*搜索字幕.*存笔记/);
+  assert.ok(await panel.evaluate('document.documentElement.scrollHeight <= innerHeight || document.querySelector(".start").getBoundingClientRect().height > innerHeight - 60'));
 });
 
 test("侧边栏：没登录时也读到视频信息，长视频进速读；字幕那块说明原因，给重试和导入字幕文件，标题用读到的", async (ctx) => {
@@ -141,7 +157,8 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
     assert.deepEqual(state.modes, SKIM);
     assert.deepEqual(state.actions, ["重试", "导入字幕文件"]);
     assert.equal(state.impact, login.impact);
-    assert.equal(state.next, login.next);
+    assert.equal(state.next, sharedTextOf("zh").setup.login);
+    assert.equal(await panel.evaluate('document.querySelector(".notice[data-id=login], .guide-status") === null'), true, "登录方法只在重试旁边说一次");
     // 标签页标题里也带着视频标题：标题逐字相同、作者摆出来，才说明是读到的视频信息，不是退回标签页标题。
     assert.equal(state.title, FIRST_TITLE, "没登录也用读到的视频标题");
     assert.equal(state.author, FIRST_AUTHOR, "没登录也摆出读到的作者");
@@ -156,7 +173,7 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
         next: document.querySelector(".state-block .state-next")?.textContent,
         actions: [...document.querySelectorAll(".state-block .button")].map((button) => button.textContent),
       })`);
-      assert.deepEqual(shown, { impact: english.impact, next: english.next, actions: ["Try again", "Import subtitle file"] });
+      assert.deepEqual(shown, { impact: english.impact, next: sharedTextOf("en").setup.login, actions: ["Try again", "Import subtitle file"] });
     } finally {
       await restoreSettings(panel, before);
     }
@@ -171,7 +188,7 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
         next: document.querySelector(".state-block .state-next")?.textContent,
         actions: [...document.querySelectorAll(".state-block .button")].map((button) => button.textContent),
       })`);
-      assert.deepEqual(shown, { impact: hant.impact, next: hant.next, actions: [PANEL_HANT.retry, PANEL_HANT.transcript.importFile] });
+      assert.deepEqual(shown, { impact: hant.impact, next: SHARED_HANT.setup.login, actions: [PANEL_HANT.retry, PANEL_HANT.transcript.importFile] });
       assert.deepEqual(simplifiedIn([hant.cause, hant.impact, hant.next].join("")), []);
     } finally {
       await restoreSettings(panel, beforeHant);
@@ -215,11 +232,12 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     await typeSearch(panel, "台词二");
     await waitIn(panel, "只留命中的段落", `document.querySelectorAll(".cue").length === 1 && document.querySelector(".cue mark")?.textContent === "台词二"`);
     assert.equal(await panel.evaluate(`document.querySelector(".cue mark")?.closest(".cue-line")?.textContent`), "样例台词二", "高亮落在第二行里");
-    assert.equal(await panel.evaluate(textOf(".search-count")), "1 处");
+    assert.equal(await panel.evaluate(textOf(".search-count")), "找到 1 段");
     assert.equal(await pressAtFocus(panel, "/"), true, "搜索框自己能输入斜杠");
     assert.equal(await pressAtFocus(panel, "Escape"), false);
     await waitIn(panel, "搜索收起并恢复全部段落", `!document.querySelector("${search}") && !document.querySelector(".cue mark")`);
     await waitIn(panel, "搜索按钮可用", `Boolean(document.querySelector("button[aria-label='搜索字幕']"))`);
+    assert.equal((await panel.focused())?.label, "搜索字幕");
     await tap(panel, "button[aria-label='搜索字幕']");
     await waitIn(panel, "再次打开时搜索词已清空", `document.activeElement.matches("${search}") && document.activeElement.value === ""`);
     await typeSearch(panel, "这里没有这一句");
@@ -245,6 +263,12 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
   const from = await ctx.open(LAUNCHER);
   try {
     await withVideo(ctx, async (panel) => {
+      await waitIn(panel, "能聚焦评分入口", '!!document.querySelector(".rating-trigger")');
+      await panel.evaluate('document.querySelector(".rating-trigger").focus(), true');
+      await panel.pressEnter();
+      await waitIn(panel, "评分已打开", '!!document.querySelector(".rating-sheet")');
+      assert.equal(await pressAtFocus(panel, "Escape"), false);
+      await waitIn(panel, "不必先进入星级就能关闭", '!document.querySelector(".rating-sheet") && document.activeElement.matches(".rating-trigger")');
       await show(panel);
       assert.deepEqual(await panel.worker(stored), [], "打开未写入");
       await tap(panel, ".rating-choice input");
@@ -590,6 +614,7 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
     await closeQaSheet(panel);
     assert.equal(await panel.evaluate(`document.activeElement === document.querySelector(${JSON.stringify(ASK_INPUT)})`), true, "关上以后焦点回到底下的提问框");
     assert.equal(await panel.evaluate(`document.querySelector(${JSON.stringify(ASK_INPUT)}).value`), "页面测试想问的问题", "没发出去的字留着");
+    assert.equal(await panel.evaluate('document.querySelector(".ask-send:not([data-ready])")?.getAttribute("aria-label")'), "打开问答并保留草稿");
   });
 });
 
@@ -618,6 +643,8 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
     await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
     try {
       await waitIn(panel, "设置好了，生成概览能点", `[...document.querySelectorAll(".button")].some((node) => node.textContent === "生成概览" && !node.disabled)`);
+      assert.ok(await panel.evaluate(`[...document.querySelectorAll(".overview-actions .button")].every(button =>
+        !getComputedStyle(button).textDecorationLine.includes("underline") && button.getBoundingClientRect().height >= 24)`));
       await panel.setWidth(360,535);
       await waitIn(panel,"窄窗口批量按钮和提问框未被浮动按钮遮挡",`(()=>{
         const batch=[...document.querySelectorAll(".overview-actions button")].find(b=>b.textContent==="本窗口全部生成");
@@ -1998,7 +2025,8 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
         search: document.querySelector(".layer .search-input")?.placeholder,
         back: document.querySelector(".layer .overlay-head .icon-button")?.getAttribute("aria-label"),
       })`);
-      assert.deepEqual(notes, { title: "Notes", scopes: ["This video", "All"], exportButton: "Export Markdown", search: "Search notes, titles or creators", back: "Back" });
+      assert.deepEqual(notes, { title: "Notes", scopes: ["This video", "All"], exportButton: "Export Markdown", search: "Search notes", back: "Back" });
+      assert.equal(await panel.evaluate('document.querySelector(".notes input[type=search]").getAttribute("aria-description")'), "Search notes, titles or creators");
       await tap(panel, ".layer [aria-label='Back']");
       await waitIn(panel, "笔记层关上", `document.querySelector(".layer")?.open === false`);
 
@@ -2085,7 +2113,7 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
         back: document.querySelector(".layer .overlay-head .icon-button")?.getAttribute("aria-label"),
         all: document.querySelector(".layer").innerText,
       })`);
-      assert.equal(notes.search, PANEL_HANT.notes.searchPlaceholder);
+      assert.equal(notes.search, PANEL_HANT.notes.searchLabel);
       for (const [name, text] of Object.entries(notes)) {
         assert.ok(text, `笔记层 ${name} 是空的`);
         assert.deepEqual(simplifiedIn(text), [], `笔记层 ${name}：${text}`);

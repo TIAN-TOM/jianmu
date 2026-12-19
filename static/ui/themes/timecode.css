@@ -104,31 +104,14 @@
 
 /* ---------- 按钮：细边框的小按钮 ---------- */
 
-:root[data-accent-theme="timecode"] .button:not([data-variant="primary"], [data-variant="text"], [data-variant="danger"]),
-:root[data-accent-theme="timecode"] .overview-actions .button[data-variant="text"] {
-  min-height: 2rem;
-  padding: 0 0.625rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+:root[data-accent-theme="timecode"] .button:is([data-variant="secondary"], [data-variant="text"]) {
+  padding-inline: 0.625rem;
+  border-color: var(--border);
   background: var(--panel-bg);
-  color: var(--text);
-  text-decoration-line: none;
 }
 
-:root[data-accent-theme="timecode"] .button:not([data-variant="primary"], [data-variant="text"], [data-variant="danger"]):hover:not(:disabled),
-:root[data-accent-theme="timecode"] .overview-actions .button[data-variant="text"]:hover:not(:disabled) {
+:root[data-accent-theme="timecode"] .button:is([data-variant="secondary"], [data-variant="text"]):hover:not(:disabled) {
   border-color: var(--text);
-  background: var(--panel-bg);
-}
-
-:root[data-accent-theme="timecode"] .toolbar-actions .menu-anchor > .button {
-  min-height: auto;
-  padding: 0.1875rem 0.5rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  font-size: 0.78125rem;
-  text-decoration-line: none;
 }
 
 :root[data-accent-theme="timecode"] .icon-button:hover:not(:disabled),

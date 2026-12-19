@@ -1,6 +1,6 @@
 // 设置页。确认启用之前只显示启用说明，和确认前就允许的导出备份、清除本机数据；确认之后才有 AI 服务、YouTube、打开就出结论、速读和精读、播放页卡片和外观（要先设置好才能用的排在前面）。「关于」一节启用前后都有。
 // 状态和动作都在 state.ts，这里只渲染。文字取自文案表（text.ts），跟着界面语言重画。
-import { useEffect,useId, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { ClearScope } from "../../core/clear-guard.ts";
 import { ACTIVATION_TABLE, noticeLines, noticeStatus, type ActivationKind, type NoticeItem } from "../../core/consent.ts";
 import { describe } from "../../core/errors.ts";
@@ -8,7 +8,8 @@ import { LANGUAGE_SETTINGS, type LanguageSetting } from "../../core/output-lang.
 import { ACCENT_THEMES, THEME_MODES, UI_FONT_SCALES, type AccentTheme } from "../../shared/settings-schema.ts";
 import type { Activation } from "../shared/activation.ts";
 import { ActivationNotice } from "../shared/ui/activation-notice.tsx";
-import { activationSections } from "../shared/ui/activation.ts";
+import { ACTIVATION_ICON, activationSections } from "../shared/ui/activation.ts";
+import { Icon } from "../shared/ui/icon.tsx";
 import { Button } from "../shared/ui/button.tsx";
 import { StateBlock } from "../shared/ui/state-block.tsx";
 import { stateCopy } from "../shared/ui/state.ts";
@@ -20,6 +21,7 @@ import { AutoSection } from "./auto-section.tsx";
 import { HANT_LANGUAGE_NAME } from "./language-name-hant.ts";
 import { ModeSection } from "./mode-section.tsx";
 import { YoutubeSection } from "./youtube-section.tsx";
+import { youtubeText } from "./youtube-text.ts";
 import { Confirmable, StatusLine } from "./controls.tsx";
 import type { OptionsState } from "./state.ts";
 import { optionsText } from "./text.ts";
@@ -68,7 +70,7 @@ function AppearanceSection({ state }: { readonly state: OptionsState }) {
   const id = useId();
   if (!saved) return null;
   return (
-    <section class="card" aria-labelledby={`${id}-title`}>
+    <section class="card" id="appearance" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t.title}</h2>
       <div class="field">
         <span class="field-label" id={`${id}-theme`}>
@@ -84,7 +86,11 @@ function AppearanceSection({ state }: { readonly state: OptionsState }) {
                 checked={saved.accentTheme === theme}
                 onChange={() => void state.saveInstant({ accentTheme: theme })}
               />
-              <span class="theme-swatch" style={{ background: ACCENT_THEMES[theme].swatch }} aria-hidden="true" />
+              <span class="theme-swatch" style={{
+                "--preview-light": ACCENT_THEMES[theme].preview.light.card,
+                "--preview-dark": ACCENT_THEMES[theme].preview.dark.card,
+                "--preview-accent": ACCENT_THEMES[theme].swatch,
+              }} aria-hidden="true" />
               <span class="theme-text">
                 <span class="theme-name">{t.themes[theme].name}</span>
                 <span class="field-hint">{t.themes[theme].note}</span>
@@ -134,7 +140,7 @@ function CardSection({ state }: { readonly state: OptionsState }) {
   const saved = state.saved.value;
   if (!saved) return null;
   return (
-    <section class="card">
+    <section class="card" id="playback">
       <h2>{t.title}</h2>
       <p class="hint">{t.hint}</p>
       <label class="check">
@@ -156,6 +162,7 @@ function TriageSection() {
       <div class="actions">
         <a class="button" data-variant="secondary" id="openTriage" href="./triage.html" target="_blank" rel="noopener">
           {t.open}
+          <Icon name="external" />
         </a>
       </div>
     </section>
@@ -212,11 +219,13 @@ function DataSection({ state, enabled }: { readonly state: OptionsState; readonl
       <p class="hint">{t.warning}</p>
       <div class="actions">
         <Button disabled={working} onClick={() => void state.exportBackup()}>
+          <Icon name="download" />
           {busy === "export" ? t.exporting : t.export}
         </Button>
         {enabled ? (
           <>
             <Button disabled={working} onClick={() => file.current?.click()}>
+              <Icon name="upload" />
               {busy === "import" ? t.importing : t.import}
             </Button>
             <input
@@ -268,6 +277,79 @@ function DataSection({ state, enabled }: { readonly state: OptionsState; readonl
 // 关掉 YouTube 开关的构建里这一节连同授权代码一起裁掉。
 const SiteSections = FEATURE_YOUTUBE ? YoutubeSection : null;
 
+/** 目录只在启用且表单就绪后出现。窄屏用原生下拉框给表单让出宽度。 */
+function SectionIndex() {
+  const t = optionsText();
+  const [current, setCurrent] = useState("ai-service");
+  const sections = [
+    ["ai-service", t.ai.title],
+    ...(FEATURE_YOUTUBE ? [["youtube", youtubeText(uiLang.value).title] as const] : []),
+    ["auto-overview", t.auto.title],
+    ["modes", t.modes.title],
+    ["playback", t.card.title],
+    ["appearance", t.appearance.title],
+    ["triage-entry", t.triage.title],
+    ["learning-data", t.data.title],
+    ["about", t.about.title],
+  ] as const;
+
+  useEffect(() => {
+    const cards = [...document.querySelectorAll<HTMLElement>(".page > .card[id]")];
+    const track = (event?: Event): void => {
+      const active = document.activeElement;
+      const chosen = active?.closest<HTMLElement>(".page > .card[id]");
+      if (chosen && active) {
+        const { top, bottom } = active.getBoundingClientRect();
+        if (event?.type === "focusin" || (top >= 0 && top < innerHeight && bottom > 0)) {
+          setCurrent(chosen.id);
+          return;
+        }
+      }
+      const bottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+      const here = bottom ? cards.at(-1) : cards.findLast(card => card.getBoundingClientRect().top <= innerHeight * 0.2);
+      setCurrent(here?.id ?? "ai-service");
+    };
+    track();
+    document.addEventListener("focusin", track);
+    window.addEventListener("scroll", track, { passive: true });
+    window.addEventListener("resize", track);
+    return () => {
+      document.removeEventListener("focusin", track);
+      window.removeEventListener("scroll", track);
+      window.removeEventListener("resize", track);
+    };
+  }, []);
+
+  const jump = (id: string) => {
+    const card = document.getElementById(id);
+    if (!card) return;
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: "start" });
+    setCurrent(id);
+  };
+  return (
+    <nav class="settings-index" aria-label={t.jump}>
+      <select class="input" aria-label={t.jump} value="" onChange={event => {
+        const target = event.currentTarget.value;
+        event.currentTarget.value = "";
+        // 等下拉面板关闭并把焦点还给 select，再前往目标，防止键盘操作后滚回页首。
+        requestAnimationFrame(() => jump(target));
+      }}>
+        <option value="" disabled>{t.jump}</option>
+        {sections.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+      </select>
+      {sections.map(([id, label]) => (
+        <a key={id} href={`#${id}`} aria-current={id === current ? "location" : undefined} onClick={event => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          jump(id);
+        }}>{label}</a>
+      ))}
+    </nav>
+  );
+}
+
 export function App({
   state,
   activation,
@@ -284,7 +366,10 @@ export function App({
   const loadError = state.loadError.value;
   return (
     <main class="page">
-      <h1>{t.title}</h1>
+      <header class="settings-header">
+        <h1>{!enabled ? null : <img src={ACTIVATION_ICON} alt="" width={28} height={28} />}{t.title}</h1>
+        {enabled && state.saved.value ? <SectionIndex /> : null}
+      </header>
       <ActivationGate activation={activation} />
       {loadError ? <StateBlock title={t.loadFailed} impact={loadError} primary={{ label: t.retry, onClick: () => void state.load() }} /> : null}
       {enabled ? (

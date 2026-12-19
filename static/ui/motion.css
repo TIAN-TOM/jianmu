@@ -72,18 +72,8 @@
 
 .button[data-variant="text"]:active:not(:disabled),
 .notice-action:active {
-  background: transparent;
-  opacity: 0.6;
-}
-
-/* 文字按钮悬停时的下划线淡出来，不是一下子画上。 */
-.button[data-variant="text"]:not(:disabled) {
-  text-decoration-line: underline;
-  text-decoration-color: transparent;
-}
-
-.button[data-variant="text"]:hover:not(:disabled) {
-  text-decoration-color: currentColor;
+  background: var(--bg-active);
+  border-color: var(--accent-text);
 }
 
 /* ---------- 展开收起 ---------- */

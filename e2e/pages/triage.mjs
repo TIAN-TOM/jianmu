@@ -72,6 +72,11 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
   assert.match(confirm, new RegExp(`要逐个请求 ${TITLES.length} 个视频的 B 站官方总结`));
   assert.match(confirm, /不调模型，不花 API 额度/);
   assert.equal(await page.evaluate(hasCloseNote), false, "第一步不花额度，等确认时不摆计费提示");
+  assert.equal((await page.focused())?.text, "取消");
+  await page.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key:"Escape", bubbles:true, cancelable:true }))');
+  await page.waitFor("退出确认后键盘回到这一步", 'document.activeElement.textContent === "开始取官方总结" && !document.querySelector(".confirm")');
+  await page.pressEnter();
+  await page.waitFor("从键盘再次打开，连续回车不会开始请求", 'document.activeElement.textContent === "取消" && !!document.querySelector("#step-official .confirm")');
   // 等待确认时切换语言，范围和原视频内容保持不变，正文、费用说明和状态行同步更新。
   try {
     for (const language of ["en", "zh-Hant"]) {

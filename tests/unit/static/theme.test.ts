@@ -291,7 +291,7 @@ test("字体跟着界面语言：简体和英文用简体字形的字体，繁�
 test("圆角跟着主题：每套主题写全小、中、大三档", () => {
   const radii: Readonly<Record<string, readonly [string, string, string]>> = {
     timecode: ["2px", "4px", "10px"],
-    marker: ["4px", "6px", "12px"],
+    marker: ["5px", "8px", "14px"],
     band: ["6px", "8px", "16px"],
     pinkblue: ["4px", "6px", "12px"],
     redblack: ["4px", "8px", "12px"],

@@ -114,32 +114,14 @@
   border-radius: var(--radius-pill);
 }
 
-:root[data-accent-theme="redblack"] .button:not([data-variant="primary"], [data-variant="text"], [data-variant="danger"]),
-:root[data-accent-theme="redblack"] .overview-actions .button[data-variant="text"] {
-  min-height: 2rem;
-  padding: 0 0.875rem;
-  border: 0;
+:root[data-accent-theme="redblack"] .button:is([data-variant="secondary"], [data-variant="text"]) {
   background: var(--bg-subtle);
-  color: var(--text);
+  border-color: transparent;
   font-weight: var(--fw-semibold);
-  text-decoration-line: none;
 }
 
-:root[data-accent-theme="redblack"] .button:not([data-variant="primary"], [data-variant="text"], [data-variant="danger"]):hover:not(:disabled),
-:root[data-accent-theme="redblack"] .overview-actions .button[data-variant="text"]:hover:not(:disabled) {
+:root[data-accent-theme="redblack"] .button:is([data-variant="secondary"], [data-variant="text"]):hover:not(:disabled) {
   background: var(--bg-active);
-}
-
-:root[data-accent-theme="redblack"] .toolbar-actions .menu-anchor > .button {
-  min-height: auto;
-  padding: 0.3125rem 0.75rem;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
-  color: var(--text);
-  font-size: 0.78125rem;
-  font-weight: var(--fw-semibold);
-  text-decoration-line: none;
 }
 
 :root[data-accent-theme="redblack"] .search-input,

@@ -18,6 +18,7 @@ import {
 } from "../../shared/settings-schema.ts";
 import { dataConsentStatus } from "../../shared/consent-status.ts";
 import { Button } from "../shared/ui/button.tsx";
+import { Icon } from "../shared/ui/icon.tsx";
 import { AiStatusLine, Confirmable } from "./controls.tsx";
 import { ImageProbeButton } from "./image-probe-button.tsx";
 import { ModelField } from "./model-field.tsx";
@@ -223,6 +224,7 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
             {t.docsBefore}
             <a href={preset.docsUrl} target="_blank" rel="noreferrer">
               {t.docsLink(t.presets[preset.id])}
+              <Icon name="external" size={13} />
             </a>
             {t.docsAfter}
           </span>
