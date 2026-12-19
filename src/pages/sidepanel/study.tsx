@@ -82,7 +82,7 @@ function ChapterBar({ panel }: { readonly panel: Panel }) {
             {chapter.title || time}
           </span>
         </span>
-        <button type="button" class="stamp chapter-bar-time" aria-label={t.jumpToChapter(time)} onClick={() => void panel.seek(chapter.startSec)}>
+        <button type="button" class="chapter-bar-time" aria-label={t.jumpToChapter(time)} onClick={() => void panel.seek(chapter.startSec)}>
           {time}
         </button>
       </div>

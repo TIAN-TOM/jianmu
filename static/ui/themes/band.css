@@ -310,11 +310,3 @@
   border-radius: var(--radius-md);
   background: var(--bg-subtle);
 }
-
-:root[data-accent-theme="band"] .qa-answer .stamp,
-:root[data-accent-theme="band"] .citations .stamp {
-  color: var(--text);
-  font-weight: var(--fw-semibold);
-  text-decoration-line: underline;
-  text-underline-offset: 3px;
-}

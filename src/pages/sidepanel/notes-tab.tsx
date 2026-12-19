@@ -1,5 +1,6 @@
 // 笔记页签：本视频或全部笔记，按关键词筛；点时间跳过去（别的视频的笔记在新标签页打开），能改、能删、能导出 Markdown。
 // 删掉的那一条淡掉、收起，下面的跟着顶上来（shared/ui/list-exit.ts）；筛选和换范围时照旧当场换。
+import { Stamp } from "../shared/ui/time-links.tsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { splitMatches } from "../../core/highlight.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
@@ -15,7 +16,6 @@ import { downloadFile } from "../shared/download.ts";
 import { notesExport } from "./files.ts";
 import type { NotesScope } from "./notes.ts";
 import type { Panel } from "./panel.ts";
-import { sharedText } from "../shared/text.ts";
 import { uiLang } from "../shared/ui-lang.ts";
 import { panelText } from "./text.ts";
 
@@ -57,7 +57,6 @@ function NoteItem({
   const failed = draft?.failed;
   const saving = draft?.saving;
   const here = note.video === panel.follow.target.value.video;
-  const time = formatDuration(note.atSec);
   const p = panelText();
   const t = p.notes;
   const save = async (): Promise<void> => {
@@ -74,12 +73,11 @@ function NoteItem({
     <li class="note" data-id={note.id} {...row}>
       <div class="note-head">
         {here ? (
-          <button type="button" class="stamp" aria-label={sharedText().jumpTo(time)} onClick={() => void panel.seek(note.atSec)}>
-            {time}
-          </button>
+          <Stamp at={note.atSec} onSeek={panel.seek} />
         ) : (
           <a class="stamp" href={note.url} target="_blank" rel="noreferrer">
-            {time}
+            <Icon name="external" />
+            {formatDuration(note.atSec)}
           </a>
         )}
         {showVideo && note.snapshot.title ? (

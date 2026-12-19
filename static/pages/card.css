@@ -482,26 +482,11 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* 回答里能点的时间点，样子同章节前面的时间。 */
-.card-stamp-group {
-  display: inline-block;
-  white-space: nowrap;
-}
-
-.card-stamp {
-  min-height: 1.5rem;
+/* 正文里的时间点紧贴前后文字，行尾标点跟时间一起换行。 */
+.card-answer-text .stamp {
   padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--accent-text);
   font: inherit;
-  cursor: pointer;
-  transition: var(--tint);
-}
-
-.card-stamp:hover {
-  background: var(--bg-hover);
+  font-variant-numeric: tabular-nums;
 }
 
 .card-asking {

@@ -1150,6 +1150,10 @@ test("侧边栏：问答的「⋯」菜单里「复制回答」复制回答，�
 
     await tap(panel, ".dock [aria-label='问答记录']");
     await waitIn(panel, "问答里列出那一条", `${textOf(".qa-entry .qa-question")}.includes("页面测试的复制问题")`);
+    const stamps = await panel.evaluate(`[...document.querySelectorAll(".qa-entry .qa-answer button")].map(button =>
+      [button.textContent, button.getAttribute("aria-label"), button.parentElement.textContent])`);
+    assert.deepEqual(stamps, [["0:02", "跳到 0:02", "0:02，"]], "仅已核对的时间可点，后面的逗号一起换行");
+    assert.equal(await panel.evaluate(textOf(".qa-entry .qa-answer")), "页面测试的回答 0:02，依据在 0:01-0:03。");
     await tap(panel, ".qa-entry .menu-anchor button");
     assert.ok(await clickText(panel, ".menu-item", "复制回答"));
     await waitIn(panel, "复制了回答", `${copiedTexts}.length === 1`);
