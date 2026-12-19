@@ -6,6 +6,7 @@
 export const OVERLAY_INSET = 12;
 export const BUTTON_SIZE = 32;
 export const BUTTON_GAP = 8;
+
 // 防点击劫持：按钮挂着提示时最宽一行字；字和图标看得清，底色至少半透明，字和底色的对比度至少 3:1。
 export const MAX_WIDTH = 320;
 /** 图标图形的边长，hover-icons.ts 建图标时也用这个数。 */
@@ -138,8 +139,18 @@ export function keepsLook(now: Look | null, kind: "button" | "overlay" | "icon" 
   );
 }
 
+/** 从播放器尺寸算出唯一允许的排列。顶栏仍按站点预留，底边至少留出一份边距。 */
+export function buttonFlow(width: number, height: number, top: number, count: number): "column" | "row-reverse" | null {
+  const across = width - 2 * OVERLAY_INSET;
+  const down = height - top - OVERLAY_INSET;
+  const span = count * BUTTON_SIZE + (count - 1) * BUTTON_GAP;
+  if (across < BUTTON_SIZE || down < BUTTON_SIZE) return null;
+  if (down >= span) return "column";
+  return across >= span ? "row-reverse" : null;
+}
+
 /**
- * 按钮还在注入时的位置：浮层贴着锚点的内边距框右上角（离上沿 top），按钮从上往下排，32 高，没挂提示时 32 宽，图标 16 见方、在按钮里面。
+ * 按钮还在注入时的位置：浮层贴着锚点的内边距框右上角（离上沿 top），从上往下排，矮播放器从右往左排。并排时即使闪提示也保持 32 见方。
  * 页面不改定位方式也能用 top、right、margin、宽高把按钮挪到视频正中、撑成一块热区，把图标缩没、挪出按钮，在这里拦。
  */
 export function placedAsInjected(input: {
@@ -148,11 +159,15 @@ export function placedAsInjected(input: {
   readonly button: Box;
   readonly icon: Box;
   readonly index: number;
+  readonly count?: number;
   readonly hinting: boolean;
   /** 注入时浮层离锚点上沿的距离。 */
   readonly top: number;
 }): boolean {
-  const { anchor, overlay, button, icon, index, hinting, top } = input;
+  const { anchor, overlay, button, icon, index, count = 2, hinting, top } = input;
+  const flow = buttonFlow(anchor.right - anchor.left, anchor.bottom - anchor.top, top, count);
+  if (!flow || index < 0 || index >= count) return false;
+  const offset = index * (BUTTON_SIZE + BUTTON_GAP);
   const near = (value: number, expected: number): boolean => Math.abs(value - expected) <= SLACK;
   const width = button.right - button.left;
   return (
@@ -164,10 +179,10 @@ export function placedAsInjected(input: {
     icon.bottom <= button.bottom + SLACK &&
     near(overlay.top - anchor.top, top) &&
     near(anchor.right - overlay.right, OVERLAY_INSET) &&
-    near(button.right, overlay.right) &&
-    near(button.top - overlay.top, index * (BUTTON_SIZE + BUTTON_GAP)) &&
+    near(overlay.right - button.right, flow === "column" ? 0 : offset) &&
+    near(button.top - overlay.top, flow === "column" ? offset : 0) &&
     near(button.bottom - button.top, BUTTON_SIZE) &&
-    (hinting ? width >= BUTTON_SIZE - SLACK && width <= MAX_WIDTH : near(width, BUTTON_SIZE))
+    (hinting && flow === "column" ? width >= BUTTON_SIZE - SLACK && width <= MAX_WIDTH : near(width, BUTTON_SIZE))
   );
 }
 

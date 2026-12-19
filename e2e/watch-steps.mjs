@@ -2,6 +2,7 @@
 // 登录后卡片显示模拟的官方总结，笔记图标平时藏着、鼠标移上播放器才露、页面给了控制栏信号就跟着信号，
 // 点图标、按快捷键各存一条笔记，配好模型服务后在卡片里点「生成概览」出结果；
 // 宽屏时卡片挪到弹幕列表下面；清掉本机设置让启用失效后，不用刷新就全部撤下。点击和按键都经调试协议发，是真实的用户操作，要穿过页面上那层透明层。
+import { alphaOf, contrastOf } from "../src/content/click-guard.ts";
 import { createSettingsStore } from "../src/platform/settings-store.ts";
 import { INJECTED } from "../src/shared/names.ts";
 import { stillFalse } from "../tests/helpers/wait-until.ts";
@@ -162,6 +163,17 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
       await moveTo(player.x + player.width / 2, player.y + player.height / 2);
       await until("鼠标移上播放器，图标露出来", async () => (await icon()).visibility === "visible");
       await click(button.x + button.width / 2, button.y + button.height / 2);
+      const feedback = await until("笔记图标显示保存提示", () => evaluate(page, `(() => {
+        const note = document.getElementById("${INJECTED.noteButton}");
+        if (!note.textContent) return null;
+        const style = getComputedStyle(note);
+        const box = note.getBoundingClientRect();
+        const frame = document.getElementById("${INJECTED.frameButton}").getBoundingClientRect();
+        const gap = document.elementFromPoint(frame.left + frame.width / 2, (box.bottom + frame.top) / 2);
+        return { colour: getComputedStyle(note.lastElementChild).color, background: style.backgroundColor, blocked: note.parentElement.contains(gap) };
+      })()`));
+      if (feedback.blocked) throw new Error("两个图标之间的空白挡住了播放器");
+      if (alphaOf(feedback.background) !== 1 || contrastOf(feedback.colour, feedback.background) < 4.5) throw new Error("提示文字要在不透明的主题色上清晰可读");
       await until("图标存下一条笔记", async () => {
         const reply = await ask("notes.list", { video });
         return reply?.ok && reply.value.notes.some((note) => note.atSec === WATCH_PAGE_AT_SEC);
@@ -175,6 +187,25 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
       // 页面给了控制栏信号就跟着信号，鼠标在不在播放器上都不算；信号没了退回看鼠标。
       await setControlsHidden("false");
       await until("控制栏露出来，图标跟着露", async () => (await icon()).visibility === "visible");
+      // 模拟矮播放器。即使宿主从右往左排版，笔记仍在最右边，两枚按钮都能点到。
+      const host = `document.getElementById("${INJECTED.overlay}").parentElement`;
+      await evaluate(page, `(Object.assign(${host}.style, { width: "192px", height: "108px", direction: "rtl" }), true)`);
+      const narrow = await until("矮播放器里两个图标完整并排", () => evaluate(page, `(() => {
+        const [note, frame] = document.querySelectorAll("#${INJECTED.overlay} > button");
+        const a = note.getBoundingClientRect(), b = frame.getBoundingClientRect();
+        const hit = (node, box) => node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+        return a.top === b.top && b.right < a.left && a.bottom <= ${host}.getBoundingClientRect().bottom && hit(note, a) && hit(frame, b)
+          ? { x: a.left + a.width / 2, y: a.top + a.height / 2 } : null;
+      })()`));
+      await click(narrow.x, narrow.y);
+      await until("并排的笔记图标能点击，重复提示没有被截断", () => evaluate(page, `(() => {
+        const label = document.querySelector(".${INJECTED.noteLabel}");
+        return label.textContent === "这里已经记过了" && label.scrollWidth <= label.clientWidth && label.scrollHeight <= label.clientHeight
+          && label.parentElement.title.includes(label.textContent) && label.parentElement.getAttribute("aria-description") === label.textContent;
+      })()`));
+      await leavePlayer();
+      await evaluate(page, `(Object.assign(${host}.style, { width: "", height: "", direction: "" }), true)`);
+      await until("播放器恢复后图标重新竖排", async () => (await rectOf(page, `#${INJECTED.frameButton}`))?.y > button.y + button.height);
       await setControlsHidden("true");
       await until("控制栏藏了，图标跟着藏", async () => (await icon()).visibility === "hidden");
       await moveAndWait(player.x + player.width / 2, player.y + player.height / 2);

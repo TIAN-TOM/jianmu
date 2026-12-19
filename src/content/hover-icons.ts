@@ -1,4 +1,4 @@
-// 播放器右上角的悬停图标：一个浮层里竖着排几个图标（笔记，构建开关打开时还有解释当前画面）。平时藏着，
+// 播放器右上角的悬停图标：笔记和解释当前画面（构建开关打开时）竖着排，矮播放器上并排。平时藏着，
 // 播放器的控制栏露出来时才露（什么时候露见 reveal.ts），只有图标没有字，结果在图标旁边闪一句。
 // 挂在不直接包着视频的那一层，只认鼠标真点在图标上的点击，点的时候再核对一次没被页面改成透明、挪走、铺满、藏起来。
 // 被劫持的页面能用 !important 的样式表盖过内联样式，也能把焦点挪到图标上、等用户按空格或回车：
@@ -7,7 +7,7 @@
 // 鼠标移上去和闪提示时用设置里的主题色，不跟扩展页面的明暗走。小窗时让开，见 mini-player.ts。
 import type { OutputLang } from "../core/output-lang.ts";
 import { INJECTED } from "../shared/names.ts";
-import { BUTTON_GAP, ICON_SIZE, keepsLook, OVERLAY_INSET, placedAsInjected, pointedAt, type Box, type Look } from "./click-guard.ts";
+import { buttonFlow, BUTTON_GAP, BUTTON_SIZE, ICON_SIZE, keepsLook, OVERLAY_INSET, placedAsInjected, pointedAt, type Box, type Look } from "./click-guard.ts";
 import { createReveal } from "./reveal.ts";
 import { contentText } from "./text.ts";
 
@@ -17,14 +17,14 @@ interface Swatch {
   readonly fill: string;
   readonly ink: string;
 }
+const DEFAULT_SWATCH: Swatch = { fill: "#0969da", ink: "#ffffff" };
 export const ACCENT_SWATCHES: Readonly<Record<string, Swatch>> = {
   timecode: { fill: "#d3382c", ink: "#ffffff" },
-  marker: { fill: "#0969da", ink: "#ffffff" },
+  marker: DEFAULT_SWATCH,
   band: { fill: "#4c4f69", ink: "#eff1f5" },
   pinkblue: { fill: "#ad1c5b", ink: "#ffffff" },
   redblack: { fill: "#ff0033", ink: "#0f0f0f" },
 };
-const DEFAULT_SWATCH: Swatch = { fill: "#0969da", ink: "#ffffff" };
 const swatchOf = (theme: unknown): Swatch => (typeof theme === "string" && Object.hasOwn(ACCENT_SWATCHES, theme) ? ACCENT_SWATCHES[theme] : undefined) ?? DEFAULT_SWATCH;
 
 /** 笔记图标中文的悬停提示。 */
@@ -34,16 +34,16 @@ const FLASH_MS = 1800;
 // 防点击劫持核对的那几项在内联样式里钉死，点击时和下面的常量比：页面不带 !important 的通用规则改不动它们，
 // 带 !important 改了就对不上。不拿注入时记下的样子当基线：页面能在注入前就把样式表放好。
 const PINNED = "opacity:1;filter:none;clip-path:none;mask-image:none;transform:none;translate:none;scale:none;rotate:none;zoom:1;mix-blend-mode:normal;margin:0;";
-// 没有提示时是一个圆，挂上提示就撑成一条。
-const BUTTON_BASE = `display:inline-flex;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-width:32px;height:32px;
-  padding:0 8px;border:none;border-radius:16px;cursor:pointer;font-size:13px;line-height:1;color:#fff;white-space:nowrap;position:static;${PINNED}`;
-const REST_BACKGROUND = "rgba(0,0,0,.5)";
-// 藏和露只用可见性和能不能点，不动透明度：防点击劫持的核对拿透明度当依据。
-const overlayStyle = (top: number): string => `position:absolute;top:${top}px;right:${OVERLAY_INSET}px;z-index:9999;display:flex;flex-direction:column;align-items:flex-end;gap:${BUTTON_GAP}px;
+// 提示向左展开，让图标留在原处。
+const BUTTON_BASE = `display:inline-flex;flex-direction:row-reverse;align-items:center;justify-content:center;gap:6px;box-sizing:border-box;min-width:${BUTTON_SIZE}px;height:${BUTTON_SIZE}px;
+  padding:0 8px;border:none;border-radius:16px;cursor:pointer;font:500 13px/1.25 system-ui,sans-serif;
+  white-space:nowrap;position:static;visibility:inherit;pointer-events:auto;${PINNED}`;
+const REST_BACKGROUND = "rgba(0,0,0,.58)";
+// 只有按钮接收点击。图标之间和提示旁边的留白让给播放器。
+const overlayStyle = (top: number): string => `position:absolute;top:${top}px;right:${OVERLAY_INSET}px;z-index:9999;display:flex;direction:ltr;flex-direction:column;align-items:flex-end;gap:${BUTTON_GAP}px;
   visibility:hidden;pointer-events:none;${PINNED}`;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
-
 
 /** 一个图标：节点标识、悬停提示、16×16 的线条图形。 */
 export interface IconSpec {
@@ -93,8 +93,6 @@ export interface HoverIcons {
   readonly setControls: (visible: boolean | null) => void;
   /** 按节点标识取图标，不在这个浮层里时是 null。 */
   readonly icon: (id: string) => HoverIcon | null;
-  /** 在图标下面摆一块附加内容（null 撤掉），摆着的时候浮层一直露着。 */
-  readonly attach: (node: HTMLElement | null) => void;
   readonly remove: () => void;
 }
 
@@ -113,17 +111,11 @@ interface IconState {
   onClick: ((event: MouseEvent) => void) | null;
 }
 
-function rgbOf(swatch: string): string {
-  const value = Number.parseInt(swatch.slice(1), 16);
-  return `${(value >> 16) & 255},${(value >> 8) & 255},${value & 255}`;
-}
-
 export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET }: HoverIconsDeps): HoverIcons {
   const view = document.defaultView;
-  let accent = rgbOf(swatchOf(undefined).fill);
-  let accentInk = swatchOf(undefined).ink;
+  let accent = DEFAULT_SWATCH;
   let overlay: HTMLElement | null = null;
-  let extra: HTMLElement | null = null;
+  let flow: ReturnType<typeof buttonFlow> = null;
   let overOverlay = false;
   let watched: Element | null = null;
   const states: IconState[] = icons.map((entry) => ({
@@ -142,20 +134,41 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
   const paint = (state: IconState): void => {
     if (!state.button) return;
     const lit = state.over || state.hinting;
-    state.button.style.cssText = `${BUTTON_BASE}background:${lit ? `rgba(${accent},.92);box-shadow:0 2px 8px rgba(0,0,0,.24);color:${accentInk}` : `${REST_BACKGROUND};box-shadow:none`};`;
+    // 提示直接用不透明的主题色，视频画面的明暗不能把文字对比度压低。
+    state.button.style.cssText = `${BUTTON_BASE}background:${lit ? accent.fill : REST_BACKGROUND};color:${lit ? accent.ink : "#fff"};box-shadow:${lit ? "0 2px 8px rgba(0,0,0,.24)" : "none"};`;
   };
 
   function show(shown: boolean): void {
     if (!overlay) return;
     // 没变就不写：页面自己的变化监听看得到每一次属性写入。
-    const visibility = shown ? "visible" : "hidden";
+    const visibility = shown && flow ? "visible" : "hidden";
     if (overlay.style.visibility !== visibility) overlay.style.visibility = visibility;
-    const pointerEvents = shown ? "auto" : "none";
-    if (overlay.style.pointerEvents !== pointerEvents) overlay.style.pointerEvents = pointerEvents;
   }
   const reveal = createReveal({ onChange: show });
 
-  const syncHold = (): void => reveal.hold(extra !== null || states.some((state) => state.hinting));
+  // 并排时把提示放到两枚按钮的左边，点击位置保持不动。两条提示同时出现时上下错开。
+  function fit(): void {
+    const host = overlay?.parentElement;
+    if (!host || !overlay) return;
+    const width = host.clientWidth;
+    flow = buttonFlow(width, host.clientHeight, top, states.length);
+    if (flow && overlay.style.flexDirection !== flow) overlay.style.flexDirection = flow;
+    const row = flow === "row-reverse";
+    const available = width - 2 * OVERLAY_INSET - (row ? states.length : 1) * (BUTTON_SIZE + BUTTON_GAP);
+    const limit = `max-width:${Math.max(0, available)}px;overflow:hidden;box-sizing:border-box;white-space:normal;text-wrap:balance;overflow-wrap:anywhere;`;
+    const hints = states.filter((state) => state.hinting);
+    hints.forEach(({ label }, index) => {
+      if (!label) return;
+      // 单条长提示沿左侧向上展开，避免越过播放器底边。两条并存时各留两行。
+      const edge = hints.length === 1 ? `bottom:6px;max-height:${top + 20}px` : `${index ? "top:6px" : "bottom:28px"};max-height:36px`;
+      label.style.cssText = row
+        ? `${limit}position:absolute;right:calc(100% + ${BUTTON_GAP}px);${edge};width:max-content;
+            line-height:16px;padding:2px ${available < 88 ? 4 : 8}px;border-radius:10px;background:inherit;pointer-events:none;`
+        : `${limit}display:inline;line-height:15px;max-height:30px;`;
+    });
+    show(reveal.shown());
+  }
+  const resize = new ResizeObserver(fit);
 
   function setOverOverlay(next: boolean): void {
     if (overOverlay === next) return;
@@ -172,12 +185,18 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
 
   function setHint(state: IconState, text: string): void {
     state.hinting = text !== "";
+    if (state.button) {
+      state.button.title = text ? `${text}\n${state.title}` : state.title;
+      if (text) state.button.setAttribute("aria-description", text);
+      else state.button.removeAttribute("aria-description");
+    }
     if (state.label) {
       state.label.textContent = text;
-      state.label.style.display = state.hinting ? "inline" : "none";
+      if (!state.hinting) state.label.style.display = "none";
     }
     paint(state);
-    syncHold();
+    fit();
+    reveal.hold(states.some((item) => item.hinting));
   }
 
   const onPlayerMove = (): void => reveal.pointerMoved();
@@ -191,9 +210,11 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
   // 页面没给控制栏信号时靠鼠标在播放器上动没动；播放器那一层被页面换掉了就改听新的。
   function watch(player: Element | null): void {
     if (player === watched) return;
+    resize.disconnect();
     watched?.removeEventListener("pointermove", onPlayerMove);
     watched?.removeEventListener("pointerleave", onPlayerLeave);
     watched = player;
+    if (player) resize.observe(player);
     player?.addEventListener("pointermove", onPlayerMove, { passive: true });
     player?.addEventListener("pointerleave", onPlayerLeave, { passive: true });
   }
@@ -262,7 +283,7 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
     const backdrop = buttonLook?.background ?? "";
     if (!paths.every((path) => keepsLook(lookOf(path), "path", backdrop))) return "图标的线条被改过";
     if (state.hinting && !keepsLook(lookOf(label), "label", backdrop)) return "提示文字的样子被改过";
-    if (!placedAsInjected({ anchor: paddingBoxOf(host), overlay: boxOf(overlay), button: boxOf(button), icon: boxOf(icon), index, hinting: state.hinting, top })) return "位置或大小被改过";
+    if (!placedAsInjected({ anchor: paddingBoxOf(host), overlay: boxOf(overlay), button: boxOf(button), icon: boxOf(icon), index, count: states.length, hinting: state.hinting, top })) return "位置或大小被改过";
     return null;
   }
 
@@ -292,8 +313,8 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
 
   function ensureOverlay(): HTMLElement | null {
     const player = anchor();
-    if (!player) return null;
     watch(player);
+    if (!player) return null;
     if (overlay?.isConnected && overlay.parentElement === player) return overlay;
     overlay?.remove();
     setOverOverlay(false);
@@ -306,7 +327,7 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
     node.addEventListener("pointerleave", onOverlayLeave);
     player.appendChild(node);
     overlay = node;
-    show(reveal.shown());
+    fit();
     return node;
   }
 
@@ -346,9 +367,9 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
   }
 
   function placeAll(host: HTMLElement): void {
-    // 按顺序排：被摘掉补回来的也回到原位，附加内容总在最下面。
-    const buttons = states.map((state) => state.button ?? create(state));
-    [...buttons, ...(extra ? [extra] : [])].forEach((node, index) => {
+    // 被页面摘掉的图标补回原位。
+    states.forEach((state, index) => {
+      const node = state.button ?? create(state);
       if (host.children[index] === node) return;
       host.insertBefore(node, host.children[index] ?? null);
     });
@@ -393,18 +414,11 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
     },
     overlay: () => (overlay?.isConnected ? overlay : null),
     setAccent(theme) {
-      accent = rgbOf(swatchOf(theme).fill);
-      accentInk = swatchOf(theme).ink;
+      accent = swatchOf(theme);
       for (const state of states) paint(state);
     },
     setControls: (visible) => reveal.controls(visible),
     icon: (id) => handles.get(id) ?? null,
-    attach(node) {
-      extra?.remove();
-      extra = node;
-      syncHold();
-      if (overlay?.isConnected) placeAll(overlay);
-    },
     remove() {
       for (const state of states) {
         if (state.flashTimer !== null) clearTimeout(state.flashTimer);
@@ -417,8 +431,6 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
       }
       reveal.stop();
       watch(null);
-      extra?.remove();
-      extra = null;
       overlay?.remove();
       overlay = null;
     },

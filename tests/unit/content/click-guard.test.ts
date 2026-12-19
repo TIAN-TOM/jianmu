@@ -38,7 +38,7 @@ const PATH: Look = { ...PINNED, display: "inline", background: "rgba(0, 0, 0, 0)
 const LABEL: Look = { ...PINNED, display: "inline", background: "rgba(0, 0, 0, 0)" };
 const REST = PINNED.background;
 const hexRgb = (hex: string): string => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(", ");
-// 五套主题亮起来时：标志色 0.92 透明度的底配这套的字色，线条和提示文字也是这个字色。
+// 额外覆盖半透明背景的边界：五套主题的标志色按 0.92 的不透明度叠到视频上。
 const LIT = Object.entries(ACCENT_SWATCHES).map(([theme, { fill, ink }]) => ({ theme, color: `rgb(${hexRgb(ink)})`, background: `rgba(${hexRgb(fill)}, 0.92)` }));
 
 test("颜色：不透明度和最坏情况的对比度；认不出的格式、超出范围的分量按看不见", () => {
@@ -155,9 +155,9 @@ const ANCHOR: Box = { left: 0, top: 100, right: 800, bottom: 550 };
 const OVERLAY_BOX: Box = { left: 756, top: 112, right: 788, bottom: 184 };
 const first: Box = { left: 756, top: 112, right: 788, bottom: 144 };
 const second: Box = { left: 756, top: 152, right: 788, bottom: 184 };
-// 图标在按钮正中，16 见方；挂着提示时按钮往左变宽，图标跟着在最左边。
+// 图标在按钮正中，16 见方。挂着提示时按钮往左变宽，图标仍在最右边。
 const iconIn = (button: Box, hinting = false): Box => {
-  const left = hinting ? button.left + 8 : (button.left + button.right) / 2 - 8;
+  const left = hinting ? button.right - 24 : (button.left + button.right) / 2 - 8;
   const top = (button.top + button.bottom) / 2 - 8;
   return { left, top, right: left + 16, bottom: top + 16 };
 };
@@ -198,6 +198,23 @@ test("站点给了离上沿的距离：照它核对，挪回默认位置的不�
   assert.equal(placedAsInjected({ anchor: ANCHOR, overlay, button: lowered(first), icon: iconIn(lowered(first)), index: 0, hinting: false, top: 50 }), true);
   assert.equal(placedAsInjected({ anchor: ANCHOR, overlay, button: lowered(second), icon: iconIn(lowered(second)), index: 1, hinting: false, top: 50 }), true);
   assert.equal(placedAsInjected({ anchor: ANCHOR, overlay: OVERLAY_BOX, button: first, icon: iconIn(first), index: 0, hinting: false, top: 50 }), false, "还在默认位置");
+});
+
+test("矮播放器只认右上角的并排位置，提示不扩大热区，放不下一行时不接受点击", () => {
+  const anchor = { left: 0, top: 0, right: 240, bottom: 135 };
+  const overlay = { left: 156, top: 76, right: 228, bottom: 108 };
+  const note = { left: 196, top: 76, right: 228, bottom: 108 };
+  const frame = { left: 156, top: 76, right: 188, bottom: 108 };
+  const stacked = { ...note, top: 116, bottom: 148 };
+  const accepts = (button: Box, index: number, height: number, hinting = false) =>
+    placedAsInjected({ anchor: { ...anchor, bottom: height }, overlay, button, icon: iconIn(button), index, hinting, top: 76 });
+  assert.ok(accepts(note, 0, 135));
+  assert.ok(accepts(frame, 1, 135, true));
+  assert.ok(!accepts(stacked, 1, 135));
+  assert.ok(!accepts({ ...frame, left: 120 }, 1, 135, true));
+  assert.ok(!accepts(note, 0, 90));
+  assert.ok(!accepts(frame, 1, 360));
+  assert.ok(accepts(stacked, 1, 360));
 });
 
 test("只认鼠标真点在按钮框里、点在自己建的节点上：脚本点的、键盘触发的、点在框外的、点在别的元素上的都不算", () => {
