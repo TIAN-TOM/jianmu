@@ -27,10 +27,13 @@ export const PANEL_HANT: PanelText = {
 
   noVideo: {
     title: "打開一部 B 站影片",
-    impact: "在 B 站的影片播放頁打開側邊欄，就能讀字幕、生成概覽、提問和記筆記。",
+    impact: "登入 B 站，開啟有字幕的影片。也可以匯入自己的字幕檔。",
+    study: "不需要金鑰。按 / 搜尋字幕，點選時間回看片段。選取文字就能儲存筆記。",
+    skim: "設定好模型服務後，產生概覽就能按章節閱讀重點。產生概覽和提問可能會產生費用。",
   },
 
   dock: {
+    open: "開啟問答並保留草稿",
     history: "問答紀錄",
     saveNote: "存筆記",
     noPosition: "還不知道播放到哪裡，等影片頁連上簡幕再記",
@@ -183,7 +186,7 @@ export const PANEL_HANT: PanelText = {
     searchPlaceholder: "搜尋筆記、標題或 UP 主",
     searchLabel: "搜尋筆記",
     emptyTitle: "還沒有筆記",
-    emptyImpact: "在概覽裡把金句存為筆記，或者在播放器上點選筆記圖示、按 n。",
+    emptyImpact: "在「精讀」中選取字幕，點選「存筆記」。也可以在影片播放頁按 n 記下目前的時間點。",
   },
 
   qa: {

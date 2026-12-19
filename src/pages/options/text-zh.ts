@@ -17,6 +17,7 @@ export interface ExportedCounts {
 
 export const OPTIONS_ZH = {
   title: "简幕设置",
+  jump: "跳转到设置项",
   retry: "重试",
   cancel: "取消",
   activationLoading: "正在读取启用状态……",

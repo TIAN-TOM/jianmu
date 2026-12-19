@@ -6,6 +6,7 @@ import { formatDuration } from "../../core/transcript/seconds.ts";
 
 import type { NoteItemView } from "../../shared/messages/notes.ts";
 import { Button } from "../shared/ui/button.tsx";
+import { Icon } from "../shared/ui/icon.tsx";
 import { useListExit, type ExitRowProps } from "../shared/ui/list-exit.ts";
 import { Menu } from "../shared/ui/menu.tsx";
 import { StateBlock } from "../shared/ui/state-block.tsx";
@@ -231,6 +232,7 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
             onClick={() => void exportNotes()}
             disabled={!shown.length || state.incomplete || state.searching || !!state.skipped || !!state.error}
           >
+            <Icon name="download" />
             {t.exportMarkdown}
           </Button>
         </span>

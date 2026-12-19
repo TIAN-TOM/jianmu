@@ -168,12 +168,14 @@
 
 .menu {
   position: fixed;
+  box-sizing: border-box;
   inset: auto;
   margin: 0;
-  min-width: 10rem;
+  min-width: min(10rem, calc(100vw - var(--space-4)));
   max-width: calc(100vw - var(--space-4));
   max-height: calc(100vh - var(--space-4));
   overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -189,7 +191,10 @@
 .menu-item {
   display: grid;
   width: 100%;
-  padding: var(--space-1) var(--space-3);
+  min-height: 2rem;
+  padding: var(--space-2) var(--space-3);
+  align-content: center;
+  overflow-wrap: anywhere;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -200,7 +205,10 @@
 .menu-item:hover,
 .menu-item:focus-visible {
   background: var(--bg-hover);
-  outline: none;
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
 }
 
 .menu-item[data-danger] {

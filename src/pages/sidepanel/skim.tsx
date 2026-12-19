@@ -443,6 +443,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
               <Button variant="primary" disabled={panel.unlockBusy.value} onClick={()=>void unlockPanel(panel,()=>generate(false))}>{keyText(uiLang.value).generate}</Button>
             ) : setup && (locked || (transcript.state==="failed" && transcript.failure.code!=="NOT_CACHED")) ? null : setup ? (
               <Button variant={hasOverview ? "secondary" : "primary"} onClick={() => panel.openSettingsAt("ai-service")}>
+                <Icon name="settings" />
                 {setupAction(config, uiLang.value)}
               </Button>
             ) : hasChapters ? (
@@ -453,17 +454,20 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
                   </Button>
                 ) : null}
                 <Button variant="text" onClick={() => generate(true)} disabled={!ready} {...(notReady ? { disabledReason: notReady } : {})}>
+                  <Icon name="refresh" />
                   {cardPanelText().overview.regenerate}
                 </Button>
               </>
             ) : (
               <Button variant="primary" onClick={() => generate(false)} disabled={!ready || !canGenerate} {...(notReady ? { disabledReason: notReady } : !canGenerate ? { disabledReason: t.needTranscript } : {})}>
+                <Icon name="chapters" />
                 {cardPanelText().overview.generate}
               </Button>
             )}
             {setup ? null : <BatchStart panel={panel} ready={ready} />}
             {!running && (hasMaterial || hasNotes) ? (
               <Button variant="text" note={t.exportScope} disabled={exporting} onClick={() => void exportLearning()}>
+                <Icon name="download" />
                 {t.exportStudy}
               </Button>
             ) : null}

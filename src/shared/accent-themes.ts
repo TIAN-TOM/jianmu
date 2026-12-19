@@ -31,8 +31,8 @@ export const ACCENT_THEMES = Object.freeze({
     swatch: "#0969da",
     onSwatch: "#ffffff",
     preview: {
-      light: { bg: "#ffffff", card: "#ffffff", text: "#1f2328", accent: "#0969da" },
-      dark: { bg: "#0d1117", card: "#0d1117", text: "#f0f6fc", accent: "#4493f8" },
+      light: { bg: "#f4f7fb", card: "#ffffff", text: "#182538", accent: "#0969da" },
+      dark: { bg: "#101620", card: "#161e2b", text: "#eaf1fc", accent: "#79b3ff" },
     },
   },
   band: {

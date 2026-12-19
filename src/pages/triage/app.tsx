@@ -7,6 +7,8 @@ import { GROUPS, groupItems, groupKeyOf, groupName, hasVerdict, type TriageVerdi
 import type { TriageItem } from "../../core/triage/state.ts";
 import type { Activation } from "../shared/activation.ts";
 import { Button } from "../shared/ui/button.tsx";
+import { ACTIVATION_ICON } from "../shared/ui/activation.ts";
+import { Icon } from "../shared/ui/icon.tsx";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
 import { StateBlock } from "../shared/ui/state-block.tsx";
 import { stateCopy } from "../shared/ui/state.ts";
@@ -210,13 +212,15 @@ function Results({ state }: { readonly state: TriageState }) {
           </label>
         ) : null}
         <Button disabled={items.length === 0} onClick={() => state.exportMarkdown()}>
+          <Icon name="download" />
           {t.exportMarkdown}
         </Button>
       </div>
       <div class="filters" role="group" aria-label={t.filterLabel}>
         {filters.map((key) => (
           <button key={key} type="button" class="filter" data-group={key} aria-pressed={filter === key} onClick={() => state.setFilter(key)}>
-            {typeof key === "number" ? <VerdictLabel rating={key} /> : key === "all" ? t.all : groupName(key, uiLang.value)} {key === "all" ? items.length : groups[key].length}
+            {typeof key === "number" ? <VerdictLabel rating={key} /> : key === "all" ? t.all : groupName(key, uiLang.value)}{" "}
+            <span class="filter-count">{key === "all" ? items.length : groups[key].length}</span>
           </button>
         ))}
       </div>
@@ -244,8 +248,9 @@ export function App({ state, activation, optionsUrl }: { readonly state: TriageS
   return (
     <main class="page triage-page">
       <header class="page-head">
-        <h1>{t.heading}</h1>
-        <a class="back-link" href={optionsUrl}>
+        <h1><img src={ACTIVATION_ICON} width={28} height={28} alt="" />{t.heading}</h1>
+        <a class="button back-link" href={optionsUrl}>
+          <Icon name="settings" />
           {t.back}
         </a>
       </header>
@@ -264,7 +269,8 @@ export function App({ state, activation, optionsUrl }: { readonly state: TriageS
             <h2>{t.list.title}</h2>
             <p class="hint">{t.list.hint}</p>
             <div class="actions">
-              <Button variant="primary" disabled={state.running.value !== null} onClick={() => state.readList()}>
+              <Button variant={hasList ? "secondary" : "primary"} disabled={state.running.value !== null} onClick={() => state.readList()}>
+                <Icon name={hasList ? "refresh" : "chapters"} />
                 {state.running.value === "list" ? t.list.reading : t.list.read}
               </Button>
             </div>

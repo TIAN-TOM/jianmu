@@ -1,6 +1,6 @@
 // 菜单：用浏览器的弹出层，点外面或按 Esc 自动收起。打开后焦点在第一项，上下方向键移动；
 // 选了一项或收起以后，焦点回到打开它的按钮。摆好位置才露出来，从挨着按钮的那个角长出来；收起是瞬间的。
-import { useId, useRef } from "preact/hooks";
+import { useCallback, useEffect, useId, useRef } from "preact/hooks";
 import { Icon } from "./icon.tsx";
 import type { IconName } from "./icons.ts";
 import { rovingTarget } from "./keys.ts";
@@ -30,18 +30,19 @@ export function Menu({ label, icon = "more", text, items }: MenuProps) {
   const popup = useRef<HTMLDivElement>(null);
 
   const entries = (): HTMLButtonElement[] => [...(popup.current?.querySelectorAll<HTMLButtonElement>("[role='menuitem']") ?? [])];
-  const place = (): void => {
+  const place = useCallback((): void => {
     const button = trigger.current;
     const menu = popup.current;
     const view = menu?.ownerDocument.defaultView;
-    if (!button || !menu || !view) return;
+    if (!button || !menu || !view || !menu.matches(":popover-open")) return;
     const box = button.getBoundingClientRect();
     const at = menuPlacement(box, { width: menu.offsetWidth, height: menu.offsetHeight }, { width: view.innerWidth, height: view.innerHeight });
     menu.style.left = `${at.left}px`;
     menu.style.top = `${at.top}px`;
     // 开在按钮上面还是下面：进场时从挨着按钮的那一边长出来。
     menu.dataset["side"] = at.top < box.top ? "top" : "bottom";
-  };
+  }, []);
+  useEffect(() => () => window.removeEventListener("resize", place), [place]);
   const hide = (): void => {
     if (popup.current?.matches(":popover-open")) popup.current.hidePopover();
   };
@@ -52,10 +53,12 @@ export function Menu({ label, icon = "more", text, items }: MenuProps) {
     if (event.newState === "open") {
       // 量好尺寸、摆好位置以后才显示出来，免得先在默认位置闪一下。
       place();
+      window.addEventListener("resize", place);
       menu.dataset["placed"] = "true";
       entries()[0]?.focus();
       return;
     }
+    window.removeEventListener("resize", place);
     delete menu.dataset["placed"];
     // 收起时焦点还在菜单里，或者落到了页面上（按 Esc），就还给按钮；点了页面别处就留在那里。
     const active = menu.ownerDocument.activeElement;

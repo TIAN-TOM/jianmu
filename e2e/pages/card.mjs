@@ -967,15 +967,22 @@ test("卡片：英文中等宽度时收起箭头不压侧边栏入口，侧边�
           const layout = await page.evaluate(`(() => {
             const panel = document.getElementById("card-panel");
             const range = document.createRange();
-            range.selectNodeContents(panel);
+            // 单独测文字的行数，图标会在同一行产生另一个矩形。
+            range.selectNodeContents(panel.querySelector("span"));
             const button = panel.getBoundingClientRect();
+            const icon = panel.querySelector("svg").getBoundingClientRect();
+            const text = range.getBoundingClientRect();
             const arrow = document.querySelector(".card-collapse").getBoundingClientRect();
             const more = document.getElementById("card-more-actions").getBoundingClientRect();
-            return { separate: arrow.right <= button.left + 0.5 && button.right <= more.left, lines: range.getClientRects().length };
+            return {
+              separate: arrow.right <= button.left + 0.5 && button.right <= more.left && icon.left >= button.left &&
+                icon.right <= text.left && text.right <= button.right && Math.abs(icon.top + icon.height/2 - (text.top + text.height/2)) < 2,
+              lines: range.getClientRects().length,
+            };
           })()`);
           const label = `${score} 星 ${width} 像素 ${zoom}% ${accentTheme}`;
           assert.ok(layout.separate, label);
-          if (score === 4 && width === 360 && accentTheme === "marker") assert.equal(layout.lines, 1, label);
+          assert.equal(layout.lines, 1, label);
         }
       }
     }

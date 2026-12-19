@@ -132,19 +132,34 @@ body {
 
 /* 入口不随章名收缩，切换状态时头部仍然保持一行。 */
 .card-head-panel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
   flex: none;
   min-width: min-content;
   min-height: 1.75rem;
   text-align: center;
   animation: appear var(--dur) var(--ease);
   margin-right: var(--space-2);
-  padding: 0 var(--space-1);
-  border: 0;
-  background: transparent;
-  color: var(--accent-text);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-weight: var(--fw-medium);
   font-size: var(--fs-meta);
   line-height: var(--lh-tight);
   cursor: pointer;
+}
+
+.card-head-panel .icon {
+  color: var(--accent-text-strong);
+}
+
+.card-head:focus-visible {
+  outline-offset: -4px;
+  border-radius: var(--radius-md);
 }
 
 .card-head-more {
@@ -189,6 +204,14 @@ body {
   .card-head-more {
     width: 1.5rem;
   }
+
+  .card[data-collapsed="true"] .card-head-panel {
+    padding-inline: var(--space-1);
+  }
+
+  .card[data-collapsed="true"] .card-head-panel .icon {
+    display: none;
+  }
 }
 
 /* 窄栏放大字号时，英文入口分两行，避免不同系统的字宽差异挤掉当前章名。 */
@@ -200,15 +223,17 @@ body {
 }
 
 .card-head-panel,
-.card-more {
-  text-decoration-line: underline;
-  text-decoration-color: transparent;
-  text-underline-offset: 3px;
+.card-more,
+.card-link {
   transition: var(--tint);
 }
 
-.card-head-panel:hover {
-  text-decoration-color: currentColor;
+.card-head-panel:hover,
+.card-more:hover,
+.card-link:hover {
+  border-color: var(--accent-text);
+  background: var(--bg-hover);
+  color: var(--accent-text-strong);
 }
 
 .card-head-panel:active,
@@ -308,18 +333,21 @@ body {
 }
 
 /* 官方提纲下面的「展开全部」。 */
-.card-more {
+.card-more,
+.card-link {
   align-self: flex-start;
-  padding: var(--space-1) 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent-text);
+  min-height: 1.75rem;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  color: var(--text);
   font-size: var(--fs-meta);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  overflow-wrap: anywhere;
   cursor: pointer;
-}
-
-.card-more:hover {
-  text-decoration-color: currentColor;
 }
 
 .card-fold-head {
@@ -405,22 +433,6 @@ body {
   gap: var(--space-2);
 }
 
-.card-link {
-  padding: var(--space-1) 0;
-  border: 0;
-  background: transparent;
-  color: var(--card-link, var(--accent-text));
-  font-size: var(--fs-meta);
-  text-align: start;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.card-link:hover {
-  color: var(--text);
-}
-
 /* 提问（正文最后一块）：上面是这一次的问题和回答，发送图标在输入框右侧。 */
 .card-ask {
   display: flex;
@@ -430,6 +442,7 @@ body {
 
 .card-ask-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
 }
 
@@ -437,15 +450,15 @@ body {
   grid-area: 1 / 1;
   box-sizing: border-box;
   min-width: 0;
-  min-height: 2rem;
-  padding: var(--space-1) var(--space-2);
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
   padding-inline-end: 2.25rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--input);
   color: var(--text);
   font: inherit;
-  font-size: var(--fs-meta);
+  font-size: var(--fs-ui);
 }
 
 .card-question {
@@ -626,12 +639,15 @@ body {
   gap: var(--space-1);
   padding: var(--space-2) var(--card-pad);
   border-block: 1px solid var(--border);
+  background: var(--bg-subtle);
 }
 
 .card-tools > button {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
+  min-height: 2rem;
+  overflow-wrap: anywhere;
   gap: 0 var(--space-2);
   padding: var(--space-2);
   border: 0;
@@ -644,7 +660,11 @@ body {
 }
 
 .card-tools > button:hover {
-  background: var(--bg-hover);
+  background: var(--card);
+}
+
+.card-tools > button .icon {
+  color: var(--text-muted);
 }
 
 .card-tools small {
@@ -792,20 +812,16 @@ body {
 /* ---------- 各套主题的卡片外壳：头部、操作、收起的一行、外框 ----------
  * 卡片在播放页的框架里，框架和卡片一样大，往外的投影会被裁掉，所以外框只画边线，不画投影。 */
 
-/* 时间码：头部铺页面底色，文字链用带下划线的正文色字，主按钮是正文色底。 */
+/* 时间码：头部铺页面底色，主按钮是正文色底。 */
 :root[data-accent-theme="timecode"] .card[data-collapsed="false"] .card-head-row {
   background: var(--bg);
-}
-
-:root[data-accent-theme="timecode"] .card {
-  --card-link: var(--text);
 }
 
 :root[data-accent-theme="timecode"] :is(.card-offer, .card-confirm-buttons) > .button[data-variant="primary"] {
   padding-inline: 0.75rem;
 }
 
-/* 荧光笔：名字划一道荧光笔，判断是钢笔蓝的星；主按钮是钢笔蓝的细边框。 */
+/* 荧光笔：名字划一道荧光笔，判断是钢笔蓝的星。 */
 :root[data-accent-theme="marker"] .card {
   --card-body-top: 0.125rem;
 }
@@ -816,25 +832,10 @@ body {
   background-image: linear-gradient(transparent 50%, var(--highlight) 50%, var(--highlight) 92%, transparent 92%);
 }
 
-:root[data-accent-theme="marker"] #card-official .card-more {
-  text-underline-offset: 4px;
-}
-
-:root[data-accent-theme="marker"] :is(.card-offer, .card-confirm-buttons) > .button[data-variant="primary"] {
-  border-color: var(--accent);
-  background: transparent;
-  color: var(--accent-text);
-}
-
-:root[data-accent-theme="marker"] :is(.card-offer, .card-confirm-buttons) > .button[data-variant="primary"]:hover:not(:disabled) {
-  background: var(--accent-soft);
-}
-
 /* 色带：把颜色留给正文。
  * 外框是一圈分隔线色的细线，没有投影。 */
 :root[data-accent-theme="band"] .card {
   --card-gap: 0.625rem;
-  --card-link: var(--text);
 }
 
 :root[data-accent-theme="band"] .card-name {
@@ -859,15 +860,11 @@ body {
   font-weight: 700;
 }
 
-/* 粉蓝：「展开全部」是不带下划线的蓝字，主按钮是蓝底。圆角比侧边栏的卡片小一档。 */
+/* 粉蓝：主按钮是蓝底。圆角比侧边栏的卡片小一档。 */
 :root[data-accent-theme="pinkblue"] .card {
   --card-gap: 0.625rem;
   --card-body-top: 0.25rem;
   border-radius: 8px;
-}
-
-:root[data-accent-theme="pinkblue"] #card-official .card-more {
-  text-decoration-line: none;
 }
 
 :root[data-accent-theme="pinkblue"] :is(.card-offer, .card-confirm-buttons) > .button[data-variant="primary"] {
