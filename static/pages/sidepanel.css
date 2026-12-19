@@ -975,11 +975,6 @@ body {
   gap: var(--space-3);
 }
 
-.overview-actions {
-  align-items: center;
-  gap: var(--space-2);
-}
-
 .overview-actions > .control:has(.control-note) {
   width: 100%;
   flex-direction: row;
