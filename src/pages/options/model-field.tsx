@@ -148,7 +148,7 @@ export function ModelField({ models, value, placeholder, pickLabel, id, feature,
         </button>
       ) : null}
       {expanded ? (
-        <ul ref={list} id={listId} class="model-list" role="listbox" aria-label={pickLabel}>
+        <ul ref={list} id={listId} class="model-list" role="listbox" aria-label={pickLabel} tabIndex={-1}>
           {shown.map((model, index) => (
             <li
               key={model}

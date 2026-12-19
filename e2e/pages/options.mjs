@@ -459,6 +459,11 @@ test("设置页：拉到很多模型时，候选列表自己滚、长名字折�
     await page.click(`button[data-model-pick="aiModel"]`);
     await page.waitFor("再点箭头收起", expanded(false));
     assert.equal((await page.focused()).id, "aiModel");
+    await page.press("ArrowDown");
+    await page.waitFor("键盘重新打开长列表", expanded(true));
+    await page.press("Tab");
+    await page.waitFor("离开模型框后关闭列表，焦点不落到滚动容器", expanded(false));
+    assert.equal((await page.focused()).text, "获取模型列表");
 
     // 打字：按空白隔开的每一段筛，不分大小写，命中的字标出来；不替人选第一个，回车只收起，框里还是打的字。
     await fill(page, "#aiModel", "FAST small");
