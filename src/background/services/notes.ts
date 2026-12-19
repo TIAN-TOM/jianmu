@@ -7,6 +7,7 @@ import { NOTE_QUOTE } from "../../core/ai/schemas.ts";
 import type { ClearEpoch, ClearGuard } from "../../core/clear-guard.ts";
 import { fail, ok, trimFailure, type Failure, type Result } from "../../core/errors.ts";
 import { AUTHOR_MAX, TITLE_MAX, type Derived, type NoteRecord } from "../../core/notes/records.ts";
+import { noteMatcher } from "../../core/notes/search.ts";
 import { genInfo, type FrozenGen } from "../../core/tasks.ts";
 import { noteContextAt, type NoteContext } from "../../core/transcript/note-context.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
@@ -54,7 +55,6 @@ export interface NotesServiceDeps {
   readonly newId: () => string;
 }
 
-import { matches } from "../../core/notes/search.ts";
 export interface NotesService {
   save(input: NoteInput, options?: NoteSaveOptions): Promise<Result<NoteSaveView>>;
   list(video?: VideoKey, after?: [number, string], query?: string, id?: string): Promise<Result<NoteListView>>;
@@ -230,12 +230,13 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
     },
 
     async list(video, after, query = "", id) {
+      const matches = noteMatcher(query);
       if (deps.notes.page) {
         const page = await deps.notes.page({ video, after, id });
-        return ok({ notes: page.rows.filter((n) => matches(n, query)).map(shown), after: page.after, skipped: page.skipped,incomplete:page.incomplete });
+        return ok({ notes: page.rows.filter(matches).map(shown), after: page.after, skipped: page.skipped, incomplete: page.incomplete });
       }
       const notes = video === undefined ? await deps.notes.all() : await deps.notes.byVideo(video);
-      return ok({ notes: notes.filter((n) => (!id || n.id === id) && matches(n, query)).map(shown) });
+      return ok({ notes: notes.filter((note) => (!id || note.id === id) && matches(note)).map(shown) });
     },
 
     async update(id, input, since = deps.guard.epoch()) {

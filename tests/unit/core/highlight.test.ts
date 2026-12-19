@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hasMatch, splitMatches, type MatchSegment } from "../../../src/core/highlight.ts";
+import { hasMatch, splitMatches, textMatcher, type MatchSegment } from "../../../src/core/highlight.ts";
 
 const texts = (segments: readonly MatchSegment[]) => segments.map((segment) => segment.text).join("");
 
@@ -81,4 +81,13 @@ test("关键字里的加号和方括号按原文匹配", () => {
 test("hasMatch 汇总是否存在命中", () => {
   assert.equal(hasMatch([{ text: "a", hit: false }]), false);
   assert.equal(hasMatch(splitMatches("有命中", "命中")), true);
+});
+
+test("筛选和高亮对大小写、组合字符、标点和空白的判断一致", () => {
+  for (const query of ["", " ", " i ", "\u0307", "İ", "a\u0301", "Á", "ς", "C++ [A]", "重", "🔍"]) {
+    const matches = textMatcher(query);
+    for (const text of [undefined, "", "İstanbul 🔍", "a\u0301", "Á", "ΟΣ", "c++ [a] 重重复复"]) {
+      assert.equal(matches(text), hasMatch(splitMatches(text, query)), JSON.stringify({ query, text }));
+    }
+  }
 });

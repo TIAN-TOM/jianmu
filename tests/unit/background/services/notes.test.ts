@@ -285,6 +285,20 @@ test("本视频笔记按视频键精确关联，分 P 之间互相隔离", async
   assert.deepEqual(all.ok && all.value.notes.map((item: NoteItemView) => item.id), ["p2", "p1"], "不带视频时列出全部，最新的在前");
 });
 
+test("搜索笔记时分别核对正文、引文、标题和作者，也能搜到两种写法的长视频时间点", async () => {
+  const h = notesHarness({ notes: [note("one", { text: "C++ [A] 🔍", quote: "İstanbul", atSec: 14280 })] });
+  const ids = async (query: string, id?: string) => {
+    const reply = await h.notes.list(undefined, undefined, query, id);
+    assert.ok(reply.ok);
+    return reply.value.notes.map((item) => item.id);
+  };
+  for (const query of ["", " c++ [a] ", "🔍", "i\u0307st", "标题", "up 主", "3:58:00", "238:00"]) {
+    assert.deepEqual(await ids(query), ["one"], query);
+  }
+  for (const query of [" ", "🔍İ", "238", "3:59:00"]) assert.deepEqual(await ids(query), [], query);
+  assert.deepEqual(await ids("标题", "other"), []);
+});
+
 test("笔记正文可以更新，并记录更新时间；库里带着多余字段的老笔记也照常能改，多余字段不往外带", async () => {
   const legacy = { ...note("note_1", { text: "旧正文" }), revision: 4, contentSource: "ai", aiDraft: { text: "过期候选", basedOnRevision: 4 } } as NoteRecord;
   const h = notesHarness({ notes: [legacy] });
