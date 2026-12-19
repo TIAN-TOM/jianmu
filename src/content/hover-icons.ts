@@ -155,16 +155,16 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
     if (flow && overlay.style.flexDirection !== flow) overlay.style.flexDirection = flow;
     const row = flow === "row-reverse";
     const available = width - 2 * OVERLAY_INSET - (row ? states.length : 1) * (BUTTON_SIZE + BUTTON_GAP);
-    const limit = `max-width:${Math.max(0, available)}px;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;`;
+    const limit = `max-width:${Math.max(0, available)}px;overflow:hidden;box-sizing:border-box;white-space:normal;text-wrap:balance;overflow-wrap:anywhere;`;
     const hints = states.filter((state) => state.hinting);
     hints.forEach(({ label }, index) => {
       if (!label) return;
-      // 最矮的可用区域有 44px，给单条提示留两行。两条并存时把第一条排在它上面。
-      const edge = hints.length === 1 ? "inset-block:-2px;margin-block:auto;height:max-content" : index === 0 ? "bottom:28px" : "top:6px";
+      // 单条长提示沿左侧向上展开，避免越过播放器底边。两条并存时各留两行。
+      const edge = hints.length === 1 ? `bottom:6px;max-height:${top + 20}px` : `${index ? "top:6px" : "bottom:28px"};max-height:36px`;
       label.style.cssText = row
-        ? `${limit}position:absolute;right:calc(100% + ${BUTTON_GAP}px);${edge};width:max-content;white-space:normal;text-wrap:balance;
-            line-height:16px;max-height:36px;padding:2px 8px;border-radius:10px;background:inherit;pointer-events:none;`
-        : `${limit}display:inline;`;
+        ? `${limit}position:absolute;right:calc(100% + ${BUTTON_GAP}px);${edge};width:max-content;
+            line-height:16px;padding:2px ${available < 88 ? 4 : 8}px;border-radius:10px;background:inherit;pointer-events:none;`
+        : `${limit}display:inline;line-height:15px;max-height:30px;`;
     });
     show(reveal.shown());
   }
@@ -185,6 +185,11 @@ export function createHoverIcons({ document, anchor, icons, top = OVERLAY_INSET 
 
   function setHint(state: IconState, text: string): void {
     state.hinting = text !== "";
+    if (state.button) {
+      state.button.title = text ? `${text}\n${state.title}` : state.title;
+      if (text) state.button.setAttribute("aria-description", text);
+      else state.button.removeAttribute("aria-description");
+    }
     if (state.label) {
       state.label.textContent = text;
       if (!state.hinting) state.label.style.display = "none";

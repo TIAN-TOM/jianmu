@@ -200,7 +200,8 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
       await click(narrow.x, narrow.y);
       await until("并排的笔记图标能点击，重复提示没有被截断", () => evaluate(page, `(() => {
         const label = document.querySelector(".${INJECTED.noteLabel}");
-        return label.textContent === "这里已经记过了" && label.scrollWidth <= label.clientWidth && label.scrollHeight <= label.clientHeight;
+        return label.textContent === "这里已经记过了" && label.scrollWidth <= label.clientWidth && label.scrollHeight <= label.clientHeight
+          && label.parentElement.title.includes(label.textContent) && label.parentElement.getAttribute("aria-description") === label.textContent;
       })()`));
       await leavePlayer();
       await evaluate(page, `(Object.assign(${host}.style, { width: "", height: "", direction: "" }), true)`);
