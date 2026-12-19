@@ -2,7 +2,7 @@
 // 导出里的链接按视频所在站点的地址规则生成。字幕轨的显示名：简幕起的名字和 B 站给的名字按语言换，YouTube 页面上写着的照原样。数据都是自造的。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { learningAsMarkdown, notesAsMarkdown, type LearningInput } from "../../../../src/core/notes/markdown.ts";
+import { learningAsMarkdown, notesAsMarkdown, subtitleExcerpt, type LearningInput } from "../../../../src/core/notes/markdown.ts";
 import type { NoteRecord } from "../../../../src/core/notes/records.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { learningExport, notesExport, trackLabel, videoLink } from "../../../../src/pages/sidepanel/files.ts";
@@ -42,6 +42,18 @@ test("笔记：中文时内容和原来逐字一样，英文时固定文字是�
   assert.equal(en?.markdown, notesAsMarkdown([NOTE], videoLink, { grouped: true, lang: "en" }));
   assert.equal(notesExport([NOTE], { grouped: false, title: "All notes" }, "en")?.fileName, "All notes.md");
   assert.equal(notesExport([], { grouped: false, title: "" }, "zh"), null);
+});
+
+test("复制字幕引用：保留换行、来源和分 P，标题中的链接语法只作为文字", () => {
+  const video = videoKey({ platform: "bilibili", videoId: "BV1Sample000", segment: 2 });
+  const input = { video, atSec: 65.84, title: "课程[目录]\n示例", source: "导入字幕", text: "第一行\r\n<第二行>" };
+  assert.equal(subtitleExcerpt(input, videoLink),
+    "> 第一行\n> \\<第二行\\>\n\n[课程\\[目录\\] 示例 · 导入字幕 · 1:05](https://www.bilibili.com/video/BV1Sample000?p=2&t=65)");
+  assert.ok(subtitleExcerpt({ ...input, video: TUBE, atSec: 3661, source: "译文" }, videoLink)
+    ?.includes("译文 · 1:01:01](https://www.youtube.com/watch?v=Sample00001&t=3661s)"));
+  assert.equal(subtitleExcerpt(input, () => ""), null);
+  assert.equal(subtitleExcerpt({ ...input, atSec: -1 }, videoLink), null);
+  assert.equal(subtitleExcerpt({ ...input, text: " " }, videoLink), null);
 });
 
 test("B 站的导出链接：分 P 和起播时间照旧写在地址参数里", () => {

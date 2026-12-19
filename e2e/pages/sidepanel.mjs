@@ -436,6 +436,8 @@ test("侧边栏：重开后恢复这个视频的双语显示，缺译文的段�
       const since = ctx.requests.length;
       await panel.reload();
       await waitIn(panel, "双语恢复，只有第一段显示译文，第二段保留原文", `${textOf(button)} === "双语" && ${textOf(".cue:first-child .cue-sub")} === ${JSON.stringify(translated)} && ${textOf(".cue:nth-child(2) .cue-text")} === ${JSON.stringify(second)} && !document.querySelector(".cue:nth-child(2) .cue-sub")`);
+      const hints = await panel.evaluate('[...document.querySelectorAll(".cue-tools .menu-anchor:last-child .menu-hint")].map(node => node.textContent)');
+      assert.equal(hints.filter(text => text.includes("1 段未翻译，保留原文")).length, 2, "复制和 SRT 都标明未译段落");
       await tap(panel, button);
       await waitIn(panel, "再次点双语会用额度", `[...document.querySelectorAll(${JSON.stringify(list + " .menu-item")})].some((item) => item.querySelector(".menu-label")?.textContent === "双语" && item.querySelector(".menu-hint")?.textContent.includes("额度"))`);
       assert.ok(await stillFalse(() => ctx.requests.slice(since).some((item) => "kind" in item), 20), `恢复双语以后的模型请求：${ctx.requests.slice(since).flatMap((item) => item.kind ?? [])}`);
@@ -444,6 +446,63 @@ test("侧边栏：重开后恢复这个视频的双语显示，缺译文的段�
       await send("imports.remove", { video: VIDEO });
       await panel.evaluate(`chrome.storage.session.remove(${JSON.stringify([TRANSCRIPT_MODES_KEY, API_KEY_SESSION_KEY])}).then(() => chrome.storage.session.set(${JSON.stringify(session)}))`);
       await panel.evaluate(`chrome.storage.local.set(${JSON.stringify(settings)})`);
+    }
+  });
+});
+
+test("侧边栏：前后查找按段计数，复制多段选文只附起点链接，不用密钥也不请求模型", async (ctx) => {
+  await withVideo(ctx, async (panel) => {
+    const send = (type, req) => panel.evaluate(`chrome.runtime.sendMessage(${JSON.stringify({ type, req })})`);
+    const middle = "保持两次查询的数据量和过滤条件一致，记录每次扫描行数和执行耗时。";
+    const text = `1\n00:00:07,000 --> 00:00:20,000\n在长视频里找到慢查询的讲解，第一个问题是如何设计索引，接着再看怎样调整索引。\n\n2\n00:00:34,000 --> 00:00:48,000\n${middle}\n\n3\n00:12:02,000 --> 00:12:06,000\n验证索引。\n`;
+    const before = ctx.requests.length;
+    assert.equal((await send("imports.add", { video: VIDEO, fileName: "测试.srt", text })).ok, true);
+    try {
+      await panel.reload();
+      await waitIn(panel, "读到三段字幕", 'document.querySelectorAll(".cue-text").length === 3');
+      await panel.evaluate(recordClipboard);
+      await tap(panel, "button[aria-label='搜索字幕']");
+      await waitIn(panel, "搜索框有焦点", 'document.activeElement.matches(".search-row input")');
+      await typeSearch(panel, "索引");
+      await waitIn(panel, "三个命中分布在两段", 'document.querySelectorAll(".cue mark").length === 3 && !!document.querySelector(".match-steps")');
+      assert.equal(await panel.evaluate(textOf(".search-count")), "找到 2 段");
+      const current = 'document.querySelector(".cue[data-match]")?.dataset.index';
+      await panel.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key:"Enter", isComposing:true, bubbles:true }))');
+      assert.equal(await panel.evaluate(current), undefined);
+      await panel.pressEnter();
+      await waitIn(panel, "回车定位首个命中", `${current} === "0"`);
+      await panel.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key:"Enter", shiftKey:true, bubbles:true }))');
+      await waitIn(panel, "反向回绕保留原下标", `${current} === "2"`);
+      assert.equal(await panel.evaluate(textOf(".search-count")), "第 2 / 2 段");
+      await tap(panel, ".match-steps button:last-child");
+      await waitIn(panel, "下一个回到开头", `${current} === "0"`);
+      await tap(panel, ".match-steps button:first-child");
+      await waitIn(panel, "上一个回到末尾", `${current} === "2"`);
+      await pressAtFocus(panel, "Escape");
+      await waitIn(panel, "退出搜索恢复字幕", 'document.querySelectorAll(".cue-text").length === 3 && !document.querySelector(".cue[data-match]")');
+      await panel.evaluate(`(() => {
+        const cues = document.querySelectorAll(".cue-text"), range = document.createRange();
+        range.setStart(cues[0].firstChild, cues[0].textContent.length - 3);
+        range.setEnd(cues[2].firstChild, 4);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        cues[2].dispatchEvent(new MouseEvent("mouseup", {bubbles:true}));
+      })()`);
+      await waitIn(panel, "可以复制引用", `${textOf(".explain-pick")}.includes("复制引用")`);
+      await panel.evaluate('window.previousWrite = navigator.clipboard.writeText; navigator.clipboard.writeText = async () => { throw Error("blocked") }; true');
+      assert.ok(await clickText(panel, ".explain-pick button", "复制引用"));
+      await waitIn(panel, "写剪贴板失败时保留选区", 'document.querySelector(".notice-text")?.textContent.includes("没能复制") && !!document.querySelector(".explain-pick")');
+      await panel.evaluate('navigator.clipboard.writeText = window.previousWrite; delete window.previousWrite; true');
+      assert.ok(await clickText(panel, ".explain-pick button", "复制引用"));
+      await waitIn(panel, "成功后收起浮条", 'window.copiedTexts.length === 1 && !document.querySelector(".explain-pick")');
+      const [clip] = await panel.evaluate(copiedTexts);
+      assert.ok(clip.startsWith(`> 索引。\n> ${middle}\n> 验证索引\n\n[`), clip);
+      assert.ok(clip.includes("导入字幕 · 0:07](") && clip.endsWith("t=7)"), clip);
+      assert.ok(!clip.includes("测试.srt"));
+      assert.equal(ctx.requests.slice(before).filter(item => "kind" in item).length, 0);
+    } finally {
+      await send("imports.remove", { video: VIDEO });
     }
   });
 });
@@ -476,17 +535,17 @@ test("侧边栏：字幕选区能直接存笔记，保留选中文字和所在�
       await panel.reload();
       await waitIn(panel, "选区样例显示", `${textOf(".cue-text")} === ${JSON.stringify(sample)}`);
       await selectWords();
-      await waitIn(panel, "选区有解释和存笔记", `Boolean(${action("解释")} && ${action("存笔记")})`);
+      await waitIn(panel, "选区有解释和摘录到笔记", `Boolean(${action("解释")} && ${action("摘录到笔记")})`);
       const since = ctx.requests.length;
       // 在浮条上松开鼠标时，选区可能已经收起；松开的事件还会冒泡到字幕列表。
       await panel.evaluate(`(() => {
-        const button = ${action("存笔记")};
+        const button = ${action("摘录到笔记")};
         button.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
         getSelection().removeAllRanges();
         button.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
       })()`);
-      await waitIn(panel, "松开鼠标后存笔记仍可点击", `Boolean(${action("存笔记")})`);
-      assert.ok(await clickText(panel, ".explain-pick button", "存笔记"));
+      await waitIn(panel, "松开鼠标后仍可摘录", `Boolean(${action("摘录到笔记")})`);
+      assert.ok(await clickText(panel, ".explain-pick button", "摘录到笔记"));
       const saved = await panel.waitFor("选中文字已存入笔记", `${notes}.then((rows) => rows.find((row) => row.text === ${JSON.stringify(selection)}))`);
       assert.equal(saved.atSec, 37);
       assert.equal(saved.quote, undefined);
