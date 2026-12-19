@@ -15,11 +15,13 @@ You have a 52-minute lecture and one question. How did the speaker cut a databas
 ![Choosing 30 seconds in Jianmu brings up the takeaway and two of nine chapters, an estimated 26-second read.](.github/assets/skim-en.png)
 
 <details>
-<summary>Watch the 18-second walkthrough</summary>
+<summary>Watch the 20-second walkthrough</summary>
 
-![Choose 30 seconds, then select the key chapters, open the section on composite indexes, ask why the date column comes last and follow a citation back to 18:41.](.github/assets/demo-en.gif)
+![Switch from 30 sec to Full, select Key and open the chapter on composite indexes. In Study, ask why the date column comes last and follow the 18:41 citation back to the video.](.github/assets/demo-en.gif)
 
-The walkthrough uses the actual extension with a fictional lecture, channel, subtitles and sample answers. The yellow sections show where the key chapters fall in the video. Reading time is an estimate based on the text. The 18 minutes and 13 seconds refer to the combined running time of the key chapters.
+The right side shows a recording of Jianmu’s side panel. The lecture, channel, subtitles and answers are fictional examples. Both walkthroughs keep the original Chinese subtitles so you can check the quotes.
+
+The yellow sections show where the key chapters fall in the video. Reading time is an estimate based on the text. The 18 minutes and 13 seconds refer to the combined running time of the key chapters.
 
 </details>
 
