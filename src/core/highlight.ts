@@ -5,6 +5,14 @@ export interface MatchSegment {
   readonly hit: boolean;
 }
 
+const normaliseQuery = (query: unknown): string => String(query ?? "").trim().toLowerCase();
+
+/** 整页筛选只需判断是否命中。关键词只处理一次，显示时再切出高亮片段。 */
+export function textMatcher(query: unknown): (text: unknown) => boolean {
+  const needle = normaliseQuery(query);
+  return (text) => needle !== "" && String(text ?? "").toLowerCase().includes(needle);
+}
+
 // İ 等字符转小写后会变长。只在长度变化时记录每个小写位置对应的原文起点，避免切到后面的字或半个表情。
 function originalOffsets(source: string, lower: string): number[] | null {
   if (source.length === lower.length) return null;
@@ -24,7 +32,7 @@ function originalOffsets(source: string, lower: string): number[] | null {
 // 关键词为空或全是空白时，原样返回一个未命中片段；文本也为空时返回空数组。
 export function splitMatches(text: unknown, query: unknown): MatchSegment[] {
   const source = String(text ?? "");
-  const needle = String(query ?? "").trim().toLowerCase();
+  const needle = normaliseQuery(query);
   if (!needle) {
     return source ? [{ text: source, hit: false }] : [];
   }
