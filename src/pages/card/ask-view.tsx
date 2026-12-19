@@ -6,6 +6,7 @@ import { formatDuration } from "../../core/transcript/seconds.ts";
 import { cardPanelText } from "../shared/card-panel-text.ts";
 import { sharedText } from "../shared/text.ts";
 import { Icon } from "../shared/ui/icon.tsx";
+import { useComposition } from "../shared/ui/composition.ts";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
 import type { AskState } from "./ask.ts";
 import { cardText } from "./text.ts";
@@ -65,6 +66,7 @@ export function CardAskBox({
   readonly onSeek: (atSec: number) => void;
 }) {
   const [draft, setDraft] = useState("");
+  const composition = useComposition();
   const input = useRef<HTMLInputElement>(null);
   const t = cardText();
   const shared = cardPanelText();
@@ -94,6 +96,7 @@ export function CardAskBox({
       ) : null}
       <form class="card-ask-form" onSubmit={(event) => event.preventDefault()}>
         <input
+          {...composition.input}
           type="text"
           class="card-ask-input"
           id="card-ask-input"
@@ -116,6 +119,7 @@ export function CardAskBox({
           onClick={(event) => {
             // 框里按回车也会触发这个按钮。用点击事件判断是不是用户发的。
             if (blocked || !event.isTrusted || asking || !input.current) return;
+            if (event.detail === 0 && composition.active.current) return;
             const question = input.current.value;
             if (!question.trim()) {
               input.current.focus();
