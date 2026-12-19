@@ -1505,13 +1505,18 @@ test("侧边栏：已有概览但服务没配好时只给一次设置入口，�
       await waitIn(panel, "设置入口代替两个停用的操作", `${buttons}.includes("设置 AI 服务")`);
       assert.equal(await panel.evaluate('document.querySelector(".overview-actions .button:disabled") === null'), true);
       assert.deepEqual(await panel.evaluate(buttons), ["设置 AI 服务", "导出学习稿"]);
-      await panel.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}).then(() => true)`);
-      await waitIn(panel, "重载后没记住密钥", `${buttons}.includes("重新填密钥")`);
-      await panel.evaluate(`chrome.storage.session.set(${JSON.stringify(stored.session)}).then(() => true)`);
-      await waitIn(panel, "填好密钥后可补缺和重新生成", `${buttons}.includes("补上缺的部分") && ${buttons}.includes("重新生成")`);
+      try {
+        await panel.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}).then(() => true)`);
+        await waitIn(panel, "重载后没记住密钥", `${buttons}.includes("重新填密钥")`);
+        await panel.evaluate(`chrome.storage.session.set(${JSON.stringify(stored.session)}).then(() => true)`);
+        await waitIn(panel, "填好密钥后可补缺和重新生成", `${buttons}.includes("补上缺的部分") && ${buttons}.includes("重新生成")`);
+      } finally {
+        await from.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify(before)}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
+      }
+      // 侧栏会被下一项复用。存储写完时配置还没复查完，等设置入口恢复再离开视频。
+      await waitIn(panel, "恢复未配置服务时的设置入口", `${buttons}.includes("设置 AI 服务")`);
     });
   } finally {
-    await from.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify(before)}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
     await editDatabase(from, {}, { overviews: [VIDEO] });
   }
 });
