@@ -34,13 +34,13 @@ export function YoutubeNoVideo({ panel }: { readonly panel: Panel }) {
       }
     });
   };
+  const permission = { label: t.enable, onClick: enable };
   return (
     <StateBlock
       title={t.title}
       impact={t.impact}
       {...(failed ? { next: t[failed] } : {})}
-      primary={{ label: t.enable, onClick: enable }}
-      {...(failed ? { secondary: [{ label: t.toSettings, onClick: () => panel.openSettingsAt("youtube") }] } : {})}
+      secondary={failed ? [permission, { label: t.toSettings, onClick: () => panel.openSettingsAt("youtube") }] : [permission]}
     />
   );
 }

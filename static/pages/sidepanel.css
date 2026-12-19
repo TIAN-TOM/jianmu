@@ -746,6 +746,7 @@ body {
 
 .cue-time {
   grid-row: span 2;
+  min-width: 1.5rem;
   min-height: 1.5rem;
   align-self: start;
   padding: 0 var(--space-1);

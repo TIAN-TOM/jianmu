@@ -344,7 +344,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
   const seek = (at: number): void => void panel.seek(at);
   const guides = (
     <>
-      <OfficialSummary official={official} onSeek={seek} />
+      <OfficialSummary official={official} onSeek={seek} loginExplained={transcript.state === "failed" && transcript.failure.code === "NEED_LOGIN"} />
       <CreatorChapters chapters={chapters} onSeek={seek} />
     </>
   );

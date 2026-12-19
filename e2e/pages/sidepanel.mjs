@@ -18,6 +18,7 @@ import { charsIn, SIMPLIFIED_ONLY } from "../../tests/helpers/hant-chars.ts";
 import { stillFalse } from "../../tests/helpers/wait-until.ts";
 import { PANEL_HANT } from "../../src/pages/sidepanel/text-hant.ts";
 import { SHARED_HANT } from "../../src/pages/shared/text-hant.ts";
+import { sharedTextOf } from "../../src/pages/shared/text.ts";
 import { CARD_PANEL_HANT } from "../../src/pages/shared/card-panel-text-hant.ts";
 import { scenario, until } from "./harness.mjs";
 
@@ -144,7 +145,8 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
     assert.deepEqual(state.modes, SKIM);
     assert.deepEqual(state.actions, ["重试", "导入字幕文件"]);
     assert.equal(state.impact, login.impact);
-    assert.equal(state.next, login.next);
+    assert.equal(state.next, sharedTextOf("zh").setup.login);
+    assert.equal(await panel.evaluate('document.querySelector(".notice[data-id=login], .guide-status") === null'), true, "登录方法只在重试旁边说一次");
     // 标签页标题里也带着视频标题：标题逐字相同、作者摆出来，才说明是读到的视频信息，不是退回标签页标题。
     assert.equal(state.title, FIRST_TITLE, "没登录也用读到的视频标题");
     assert.equal(state.author, FIRST_AUTHOR, "没登录也摆出读到的作者");
@@ -159,7 +161,7 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
         next: document.querySelector(".state-block .state-next")?.textContent,
         actions: [...document.querySelectorAll(".state-block .button")].map((button) => button.textContent),
       })`);
-      assert.deepEqual(shown, { impact: english.impact, next: english.next, actions: ["Try again", "Import subtitle file"] });
+      assert.deepEqual(shown, { impact: english.impact, next: sharedTextOf("en").setup.login, actions: ["Try again", "Import subtitle file"] });
     } finally {
       await restoreSettings(panel, before);
     }
@@ -174,7 +176,7 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
         next: document.querySelector(".state-block .state-next")?.textContent,
         actions: [...document.querySelectorAll(".state-block .button")].map((button) => button.textContent),
       })`);
-      assert.deepEqual(shown, { impact: hant.impact, next: hant.next, actions: [PANEL_HANT.retry, PANEL_HANT.transcript.importFile] });
+      assert.deepEqual(shown, { impact: hant.impact, next: SHARED_HANT.setup.login, actions: [PANEL_HANT.retry, PANEL_HANT.transcript.importFile] });
       assert.deepEqual(simplifiedIn([hant.cause, hant.impact, hant.next].join("")), []);
     } finally {
       await restoreSettings(panel, beforeHant);

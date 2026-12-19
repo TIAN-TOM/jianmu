@@ -226,8 +226,11 @@ function notices(panel: Panel): (NoticeEntry | null)[] {
       ? { id: AUTO_SWITCHED, priority: 1.5, text: t.switchedToStudy, tone: "accent", action: { label: t.backToSkim, run: () => void panel.mode.undo() } }
       : null,
     now.state === "ready" && now.view.subtitleMismatch ? { id: "mismatch", priority: 2, text: errorCopy("SUBTITLE_MISMATCH", undefined, uiLang.value).cause, tone: "warn" } : null,
-    now.state==="failed" && now.failure.code==="NEED_LOGIN"
-      ? {id:"login",priority:3,text:sharedText().setup.login,tone:"plain"}
+    // 速读已有概览时没有字幕区，才需要在上方另说一次登录方法。
+    now.state === "failed" && now.failure.code === "NEED_LOGIN"
+      ? panel.mode.view.value.mode === "skim" && panel.overview.state.value.saved
+        ? { id: "login", priority: 3, text: sharedText().setup.login, tone: "plain" }
+        : null
       : config.state==="checked" && config.view.missing==="locked"
       ? {id:"locked",priority:3,text:keyText(uiLang.value).notice,tone:"plain",action:{label:keyText(uiLang.value).unlock,run:()=>void unlockPanel(panel)}}
       : config.state === "checked" && !config.view.ready && (now.state!=="failed" || now.failure.code==="NOT_CACHED")
@@ -304,7 +307,9 @@ function StartHere({ panel }: { readonly panel: Panel }) {
         <h2>{modes.skim}</h2>
         <p>{t.noVideo.skim}</p>
         {needsSetup(config) ? (
-          <Button onClick={() => panel.openSettingsAt("ai-service")}>{setupAction(config, uiLang.value)}</Button>
+          <Button onClick={() => panel.openSettingsAt("ai-service")}>
+            {config.state === "checked" && config.view.missing === "locked" ? cardPanelText().openSettings : setupAction(config, uiLang.value)}
+          </Button>
         ) : null}
       </section>
     </div>

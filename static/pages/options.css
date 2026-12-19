@@ -696,10 +696,12 @@ details.field[open] {
 
   .consent-row,
   .feature-row {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
+  }
+
+  .consent-row dd {
+    grid-column: 1;
   }
 
   .consent {

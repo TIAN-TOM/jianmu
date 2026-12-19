@@ -458,16 +458,18 @@ export function TranscriptTab({ panel, guides = true, follow = true }: { readonl
     const { failure, video } = now;
     const copy = stateCopy(failure.code, failure.detail, uiLang.value);
     const guided = guides && failure.official?.status === "ok";
+    const login = failure.code === "NEED_LOGIN";
     return (
       <>
         <StateBlock
           {...copy}
+          {...(login ? { next: sharedText().setup.login } : {})}
           {...(guided ? { impact: t.guided(copy.impact ?? "") } : {})}
           primary={{ label: p.retry, onClick: () => void panel.transcript.load(video, panel.follow.target.peek().tabId, { fresh: true }) }}
           secondary={[{ label: t.importFile, onClick: () => fileInput.current?.click() }]}
         />
         <ImportInput panel={panel} inputRef={fileInput} />
-        {guides ? <OfficialSummary official={failure.official} onSeek={(at) => void panel.seek(at)} /> : null}
+        {guides ? <OfficialSummary official={failure.official} onSeek={(at) => void panel.seek(at)} loginExplained={login} /> : null}
         {guides ? <CreatorChapters chapters={failure.chapters} onSeek={(at) => void panel.seek(at)} /> : null}
       </>
     );
