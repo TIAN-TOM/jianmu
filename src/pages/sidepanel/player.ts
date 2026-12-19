@@ -82,7 +82,14 @@ export function createPlayer({
     if (first || typeof document === "undefined" || document.visibilityState === "visible") {
       const reply = await send(at.tabId, "player.getState", { video: at.video });
       if (asked !== generation) return;
-      if (reply.ok && reply.value.status !== "ad") position.value = { video: at.video, atSec: reply.value.atSec, status: reply.value.status };
+      if (reply.ok && reply.value.status !== "ad") {
+        // 暂停时仍要问播放位置，但相同的回复不必让整份字幕重新渲染。
+        const { atSec, status } = reply.value;
+        const previous = position.peek();
+        if (previous?.video !== at.video || previous.atSec !== atSec || previous.status !== status) {
+          position.value = { video: at.video, atSec, status };
+        }
+      }
       const wait = first && !reply.ok && reply.code === "UNREACHABLE" ? RECONNECT_MS[retry] : undefined;
       if (wait !== undefined) {
         later(() => {

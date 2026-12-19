@@ -1,5 +1,6 @@
 // 字幕列表：精读的主体，速读里还没有概览时也摆在下面。逐段字幕，点一段跳到那里，跟着播放位置滚动；搜索高亮、换原文译文双语、导入导出字幕文件。
 // 读不到字幕时说明原因，视频网站给的导读照样摆出来；选中一段文字可以请模型解释。
+import { computed } from "@preact/signals";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hasMatch, splitMatches } from "../../core/highlight.ts";
 import { lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
@@ -252,9 +253,11 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
   const translated = panel.translation.lines.value;
   const tidied = panel.tidy.lines.value;
   const showTidied = panel.tidy.show.value;
-  const position = panel.player.position.value;
-  const at = position?.video === view.video ? position.atSec : null;
-  const active = activeIndex(segments, at);
+  // 播放进度每秒更新，字幕列表只在跨句时跟着重画。换字幕后用新分段重新定位。
+  const active = useMemo(() => computed(() => {
+    const position = panel.player.position.value;
+    return activeIndex(segments, position?.video === view.video ? position.atSec : null);
+  }), [panel.player, segments, view.video]).value;
   const needle = query.trim();
   const canReturn = active >= 0 && (!following || needle !== "");
   const returnFocus = useRef(false);
