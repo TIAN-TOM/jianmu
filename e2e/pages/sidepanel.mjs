@@ -235,6 +235,17 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     assert.equal(await panel.evaluate(textOf(".search-count")), "找到 1 段");
     assert.ok(await panel.evaluate(`document.querySelector(".follow-pill").getBoundingClientRect().top >=
       document.querySelector(".cue").getBoundingClientRect().bottom - 1`), "回到当前句不会遮住唯一一段字幕");
+    await panel.evaluate(recordClipboard);
+    await panel.evaluate(`(() => {
+      const mark = document.querySelector(".cue mark");
+      getSelection().selectAllChildren(mark);
+      mark.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    })()`);
+    await waitIn(panel, "可以复制第二行中的选文", '!!document.querySelector(".explain-pick button")');
+    assert.ok(await clickText(panel, ".explain-pick button", "复制引用"));
+    await waitIn(panel, "引用已写入", "window.copiedTexts.length === 1");
+    assert.match((await panel.evaluate(copiedTexts))[0], /^> 台词二\n\n\[.*9:57\]\(.*[?&]t=597\)$/, "取原行起点，不能回到整段的开头");
+    await panel.evaluate(`document.querySelector("${search}").focus(), true`);
     assert.equal(await pressAtFocus(panel, "/"), true, "搜索框自己能输入斜杠");
     assert.equal(await pressAtFocus(panel, "Escape"), false);
     await waitIn(panel, "搜索收起并恢复全部段落", `!document.querySelector("${search}") && !document.querySelector(".cue mark")`);
