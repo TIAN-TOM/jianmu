@@ -1,6 +1,6 @@
 // 字幕列表：精读的主体，速读里还没有概览时也摆在下面。逐段字幕，点一段跳到那里，跟着播放位置滚动；搜索高亮、换原文译文双语、导入导出字幕文件。
 // 读不到字幕时说明原因，视频网站给的导读照样摆出来；选中一段文字可以请模型解释。
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hasMatch, splitMatches } from "../../core/highlight.ts";
 import { lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
@@ -256,6 +256,15 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
   const at = position?.video === view.video ? position.atSec : null;
   const active = activeIndex(segments, at);
   const needle = query.trim();
+  const canReturn = active >= 0 && (!following || needle !== "");
+  const returnFocus = useRef(false);
+  const returnToCurrent = (): void => {
+    returnFocus.current = true;
+    setPick(null);
+    setQuery("");
+    setSearching(false);
+    setFollowing(true);
+  };
   const p = panelText();
   const t = p.transcript;
   const jumpTo = sharedText().jumpTo;
@@ -293,10 +302,14 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
 
   // 跟着播放滚：下一句就在附近时滑过去，看得出是往下走了一句；刚进来、隔得远（拖了进度条）或者系统要求减少动态效果时直接到位。
   const settled = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // 只有主动归位才把焦点交给时间戳。正常播放换句时不能抢走输入框的焦点。
+    const focus = returnFocus.current;
+    returnFocus.current = false;
     if (!following || needle || active < 0) return;
     const node = list.current?.querySelector(`[data-index="${active}"]`);
     if (!node) return;
+    if (focus) node.querySelector<HTMLButtonElement>(".cue-time")?.focus({ preventScroll: true });
     node.scrollIntoView({ block: "center", behavior: settled.current ? followBehavior(node) : "instant" });
     settled.current = true;
   }, [active, following, needle]);
@@ -386,7 +399,7 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
       </ol>
       {needle && shown.length === 0 ? <p class="empty-line">{p.notFound(needle)}</p> : null}
       {/* 一直挂着、用 data-shown 显隐：离开当前句时从底下浮上来，点了或者又跟上时沉下去。藏着时不进 Tab 顺序也不进读屏。 */}
-      <button type="button" class="follow-pill" data-shown={!following && at !== null ? "true" : undefined} inert={following || at === null} onClick={() => setFollowing(true)}>
+      <button type="button" class="follow-pill" data-shown={canReturn ? "true" : undefined} inert={!canReturn} onClick={returnToCurrent}>
         <Icon name="target" />
         <span>{t.backToCurrent}</span>
       </button>

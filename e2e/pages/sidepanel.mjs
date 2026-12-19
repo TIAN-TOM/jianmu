@@ -187,9 +187,8 @@ const typeSearch = (page, text) => page.call(`(value) => {
 }`, text);
 
 test("侧边栏：登录以后长视频进速读，还没有概览时下面接着字幕；搜索只留命中的段落并高亮", async (ctx) => {
-  const from = await ctx.open(LAUNCHER);
-  const login = await openTab(from, PROBE.login, false);
-  await closeTab(from, login);
+  // 等模拟登录页加载完，避免刚创建标签页就关掉，登录状态还没写入。
+  await ctx.openPage(PROBE.login);
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "字幕列出来", `${textOf(".cue-text")}.includes("样例台词二")`);
     assert.deepEqual(await panel.evaluate(modes), SKIM);
@@ -223,6 +222,10 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     await waitIn(panel, "搜索按钮可用", `Boolean(document.querySelector("button[aria-label='搜索字幕']"))`);
     await tap(panel, "button[aria-label='搜索字幕']");
     await waitIn(panel, "再次打开时搜索词已清空", `document.activeElement.matches("${search}") && document.activeElement.value === ""`);
+    await typeSearch(panel, "这里没有这一句");
+    await waitIn(panel, "筛选后当前句不在列表里", '!document.querySelector(".cue") && !!document.querySelector(".follow-pill[data-shown]")');
+    await tap(panel, ".follow-pill");
+    await waitIn(panel, "退出搜索，焦点和跟随回到当前句", `!document.querySelector("${search}, .follow-pill[data-shown]") && document.activeElement.matches(".cue[data-active] .cue-time")`);
   });
 });
 
