@@ -2,7 +2,7 @@
 
 [English](#contributing-to-jianmu)
 
-简幕是一个人业余维护的项目。会尽量回复 issue 和 PR，但不保证时间。
+简幕是一个人业余维护的项目。会尽量回复 issue 和 PR，但不保证时间。参与讨论前，请阅读[社区行为准则](CODE_OF_CONDUCT.md)。
 
 ## 报问题、提建议
 
@@ -46,7 +46,7 @@
 
 # Contributing to Jianmu
 
-Jianmu is maintained by one person in their spare time. Issues and pull requests get a reply when time allows, with no set turnaround.
+Jianmu is maintained by one person in their spare time. Issues and pull requests get a reply when time allows, with no set turnaround. Please read the [code of conduct](CODE_OF_CONDUCT.md#jianmu-code-of-conduct) before joining a discussion.
 
 ## Reporting problems and asking for features
 
