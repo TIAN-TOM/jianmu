@@ -60,7 +60,7 @@ export interface TriageDeps {
   readonly videoBase: (videoKey: string) => string;
   readonly download: (filename: string, text: string) => void;
   readonly now?: () => number;
-  /** 界面语言：状态行和确认的几行按写出来那一刻的语言写，导出的清单和文件名也按它。 */
+  /** 界面的提示随语言更新。导出的清单和文件名用点击导出时的语言。 */
   readonly lang: () => UiLang;
 }
 
@@ -105,6 +105,11 @@ const EMPTY: TriageSnapshot = { list: null, official: {}, verdicts: {}, running:
 export interface ItemError {
   readonly text: string;
   readonly said?: string;
+}
+
+// 记录事件发生时的数量和原因，渲染时再读界面语言。换语言不会重开任务或重算确认范围。
+function message(render: () => string, props: Omit<Status, "text"> = {}): Status {
+  return { ...props, get text() { return render(); } };
 }
 
 export function createTriageState(deps: TriageDeps): TriageState {
@@ -161,22 +166,23 @@ export function createTriageState(deps: TriageDeps): TriageState {
     loadFailure.value = null;
     pending.value = null;
     apply(reply.value);
-    if (reply.value.list) {
-      listStatus.value = { text: `${listSummary(reply.value, lang())}${t().readAgain}` };
-      officialStatus.value = { text: officialCounts(reply.value.list.items, reply.value.official, lang()) };
+    const { list, official } = reply.value;
+    if (list) {
+      listStatus.value = message(() => listSummary(reply.value, lang()) + t().readAgain);
+      officialStatus.value = message(() => officialCounts(list.items, official, lang()));
     } else {
       listStatus.value = null;
       officialStatus.value = null;
       verdictStatus.value = null;
     }
     if (notice && !reply.value.running) {
-      statusOf(reply.value.list ? notice.step : "list").value = { text: failureText(notice.failure), tone: "warn" };
+      statusOf(list ? notice.step : "list").value = message(() => failureText(notice.failure), { tone: "warn" });
     }
     // 快照到达时任务可能已经结束。只订阅，不能替用户重开一次读取或付费请求。
     const step = reply.value.running;
     if (step && !ensurePort().post({ type: "triage.watch", step })) {
       running.value = null;
-      statusOf(step).value = { text: t().noBackground, tone: "error" };
+      statusOf(step).value = message(() => t().noBackground, { tone: "error" });
     }
   }
 
@@ -194,51 +200,65 @@ export function createTriageState(deps: TriageDeps): TriageState {
       if (event.verdict) tally = { ...tally, written: tally.written + 1 };
       else if (event.failure && event.failure.code !== "TASK_CANCELED" && event.failure.code !== "TASK_ALREADY_RUNNING") {
         tally = { ...tally, failed: tally.failed + 1 };
-        const text = t().verdictFailed(errorCopy(event.failure.code, undefined, lang()).cause);
-        errors.value = { ...errors.peek(), [event.video]: event.failure.said ? { text, said: event.failure.said } : { text } };
+        const { code, said } = event.failure;
+        errors.value = {
+          ...errors.peek(),
+          [event.video]: {
+            get text() { return t().verdictFailed(errorCopy(code, undefined, lang()).cause); },
+            ...(said ? { said } : {}),
+          },
+        };
       }
     }
-    if (!stopping.peek()) statusOf(event.step).value = { text: t().progress(event.step === "official" ? t().fetching : t().writing, event.done, runningTotal) };
+    if (!stopping.peek()) {
+      const { step, done } = event;
+      const total = runningTotal;
+      statusOf(step).value = message(() => t().progress(step === "official" ? t().fetching : t().writing, done, total));
+    }
   }
 
   function onDone(event: Extract<TriageOut, { type: "triage.done" }>): void {
     running.value = null;
     stopping.value = false;
     const status = statusOf(event.step);
+    const { failure, dropped, stop, done, total } = event;
     if (event.step === "list") {
       const askNext = listedHere;
       listedHere = false;
-      if (event.failure) {
-        status.value = { text: failureText(event.failure), tone: "error" };
+      if (failure) {
+        status.value = message(() => failureText(failure), { tone: "error" });
         return;
       }
       if (event.state) apply({ ...event.state, running: null });
       errors.value = {};
       filter.value = "all";
-      const dropped = event.dropped ? t().dropped(event.dropped) : "";
-      status.value = { text: `${listSummary(current(), lang())}${dropped}`.trimEnd() };
-      officialStatus.value = { text: officialCounts(items.peek(), current().official, lang()) };
+      const shown = current();
+      status.value = message(() => (listSummary(shown, lang()) + (dropped ? t().dropped(dropped) : "")).trimEnd());
+      officialStatus.value = message(() => officialCounts(shown.list?.items ?? [], shown.official, lang()));
       // 第一步不花额度，读完就把它的确认摆出来，数量照样先给用户看。
       if (askNext) askOfficial();
       return;
     }
-    if (event.failure) {
-      status.value = { text: failureText(event.failure), tone: "error" };
-      if (event.failure.code === "TRIAGE_LIST_CLEARED") void load({ step: event.step, failure: event.failure });
+    if (failure) {
+      status.value = message(() => failureText(failure), { tone: "error" });
+      if (failure.code === "TRIAGE_LIST_CLEARED") void load({ step: event.step, failure });
       return;
     }
     if (event.step === "official") {
       if (event.state) apply({ ...event.state, running: null });
-      const counts = officialCounts(items.peek(), current().official, lang());
-      const stopped = stopText(event.stop, event.done, event.total, t().stopped.officialAgain, lang());
-      status.value = stopped ? { text: `${stopped}${counts}`, tone: event.stop === "stopped" ? undefined : "warn" } : { text: t().officialDone(counts) };
+      const shown = current();
+      status.value = message(() => {
+        const counts = officialCounts(shown.list?.items ?? [], shown.official, lang());
+        const stopped = stopText(stop, done, total, t().stopped.officialAgain, lang());
+        return stopped ? stopped + counts : t().officialDone(counts);
+      }, stop && stop !== "stopped" ? { tone: "warn" } : {});
       return;
     }
-    const written = t().written(tally.written, tally.failed);
-    status.value =
-      event.stop === "stopped"
-        ? { text: t().verdictStopped(written) }
-        : { text: t().verdictDone(written), ...(tally.failed ? { tone: "warn" as const } : {}) };
+    const { written, failed } = tally;
+    status.value = message(() => {
+      const summary = t().written(written, failed);
+      return stop === "stopped" ? t().verdictStopped(summary) : t().verdictDone(summary);
+    }, failed && stop !== "stopped" ? { tone: "warn" } : {});
     // 别处同时写好的、停止时还在路上后来写好的，都从本机重新读一次。
     void load();
   }
@@ -257,8 +277,11 @@ export function createTriageState(deps: TriageDeps): TriageState {
         running.value = event.step;
         runningTotal = event.total;
         if (event.step !== "list") {
-          const verb = event.step === "official" ? t().fetching : t().writing;
-          statusOf(event.step).value = { text: event.joined ? t().joined(verb) : t().progress(verb, 0, event.total) };
+          const { step, joined, total } = event;
+          statusOf(step).value = message(() => {
+            const verb = step === "official" ? t().fetching : t().writing;
+            return joined ? t().joined(verb) : t().progress(verb, 0, total);
+          });
         }
         return;
       }
@@ -272,11 +295,11 @@ export function createTriageState(deps: TriageDeps): TriageState {
           running.value = null;
           stopping.value = false;
         }
-        statusOf(event.step).value = { text: failureText(event.failure), tone: "error" };
+        statusOf(event.step).value = message(() => failureText(event.failure), { tone: "error" });
         if (event.failure.code === "TRIAGE_LIST_CHANGED" || event.failure.code === "TRIAGE_LIST_CLEARED") void load(event);
         return;
       case "port.error":
-        statusOf(running.peek() ?? "list").value = { text: describe(event.code, undefined, lang()), tone: "error" };
+        statusOf(running.peek() ?? "list").value = message(() => describe(event.code, undefined, lang()), { tone: "error" });
         return;
       default:
         // 本窗口全部生成的消息不归这一页。
@@ -292,7 +315,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
         port = null;
         listedHere = false;
         const step = running.peek();
-        if (step) statusOf(step).value = { text: t().stepStopped(describe(code, undefined, lang())), tone: "error" };
+        if (step) statusOf(step).value = message(() => t().stepStopped(describe(code, undefined, lang())), { tone: "error" });
         running.value = null;
         stopping.value = false;
       },
@@ -310,14 +333,14 @@ export function createTriageState(deps: TriageDeps): TriageState {
     if (step === "verdict") tally = { written: 0, failed: 0 };
     if (step === "list") {
       order.reset();
-      listStatus.value = { text: t().listReading };
+      listStatus.value = message(() => t().listReading);
       listedHere = true;
     }
     const sent = ensurePort().post(request);
     if (!sent) {
       listedHere = false;
       running.value = null;
-      statusOf(step).value = { text: t().noBackground, tone: "error" };
+      statusOf(step).value = message(() => t().noBackground, { tone: "error" });
     }
   }
 
@@ -325,15 +348,23 @@ export function createTriageState(deps: TriageDeps): TriageState {
     if (running.peek()) return;
     ++question;
     const list = items.peek();
-    const todo = officialTodo(list, current().official);
+    const { official } = current();
+    const todo = officialTodo(list, official);
     if (!todo.length) {
-      officialStatus.value = { text: t().nothingToFetch(officialCounts(list, current().official, lang())) };
+      officialStatus.value = message(() => t().nothingToFetch(officialCounts(list, official, lang())));
       return;
     }
     const skipped = list.length - todo.length;
     const minutes = Math.max(1, Math.ceil((todo.length * OFFICIAL_INTERVAL_MS) / 60_000));
-    const ask = t().askOfficial;
-    pending.value = { step: "official", videos: todo.map((item) => item.videoKey), lines: [ask.request(todo.length, skipped), ask.cost(minutes), ask.stop] };
+    const videos = todo.map((item) => item.videoKey);
+    pending.value = {
+      step: "official",
+      videos,
+      get lines() {
+        const ask = t().askOfficial;
+        return [ask.request(videos.length, skipped), ask.cost(minutes), ask.stop];
+      },
+    };
   }
 
   async function askVerdicts(): Promise<void> {
@@ -345,30 +376,35 @@ export function createTriageState(deps: TriageDeps): TriageState {
     const todo = verdictTodo(list, official, verdicts);
     const idle = idleReason(list, official, verdicts);
     if (idle) {
-      verdictStatus.value = { text: idleText(idle, lang()) };
+      verdictStatus.value = message(() => idleText(idle, lang()));
       return;
     }
     const asked = revision;
     const config = await api.send("config.check", {});
     if (check !== question || asked !== revision || shown !== current() || running.peek()) return;
     if (!config.ok || !config.value.ready) {
-      verdictStatus.value = config.ok ? { text: t().notConfigured, tone: "error", settings: true } : { text: describe(config.code, config.detail, lang()), tone: "error" };
+      verdictStatus.value = config.ok
+        ? message(() => t().notConfigured, { tone: "error", settings: true })
+        : message(() => describe(config.code, config.detail, lang()), { tone: "error" });
       return;
     }
     // 设置好以后回来再点：上次「还没设置好」的那句和「打开设置」不再留在确认旁边。
     verdictStatus.value = null;
     const withVerdict = list.filter((item) => hasVerdict(verdicts[item.videoKey])).length;
     const withoutOfficial = list.filter((item) => !hasVerdict(verdicts[item.videoKey]) && !hasOfficialContent(official[item.videoKey])).length;
-    const ask = t().askVerdict;
+    const videos = todo.map((item) => item.videoKey);
     pending.value = {
       step: "verdict",
-      videos: todo.map((item) => item.videoKey),
-      lines: [
-        ask.count(todo.length),
-        ask.cost(AI_CONCURRENCY),
-        ...(withVerdict ? [ask.skipWritten(withVerdict)] : []),
-        ...(withoutOfficial ? [ask.skipNoOfficial(withoutOfficial)] : []),
-      ],
+      videos,
+      get lines() {
+        const ask = t().askVerdict;
+        return [
+          ask.count(videos.length),
+          ask.cost(AI_CONCURRENCY),
+          ...(withVerdict ? [ask.skipWritten(withVerdict)] : []),
+          ...(withoutOfficial ? [ask.skipNoOfficial(withoutOfficial)] : []),
+        ];
+      },
     };
   }
 
@@ -387,7 +423,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
     filter.value = "all";
     officialStatus.value = null;
     verdictStatus.value = null;
-    listStatus.value = cleared ? { text: t().cleared } : null;
+    listStatus.value = cleared ? message(() => t().cleared) : null;
   }
 
   return {
@@ -423,8 +459,8 @@ export function createTriageState(deps: TriageDeps): TriageState {
       stopping.value = true;
       port.post({ type: "triage.stop" });
       const step = running.peek();
-      if (step === "verdict") verdictStatus.value = { text: t().verdictStopping };
-      if (step === "official") officialStatus.value = { text: t().officialStopping };
+      if (step === "verdict") verdictStatus.value = message(() => t().verdictStopping);
+      if (step === "official") officialStatus.value = message(() => t().officialStopping);
     },
     setFilter(next) {
       filter.value = next;

@@ -2,10 +2,13 @@
 // 重新打开时不弹；第二步没有可写的视频时说为什么；AI 服务没设置好时状态行带「打开设置」，打开时滚到 AI 服务那一节。数据都是自造的。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { signal } from "@preact/signals";
 import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { orderedByRecommendation } from "../../../../src/pages/triage/order.ts";
 import { createTriageState } from "../../../../src/pages/triage/state.ts";
+import { triageTextOf } from "../../../../src/pages/triage/text.ts";
+import type { UiLang } from "../../../../src/pages/shared/ui-lang.ts";
 import type { PortHandlers } from "../../../../src/pages/shared/api.ts";
 import type { BatchIn, TriageSnapshot } from "../../../../src/shared/messages/batch.ts";
 
@@ -38,6 +41,79 @@ const LISTED: TriageSnapshot = {
 const OFFICIAL = { status: "ok", summary: "样例官方总结" };
 
 const deps = { videoUrl: () => "", videoBase: () => "", download() {} };
+
+test("确认和执行期间切换语言，只刷新文案，不重读列表、不改变确认范围", async () => {
+  const lang = signal<UiLang>("zh");
+  const fake = fakeApi(LISTED, { "config.check": { ok: true, value: { ready: true } } });
+  const state = createTriageState({ api: fake.api as never, ...deps, lang: () => lang.value });
+  const listText = () => state.listStatus.value?.text ?? "";
+  state.readList();
+  assert.equal(listText(), "正在读取…");
+  lang.value = "en";
+  assert.equal(listText(), "Reading…");
+  fake.emit({ type: "triage.done", step: "list", done: 2, total: 2, dropped: 1, state: LISTED });
+  const videos = state.pending.value?.videos;
+  for (const language of ["zh-Hant", "zh", "en"] as const) {
+    lang.value = language;
+    const t = triageTextOf(language);
+    assert.equal(state.pending.value?.lines[0], t.askOfficial.request(2, 0));
+    assert.ok(listText().endsWith(t.dropped(1).trimEnd()));
+    assert.equal(state.officialStatus.value?.text, t.counts.join([t.counts.ok(0), t.counts.pending(2)]));
+    assert.deepEqual(state.pending.value?.videos, videos);
+  }
+  assert.deepEqual(fake.sent, []);
+  assert.deepEqual(fake.posted, [{ type: "triage.start", step: "list" }]);
+  state.confirm();
+  assert.deepEqual(fake.posted.at(-1), { type: "triage.start", step: "official", videos: KEYS });
+  fake.emit({ type: "triage.started", step: "official", total: 2, skipped: 0, joined: true });
+  lang.value = "zh";
+  assert.match(state.officialStatus.value?.text ?? "", /接上了另一页/);
+  fake.emit({ type: "triage.item", step: "official", video: KEYS[0]!, done: 1, official: { status: "ok", summary: "原始内容" } });
+  lang.value = "en";
+  assert.equal(state.officialStatus.value?.text, "Fetching 1 / 2…");
+  state.stop();
+  lang.value = "zh-Hant";
+  assert.equal(state.officialStatus.value?.text, triageTextOf("zh-Hant").officialStopping);
+  fake.emit({ type: "triage.done", step: "official", stop: "stopped", done: 1, total: 2 });
+  lang.value = "en";
+  assert.match(state.officialStatus.value?.text ?? "", /^Stopped.*1 \/ 2.*1 with an official summary/);
+  await state.askVerdicts();
+  const apiCalls = fake.sent.length;
+  const posts = fake.posted.length;
+  for (const language of ["en", "zh-Hant", "zh"] as const) {
+    lang.value = language;
+    const ask = triageTextOf(language).askVerdict;
+    assert.equal(state.pending.value?.lines[0], ask.count(1));
+    assert.equal(state.pending.value?.lines.at(-1), ask.skipNoOfficial(1));
+    assert.deepEqual(state.pending.value?.videos, [KEYS[0]]);
+    assert.equal(state.snapshot.value?.official[KEYS[0]!]?.summary, "原始内容");
+  }
+  assert.equal(fake.sent.length, apiCalls);
+  assert.equal(fake.posted.length, posts);
+  state.confirm();
+  assert.deepEqual(fake.posted.at(-1), { type: "triage.start", step: "verdict", videos: [KEYS[0]] });
+});
+
+test("切换语言后，失败和完成提示跟着变，服务原话保留原文", async () => {
+  const lang = signal<UiLang>("zh");
+  const fake = fakeApi({ ...LISTED, running: "verdict" });
+  const state = createTriageState({ api: fake.api as never, ...deps, lang: () => lang.value });
+  await state.load();
+  const said = "Example service message";
+  fake.emit({ type: "triage.started", step: "verdict", total: 1, skipped: 0, joined: false });
+  fake.emit({ type: "triage.item", step: "verdict", video: KEYS[0]!, done: 1, failure: { code: "NEED_LOGIN", said } });
+  fake.emit({ type: "triage.done", step: "verdict", done: 1, total: 1 });
+  await nextTurn();
+  lang.value = "en";
+  assert.match(state.errors.value[KEYS[0]!]?.text ?? "", /^Takeaway not written: /);
+  assert.equal(state.errors.value[KEYS[0]!]?.said, said);
+  assert.equal(state.verdictStatus.value?.text, "This round is done. 0 written, 1 failed.");
+  assert.equal(state.verdictStatus.value?.tone, "warn");
+  state.cleared();
+  lang.value = "zh-Hant";
+  assert.equal(state.listStatus.value?.text, triageTextOf("zh-Hant").cleared);
+  assert.deepEqual(state.errors.value, {});
+});
 
 test("打开时别的页面正在取官方总结：只订阅已有任务，进度和收尾这一页都收得到", async () => {
   const fake = fakeApi({ list: { fetchedAt: 1, count: 0, items: [] }, official: {}, verdicts: {}, running: "official" });

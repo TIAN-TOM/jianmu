@@ -62,7 +62,7 @@ export const TRIAGE_ZH = {
   goGenerate: "去视频页生成概览 ↗",
   goGenerateNote: "（在侧边栏里生成，会花 API 额度）",
 
-  // 状态行和确认的几行，按写出来那一刻的界面语言写。
+  // 状态行和确认说明跟随当前界面语言。
   record: {
     unavailable: "视频已失效或暂时看不了，没有去取官方总结",
     notFetched: "还没取官方总结",
