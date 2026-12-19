@@ -8,6 +8,7 @@ import { PAGE_PATHS, SETTINGS_STORAGE_KEY } from "../../src/shared/names.ts";
 import { FOURTH_VIDEO, watchLaterData } from "../fixtures.mjs";
 import { PROBE } from "../mock-server.mjs";
 import { TRIAGE_HANT } from "../../src/pages/triage/text-hant.ts";
+import { triageTextOf } from "../../src/pages/triage/text.ts";
 import { charsIn, SIMPLIFIED_ONLY } from "../../tests/helpers/hant-chars.ts";
 import { scenario } from "./harness.mjs";
 
@@ -71,6 +72,22 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
   assert.match(confirm, new RegExp(`要逐个请求 ${TITLES.length} 个视频的 B 站官方总结`));
   assert.match(confirm, /不调模型，不花 API 额度/);
   assert.equal(await page.evaluate(hasCloseNote), false, "第一步不花额度，等确认时不摆计费提示");
+  // 等待确认时切换语言，范围和原视频内容保持不变，正文、费用说明和状态行同步更新。
+  try {
+    for (const language of ["en", "zh-Hant"]) {
+      const t = triageTextOf(language);
+      await setLanguage(page, language);
+      await statusHas(page, "step-official", t.counts.pending(TITLES.length));
+      assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#step-official .confirm-question")].map(n => n.textContent)`), [
+        t.askOfficial.request(TITLES.length, 0), t.askOfficial.cost(1), t.askOfficial.stop,
+      ]);
+      assert.deepEqual((await rows(page)).map((row) => row.video), listed.map((row) => row.video));
+      assert.deepEqual(await page.evaluate(`[...document.querySelectorAll(".video-title")].map(n => n.textContent)`), TITLES);
+    }
+  } finally {
+    await setLanguage(page, "zh");
+    await statusHas(page, "step-official", "还没取");
+  }
   await clickButton(page, "现在开始");
   await statusHas(page, "step-official", "这一轮取完了", 20_000);
   assert.equal(await page.evaluate(hasCloseNote), false, "做完以后不再摆费用提示");
@@ -138,6 +155,7 @@ test("速览页：语言选 English 以后标题、各步、按钮、分组和�
   try {
     await page.waitFor("界面换成英文", `document.documentElement.lang === "en"`);
     const english = await page.evaluate(view);
+    assert.match(english.status, /Read it again to get the latest list\./);
     assert.deepEqual({ ...english, status: undefined }, {
       lang: "en",
       title: "Watch Later overview · Jianmu",
@@ -161,6 +179,7 @@ test("速览页：语言选 English 以后标题、各步、按钮、分组和�
     await setLanguage(page, "zh");
     await page.waitFor("界面换回中文", `document.documentElement.lang === "zh-CN"`);
     const chinese = await page.evaluate(view);
+    assert.match(chinese.status, /要看最新的列表就再读取一次/);
     assert.deepEqual({ ...chinese, status: undefined }, {
       lang: "zh-CN",
       title: "稍后再看速览 · 简幕",
@@ -213,7 +232,10 @@ test("速览页：繁体下读列表失败时，说明的原因、影响和下�
     await statusHas(page, "triage-list", expected);
     assert.equal(await statusOf(page, "triage-list"), expected);
     // 重新打开：一出内容就是繁体。视频标题是平台给的内容，不算；页面自己的字（列表以外的部分）没有简体专用字。
-    // 已经显示着的状态行是切换语言之前按当时的语言写好的，换语言不重写（英文也一样），所以在新开的页面上看。
+    await setLanguage(page, "en");
+    await statusHas(page, "triage-list", describe("NEED_LOGIN", undefined, "en"));
+    await setLanguage(page, "zh-Hant");
+    await statusHas(page, "triage-list", expected);
     const reopened = await open(PAGE_PATHS.triage, { width: WIDTH });
     await reopened.waitFor("直接列出读过的", `document.querySelectorAll(".video").length === ${TITLES.length} && document.documentElement.lang === "zh-Hant"`);
     const own = await reopened.evaluate(`(() => { const copy = document.body.cloneNode(true); copy.querySelectorAll(".video").forEach((node) => node.remove()); return copy.innerText; })()`);
