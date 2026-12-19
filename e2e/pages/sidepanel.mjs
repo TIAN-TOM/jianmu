@@ -1853,6 +1853,31 @@ test("侧边栏：精读里往下滚，模式切换和提示一起吸在顶上�
   );
 });
 
+test("侧边栏：浅色主题深色带上的章节时间，悬停和键盘聚焦时都能看清", async (ctx) => {
+  await withVideo(ctx, async (panel) => {
+    await waitIn(panel, "章节栏出现", 'Boolean(document.querySelector(".chapter-bar-time"))');
+    await panel.setAppearance({ accentTheme: "band", themeMode: "light", uiFontScale: 100 });
+    // 沿用当前章节，只把底色切到一至二星视频的深色带。
+    const { x, y } = await panel.evaluate(`(() => {
+      document.querySelector(".chapter-bar").dataset.band = "skip";
+      const r = document.querySelector(".chapter-bar-time").getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await panel.moveTo(x, y);
+    await waitIn(panel, "悬停在章节时间上", '!!document.querySelector(".chapter-bar-time:hover")');
+    await panel.evaluate('Promise.all(document.querySelector(".chapter-bar-time").getAnimations().map(a => a.finished.catch(() => {}))).then(() => true)');
+    const ratio = await panel.contrastOf(".chapter-bar-time");
+    assert.ok(ratio >= 4.5, `悬停时的对比度只有 ${ratio}:1`);
+    await panel.moveTo(0, 0);
+    await panel.press("Tab");
+    await panel.evaluate('document.querySelector(".chapter-bar-time").focus()');
+    assert.ok(await panel.evaluate(`(() => {
+      const button = document.querySelector(".chapter-bar-time:focus-visible");
+      return button && getComputedStyle(button).outlineColor === getComputedStyle(button).color;
+    })()`), "焦点框要和色带上的文字一样清楚");
+  }, BRIEF_SAMPLE.id);
+});
+
 // 这个测试会记住第一个样例视频的频道，做完从设置页清掉，免得影响后面打开同一个视频的测试。
 test("侧边栏：主动切到精读立刻换、说一声记住了、旁边给「不记」；同一频道再打开就进精读；设置页写明记住了几个，「清除记住的 UP 主」以后回到按时长进速读；点「不记」只忘掉这一个、模式不变", async (ctx) => {
   try {
