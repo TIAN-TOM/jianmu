@@ -31,24 +31,16 @@ import { uiLang, type UiLang } from "../shared/ui-lang.ts";
 import { sharedText } from "../shared/text.ts";
 import { panelText, panelTextOf } from "./text.ts";
 
-function Highlighted({ text, query, breaks = [] }: { readonly text: string; readonly query: string; readonly breaks?: readonly number[] }) {
+function highlightCue(text: string, query: string, breaks: readonly number[] = []) {
+  if (!query && !breaks.length) return text;
   const parts = splitMatches(text, query);
   const runs = (list: readonly { readonly text: string; readonly hit: boolean }[]) =>
     list.map((part, index) => (part.hit ? <mark key={index}>{part.text}</mark> : <span key={index}>{part.text}</span>));
+  if (!breaks.length) return hasMatch(parts) ? runs(parts) : text;
   // 没有标点的段落按原始字幕的行分开显示；拼起来的文字和原文一字不差，选中、复制、搜索都照旧。
-  if (breaks.length) {
-    return (
-      <>
-        {splitRuns(parts, breaks).map((line, index) => (
-          <span key={index} class="cue-line">
-            {runs(line)}
-          </span>
-        ))}
-      </>
-    );
-  }
-  if (!hasMatch(parts)) return <>{text}</>;
-  return <>{runs(parts)}</>;
+  return splitRuns(parts, breaks).map((line, index) => (
+    <span key={index} class="cue-line">{runs(line)}</span>
+  ));
 }
 
 // 行内容只依赖字幕、查询和界面语言。换句、划词和查找下一段时，Signals 可复用这一行。
@@ -67,13 +59,9 @@ function CueContent({ row, panel, needle, breaks }: {
       <button type="button" class="cue-time" aria-label={jumpTo(time)} onClick={() => void panel.seek(segment.start)}>
         {time}
       </button>
-      <p class="cue-text">
-        <Highlighted text={main} query={needle} breaks={mainBreaks(segment, main, breaks)} />
-      </p>
+      <p class="cue-text">{highlightCue(main, needle, mainBreaks(segment, main, breaks))}</p>
       {secondary.length > 0 && secondary.map((line) => (
-        <p key={line} class="cue-sub">
-          <Highlighted text={line} query={needle} />
-        </p>
+        <p key={line} class="cue-sub">{highlightCue(line, needle)}</p>
       ))}
     </>
   );
