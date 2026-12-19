@@ -345,6 +345,17 @@ test("只认登记成问答、而且是这个视频的任务号：别的任务�
   assert.equal(h.fake.count(), 0);
 });
 
+test("问答开始后，同一视频能接上在跑的任务，换了视频不能接走原来的回答", async () => {
+  const h = studyHarness({ ai: { replies: { qa: JSON.stringify({ answer: "结论 【0:00|字幕句子】" }) } } });
+  const task = await h.register("qa", { question: "问题" });
+  const [first, joined, other] = await Promise.all([h.qa.ask(task, VIDEO), h.qa.ask(task, VIDEO), h.qa.ask(task, OTHER)]);
+  assert.ok(first.ok);
+  assert.deepEqual(joined, first);
+  assert.deepEqual(other, { ok: false, code: "TASK_NOT_FOUND" });
+  assert.equal(h.reads().ensure, 1);
+  assert.equal(h.fake.count("qa"), 1);
+});
+
 test("没有字幕时照实报取字幕的错，不发模型请求", async () => {
   const h = studyHarness({ transcripts: { [VIDEO]: "NEED_LOGIN" }, ai: { replies: { qa: JSON.stringify({ answer: "x" }) } } });
   assert.deepEqual(await h.ask("问题").result, { ok: false, code: "NEED_LOGIN" });
