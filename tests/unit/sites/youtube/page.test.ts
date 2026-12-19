@@ -94,8 +94,15 @@ test("站内跳转完成的事件和定时比地址都能发现换了视频，�
   const { page, document, location, tick } = pageAt(watch(ID));
   const seen: (string | null)[] = [];
   const stop = page.onVideoChange((ref) => seen.push(ref?.videoId ?? null));
+  document.hidden = true;
   location.href = watch(OTHER);
+  tick();
+  document.dispatchEvent(new Event("visibilitychange"));
+  assert.deepEqual(seen, [], "隐藏时不轮询");
   document.dispatchEvent(new Event("yt-navigate-finish"));
+  assert.deepEqual(seen, [OTHER], "隐藏时仍然响应站内跳转");
+  document.hidden = false;
+  document.dispatchEvent(new Event("visibilitychange"));
   tick();
   location.href = "https://www.youtube.com/";
   tick();
@@ -120,9 +127,13 @@ test("页面外壳出来、加载完才算激活，不在观看页也一样", as
 });
 
 test("控制栏：播放器藏起控制栏时报看不见，换回来报看得见；不在观看页报没信号", () => {
-  const { page, player, observed, location, tick } = pageAt(watch(ID));
+  const { page, player, observed, location, tick } = pageAt("https://www.youtube.com/");
   const seen: (boolean | null)[] = [];
   const stop = page.watchControls?.((visible) => seen.push(visible));
+  tick();
+  assert.deepEqual(seen, [null], "在首页订阅时先报一次没信号");
+  location.href = watch(ID);
+  tick();
   player.classList.add("ytp-autohide");
   observed.get(player)?.();
   player.classList.delete("ytp-autohide");
@@ -130,7 +141,8 @@ test("控制栏：播放器藏起控制栏时报看不见，换回来报看得�
   location.href = "https://www.youtube.com/";
   tick();
   stop?.();
-  assert.deepEqual(seen, [true, false, true, null]);
+  assert.equal(observed.size, 0);
+  assert.deepEqual(seen, [null, true, false, true, null]);
 });
 
 test("频道：外壳上的视频和地址对得上才读，认频道编号和 @ 名，认不出的链接不要", () => {
