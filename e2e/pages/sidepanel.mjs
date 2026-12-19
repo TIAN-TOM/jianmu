@@ -1944,8 +1944,13 @@ const stickyLayout = `(() => {
   const shell = document.querySelector(".panel")?.style;
   return { top: box(".panel-top"), notice: box(".panel-top .notice"), chapter: box(".study .chapter-bar"), tools: box(".study .cue-tools"), scrolled: scrollY, viewport: innerHeight, vars: [shell?.getPropertyValue("--panel-top-h"), shell?.getPropertyValue("--chapter-bar-h")] };
 })()`;
-/** 三层首尾相接：吸顶那一层贴着顶，章节条接在它下面，工具行接在章节条下面。等的和后面断言的是同一组位置关系。 */
-const stickyStacked = `(() => { const at = ${stickyLayout}; return Boolean(at.top && at.chapter && at.tools && Math.abs(at.top.top) < 1 && Math.abs(at.chapter.top - at.top.bottom) < 1 && Math.abs(at.tools.top - at.chapter.bottom) < 1); })()`;
+/** 提示展开途中三层也可能碰巧相接。等提示完整露出，返回同一帧的位置供后面的断言使用。 */
+const stickyStacked = `(() => {
+  const at = ${stickyLayout};
+  return at.top && at.notice && at.chapter && at.tools && Math.abs(at.top.top) < 1 &&
+    at.notice.top >= 0 && at.notice.bottom <= at.top.bottom + 0.5 &&
+    Math.abs(at.chapter.top - at.top.bottom) < 1 && Math.abs(at.tools.top - at.chapter.bottom) < 1 && at;
+})()`;
 
 test("侧边栏：精读里往下滚，模式切换和提示一起吸在顶上，当前章节和字幕的工具行接着吸在下面、彼此不压；360 和 400 宽时加起来都不到视口的四成", async (ctx) => {
   await withVideo(
@@ -1970,14 +1975,11 @@ test("侧边栏：精读里往下滚，模式切换和提示一起吸在顶上�
           await waitIn(panel, `${width} 宽：滚下去了`, "scrollY > 0");
           // 换了宽度，提示和章节条的折行会变，两层的高度要等页面量好、写进变量，下面的层才跟上。章节条和工具行各跟各的变量，
           // 只等工具行接上章节条不够：吸顶那一层的变量还旧着时，这两层一起错开、彼此照样接得上。
-          try {
-            await waitIn(panel, `${width} 宽：三层首尾相接`, stickyStacked);
-          } catch (error) {
+          const at = await waitIn(panel, `${width} 宽：提示展开且三层首尾相接`, stickyStacked).catch(async (error) => {
             // 高度变量只在页面画新的一帧时更新：一并记下半秒里画了几帧、页面是不是可见。
             const frames = await panel.evaluate(`new Promise((done) => { let count = 0; const tick = () => { count += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); setTimeout(() => done({ frames: count, visibility: document.visibilityState }), 500); })`);
             throw new Error(`${error.message}\n位置：${JSON.stringify(await panel.evaluate(stickyLayout))}\n半秒里：${JSON.stringify(frames)}`);
-          }
-          const at = await panel.evaluate(stickyLayout);
+          });
           const label = `${width} 宽：${JSON.stringify(at)}`;
           assert.ok(at.top && at.notice && at.chapter && at.tools, label);
           assert.ok(Math.abs(at.top.top) < 1, `模式切换和提示吸在顶上：${label}`);
