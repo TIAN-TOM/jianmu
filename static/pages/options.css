@@ -448,6 +448,10 @@ input.input {
 
 .model-option[data-active] {
   background: var(--bg-hover);
+  /* 焦点仍在输入框。左侧短线标出按回车会选哪一行，勾号仍只标已选模型。 */
+  box-shadow: inset 3px 0 var(--accent-text);
+  outline: 2px solid transparent;
+  outline-offset: -2px;
 }
 
 .model-option[aria-selected="true"] {

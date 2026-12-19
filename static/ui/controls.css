@@ -179,7 +179,14 @@ button {
   background: color-mix(in oklab, var(--danger) 7%, var(--card));
 }
 
-.button:disabled,
+.button:disabled {
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  border-color: transparent;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
 .icon-button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -397,12 +404,44 @@ button {
   color: var(--on-accent);
 }
 
+.ask-send:focus-visible {
+  outline-offset: 1px;
+}
+
 .ask-send[data-ready]:hover:not(:disabled) {
   background: var(--accent-strong);
 }
 
 .ask-send:not([data-ready]):hover:not(:disabled) {
   background: var(--bg-hover);
+}
+
+/* 播放卡和批量任务共用一条进度轨道。边框区分页面和轨道，实色区分剩余和已完成的部分。 */
+:is(.batch-progress, .card-track) {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  outline: 1px solid var(--border-strong);
+  background: var(--rail-track);
+  overflow: hidden;
+}
+
+/* 进度往前走一截时滑过去，不是一格一格跳。只动 transform，不重排。 */
+:is(.batch-progress-fill, .card-bar) {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--dur-mode) var(--ease);
+}
+
+/* 系统强制配色时背景色会被换掉：轨道画一圈边，填充用系统的高亮色，分得清走到哪了。 */
+@media (forced-colors: active) {
+  :is(.batch-progress, .card-track) {
+    outline-color: CanvasText;
+  }
+
+  :is(.batch-progress-fill, .card-bar) {
+    background: Highlight;
+  }
 }
 
 /* ---------- 底部工具条 ---------- */

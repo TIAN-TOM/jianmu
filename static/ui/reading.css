@@ -242,7 +242,8 @@
   min-width: var(--hit);
 }
 
-.chapter mark {
+/* 搜到译文或次要文字时，也用正文色和实底，避免高亮后反而看不清。 */
+:is(.chapter, .cue, .note) mark {
   border-radius: 2px;
   background: color-mix(in oklab, var(--accent) 18%, var(--bg));
   color: var(--text);

@@ -131,7 +131,8 @@
   background: var(--card);
 }
 
-:root[data-accent-theme="band"] .verdict :is(.rating-trigger, summary):focus-visible {
+:root[data-accent-theme="band"] .verdict :is(.rating-trigger, summary):focus-visible,
+:root[data-accent-theme="band"] .chapter-bar-time:focus-visible {
   outline-color: var(--band-ink);
 }
 
@@ -214,6 +215,7 @@
 /* ---------- 精读：顶上一条色带 ---------- */
 
 :root[data-accent-theme="band"] .chapter-bar {
+  container-type: inline-size;
   padding-block: var(--space-2);
   border-bottom: 0;
   background: var(--band-bg);
@@ -245,13 +247,38 @@
   border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent);
 }
 
+/* 窄栏把星级和判断词一起放在上面，下面一行留给章序、标题和时间。 */
+@container (max-width: 19rem) {
+  :root[data-accent-theme="band"] .chapter-bar-row {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  :root[data-accent-theme="band"] .chapter-bar-verdict {
+    flex-basis: 100%;
+  }
+
+  :root[data-accent-theme="band"] .chapter-bar-verdict + .chapter-bar-count {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
 :root[data-accent-theme="band"] .chapter-bar-title {
   font-weight: var(--fw-regular);
 }
 
 :root[data-accent-theme="band"] .chapter-bar-time {
-  padding: 0;
+  padding: 0 var(--space-1);
   font-size: inherit;
+  font-variant-numeric: tabular-nums;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+/* 色带可深可浅。悬停只加深轮廓，避免浅色悬停底盖住深色带。 */
+:root[data-accent-theme="band"] .chapter-bar-time:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 /* ---------- 字幕：当前句整行铺灰，时间用正文色 ---------- */

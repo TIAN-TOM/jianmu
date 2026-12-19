@@ -378,6 +378,12 @@ test("侧边栏：搜索字幕时，译文、整理后的字幕和原始字幕�
       await typeSearch(panel, "moon");
       await waitIn(panel, "译文的命中行高亮", `document.querySelector(".cue-sub mark")?.textContent === "moon"`);
       assert.equal(await panel.evaluate(textOf(".cue-text")), "样例旁白。");
+      for (const themeMode of ["light", "dark"]) {
+        await panel.setAppearance({ accentTheme: "band", themeMode, uiFontScale: 100 });
+        const ratio = await panel.contrastOf(".cue-sub mark");
+        assert.ok(ratio >= 4.5, `色带主题 ${themeMode} 下译文命中字的对比度只有 ${ratio}:1`);
+      }
+      await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 100 });
       await waitIn(panel, "可以切回原始字幕", `${textOf(".tidy-row button")}.includes("看原始字幕")`);
       assert.ok(await clickText(panel, ".tidy-row button", "看原始字幕"));
       await typeSearch(panel, "旁白");
@@ -1851,6 +1857,31 @@ test("侧边栏：精读里往下滚，模式切换和提示一起吸在顶上�
     },
     BRIEF_SAMPLE.id,
   );
+});
+
+test("侧边栏：浅色主题深色带上的章节时间，悬停和键盘聚焦时都能看清", async (ctx) => {
+  await withVideo(ctx, async (panel) => {
+    await waitIn(panel, "章节栏出现", 'Boolean(document.querySelector(".chapter-bar-time"))');
+    await panel.setAppearance({ accentTheme: "band", themeMode: "light", uiFontScale: 100 });
+    // 沿用当前章节，只把底色切到一至二星视频的深色带。
+    const { x, y } = await panel.evaluate(`(() => {
+      document.querySelector(".chapter-bar").dataset.band = "skip";
+      const r = document.querySelector(".chapter-bar-time").getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    await panel.moveTo(x, y);
+    await waitIn(panel, "悬停在章节时间上", '!!document.querySelector(".chapter-bar-time:hover")');
+    await panel.evaluate('Promise.all(document.querySelector(".chapter-bar-time").getAnimations().map(a => a.finished.catch(() => {}))).then(() => true)');
+    const ratio = await panel.contrastOf(".chapter-bar-time");
+    assert.ok(ratio >= 4.5, `悬停时的对比度只有 ${ratio}:1`);
+    await panel.moveTo(0, 0);
+    await panel.press("Tab");
+    await panel.evaluate('document.querySelector(".chapter-bar-time").focus()');
+    assert.ok(await panel.evaluate(`(() => {
+      const button = document.querySelector(".chapter-bar-time:focus-visible");
+      return button && getComputedStyle(button).outlineColor === getComputedStyle(button).color;
+    })()`), "焦点框要和色带上的文字一样清楚");
+  }, BRIEF_SAMPLE.id);
 });
 
 // 这个测试会记住第一个样例视频的频道，做完从设置页清掉，免得影响后面打开同一个视频的测试。

@@ -624,32 +624,6 @@ body {
   color: var(--danger);
 }
 
-.batch-progress {
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--rail-track);
-  overflow: hidden;
-}
-
-/* 进度往前走一截时滑过去，不是一格一格跳。只动 transform，不重排。 */
-.batch-progress-fill {
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  transition: transform var(--dur-mode) var(--ease);
-}
-
-/* 系统强制配色时背景色会被换掉：轨道画一圈边，填充用系统的高亮色，分得清走到哪了。 */
-@media (forced-colors: active) {
-  .batch-progress {
-    border: 1px solid CanvasText;
-  }
-
-  .batch-progress-fill {
-    background: Highlight;
-  }
-}
-
 .batch-actions {
   display: flex;
   flex-wrap: wrap;
@@ -800,13 +774,6 @@ body {
   grid-column: 2;
   color: var(--text-muted);
   line-height: var(--lh-body);
-}
-
-.cue mark,
-.note mark {
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--mark) 35%, transparent);
-  color: inherit;
 }
 
 /* 选中字以后在选区下面长出来的两个按钮：从右上角长出来，点了就走，不留离场。 */
@@ -1109,6 +1076,12 @@ body {
   background: var(--bg-active);
   color: var(--text);
   font-weight: var(--fw-medium);
+}
+
+/* 分段按钮共用一圈边框，向外画的轮廓会被外层裁掉。 */
+.segment:focus-visible {
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
 }
 
 .note,
