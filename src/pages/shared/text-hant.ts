@@ -82,8 +82,8 @@ export const SHARED_HANT: SharedText = {
     login: "先登入 B 站再點重試，或直接匯入字幕。兩種方式都不用金鑰。",
     notice: {
       key: "請重新填寫 API 金鑰，或使用通行密鑰加密儲存。",
-      consent: "字幕不用設定就能看；概覽和問答要先在設定頁勾選資料說明",
-      none: "字幕不用設定就能看；概覽和問答要先設定 AI 服務",
+      consent: "字幕可直接看。概覽和問答需同意資料說明。",
+      none: "字幕可直接看。概覽和問答需設定 AI 服務。",
     },
     reason: {
       key: "先在設定頁重新填寫 API 金鑰",

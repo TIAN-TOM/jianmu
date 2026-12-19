@@ -533,6 +533,7 @@ const optionsView = `chrome.extension.getViews({ type: "tab" }).find((view) => v
 const aiSectionAt = `(() => { const view = ${optionsView}; const top = view?.document.getElementById("ai-service")?.getBoundingClientRect().top; return top === undefined ? null : { top, scrolled: view.scrollY, hash: view.location.hash }; })()`;
 const closeOptions = `chrome.runtime.getContexts({ contextTypes: ["TAB"] }).then((list) => Promise.all(list.filter((item) => new URL(item.documentUrl).pathname === ${JSON.stringify(OPTIONS_PATH)}).map((item) => chrome.tabs.remove(item.tabId)))).then(() => true)`;
 const CONFIG_ACTION = `.notice[data-id="config"] .notice-action`;
+const NO_SERVICE_NOTICE = `${textOf(`.notice[data-id="config"] .notice-text`)} === ${JSON.stringify(sharedTextOf("zh").setup.notice.none)}`;
 
 test("侧边栏：没设置 AI 服务时点顶上那行的「打开设置」，设置页停在「AI 服务」一节；设置页开着、滚到底时再点一次也滚回那一节，不另开", async (ctx) => {
   await withVideo(ctx, async (panel, _from, tabId) => {
@@ -578,7 +579,7 @@ test("侧边栏：配好过、密钥随浏览器重启清空时，顶上那行�
     } finally {
       await panel.evaluate(`chrome.storage.local.set(${JSON.stringify(before)}).then(() => true)`);
       // 等后台和侧边栏都按还原后的设置重新问过，后面的测试一打开就是没设置的说法。
-      await waitIn(panel, "还原后回到没设置的说法", `${textOf(`.notice[data-id="config"] .notice-text`)} === "字幕不用设置就能看；概览和问答要先设置 AI 服务"`);
+      await waitIn(panel, "还原后回到没设置的说法", NO_SERVICE_NOTICE);
     }
   });
 });
@@ -715,7 +716,7 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
       const ids = await panel.evaluate(`[...document.querySelectorAll(".qa-entry[data-id]")].map((node) => node.dataset.id)`);
       if (ids.length) await editDatabase(panel, {}, { qa: ids });
       await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify(before)}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
-      await waitIn(panel, "还原后回到没设置的说法", `${textOf(`.notice[data-id="config"] .notice-text`)} === "字幕不用设置就能看；概览和问答要先设置 AI 服务"`);
+      await waitIn(panel, "还原后回到没设置的说法", NO_SERVICE_NOTICE);
     }
   });
 });
@@ -1608,7 +1609,7 @@ test("侧边栏：打开时生成概览因为额度用完停着时，顶上一�
       await pause();
       await setLocal(settings);
       await waitIn(panel, "打开开关后后台已恢复", resumed);
-      await waitIn(panel, "配置齐了", `!${textOf(".notice-text")}.includes("要先设置 AI 服务")`);
+      await waitIn(panel, "配置齐了", `!document.querySelector('.notice[data-id="config"]')`);
       await pause();
       await setLocal({ ...settings, analysisChunkMode: "short" });
       const pausedLine = `.notice[data-id="auto-paused"]`;
@@ -2030,7 +2031,7 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
         ask: "Ask about this video",
         askPlaceholder: "Ask a question",
         history: "Q&A history",
-        config: "Subtitles work without setup. Overviews and Q&A need an AI service set up first",
+        config: sharedTextOf("en").setup.notice.none,
         configAction: "Open settings",
         official: "Bilibili's official summary",
         buttons: ["Set up AI service", "Export study notes"],
@@ -2072,6 +2073,14 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
       assert.equal(await panel.evaluate('document.querySelector(".notes input[type=search]").getAttribute("aria-description")'), "Search notes, titles or creators");
       await tap(panel, ".layer [aria-label='Back']");
       await waitIn(panel, "笔记层关上", `document.querySelector(".layer")?.open === false`);
+
+      // 被省略的文字也在 textContent 里，另查窄栏大字时实际显示的高度。
+      await panel.setWidth(320, 410);
+      await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 125 });
+      await waitIn(panel, "英文设置提示能完整读完", `(() => {
+        const text = document.querySelector('.notice[data-id="config"] .notice-text');
+        return text?.clientHeight > 0 && text.scrollHeight <= text.clientHeight + 1;
+      })()`);
 
       // 切回中文：同几处又是中文。
       await setLanguage(panel, "zh");
@@ -2119,6 +2128,7 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
         assert.deepEqual(simplifiedIn(text), [], `${name}：${text}`);
       }
       assert.equal(view.modeView, "速讀");
+      assert.equal(view.config, SHARED_HANT.setup.notice.none);
       assert.equal(view.ask, CARD_PANEL_HANT.ask.label);
       assert.equal(view.history, PANEL_HANT.dock.history);
       assert.equal(view.notes, PANEL_HANT.head.notes);

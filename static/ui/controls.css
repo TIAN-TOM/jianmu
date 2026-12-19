@@ -364,6 +364,16 @@ button {
   border-color: var(--accent-text);
 }
 
+/* 窄栏用大字时，设置提示最多占三行。让 Open settings 分两行，给提示留出宽度。 */
+.notice[data-id="config"] .notice-text {
+  text-wrap: balance;
+  -webkit-line-clamp: 3;
+}
+
+.notice[data-id="config"]:lang(en) .notice-action {
+  max-width: 34%;
+}
+
 /* 报错下面的「服务的原话」：默认收着，展开后是一段可以选中复制的纯文本。 */
 
 .service-said {

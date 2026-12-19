@@ -83,8 +83,8 @@ export const SHARED_EN: SharedText = {
     login: "Sign in to Bilibili and retry, or import subtitles. Neither requires an API key.",
     notice: {
       key: "Enter your API key again or save it with a passkey.",
-      consent: "Subtitles work without setup. Overviews and Q&A need you to agree to the data notice in settings first",
-      none: "Subtitles work without setup. Overviews and Q&A need an AI service set up first",
+      consent: "Read subtitles. Agree to the data notice for overviews and Q&A.",
+      none: "Read subtitles now. Set up AI for overviews and Q&A.",
     },
     reason: {
       key: "Enter your API key again in settings first",

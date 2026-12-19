@@ -142,19 +142,22 @@ test("停止以后不再问：撤掉存储监听，排着的那次也取消", as
   assert.equal(fake.attempts("config.check"), 1);
 });
 
-test("没设置好时的说法按缺什么分开：密钥没了直说重新填并提记住密钥，从没配过的说法不变，只差数据说明就说勾选，本机服务设置好了不拦", () => {
+test("设置提示区分未配置服务、未同意数据说明和密钥已清空。已就绪的本机服务不受影响", () => {
   const checked = (view: { ready: boolean; errors: string[]; missing?: "key" | "consent" }): ConfigState => ({ state: "checked", view });
   const keyGone = checked({ ready: false, errors: ["请填写 API 密钥"], missing: "key" });
   const fresh = checked({ ready: false, errors: ["请填写 API 密钥", "请勾选数据说明"] });
   const consent = checked({ ready: false, errors: ["请勾选数据说明"], missing: "consent" });
   const local = checked({ ready: true, errors: [] });
 
-  // 侧边栏头部下面那行提示。
-  assert.equal(setupNotice(fresh, "zh"), "字幕不用设置就能看；概览和问答要先设置 AI 服务");
+  // 提示说明字幕可直接读，区分概览和问答还缺哪一步。
+  assert.equal(setupNotice(fresh, "zh"), "字幕可直接看。概览和问答需设置 AI 服务。");
+  assert.equal(setupNotice(fresh, "zh-Hant"), "字幕可直接看。概覽和問答需設定 AI 服務。");
+  assert.equal(setupNotice(fresh, "en"), "Read subtitles now. Set up AI for overviews and Q&A.");
+  assert.equal(setupNotice(consent, "zh"), "字幕可直接看。概览和问答需同意数据说明。");
+  assert.equal(setupNotice(consent, "zh-Hant"), "字幕可直接看。概覽和問答需同意資料說明。");
+  assert.equal(setupNotice(consent, "en"), "Read subtitles. Agree to the data notice for overviews and Q&A.");
   assert.match(setupNotice(keyGone, "zh"), /API 密钥.*清空.*重新填/);
   assert.match(setupNotice(keyGone, "zh"), /「使用通行密钥加密保存」/);
-  assert.match(setupNotice(consent, "zh"), /数据说明/);
-  assert.doesNotMatch(setupNotice(consent, "zh"), /密钥/);
 
   // 按钮下面的原因。
   assert.equal(setupReason(fresh, "zh"), "先在设置页设置 AI 服务");
