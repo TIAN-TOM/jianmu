@@ -367,9 +367,36 @@ async function exercise(installedId, phase = "initial") {
   assert.equal(await run('table("studyRows",s=>req(s.count()))'), 0);
   console.log("✓ 待删笔记不能被抢救导出，只有新确认的全清可以接管受阻任务");
   await ask("activation.confirm");
-  assert.ok((await ask("notes.save", { video, atSec: 1, text: "recreated" })).ok);
-
+  // 评分清除仍在收尾时，另一条消息会触发后台就绪检查。收到消息就放行删除，
+  // 不等它的回复，否则删除和就绪检查会互等。
   const w = await attach((await worker()).targetId);
+  await evaluate(w, `(() => {
+    const local = chrome.storage.local;
+    const remove = local.remove;
+    Object.defineProperty(local, "remove", { configurable: true, value: async keys => {
+      if (Array.isArray(keys) && keys.includes("jianmu_ratings")) {
+        Object.defineProperty(local, "remove", { configurable: true, value: remove });
+        await new Promise(resolve => {
+          globalThis.finishingRatings = true;
+          chrome.runtime.onMessage.addListener(function received(message) {
+            if (message.type !== "build.id") return;
+            chrome.runtime.onMessage.removeListener(received);
+            setTimeout(resolve, 0);
+          });
+        });
+      }
+      return remove.call(local, keys);
+    }});
+    return true;
+  })()`);
+  const clearingRatings = ask("ratings.clear");
+  await until(() => evaluate(w, "globalThis.finishingRatings"));
+  const [cleared, built] = await Promise.all([clearingRatings, ask("build.id")]);
+  assert.ok(cleared.ok && built.ok);
+  assert.equal(await status(false), "ready", "已完成的评分清除不应被重复续做");
+  assert.ok((await ask("notes.save", { video, atSec: 1, text: "recreated" })).ok);
+  console.log("✓ 评分清除与后台就绪检查重叠，清除完成后仍能保存笔记");
+
   await evaluate(
     w,
     'const original=IDBObjectStore.prototype.clear;IDBObjectStore.prototype.clear=function(...args){if(this.name==="studyRows")this.transaction.abort();return original.apply(this,args)};true',
