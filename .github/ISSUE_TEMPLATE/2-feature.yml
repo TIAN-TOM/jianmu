@@ -5,6 +5,9 @@ body:
   - type: markdown
     attributes:
       value: |
+        这里的内容会公开，请隐去密钥、账号和私人内容。安全问题请用[私密漏洞报告](https://github.com/TIAN-TOM/jianmu/security/advisories/new)。
+        This form is public. Remove credentials, account details and private content. For security issues, submit a [private vulnerability report](https://github.com/TIAN-TOM/jianmu/security/advisories/new).
+
         提之前可以先看一眼产品需求说明第 5 节「[不做和以后再看](https://github.com/TIAN-TOM/jianmu/blob/main/notes/product-prd.md#5-不做和以后再看)」，那里列着已经决定不做或者以后再看的事。
         Before you ask, you might check section 5 of the [PRD](https://github.com/TIAN-TOM/jianmu/blob/main/notes/product-prd.md#5-不做和以后再看) (in Chinese), which lists what has been ruled out or left for later.
   - type: textarea

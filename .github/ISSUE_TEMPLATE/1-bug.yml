@@ -26,8 +26,8 @@ body:
     attributes:
       label: 简幕版本 / Jianmu version
       description: |
-        在简幕设置的「关于」里，点版本旁的复制图标。打不开设置时，填 chrome://extensions 中的版本号即可。
-        In Jianmu settings, go to About and select the copy icon beside the version. If settings won’t open, use the version from chrome://extensions.
+        在简幕设置的「关于」里，点版本旁的复制图标。打不开设置时，填 chrome://extensions 中的版本号。安装失败时可以填下载的文件名。
+        In Jianmu settings, go to About and select the copy icon beside the version. If settings won’t open, use the version from chrome://extensions. If installation failed, enter the name of the file you downloaded.
       placeholder: "0.1.0 (0123456789abcdef)"
     validations:
       required: true
@@ -35,7 +35,9 @@ body:
     id: chrome-version
     attributes:
       label: Chrome 版本 / Chrome version
-      description: 地址栏打开 chrome://version，复制第一行 / Open chrome://version and copy the first line
+      description: |
+        在地址栏打开 chrome://version，只复制第一行。可以补充操作系统和版本，请勿粘贴个人资料路径。
+        Open chrome://version and copy only the first line. You can add your operating system and version. Keep your profile path private.
     validations:
       required: true
   - type: dropdown
@@ -72,8 +74,8 @@ body:
     attributes:
       label: 截图或其他补充 / Screenshots or anything else
       description: |
-        可附简幕的错误提示。显示问题请写明界面语言、主题、明暗和字号，截图只保留相关区域。
-        Include the error message if available. For display issues, add your interface language, theme, light or dark mode and font size. Crop screenshots to the affected area.
+        可附简幕的错误提示。显示问题请写明界面语言、主题、明暗、字号和缩放比例，截图只保留相关区域。键盘或读屏问题请说明在哪个控件遇到困难。
+        Include the error message if available. For display issues, add your interface language, theme, light or dark mode, font size and zoom level. Crop screenshots to the affected area. For keyboard or screen reader issues, identify the control that caused trouble.
   - type: checkboxes
     id: no-secrets
     attributes:

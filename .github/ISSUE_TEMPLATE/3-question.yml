@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        安装、更新和隐私的说明在 [README](https://github.com/TIAN-TOM/jianmu#readme) 和[隐私政策](https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md)里，可以先看看。
-        Installing, updating and privacy are covered in the [README](https://github.com/TIAN-TOM/jianmu/blob/main/README.en.md) and the [privacy policy](https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md).
+        安装、字幕和升级遇到问题时，可以先看[常见问题](https://github.com/TIAN-TOM/jianmu/blob/main/.github/SUPPORT.md)。数据的使用和保存方式见[隐私政策](https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md)。
+        For help with installation, subtitles or updates, see [Jianmu help](https://github.com/TIAN-TOM/jianmu/blob/main/.github/SUPPORT.md#jianmu-help). The [privacy policy](https://github.com/TIAN-TOM/jianmu/blob/main/PRIVACY.md#english) explains how Jianmu uses and stores data.
 
         你在这里填写的内容会公开。安全问题请用[私密漏洞报告](https://github.com/TIAN-TOM/jianmu/security/advisories/new)。
         This form is public. For security issues, submit a [private vulnerability report](https://github.com/TIAN-TOM/jianmu/security/advisories/new).
