@@ -6,8 +6,8 @@
 
 | 遇到的情况 | 可以怎么做 |
 | --- | --- |
-| Chrome 提示找不到清单 | 解压 [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest) 里的 `jianmu-<版本>.zip`，选择打开后就能看到 `manifest.json` 的那一层文件夹。 |
-| B 站只有标题，没有字幕 | 登录 B 站后回到视频页，在「精读」里点「重试」。视频没有可读字幕时，可以点「导入字幕文件」，选择自己的 SRT 或 VTT 文件。请保留原件，备份不含导入的字幕文件。 |
+| Chrome 提示找不到清单 | 选择打开后就能看到 `manifest.json` 的那一层文件夹。若只有 `manifest.template.json`，请回到 [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest)，点击 `jianmu-<版本>.zip`，跳过 **Source code (zip)**。 |
+| B 站只有标题，没有字幕 | 登录 B 站后回到视频页。如果「精读」里还没有字幕，点「重试」。视频没有可读字幕时，可以点「导入字幕文件」，选择自己的 SRT 或 VTT 文件。请保留原件，备份不含导入的字幕文件。 |
 | YouTube 上找不到读取按钮 | 在侧边栏或设置里点「在 YouTube 上启用」并授权。打开视频，在「精读」里点「读取字幕」。如有「检查连接」按钮，先点它，仍未连上再刷新视频页。已有字幕时可直接阅读。 |
 | 字幕不再跟着播放 | 手动滚动会暂停跟随。清空搜索框后，若还没跟上，点「回到当前句」，播放位置不变。 |
 | 能读字幕，无法生成概览 | 在设置里检查服务商、模型、密钥和数据同意，保存时按提示授权服务商域名。回到视频页，选「速读」并点「生成概览」。这一步可能产生费用。 |
@@ -39,8 +39,8 @@
 
 | Problem | What to try |
 | --- | --- |
-| Chrome can’t find the manifest | Unzip `jianmu-<version>.zip` from [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest). Select the folder that contains `manifest.json` at the top level. |
-| Bilibili shows the title but no subtitles | Sign in to Bilibili, return to the video and choose **Try again** in **Study**. If there are no readable subtitles, choose **Import subtitle file** and select your own SRT or VTT file. Keep the original file as backups exclude imported subtitles. |
+| Chrome can’t find the manifest | Select the folder that contains `manifest.json` at the top level. If you only see `manifest.template.json`, go back to [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest) and choose `jianmu-<version>.zip`. Skip **Source code (zip)**. |
+| Bilibili shows the title but no subtitles | Sign in to Bilibili and return to the video. If **Study** still shows no subtitles, choose **Try again**. If there are no readable subtitles, choose **Import subtitle file** and select your own SRT or VTT file. Keep the original file as backups exclude imported subtitles. |
 | There’s no button to read YouTube subtitles | Choose **Turn on for YouTube** in the side panel or Settings and grant access. Open a video and choose **Study → Read subtitles**. If you see **Check connection**, try that first. Refresh the video page if it still won’t connect. You can read any subtitles already shown. |
 | Subtitles stop following playback | Scrolling manually pauses the follow feature. Clear the search box. If the subtitles still don’t follow playback, select **Back to current line**. Your playback position stays the same. |
 | Subtitles work but I can’t generate an overview | Check the provider, model, API key and data consent in Settings. Save and grant access to the provider’s domain if prompted. Back on the video page, choose **Skim → Generate overview**. Your provider may charge for this step. |
