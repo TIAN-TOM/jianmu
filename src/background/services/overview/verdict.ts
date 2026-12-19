@@ -4,41 +4,34 @@
 // 停止只撤还没发出去的；已经发出去的照常等它回来、存下，钱已经花了。清除本机数据在开头、读完材料、发出之前和落库时各核对一次。
 import { taskCanceledError } from "../../../core/ai/transport/index.ts";
 import { hasOfficialSummaryContent, officialVerdictInputs } from "../../../core/ai/verdict.ts";
-import type { ClearEpoch, ClearGuard } from "../../../core/clear-guard.ts";
+import type { ClearEpoch } from "../../../core/clear-guard.ts";
 import type { Limiter } from "../../../core/concurrency.ts";
 import { fail, ok, trimFailure, type Result } from "../../../core/errors.ts";
-import type { Basis, OverviewPart, OverviewRecord } from "../../../core/notes/records.ts";
+import type { Basis, OverviewPart } from "../../../core/notes/records.ts";
 import { equivalenceKey } from "../../../core/task-keys.ts";
 import { genInfo, type TaskKind } from "../../../core/tasks.ts";
 import { outputLangOf } from "../../../core/output-lang.ts";
 import { formatTimestamp } from "../../../core/transcript/segment.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../../core/video-ref.ts";
-import type { Broadcast } from "../../../shared/messages.ts";
 import type { OverviewResultView } from "../../../shared/messages/overview.ts";
 import type { OfficialSummaryView, TranscriptReply, VideoInfoView } from "../../../shared/messages/transcript.ts";
 import { AI_CONCURRENCY } from "../../../shared/settings-schema.ts";
 import { aiFailure } from "../../ai.ts";
-import { errorLabel, type Log } from "../../log.ts";
+import { errorLabel } from "../../log.ts";
 import { progressText } from "../../progress-text.ts";
-import type { OverviewStore } from "../../stores/overviews.ts";
 import type { TaskRun, TaskRunner } from "../../tasks.ts";
 import type { TranscriptService } from "../transcript/index.ts";
 import { requestVerdict, VERDICT_PROMPT } from "./conclude.ts";
+import type { OverviewDeps } from "./generate.ts";
 import { CLEARED, createPersist, type Saved, type SnapshotFields } from "./persist.ts";
-import { storedView } from "./view.ts";
+import { hasVerdict, savedView, storedView } from "./view.ts";
 
-export interface VerdictServiceDeps {
+export interface VerdictServiceDeps extends OverviewDeps {
   readonly tasks: Pick<TaskRunner, "run" | "list">;
   readonly transcript: Pick<TranscriptService, "get">;
-  readonly overviews: Pick<OverviewStore, "find" | "updateRecord">;
-  readonly guard: ClearGuard;
-  readonly prompt: (file: string) => string;
   /** 和概览服务共用的同一道并发闸门：几个视频、两种生成合起来不超过上限。 */
   readonly gate: Limiter;
   readonly concurrency?: number;
-  readonly broadcast: (message: Broadcast) => void;
-  readonly log: Log;
-  readonly now: () => number;
 }
 
 export interface VerdictOptions {
@@ -77,22 +70,6 @@ type OfficialBasis = Extract<Basis, { readonly source: "official-summary" }>;
 
 // 平台明确说这个视频没有、不做官方总结：读不成字幕也照样这样说。
 const NO_SUMMARY: ReadonlySet<string> = new Set(["none", "unsupported"]);
-
-
-const hasVerdict = (record: OverviewRecord | null): record is OverviewRecord =>
-  typeof record?.analysis.verdict?.summary === "string" && record.analysis.verdict.summary.trim() !== "";
-
-function savedView(video: VideoKey, saved: Saved): OverviewResultView {
-  return {
-    video,
-    analysis: saved.analysis,
-    analysisFailures: [...saved.analysisFailures],
-    ...(saved.transcriptBasis ? { transcriptBasis: saved.transcriptBasis } : {}),
-    fromCache: false,
-    failedChunks: saved.analysisFailures.length,
-    ...(saved.saveFailed ? { saveFailed: true } : {}),
-  };
-}
 
 /** 等一次在途的写完；自己先被停了就不等。交回是不是被停了。 */
 function settledOrStopped(result: Promise<unknown>, signal: AbortSignal): Promise<boolean> {
@@ -206,7 +183,7 @@ export function createVerdictService(deps: VerdictServiceDeps): VerdictService {
       if (stopped()) return fail("TASK_CANCELED");
       const existing = await deps.overviews.find(video);
       if (cleared(since)) return fail("TASK_CANCELED");
-      if (hasVerdict(existing)) return ok(storedView(video, existing));
+      if (existing && hasVerdict(existing)) return ok(storedView(video, existing));
       const material = await materialOf(ref, read);
       if (stopped()) return fail("TASK_CANCELED");
       if (!material.ok) return material;

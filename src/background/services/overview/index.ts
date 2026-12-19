@@ -1,36 +1,23 @@
 // 概览服务：认领页面登记好的概览任务并跑完，补失败块，读本机已有的概览。任务表在后台，进度只走任务中心；
 // 整个任务期间保活，每次模型请求经任务的入口另有一份保活，发起页面关掉也照常跑完。
-import type { ChunkPlanOptions } from "../../../core/ai/chunking.ts";
-import type { ClearGuard } from "../../../core/clear-guard.ts";
 import type { Limiter } from "../../../core/concurrency.ts";
 import { ok, type Failure, type Result } from "../../../core/errors.ts";
 import type { VideoKey } from "../../../core/video-ref.ts";
-import type { Broadcast } from "../../../shared/messages.ts";
 import type { OverviewGetView, OverviewResultView } from "../../../shared/messages/overview.ts";
 import { AI_CONCURRENCY } from "../../../shared/settings-schema.ts";
-import { errorLabel, type Log } from "../../log.ts";
-import type { OverviewStore } from "../../stores/overviews.ts";
+import { errorLabel } from "../../log.ts";
 import type { TaskRun, TaskRunner } from "../../tasks.ts";
-import type { TranscriptService } from "../transcript/index.ts";
 import { createClaim } from "../claim.ts";
 import { createCommentRead } from "../comments.ts";
 import type { SiteAccess } from "../transcript/index.ts";
-import { createGenerator, type Job } from "./generate.ts";
+import { createGenerator, type GenerateDeps, type Job, type OverviewDeps } from "./generate.ts";
 import { overviewView } from "./view.ts";
 
-export interface OverviewServiceDeps {
+// 生成器要用的依赖原样传下去，只有并发上限和评论读取在这里确定。
+export interface OverviewServiceDeps extends OverviewDeps, Pick<GenerateDeps, "transcript" | "chunkOptions"> {
   readonly tasks: Pick<TaskRunner, "run" | "list">;
-  readonly transcript: Pick<TranscriptService, "ensure">;
-  readonly overviews: Pick<OverviewStore, "find" | "updateRecord">;
-  readonly guard: ClearGuard;
-  readonly prompt: (file: string) => string;
-  /** 分块大小；whole 是选了「尽量整份」，块太大失败时报错里提示换档。 */
-  readonly chunkOptions: () => Promise<ChunkPlanOptions & { readonly whole?: boolean }>;
   readonly gate: Limiter;
   readonly concurrency?: number;
-  readonly broadcast: (message: Broadcast) => void;
-  readonly log: Log;
-  readonly now: () => number;
   /** 站点读取，读评论区（PRD F23）用；构建开关关着时不用。 */
   readonly sites?: SiteAccess | undefined;
 }

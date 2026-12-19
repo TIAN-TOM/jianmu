@@ -1,7 +1,5 @@
 // 概览这几条消息的请求和回复：开始生成、补失败块、读本机已有的概览、用官方总结写结论。生成、补块和写结论都要先经任务登记拿到任务号，
 // 卡片能开始生成、重新生成、补失败块和用官方总结写结论，都凭登记时拿到的一次性令牌。回复里的概览是生效中的那份，重新生成写到一半的草稿不给页面。
-import type { FailureRange } from "../../core/ai/chunking.ts";
-import type { LearningAnalysis, OverviewTranscriptBasis } from "../../core/notes/records.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
 import type { OverviewView } from "./transcript.ts";
 
@@ -40,12 +38,8 @@ export interface VerdictFromOfficialRequest {
   readonly token?: string;
 }
 
-export interface OverviewResultView {
+export interface OverviewResultView extends OverviewView {
   readonly video: VideoKey;
-  readonly analysis: LearningAnalysis;
-  readonly analysisFailures: readonly FailureRange[];
-  /** 生效中的章节和结论各自依据的字幕指纹，同 OverviewView。 */
-  readonly transcriptBasis?: OverviewTranscriptBasis;
   /** 本机已有，没向模型发请求。 */
   readonly fromCache: boolean;
   /** 还缺的分块：部分块失败也照样出结果，如实告诉用户这份不完整。 */

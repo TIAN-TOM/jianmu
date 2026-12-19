@@ -29,7 +29,7 @@ import { COMMENT_VERDICT_PROMPT } from "./conclude-comments.ts";
 import type { CommentRead } from "../comments.ts";
 import type { CommentMaterial } from "../../../core/ai/comments.ts";
 import { CLEARED, createPersist, type ChapterWrite, type Saved, type SnapshotFields } from "./persist.ts";
-import { storedView } from "./view.ts";
+import { savedView, storedView } from "./view.ts";
 
 export const ANALYSIS_PROMPT = "skim/chapters.md";
 const VERDICT_FEATURE = "verdict";
@@ -37,20 +37,23 @@ const VERDICT_FEATURE = "verdict";
 const commentSteps = FEATURE_COMMENTS ? commentStage : null;
 const commentPromptFile = FEATURE_COMMENTS ? COMMENT_VERDICT_PROMPT : null;
 
-export interface GenerateDeps {
-  readonly transcript: Pick<TranscriptService, "ensure">;
+/** 从字幕生成概览和从官方总结写结论共用的读写、提示词和通知。 */
+export interface OverviewDeps {
   readonly overviews: Pick<OverviewStore, "find" | "updateRecord">;
   readonly guard: ClearGuard;
   readonly prompt: (file: string) => string;
-  /** 概览分块的大小，按设置。 */
+  readonly broadcast: (message: Broadcast) => void;
+  readonly log: Log;
+  readonly now: () => number;
+}
+
+export interface GenerateDeps extends OverviewDeps {
+  readonly transcript: Pick<TranscriptService, "ensure">;
   /** 分块大小；whole 是选了「尽量整份」，块太大失败时报错里提示换档。 */
   readonly chunkOptions: () => Promise<ChunkPlanOptions & { readonly whole?: boolean }>;
   /** 几个视频同时生成时共用的并发闸门。 */
   readonly gate: Limiter;
   readonly concurrency: number;
-  readonly broadcast: (message: Broadcast) => void;
-  readonly log: Log;
-  readonly now: () => number;
   /** 读评论区（PRD F23）；构建开关关着时没有。 */
   readonly comments?: CommentRead | undefined;
 }
@@ -63,7 +66,6 @@ interface Job {
   /** 这次生成要读评论区：卡片、侧边栏点的，打开就出结论。YouTube 经这个标签页读。 */
   readonly comments?: { readonly tabId?: number | undefined } | undefined;
 }
-
 
 /** 生成时依据的：这次读到的那份字幕。 */
 type TranscriptBasis = Extract<Basis, { readonly source: "transcript" }>;
@@ -130,20 +132,6 @@ export function createGenerator(deps: GenerateDeps) {
     readonly comments?: Promise<CommentMaterial | undefined> | undefined;
   }
 
-  function resultOf(job: Job, saved: Saved, chunkCount: number, extra: Partial<OverviewResultView> = {}): OverviewResultView {
-    return {
-      video: job.video,
-      analysis: saved.analysis,
-      analysisFailures: [...saved.analysisFailures],
-      ...(saved.transcriptBasis ? { transcriptBasis: saved.transcriptBasis } : {}),
-      fromCache: false,
-      failedChunks: saved.analysisFailures.length,
-      chunkCount,
-      ...(saved.saveFailed ? { saveFailed: true } : {}),
-      ...extra,
-    };
-  }
-
   // 章节先落库，再单独写结论：结论阶段失败或被停，付过费的章节都已经保存。
   async function finish(job: Job, work: Finishing): Promise<Result<OverviewResultView>> {
     const { run, video } = job;
@@ -155,10 +143,10 @@ export function createGenerator(deps: GenerateDeps) {
     // 草稿写进去了：生效的仍是原来那份；草稿没写进去时交回这次生成的，标明没存上。
     const shown = work.regenerating && first.saveFailed ? { ...intended, saveFailed: true as const } : first;
     // 更晚创建的任务已经写了章节：这次的结论放不上去，不再为它花一次请求。
-    if (first.superseded) return ok(resultOf(job, first, work.chunkCount));
+    if (first.superseded) return ok(savedView(video, first, work.chunkCount));
     if (!work.regenerating && !first.saveFailed) deps.broadcast({ type: "overview.updated", video, verdictPending: true });
     // 只有金句没有章节的也写结论：重新生成时草稿要靠结论换上，不然这次付过费的内容一直留在草稿里。
-    if (!work.conclude || (!work.analysis.chapters?.length && !work.analysis.keyQuotes?.length)) return ok(resultOf(job, shown, work.chunkCount));
+    if (!work.conclude || (!work.analysis.chapters?.length && !work.analysis.keyQuotes?.length)) return ok(savedView(video, shown, work.chunkCount));
 
     const verdictStage = run.stage(VERDICT_FEATURE);
     const material = work.comments ? await work.comments : undefined;
@@ -182,7 +170,7 @@ export function createGenerator(deps: GenerateDeps) {
     const draftKept = work.regenerating && !first.saveFailed;
     if (!("verdict" in outcome)) {
       const flags = { ...("canceled" in outcome ? { verdictCanceled: true as const } : {}), ...(draftKept ? { draftKept: true as const } : {}) };
-      return ok(resultOf(job, shown, work.chunkCount, flags));
+      return ok({ ...savedView(video, shown, work.chunkCount), ...flags });
     }
     const verdictPart: OverviewPart = { derived: { basis: work.basis, gen: genInfo(verdictStage.gen) }, taskCreatedAt: run.createdAt };
     const verdictWrite = { verdict: outcome.verdict, part: verdictPart, chaptersCreatedAt: run.createdAt, fromDraft: work.regenerating };
@@ -191,7 +179,7 @@ export function createGenerator(deps: GenerateDeps) {
     const second = await persist.verdict(work.fields, verdictWrite, withVerdict, job.since, first.saveFailed ? write : undefined);
     if (second === CLEARED) return fail("TASK_CANCELED");
     if (!second.superseded && !second.saveFailed) deps.broadcast({ type: "overview.updated", video, verdictPending: false });
-    return ok(resultOf(job, second, work.chunkCount));
+    return ok(savedView(video, second, work.chunkCount));
   }
 
   // 停止时：已经完成的块并进来存下，没完成的（含被停掉的）记成失败块，之后「补失败块」只补剩下的。
@@ -200,7 +188,7 @@ export function createGenerator(deps: GenerateDeps) {
     const saved = await persist.chapters(fields, { analysis, failures, part }, job.since);
     if (saved === CLEARED) return fail("TASK_CANCELED");
     if (!saved.superseded && !saved.saveFailed) deps.broadcast({ type: "overview.updated", video: job.video, verdictPending: false });
-    return ok(resultOf(job, saved, counts.chunks, { canceled: true, savedChunks: counts.saved }));
+    return ok({ ...savedView(job.video, saved, counts.chunks), canceled: true, savedChunks: counts.saved });
   }
 
   // 全军覆没：每块都只是没产出有效条目时按空概览报，提示重试；否则抛出第一个真实错误，它比「生成失败」有用得多。
