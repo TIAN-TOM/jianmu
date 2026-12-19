@@ -55,6 +55,34 @@ function Highlighted({ text, query, breaks = [] }: { readonly text: string; read
   return <>{runs(parts)}</>;
 }
 
+// 行内容只依赖字幕、查询和界面语言。换句、划词和查找下一段时，Signals 可复用这一行。
+function CueContent({ row, panel, needle, breaks }: {
+  readonly row: ReturnType<typeof transcriptRows>[number];
+  readonly panel: Panel;
+  readonly needle: string;
+  readonly breaks: ReturnType<typeof lineBreaks>;
+}) {
+  const jumpTo = sharedText().jumpTo;
+  const { segment, main, sub, extra } = row;
+  const time = formatDuration(segment.start);
+  const secondary = sub ? [sub, ...extra] : extra;
+  return (
+    <>
+      <button type="button" class="cue-time" aria-label={jumpTo(time)} onClick={() => void panel.seek(segment.start)}>
+        {time}
+      </button>
+      <p class="cue-text">
+        <Highlighted text={main} query={needle} breaks={mainBreaks(segment, main, breaks)} />
+      </p>
+      {secondary.length > 0 && secondary.map((line) => (
+        <p key={line} class="cue-sub">
+          <Highlighted text={line} query={needle} />
+        </p>
+      ))}
+    </>
+  );
+}
+
 function ImportInput({ panel, inputRef }: { readonly panel: Panel; readonly inputRef: { current: HTMLInputElement | null } }) {
   return (
     <input
@@ -314,7 +342,6 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
   };
   const p = panelText();
   const t = p.transcript;
-  const jumpTo = sharedText().jumpTo;
   const shown = useMemo(() => transcriptRows(segments, mode, translated, tidied, showTidied, needle), [segments, mode, translated, tidied, showTidied, needle]);
   // 只移动阅读位置。用原段下标记住结果，异步补到的译文不会让选中项串到另一段。
   const current = match === null ? -1 : shown.findIndex(row => row.index === match);
@@ -496,24 +523,9 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
       <TidyRow panel={panel} segments={segments.length} />
       <div class="cue-region">
       <ol class="cues" ref={list} onWheel={() => setFollowing(false)} onTouchMove={() => setFollowing(false)} onMouseUp={onSelectEnd} onKeyUp={onSelectEnd}>
-        {shown.map(({ segment, index, main, sub, extra }) => (
-          <li key={segment.id} class="cue" data-index={index} data-match={index === match ? "true" : undefined} data-active={index === active ? "true" : undefined} data-saved={saved.has(index) ? "true" : undefined}>
-            <button type="button" class="cue-time" aria-label={jumpTo(formatDuration(segment.start))} onClick={() => void panel.seek(segment.start)}>
-              {formatDuration(segment.start)}
-            </button>
-            <p class="cue-text">
-              <Highlighted text={main} query={needle} breaks={mainBreaks(segment, main, breaks)} />
-            </p>
-            {sub ? (
-              <p class="cue-sub">
-                <Highlighted text={sub} query={needle} />
-              </p>
-            ) : null}
-            {extra.map((line) => (
-              <p key={line} class="cue-sub">
-                <Highlighted text={line} query={needle} />
-              </p>
-            ))}
+        {shown.map(row => (
+          <li key={row.segment.id} class="cue" data-index={row.index} data-match={row.index === match ? "true" : undefined} data-active={row.index === active ? "true" : undefined} data-saved={saved.has(row.index) ? "true" : undefined}>
+            <CueContent row={row} panel={panel} needle={needle} breaks={breaks} />
           </li>
         ))}
         {pick ? (
