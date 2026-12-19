@@ -170,6 +170,7 @@ test("卡片：收起时整张卡片和载入前占位的高度一样，载入�
   await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
   const height = await page.evaluate(`Math.ceil(document.getElementById("card").getBoundingClientRect().height)`);
   assert.equal(height, CARD_HEIGHT.initial);
+  assert.ok(await page.evaluate('!!document.getElementById(document.querySelector("#card-toggle").getAttribute("aria-controls"))'), "收起时展开按钮也有对应区域");
 });
 
 test("卡片：展开收起有过渡，收起时内容留到过渡走完才拿掉、这期间点不到，高度一路往下走；再展开回到原来的高度；没有过渡时马上拿掉", async ({ open }) => {

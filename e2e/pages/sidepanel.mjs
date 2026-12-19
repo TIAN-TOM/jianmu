@@ -233,6 +233,8 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     await waitIn(panel, "只留命中的段落", `document.querySelectorAll(".cue").length === 1 && document.querySelector(".cue mark")?.textContent === "台词二"`);
     assert.equal(await panel.evaluate(`document.querySelector(".cue mark")?.closest(".cue-line")?.textContent`), "样例台词二", "高亮落在第二行里");
     assert.equal(await panel.evaluate(textOf(".search-count")), "找到 1 段");
+    assert.ok(await panel.evaluate(`document.querySelector(".follow-pill").getBoundingClientRect().top >=
+      document.querySelector(".cue").getBoundingClientRect().bottom - 1`), "回到当前句不会遮住唯一一段字幕");
     assert.equal(await pressAtFocus(panel, "/"), true, "搜索框自己能输入斜杠");
     assert.equal(await pressAtFocus(panel, "Escape"), false);
     await waitIn(panel, "搜索收起并恢复全部段落", `!document.querySelector("${search}") && !document.querySelector(".cue mark")`);
@@ -933,6 +935,59 @@ const editDatabase = (page, puts, deletes = {}) =>
     return true;
   })()`);
 
+test("侧边栏：选编辑后能直接输入，取消和保存都把焦点还给同一条笔记的操作按钮", async (ctx) => {
+  const from = await ctx.open("pages/options.html");
+  const title = "示例课程第一讲｜如何比较索引列序及实际扫描行数";
+  const notes = [1, 2].map((i) => ({
+    id: `note_focus_${i}`, kind: "note", origin: "user", video: VIDEO, atSec: i, createdAt: i, updatedAt: i,
+    snapshot: { title, author: "自造软件课程频道" }, text: `正文${i}`,
+  }));
+  await editDatabase(from, { notes });
+  try {
+    await withVideo(ctx, async (panel) => {
+      await waitIn(panel, "笔记入口", `!!document.querySelector(".mode-row [aria-label='笔记']")`);
+      await tap(panel, ".mode-row [aria-label='笔记']");
+      await waitIn(panel, "可以切到全部笔记", `!!document.querySelector(".notes .segment:last-child")`);
+      await tap(panel, ".notes .segment:last-child");
+      const size = await panel.evaluate("[innerWidth, innerHeight]");
+      try {
+        await panel.setWidth(320, 600);
+        await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 125 });
+        const first = 'document.querySelector(".notes .note")?.dataset.id';
+        await waitIn(panel, "全部笔记按更新时间排列", `${first} === "note_focus_2"`);
+        const row = '.note[data-id="note_focus_1"]';
+        const trigger = `${row} .menu-anchor > button`;
+        await waitIn(panel, "列出第二条", `!!document.querySelector('${trigger}')`);
+        assert.equal(await panel.evaluate(`document.querySelector('${trigger}').getAttribute("aria-label")`), `笔记操作 · 0:01 · ${title}`);
+        assert.ok(await panel.evaluate(`[...document.querySelectorAll(".notes .note")].every(el => {
+          const r = el.querySelector(".menu-anchor button").getBoundingClientRect();
+          return el.scrollWidth <= el.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth;
+        })`), "长片名不会把操作按钮挤出窄栏");
+        for (const action of ["取消", "保存"]) {
+          await tap(panel, trigger);
+          assert.ok(await clickText(panel, `${row} .menu-item`, "编辑"));
+          await waitIn(panel, "焦点进编辑框", `document.activeElement.matches('${row} textarea')`);
+          await panel.insertText("改");
+          const draft = await panel.evaluate("document.activeElement.value");
+          assert.match(draft, /改/);
+          await panel.press("Tab");
+          if (action === "取消") await panel.press("Tab");
+          assert.equal(await panel.evaluate("document.activeElement.textContent.trim()"), action);
+          await panel.pressEnter();
+          await waitIn(panel, "正文符合操作", `${textOf(`${row} .note-text`)} === ${JSON.stringify(action === "取消" ? notes[0].text : draft)}`);
+          if (action === "保存") await waitIn(panel, "保存后这条移到最前", `${first} === "note_focus_1"`);
+          await waitIn(panel, "焦点回到同一条笔记的操作按钮", `document.activeElement.matches('${trigger}')`);
+        }
+      } finally {
+        await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 100 });
+        await panel.setWidth(...size);
+      }
+    });
+  } finally {
+    await editDatabase(from, {}, { notes: notes.map((note) => note.id) });
+  }
+});
+
 test("侧边栏：学习稿带上本视频所有分页的笔记，不受抽屉里搜索和范围的影响", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const notes = Array.from({ length: 52 }, (_, index) => ({
@@ -1150,6 +1205,7 @@ test("侧边栏：问答的「⋯」菜单里「复制回答」复制回答，�
 
     await tap(panel, ".dock [aria-label='问答记录']");
     await waitIn(panel, "问答里列出那一条", `${textOf(".qa-entry .qa-question")}.includes("页面测试的复制问题")`);
+    assert.equal(await panel.evaluate('document.querySelector(".qa-entry .menu-anchor button").getAttribute("aria-label")'), "问答操作 · 页面测试的复制问题");
     const stamps = await panel.evaluate(`[...document.querySelectorAll(".qa-entry .qa-answer button")].map(button =>
       [button.textContent, button.getAttribute("aria-label"), button.parentElement.textContent])`);
     assert.deepEqual(stamps, [["0:02", "跳到 0:02", "0:02，"]], "仅已核对的时间可点，后面的逗号一起换行");
@@ -2305,7 +2361,7 @@ test("侧边栏：保存后继续输入、跨窗口插入挤出第 50 行，未�
       await waitIn(panel,"前五十条",`!!document.querySelector('[data-id="note_draft_49"]')`);
       const edit=async i=>{
         const row='[data-id="note_draft_'+i+'"]';
-        await panel.evaluate(`document.querySelector('${row} button[aria-label="笔记操作"]').click()`);
+        await panel.evaluate(`document.querySelector('${row} button[aria-label^="笔记操作 · "]').click()`);
         await panel.evaluate(`[...document.querySelectorAll('${row} [role=menuitem]')].find(b=>b.textContent.trim()==="编辑").click()`);
         await waitIn(panel,"编辑框",`!!document.querySelector('${row} textarea')`);
       };

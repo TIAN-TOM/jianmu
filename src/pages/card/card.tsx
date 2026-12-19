@@ -264,7 +264,7 @@ function Fold({ collapsed, waiting, children }: { readonly collapsed: boolean; r
     return () => clearTimeout(timer);
   }, [collapsed, waiting]);
   return (
-    <Collapse open={open} outerClass="card-sheet" innerClass="card-sheet-in">
+    <Collapse id="card-sheet" open={open} outerClass="card-sheet" innerClass="card-sheet-in">
       {children}
     </Collapse>
   );
@@ -358,7 +358,7 @@ export function Card({
   return (
     <div class="card" id="card" data-collapsed={view.collapsed ? "true" : "false"} data-band={bandOf(glance.label)}>
       <div class="card-head-row">
-        <button type="button" class="card-head" id="card-toggle" aria-expanded={!view.collapsed} aria-controls="card-body" title={view.collapsed ? t.expand : t.collapse} onClick={actions.toggle}>
+        <button type="button" class="card-head" id="card-toggle" aria-expanded={!view.collapsed} aria-controls="card-sheet" title={view.collapsed ? t.expand : t.collapse} onClick={actions.toggle}>
           <img class="card-logo" src="../icons/icon-32.png" width="16" height="16" alt="" aria-hidden="true" />
           <span class={glance.text ? "card-name sr-only" : "card-name"}>{t.name}</span>
           {glance.text ? (

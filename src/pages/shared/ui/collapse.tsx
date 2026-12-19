@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { motionMs } from "./presence.ts";
 
 export interface CollapseProps {
+  readonly id?: string;
   readonly open: boolean;
   /** 外层和里面那层另加的类名，页面用它们放自己的版式。 */
   readonly outerClass?: string;
@@ -14,7 +15,7 @@ export interface CollapseProps {
   readonly children: ComponentChildren | (() => ComponentChildren);
 }
 
-export function Collapse({ open, outerClass = "", innerClass = "", children }: CollapseProps) {
+export function Collapse({ id, open, outerClass = "", innerClass = "", children }: CollapseProps) {
   const ref = useRef<HTMLDivElement>(null);
   const mounted = useRef(false);
   const [gone, setGone] = useState(!open);
@@ -40,6 +41,7 @@ export function Collapse({ open, outerClass = "", innerClass = "", children }: C
   const shown = open || !gone;
   return (
     <div
+      id={id}
       ref={ref}
       class={`collapse ${outerClass}`.trim()}
       data-open={open ? "true" : "false"}

@@ -895,7 +895,8 @@ body {
     visibility 0s linear var(--dur-fast);
 }
 
-/* 用键盘读字幕时，浮动按钮回到列表末尾，给时间戳和选区操作让出位置。 */
+/* 只有一段时无需悬浮。用键盘读长列表时，也要给时间戳和选区操作让出位置。 */
+.cues:has(> .cue:only-child) ~ .follow-pill,
 .cues:focus-within ~ .follow-pill {
   position: static;
 }
@@ -1171,6 +1172,7 @@ body {
 .note,
 .qa-entry {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--border);
@@ -1190,19 +1192,34 @@ body {
   gap: var(--space-2);
 }
 
+/* 跨视频笔记先给回看时间和频道。片名独占下一行，长标题不挤走右侧操作。 */
+.note-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
 .note-video,
 .note-author {
   min-width: 0;
   overflow: hidden;
   color: var(--text-muted);
   font-size: var(--fs-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.note-video {
+  order: 1;
+  flex: 0 0 100%;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-weight: var(--fw-medium);
 }
 
 .note-author {
-  flex: 0 0 auto;
-  max-width: 40%;
+  flex: 1 1 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .note-head .menu-anchor {
