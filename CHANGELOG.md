@@ -10,7 +10,9 @@
 - 密钥默认仅在本次浏览器会话中使用。支持的设备可以选择用通行密钥加密保存 API 密钥，重启 Chrome 后验证身份即可解锁。
 - 立即锁定会停止排队的任务，并尝试取消已发出的请求。已经发送的部分仍可能计费。解锁或重新填写密钥时，简幕会跳过此前已打开的视频。此前因密钥被拒而暂停的自动生成，可在设置中点「恢复」。
 - 首次启用时可展开查看详细说明。侧边栏在你前往设置时保留原视频的问题，返回后可以继续输入。
-- 改善了未登录时的提示和窄侧边栏中的字幕操作。
+- 搜索字幕时可以逐段查看结果，播放位置保持不变。选中字幕后可以把选文和原片时间链接一起复制，或摘录到本机笔记。
+- 速读导出的学习稿会包含本视频的全部笔记，不受笔记搜索和分页影响。译文不完整时，复制和导出字幕前会提示有多少段保留原文。
+- 改善了未登录时的引导、窄侧边栏的布局和键盘焦点。用输入法选词时按回车不再提前提交问题。
 
 ### English
 
@@ -22,6 +24,9 @@ Before updating from 0.1.0, make sure you can retrieve or replace your API key. 
 - Session storage remains the default. On supported devices, you can use a passkey to encrypt and save your API key locally. Verify your identity after restarting Chrome.
 - Locking stops queued work and attempts to cancel requests in progress. Providers may still charge for requests already sent. Unlocking or re-entering your key skips videos already open. If a rejected key paused automatic overviews, choose Resume in Settings when ready.
 - Expand the details on first use, keep a question while opening settings from the side panel and use subtitle controls in narrower windows.
+- Step through subtitle matches without seeking. Save a selected passage as a note or copy it with a timestamped video link.
+- Study exports include all notes for the current video, regardless of search filters or pagination. Before copying or exporting translated subtitles, check how many segments still use the original text.
+- Keyboard focus is easier to see. Pressing Enter to confirm an input method candidate no longer submits the question.
 
 ## 0.1.0
 
