@@ -63,14 +63,30 @@ test("第一次问没连上：隔 1、2、4、8 秒再问，连上了就停", as
   const { player, pending, asks } = setup(2);
   player.watch(7, VIDEO);
   assert.ok(await until(() => player.connected.value === false));
+  assert.equal(player.suggestReload.value, false, "页面可能还在加载，先等一次重连");
   assert.deepEqual(pending.map(({ ms }) => ms), [RECONNECT_MS[0]]);
   pending.shift()?.run();
   assert.ok(await until(() => pending.length === 1));
+  assert.equal(player.suggestReload.value, true, "重连仍失败才提示刷新");
   assert.equal(pending[0]?.ms, RECONNECT_MS[1]);
   pending.shift()?.run();
   assert.ok(await until(() => player.connected.value === true));
+  assert.equal(player.suggestReload.value, false);
   assert.equal(asks(), 3);
   assert.equal(pending.length, 0, "连上了不再追问");
+  player.stop();
+});
+
+test("主动跳转时发现未连接立即提示刷新，切换视频后不沿用旧提示", async () => {
+  const { player, pending } = setup(Number.POSITIVE_INFINITY);
+  player.watch(7, VIDEO);
+  assert.ok(await until(() => pending.length === 1));
+  const reply = await player.send(7, "player.seek", { video: VIDEO, atSec: 1 });
+  assert.deepEqual(reply, { ok: false, code: "UNREACHABLE" });
+  assert.equal(player.suggestReload.value, true);
+  player.watch(7, OTHER);
+  await nextTurn();
+  assert.equal(player.suggestReload.value, false);
   player.stop();
 });
 

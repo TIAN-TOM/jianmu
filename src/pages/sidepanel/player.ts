@@ -32,6 +32,8 @@ export interface Player {
   send<K extends PanelCommandName>(tabId: number, type: K, req: ContentCommands[K]["req"]): Promise<PlayerReply<K>>;
   /** 视频页连没连上：null 是还不知道。 */
   readonly connected: ReadonlySignal<boolean | null>;
+  /** 首次自动探测可能早于页面加载，重连一次仍失败才建议刷新。 */
+  readonly suggestReload: ReadonlySignal<boolean>;
   readonly position: ReadonlySignal<PlayPosition | null>;
   /** 换视频或换标签页：清空连接状态和位置，马上问一次。 */
   watch(tabId: number | null, video: VideoKey | null): void;
@@ -53,13 +55,14 @@ export function createPlayer({
   later = (run, ms) => setTimeout(run, ms),
 }: { readonly tabs?: PlayerTabs; readonly later?: (run: () => void, ms: number) => unknown } = {}): Player {
   const connected = signal<boolean | null>(null);
+  const suggestReload = signal(false);
   const position = signal<PlayPosition | null>(null);
   let current: { readonly tabId: number; readonly video: VideoKey } | null = null;
   let generation = 0;
   let polling = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  async function send<K extends PanelCommandName>(tabId: number, type: K, req: ContentCommands[K]["req"]): Promise<PlayerReply<K>> {
+  async function send<K extends PanelCommandName>(tabId: number, type: K, req: ContentCommands[K]["req"], firstProbe = false): Promise<PlayerReply<K>> {
     const target = current;
     let raw: unknown;
     try {
@@ -69,7 +72,11 @@ export function createPlayer({
     }
     const reply: PlayerReply<K> =
       isRecord(raw) && (raw.ok === true || (raw.ok === false && typeof raw.code === "string")) ? (raw as ContentReply<K>) : { ok: false, code: "UNREACHABLE" };
-    if (target === current && target?.tabId === tabId && target.video === req.video) connected.value = reply.ok || reply.code !== "UNREACHABLE";
+    if (target === current && target?.tabId === tabId && target.video === req.video) {
+      const reachable = reply.ok || reply.code !== "UNREACHABLE";
+      connected.value = reachable;
+      if (reachable || !firstProbe) suggestReload.value = !reachable;
+    }
     return reply;
   }
 
@@ -80,7 +87,7 @@ export function createPlayer({
     const at = current;
     if (!at) return;
     if (first || typeof document === "undefined" || document.visibilityState === "visible") {
-      const reply = await send(at.tabId, "player.getState", { video: at.video });
+      const reply = await send(at.tabId, "player.getState", { video: at.video }, first && retry === 0);
       if (asked !== generation) return;
       if (reply.ok && reply.value.status !== "ad") {
         // 暂停时仍要问播放位置，但相同的回复不必让整份字幕重新渲染。
@@ -111,12 +118,14 @@ export function createPlayer({
   return {
     send,
     connected,
+    suggestReload,
     position,
     watch(tabId, video) {
       const next = tabId !== null && video !== null ? { tabId, video } : null;
       if (next?.tabId === current?.tabId && next?.video === current?.video) return;
       current = next;
       connected.value = null;
+      suggestReload.value = false;
       position.value = null;
       restart();
     },
