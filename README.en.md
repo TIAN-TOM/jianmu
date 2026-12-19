@@ -8,7 +8,7 @@
   <img alt="Requires Chrome 116 or later" src="https://img.shields.io/badge/Chrome-116%2B-4285F4?logo=googlechrome&amp;logoColor=white">
 </p>
 
-<p align="center"><a href="README.md">简体中文</a> · <a href="#install-and-update">Install</a> · <a href="#privacy-and-costs">Privacy</a> · <a href="#contributing">Contribute</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <a href="#install-and-update">Install</a> · <a href=".github/SUPPORT.md#jianmu-help">Help</a> · <a href="#privacy-and-costs">Privacy</a> · <a href="#contributing">Contribute</a></p>
 
 You have a 52-minute lecture and one question. How did the speaker cut a database query from three seconds to 20 milliseconds? Read the main finding in Jianmu, open the relevant chapter and check the subtitles. If a step is missing, ask a question and follow the timestamp back to the video.
 
@@ -24,12 +24,13 @@ The walkthrough uses the actual extension with a fictional lecture, channel, sub
 </details>
 
 > [!NOTE]
-> Download the extension from [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest) and follow the [installation steps](#install-and-update).
+> Download the extension from [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest) and follow the [installation steps](#install-and-update). This page describes the `main` branch and may include unreleased features. Check your installed version in **Settings → About**.
 
 ## Getting started
 
 | Task | Where to start |
 | --- | --- |
+| Try it without a key | [Sign in to Bilibili or grant access to YouTube](#platform-access), then open a video with subtitles. Choose **Study** in the side panel. On YouTube, select **Read subtitles**. Select a timestamp to jump to that line in the video. Highlight some text and choose **Save note**. |
 | Get the gist | Open the side panel, choose **Skim** and select **Generate overview**. Read the main finding, then choose **Summaries** to read through the chapters. |
 | Read to a time limit | In **Skim**, choose **30 sec** for the answer and up to two supporting points, **3 min** for a breakdown by topic or **10 min** to follow the video in order and check excerpts. **Full** restores the chapter list. |
 | Pick a section | Choose **Key** to read the highlights. **Key (3) · Video 18:13** means those three chapters run for 18 minutes and 13 seconds in the video. The time is hidden if the list is incomplete or chapter boundaries are unclear. Select a timestamp to jump to the video or a chapter title to check the transcript. |
@@ -82,11 +83,11 @@ Version 0.1.0 was tested by hand on real video pages in Chrome 159 on macOS 27.
 
 ### Install
 
-1. Download `jianmu-<version>.zip` and its matching `.sha256` file from [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest). On macOS, you can run `shasum -a 256 -c jianmu-*.zip.sha256` in the download folder and look for `OK` next to the filename.
+1. Under **Assets** on the [release page](https://github.com/TIAN-TOM/jianmu/releases/latest), download `jianmu-<version>.zip` and its matching `.sha256` file. [Verify the package](.github/SUPPORT.md#verify-the-package) before installing. GitHub’s **Source code** archives require a separate build.
 2. Unzip the package into a folder you’ll keep, with `manifest.json` at the top level.
 3. Open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked** and choose that folder. See [Chrome’s installation guide](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked).
 4. Open Jianmu from Chrome’s Extensions menu. Read the notice and select **Turn on Jianmu**. You can pin the icon to your toolbar. Right-click it to open Watch Later or manage the player card.
-5. Try reading the subtitles, taking a note or rating the video. For overviews and answers, choose a service and model in Settings, enter your API key, review the data notice, give consent and save.
+5. You can read subtitles, save excerpts and rate videos without a model. For overviews and answers, choose a service and model in Settings, enter an API key if required, review the data notice, give consent and save.
 
 <details>
 <summary>Package it from source</summary>
@@ -120,10 +121,10 @@ Jianmu doesn’t check for updates. To receive notifications, select **Watch →
 
 ## Privacy and costs
 
-Jianmu has no developer-operated server. Your browser stores your notes, overviews, Q&A history, settings and caches locally. Your last 500 video ratings stay on this device and are never uploaded or included in backups. Clearing the cache keeps your ratings. Clearing all data removes them. Read the [privacy policy](PRIVACY.md) for details.
+Jianmu has no developer-operated server. Your browser stores your notes, overviews, Q&A history, settings and caches locally. Your last 500 video ratings stay on this device and are never uploaded or included in backups. Clearing the cache keeps your ratings. Clearing all data removes them. Read the [privacy policy](PRIVACY.md#english) for details.
 
 - You give separate consent before using a model. Depending on the feature, Jianmu sends your chosen service the subtitles, video details, questions, relevant official summaries or a frame you ask it to explain. The extension uses that frame once and doesn’t save it. Bring your own API key for cloud services and pay the provider directly. Leave the key blank for a local service that doesn’t require one.
-- The default is session-only storage. On supported devices, choose “Encrypt and save with a passkey” to unlock after restarting Chrome. Your provider may sync the passkey. If you lose it, enter your API key again. Unlocking or re-entering a key skips videos already open.
+- The default is session-only storage. **If you ask version 0.1.0 to remember your key, it stores an unencrypted copy on this device.** In 0.1.1, choose “Encrypt and save with a passkey” on supported devices to unlock after restarting Chrome. Your provider may sync the passkey. If you lose it, enter your API key again. Unlocking or re-entering a key skips videos already open.
 - **Summarise on open** is off by default. Once enabled, it queues videos above your duration threshold, including background tabs and YouTube videos you’ve granted access to. The threshold starts at ten minutes. The service receives the subtitles, title, duration, creator or channel name and description. Opening more tabs can use more of your quota.
 - Translation is manual. Once started, translation and subtitle tidying continue in the background after you close the side panel. They use your quota until they finish or you stop them.
 
