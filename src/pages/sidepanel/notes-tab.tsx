@@ -34,6 +34,12 @@ interface Draft {
 }
 type Edit = (id: string, change: (current: Draft | undefined) => Draft | undefined) => void;
 
+// 保存期间用户可能已经移到搜索框或别的笔记，只在焦点退到页面时归还。
+function restoreMenuFocus(button: HTMLButtonElement) {
+  const doc = button.ownerDocument;
+  if (button.isConnected && doc.activeElement === doc.body) button.focus();
+}
+
 function NoteItem({
   draft,
   edit,
@@ -59,6 +65,20 @@ function NoteItem({
   const here = note.video === panel.follow.target.value.video;
   const p = panelText();
   const t = p.notes;
+  const input = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const editing = draft !== undefined;
+  useLayoutEffect(() => {
+    const button = opener.current;
+    if (!button) return;
+    if (editing) {
+      if (button.ownerDocument.activeElement === button) input.current?.focus();
+      return;
+    }
+    opener.current = null;
+    restoreMenuFocus(button);
+  }, [editing]);
+
   const save = async (): Promise<void> => {
     if (!draft || draft.saving) return;
     edit(note.id, () => ({ ...draft, saving: true }));
@@ -99,6 +119,9 @@ function NoteItem({
             {
               label: t.edit,
               onSelect: () => {
+                // Menu 先把焦点还给本行的入口。已有草稿时直接回到原输入框。
+                if (document.activeElement instanceof HTMLButtonElement) opener.current = document.activeElement;
+                input.current?.focus();
                 edit(note.id, (current) =>
                   current?.video === note.video ? current : { video: note.video, text: note.text, failed: false, saving: false, revision: 0 },
                 );
@@ -113,6 +136,7 @@ function NoteItem({
       ) : (
         <div class="note-edit">
           <textarea
+            ref={input}
             class="note-input"
             aria-label={t.content}
             value={draft.text}
@@ -169,10 +193,13 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
   // 只恢复这次渲染仍在场的原节点，不抢走用户已经移给其他控件的焦点。
   const list=useRef<HTMLOListElement>(null);
   const focused=list.current?.ownerDocument.activeElement;
+  // 「全部」按更新时间排序，保存后刚刚获得焦点的菜单按钮也可能随整行移动。
+  const menu = focused instanceof HTMLButtonElement && focused.matches('.note-head [aria-haspopup="menu"]') ? focused : null;
   const selection=focused instanceof HTMLTextAreaElement&&list.current?.contains(focused)
     ? {node:focused,start:focused.selectionStart,end:focused.selectionEnd,direction:focused.selectionDirection}
     : undefined;
   useLayoutEffect(()=>{
+    if (menu && list.current?.contains(menu)) restoreMenuFocus(menu);
     if(!selection||!list.current?.contains(selection.node))return;
     const {node,start,end,direction}=selection;
     const doc=node.ownerDocument;

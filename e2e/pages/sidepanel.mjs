@@ -933,6 +933,45 @@ const editDatabase = (page, puts, deletes = {}) =>
     return true;
   })()`);
 
+test("侧边栏：选编辑后能直接输入，取消和保存都把焦点还给同一条笔记的操作按钮", async (ctx) => {
+  const from = await ctx.open("pages/options.html");
+  const notes = [1, 2].map((i) => ({
+    id: `note_focus_${i}`, kind: "note", origin: "user", video: VIDEO, atSec: i, createdAt: i, updatedAt: i,
+    snapshot: { title: FIRST_TITLE, author: FIRST_AUTHOR }, text: `正文${i}`,
+  }));
+  await editDatabase(from, { notes });
+  try {
+    await withVideo(ctx, async (panel) => {
+      await waitIn(panel, "笔记入口", `!!document.querySelector(".mode-row [aria-label='笔记']")`);
+      await tap(panel, ".mode-row [aria-label='笔记']");
+      await waitIn(panel, "可以切到全部笔记", `!!document.querySelector(".notes .segment:last-child")`);
+      await tap(panel, ".notes .segment:last-child");
+      const first = 'document.querySelector(".notes .note")?.dataset.id';
+      await waitIn(panel, "全部笔记按更新时间排列", `${first} === "note_focus_2"`);
+      const row = '.note[data-id="note_focus_1"]';
+      const trigger = `${row} .menu-anchor > button`;
+      await waitIn(panel, "列出第二条", `!!document.querySelector('${trigger}')`);
+      for (const action of ["取消", "保存"]) {
+        await tap(panel, trigger);
+        assert.ok(await clickText(panel, `${row} .menu-item`, "编辑"));
+        await waitIn(panel, "焦点进编辑框", `document.activeElement.matches('${row} textarea')`);
+        await panel.insertText("改");
+        const draft = await panel.evaluate("document.activeElement.value");
+        assert.match(draft, /改/);
+        await panel.press("Tab");
+        if (action === "取消") await panel.press("Tab");
+        assert.equal(await panel.evaluate("document.activeElement.textContent.trim()"), action);
+        await panel.pressEnter();
+        await waitIn(panel, "正文符合操作", `${textOf(`${row} .note-text`)} === ${JSON.stringify(action === "取消" ? notes[0].text : draft)}`);
+        if (action === "保存") await waitIn(panel, "保存后这条移到最前", `${first} === "note_focus_1"`);
+        await waitIn(panel, "焦点回到同一条笔记的操作按钮", `document.activeElement.matches('${trigger}')`);
+      }
+    });
+  } finally {
+    await editDatabase(from, {}, { notes: notes.map((note) => note.id) });
+  }
+});
+
 test("侧边栏：学习稿带上本视频所有分页的笔记，不受抽屉里搜索和范围的影响", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const notes = Array.from({ length: 52 }, (_, index) => ({
