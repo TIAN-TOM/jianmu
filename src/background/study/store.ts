@@ -315,7 +315,12 @@ export function createStudy(factory: IDBFactory, local: StorageArea) {
     driver,
     area,
     clear,
-    pending,
+    async pending() {
+      // 清除还在执行时也能读到意图。等它收尾后再判断是否要续做。
+      // 只有外部恢复检查排队，队列内部仍直接读意图，避免等自己。
+      if (!(await journal.pending())) return;
+      return queue(journal.pending);
+    },
     revision: () => revision,
     async autoReadable(video: string) {
       try {
