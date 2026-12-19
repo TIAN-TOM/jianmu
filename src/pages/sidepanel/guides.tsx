@@ -1,22 +1,11 @@
 // 视频网站自己给的导读：官方总结（摘要和提纲）和 UP 主分段。不用设置 AI 服务就能看，取不到字幕时也照样摆出来。
-import { formatDuration } from "../../core/transcript/seconds.ts";
+import { Stamp } from "../shared/ui/time-links.tsx";
 import type { ChapterView, OfficialSummaryView } from "../../shared/messages/transcript.ts";
-import { sharedText } from "../shared/text.ts";
 import { ChapterList } from "../shared/ui/chapter-list.tsx";
 import { panelText, type PanelText } from "./text.ts";
 
 const statusText = (status: OfficialSummaryView["status"], t: PanelText["guides"]): string | undefined =>
   status === "queued" ? t.queued : status === "need-login" ? t.needLogin : status === "failed" ? t.failed : status === "pending" ? t.pending : undefined;
-
-function Stamp({ at, onSeek }: { readonly at: number | null; readonly onSeek: (atSec: number) => void }) {
-  if (at === null) return null;
-  const time = formatDuration(at);
-  return (
-    <button type="button" class="stamp" aria-label={sharedText().jumpTo(time)} onClick={() => onSeek(at)}>
-      {time}
-    </button>
-  );
-}
 
 export function OfficialSummary({ official, onSeek, loginExplained }: {
   readonly official: OfficialSummaryView | undefined;

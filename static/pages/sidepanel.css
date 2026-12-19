@@ -738,7 +738,7 @@ body {
 
 /* ---------- 时间点 ---------- */
 
-.stamp {
+.chapter-bar-time {
   flex: none;
   min-height: 1.5rem;
   min-width: 1.5rem;
@@ -752,7 +752,7 @@ body {
   cursor: pointer;
 }
 
-.stamp,
+.chapter-bar-time,
 .cue-time,
 .segment,
 .frame-card-close,
@@ -760,7 +760,7 @@ body {
   transition: var(--tint);
 }
 
-.stamp:hover {
+.chapter-bar-time:hover {
   background: var(--bg-hover);
 }
 
@@ -985,6 +985,13 @@ body {
   font-weight: var(--fw-medium);
 }
 
+.outline-title,
+.outline-points li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
 .outline-points {
   gap: var(--space-1);
   margin-top: var(--space-1);
@@ -1070,9 +1077,9 @@ body {
 }
 
 .reading-options button[aria-pressed="true"] {
-  color: var(--accent-text-strong);
-  background: var(--card);
-  border-color: var(--border);
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: var(--accent);
   font-weight: var(--fw-semibold);
   box-shadow: var(--shadow-sm);
 }
@@ -1146,8 +1153,8 @@ body {
 }
 
 .segment[aria-pressed="true"] {
-  background: var(--bg-active);
-  color: var(--text);
+  background: var(--accent);
+  color: var(--on-accent);
   font-weight: var(--fw-medium);
 }
 
@@ -1155,6 +1162,10 @@ body {
 .segment:focus-visible {
   outline-offset: -2px;
   border-radius: var(--radius-sm);
+}
+
+.segment[aria-pressed="true"]:focus-visible {
+  outline-color: var(--on-accent);
 }
 
 .note,
@@ -1165,19 +1176,6 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--card);
-}
-
-.note-head .stamp {
-  display: inline-flex;
-  align-items: center;
-  padding-inline: var(--space-2);
-  background: var(--bg-subtle);
-  color: var(--accent-text-strong);
-  font-weight: var(--fw-medium);
-}
-
-.note-head .stamp:hover {
-  background: var(--bg-hover);
 }
 
 .notes > .hint {
@@ -1325,7 +1323,7 @@ body {
 }
 
 /* 按下去当场变色，松开才用 --dur-fast 回去。写在最后、权重压过各处的悬停，按住时看得到按下的颜色。 */
-:is(.stamp, .cue-time, .segment, .follow-pill):active:not(:disabled) {
+:is(.stamp, .chapter-bar-time, .cue-time, .segment, .follow-pill):active:not(:disabled) {
   background: var(--bg-active);
   transition-duration: 0ms;
 }

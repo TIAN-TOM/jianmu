@@ -23,3 +23,48 @@
 @import url("./ui/themes/band.css");
 @import url("./ui/themes/pinkblue.css");
 @import url("./ui/themes/redblack.css");
+
+/* 系统强制配色会消去底色、渐变和阴影。用实线标出选中项，保留浏览器的文字衬底和键盘焦点。 */
+@media (forced-colors: active) {
+  .mode[aria-checked="true"],
+  button[aria-pressed="true"],
+  .settings-index a[aria-current],
+  .cue[data-active] .cue-time,
+  .chapter[aria-current] .chapter-time {
+    text-decoration: underline 2px;
+    text-underline-offset: 0.2em;
+  }
+
+  button:hover:not(:disabled, [aria-disabled="true"], :focus-visible) {
+    outline: 1px dotted ButtonText;
+    outline-offset: 0;
+  }
+
+  button:active:not(:disabled, [aria-disabled="true"], :focus-visible),
+  .icon-button[aria-pressed="true"]:not(:focus-visible) {
+    outline: 2px solid Highlight;
+    outline-offset: 0;
+  }
+
+  .button:disabled {
+    border-style: dashed;
+  }
+
+  .answer-reference .stamp {
+    outline-offset: 0;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+  }
+
+  .model-option .model-name mark {
+    background: Mark;
+    color: MarkText;
+  }
+
+  /* 粗笔迹此时和文字同色，缩细并移到字下方。 */
+  :root[data-accent-theme="marker"] .cue[data-saved] .cue-text {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.18em;
+    text-decoration-skip-ink: auto;
+  }
+}

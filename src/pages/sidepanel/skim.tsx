@@ -1,3 +1,4 @@
+import { Stamp } from "../shared/ui/time-links.tsx";
 import {unlockPanel} from "./unlock.ts";
 import {keyText} from "../shared/key-text.ts";
 // 速读：一句话结论在最上面，然后是模型生成的章节，每章展开看要点、金句和这一段的字幕，再是 B 站的官方总结和 UP 主分段。
@@ -39,7 +40,6 @@ import { SettingsExit } from "./settings-exit.tsx";
 import { TranscriptTab } from "./transcript-tab.tsx";
 import { needsSetup, setupAction, setupReason } from "../shared/config.ts";
 import { cardPanelText } from "../shared/card-panel-text.ts";
-import { sharedText } from "../shared/text.ts";
 import { uiLang } from "../shared/ui-lang.ts";
 import { noteStored, panelText } from "./text.ts";
 
@@ -53,9 +53,7 @@ function Quote({ panel, quote }: { readonly panel: Panel; readonly quote: QuoteP
   const t = panelText().skim;
   return (
     <li class="quote">
-      <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(quote.timestampSeconds))} onClick={() => void panel.seek(quote.timestampSeconds)}>
-        {formatDuration(quote.timestampSeconds)}
-      </button>
+      <Stamp at={quote.timestampSeconds} onSeek={panel.seek} />
       <span class="quote-text">{quote.quote}</span>
       <Button
         variant="text"
@@ -79,9 +77,7 @@ function ChapterTranscript({ panel, segments, breaks }: { readonly panel: Panel;
     <ol class="chapter-cues" aria-label={panelText().skim.chapterCues}>
       {segments.map((segment) => (
         <li key={segment.id} class="chapter-cue">
-          <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(segment.start))} onClick={() => void panel.seek(segment.start)}>
-            {formatDuration(segment.start)}
-          </button>
+          <Stamp at={segment.start} onSeek={panel.seek} />
           <span class="chapter-cue-text">
             {splitRuns([{ text: segment.text }], breaksToShow(segment, breaks)).map((line, index) => (
               <span key={index} class="cue-line">
@@ -395,9 +391,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       {contrast ? (
         <p class="coverage-note">
           {contrast.kind === "contrast" ? t.checkConclusion : t.checkCondition}{" "}
-          <button type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(contrast.at))} onClick={() => seek(contrast.at)}>
-            {formatDuration(contrast.at)}
-          </button>{" "}{contrast.title}
+          <Stamp at={contrast.at} onSeek={seek} />{" "}{contrast.title}
         </p>
       ) : null}
       {percent ? <p class="coverage-note">{t.checkPercent(percent)}</p> : null}

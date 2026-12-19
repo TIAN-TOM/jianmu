@@ -762,7 +762,7 @@ test("卡片：点发送图标能提问，回答里的时间点贴着正文，�
   await page.waitFor("回答摆出来", `document.querySelector(".card-answer-text")?.textContent === "样例回答见1:30。"`);
   const measured = await page.evaluate(`(() => {
     const answer = document.querySelector(".card-answer-text");
-    const stamp = answer.querySelector(".card-stamp");
+    const stamp = answer.querySelector(".stamp");
     const walker = document.createTreeWalker(answer, NodeFilter.SHOW_TEXT);
     const prefix = walker.nextNode();
     let period;
@@ -786,7 +786,7 @@ test("卡片：点发送图标能提问，回答里的时间点贴着正文，�
   assert.ok(Math.abs(measured.leadingGap) <= 1 && Math.abs(measured.trailingGap) <= 1, "时间点两侧紧贴正文");
   assert.ok(measured.wrapped, "时间点确实换到了下一行");
   assert.ok(measured.together, "句号跟时间点在同一行");
-  await page.click("#card-answer .card-stamp");
+  await page.click("#card-answer .stamp");
   await page.waitFor("跳到回答里的时间点", `window.__seeked === 90`);
 });
 

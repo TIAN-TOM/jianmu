@@ -1,9 +1,9 @@
 // 侧边栏里解释当前画面的按钮和结果：只在构建开关 FEATURE_FRAME_EXPLAIN 打开时进包，只从 app.tsx 的开关分支引用。
 // 结果排在模式内容上面，两种模式都看得到（播放页图标点出来时侧边栏可能停在速读），新的一条出来时滚进视野；按钮只在精读的底部工具条上。
 // 失败按原因、影响、下一步三段写，要去设置页的给一个按钮：共用的码表，加上只有这里会报的模型不能看图。
+import { Stamp } from "../shared/ui/time-links.tsx";
 import { errorCopy } from "../../core/errors.ts";
 import { fixedInSettings } from "../../core/errors/settings-codes.ts";
-import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { FrameEntryView } from "../../shared/messages/frame.ts";
 import { useEffect, useRef } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
@@ -14,18 +14,13 @@ import type { FrameStore } from "./frame.ts";
 import type { Panel } from "./panel.ts";
 
 function FrameCard({ panel, frame, entry }: { readonly panel: Panel; readonly frame: FrameStore; readonly entry: FrameEntryView }) {
-  const time = entry.atSec === undefined ? null : formatDuration(entry.atSec);
   const copy = entry.error ? errorCopy(entry.error.code, entry.error.detail, uiLang.value) : null;
   const t = frameText(uiLang.value);
   return (
     <article class="frame-card" data-id={entry.id} aria-busy={entry.state === "running"}>
       <header class="frame-card-head">
         <span class="frame-card-title">{t.title}</span>
-        {time !== null && entry.atSec !== undefined ? (
-          <button type="button" class="stamp" aria-label={t.jumpBack(time)} onClick={() => void panel.seek(entry.atSec ?? 0)}>
-            {time}
-          </button>
-        ) : null}
+        <Stamp at={entry.atSec} describe={t.jumpBack} onSeek={panel.seek} />
         <button type="button" class="frame-card-close" aria-label={t.dismiss} onClick={() => frame.dismiss(entry.id)}>
           ×
         </button>

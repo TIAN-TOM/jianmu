@@ -1,10 +1,8 @@
 // 卡片底部的提问：按回车或点框里的发送图标发出；上面摆这一次的问题和回答，回答里落在送给模型的范围内的时间点能点着跳。
 // 正在答时可以停止；规则在 ask.ts。
+import { AnswerText } from "../shared/ui/time-links.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { citationLabel, answerDisplayParts } from "../../core/qa/citations.ts";
-import { formatDuration } from "../../core/transcript/seconds.ts";
 import { cardPanelText } from "../shared/card-panel-text.ts";
-import { sharedText } from "../shared/text.ts";
 import { Icon } from "../shared/ui/icon.tsx";
 import { useComposition } from "../shared/ui/composition.ts";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
@@ -18,34 +16,10 @@ function Answer({ state, onSeek }: { readonly state: AskState; readonly onSeek: 
   const entry = state.entry;
   if (!entry) return null;
   const shared = cardPanelText();
-  const clickable = new Set(entry.clickable);
-  const parts = answerDisplayParts(entry.answer);
-  const content = [];
-  for (let index = 0; index < parts.length; index++) {
-    const { text, seconds } = parts[index]!;
-    if (seconds === undefined || !clickable.has(seconds)) {
-      content.push(text);
-      continue;
-    }
-    const next = parts[index + 1]?.text ?? "";
-    const punctuation = next.match(/^[。，、；：！？]+/)?.[0] ?? "";
-    content.push(
-      <span class="card-stamp-group" key={index}>
-        <button type="button" class="card-stamp" aria-label={sharedText().jumpTo(formatDuration(seconds))} onClick={() => onSeek(seconds)}>
-          {citationLabel(text)}
-        </button>
-        {punctuation}
-      </span>,
-    );
-    if (punctuation) {
-      content.push(next.slice(punctuation.length));
-      index++;
-    }
-  }
   return (
     <div class="card-answer" id="card-answer">
       <p class="card-question">{entry.question}</p>
-      <p class="card-answer-text">{content}</p>
+      <p class="card-answer-text"><AnswerText entry={entry} onSeek={onSeek} /></p>
       {entry.truncated ? <p class="card-note">{shared.ask.truncated}</p> : null}
       {state.unsaved ? <p class="card-note">{shared.ask.unsaved}</p> : null}
     </div>

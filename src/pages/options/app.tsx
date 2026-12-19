@@ -173,6 +173,7 @@ function TriageSection() {
 
 function DataSection({ state, enabled }: { readonly state: OptionsState; readonly enabled: boolean }) {
   const t = optionsText().data;
+  const statusId = useId();
   const [phase,setPhase]=useState("");
   const checking = useRef(false);
   const check = async (retry = false) => {
@@ -205,7 +206,9 @@ function DataSection({ state, enabled }: { readonly state: OptionsState; readonl
     <section class="card" id="learning-data">
       <h2>{t.title}</h2>
       <details>
-        <summary><span role="status">{t.phases[phase as keyof typeof t.phases] || t.checking}</span></summary>
+        <summary aria-labelledby={statusId}>
+          <span id={statusId} role="status">{t.phases[phase as keyof typeof t.phases] || t.checking}</span>
+        </summary>
         <p>{t.protection}</p>
         {phase==="protected"&&<p>{t.recovery}</p>}
       </details>
