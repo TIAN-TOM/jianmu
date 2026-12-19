@@ -743,6 +743,10 @@ test("卡片：能提问时发送图标在框里，空着点只聚焦，合成�
 
   await waitForChapterLayout(page);
   await page.click("#card-ask-input");
+  await page.composeText("正在选词");
+  await page.pressEnter();
+  assert.deepEqual(await page.evaluate(`[document.activeElement.value, !!document.querySelector(".card-asking, #card-answer")]`),
+    ["正在选词", false], "输入法的回车不发送，也不清空问题");
   await page.insertText("样例问题");
   await page.pressEnter();
   await page.waitFor("回答摆出来", `document.querySelector("#card-answer .card-answer-text")?.textContent === "样例回答见1:30。"`);

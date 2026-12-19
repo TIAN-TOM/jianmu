@@ -7,6 +7,7 @@ import { citationLabel, answerDisplayParts } from "../../core/qa/citations.ts";
 import { onOldTranscript, transcriptFingerprintOf, type QaRecord } from "../../core/notes/records.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import { Button } from "../shared/ui/button.tsx";
+import { useComposition } from "../shared/ui/composition.ts";
 import { useListExit, type ExitRowProps } from "../shared/ui/list-exit.ts";
 import { Menu } from "../shared/ui/menu.tsx";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
@@ -83,6 +84,7 @@ export function askReason(panel: Panel): string {
 export const canSend = (reason: string, question: string): boolean => !reason && Boolean(question.trim());
 
 export function QaTab({ panel }: { readonly panel: Panel }) {
+  const composition = useComposition();
   const question = panel.draft.value;
   const state = panel.qa.state.value;
   const transcript = panel.transcript.state.value;
@@ -103,7 +105,7 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
   };
   const submit = (event: Event): void => {
     event.preventDefault();
-    if (!canSend(reason, question)) return;
+    if (composition.active.current || !canSend(reason, question)) return;
     void panel.qa.ask(question);
     panel.draft.value = "";
   };
@@ -111,7 +113,7 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
     <div class="qa">
       <form class="qa-form" onSubmit={submit}>
         {/* 抽屉打开时焦点直接进这个框，不停在关闭按钮上。 */}
-        <input class="search-input" type="text" autoFocus placeholder={cardPanelText().ask.placeholder} aria-label={t.ask} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
+        <input {...composition.input} class="search-input" type="text" autoFocus placeholder={cardPanelText().ask.placeholder} aria-label={t.ask} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
         {locked ? (
           <Button variant="primary" disabled={panel.unlockBusy.value} onClick={()=>void unlockPanel(panel,unlockAsk ? ()=>{
             if (panel.draft.peek() !== question || !canSend(askReason(panel),question)) return;

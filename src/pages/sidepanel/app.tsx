@@ -10,6 +10,7 @@ import { ActivationNotice } from "../shared/ui/activation-notice.tsx";
 import { carriedList, carriedNotice } from "./carried.tsx";
 import { ACTIVATION_ICON, activationSections } from "../shared/ui/activation.ts";
 import { Button, IconButton } from "../shared/ui/button.tsx";
+import { useComposition } from "../shared/ui/composition.ts";
 import { Icon } from "../shared/ui/icon.tsx";
 import { Dock } from "../shared/ui/dock.tsx";
 import { Menu, type MenuItem } from "../shared/ui/menu.tsx";
@@ -136,6 +137,7 @@ function PanelTop({ panel, lines }: { readonly panel: Panel; readonly lines: rea
  * 刚打的字带进去，原因在抽屉里的按钮旁边。空着回车或点旁边的按钮只打开抽屉看历史。用表单提交，输入法选字时的回车不算。
  */
 function AskBox({ panel }: { readonly panel: Panel }) {
+  const composition = useComposition();
   const question = panel.draft.value;
   const input = useRef<HTMLInputElement>(null);
   const ask = cardPanelText().ask;
@@ -147,6 +149,7 @@ function AskBox({ panel }: { readonly panel: Panel }) {
   };
   const submit = (event: Event): void => {
     event.preventDefault();
+    if (composition.active.current) return;
     // 发送按钮随草稿清空而消失。先把焦点交给输入框，抽屉关闭后还能回到这里。
     input.current?.focus({ preventScroll: true });
     if (canSend(askReason(panel), question)) {
@@ -158,7 +161,7 @@ function AskBox({ panel }: { readonly panel: Panel }) {
   return (
     <>
       <form class="ask-entry" onSubmit={submit}>
-        <input ref={input} class="search-input" type="text" aria-label={ask.label} placeholder={ask.placeholder} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
+        <input {...composition.input} ref={input} class="search-input" type="text" aria-label={ask.label} placeholder={ask.placeholder} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
         {question.trim() ? (
           <button class="ask-send" data-ready={ready ? "true" : undefined} type="submit" aria-label={label} aria-keyshortcuts="Enter" title={label}>
             <Icon name={ready ? "enter" : "message"} />

@@ -662,10 +662,22 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
       await closeQaSheet(panel);
       await tap(panel, ".dock [aria-label='问答记录']");
       await waitIn(panel, "点「问答记录」打开问答抽屉", `${qaSheet}?.open === true`);
+      await waitIn(panel, "问答框有焦点", 'document.activeElement.matches(".qa-form input")');
+      await panel.composeText("正在选词");
+      await panel.pressEnter();
+      assert.equal(await panel.evaluate('document.activeElement.value'), "正在选词", "抽屉内确认候选词不提交");
+      await panel.composeText("");
       await closeQaSheet(panel);
       assert.ok(await stillFalse(async () => qaAsked(ctx.requests, since) || (await panel.evaluate(`document.querySelectorAll(".qa-entry").length > 0`)), 20), "只打开抽屉，不发问答请求");
 
-      await askFromDock(panel, "页面测试从底下问的");
+      await panel.evaluate(`document.querySelector(${JSON.stringify(ASK_INPUT)}).focus(), true`);
+      await panel.composeText("正在选词");
+      await panel.pressEnter();
+      assert.equal(await panel.evaluate(`${qaSheet}?.open`), false, "底栏选词不打开抽屉");
+      assert.equal(await panel.evaluate('document.activeElement.value'), "正在选词");
+      await panel.insertText("页面测试从底下问的");
+      assert.equal(qaAsked(ctx.requests, since), false, "上屏不发问答请求");
+      await panel.pressEnter();
       await until("模拟服务收到问答请求", () => qaAsked(ctx.requests, since)).catch(async (error) => {
         throw new Error(`${error.message}\n抽屉里显示：${await panel.evaluate(`(${qaSheet})?.innerText ?? ""`)}`);
       });

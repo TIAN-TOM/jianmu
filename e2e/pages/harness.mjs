@@ -194,6 +194,10 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
         await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", text: "\r", unmodifiedText: "\r", ...common }, sessionId);
         await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...common }, sessionId);
       },
+      /** 输入法仍在选词，按回车时浏览器可能同时触发表单提交。空串取消选词。 */
+      async composeText(text) {
+        await cdp.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length }, sessionId);
+      },
       /** 把一段字输进有焦点的输入框，跟输入法上屏一样触发输入事件。 */
       async insertText(text) {
         await cdp.send("Input.insertText", { text }, sessionId);
