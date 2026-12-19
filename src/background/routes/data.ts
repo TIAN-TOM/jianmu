@@ -1,6 +1,7 @@
 // 资料：导出、导入备份走两条长连接，清除本机数据是一条消息，都只收设置页。导出和清除确认启用之前也放行：
 // 只碰本机存储，不发平台和模型请求，不查标签页；导入要先确认启用。
 // 备份分段传：单条消息有大小上限，整份大了一次传不过去。
+import { transferProof } from "../../core/backup/integrity.ts";
 import { splitBackup } from "../../core/backup/parts.ts";
 import { RECORD_KINDS, type RecordKind } from "../../core/backup/records.ts";
 import { ok, type ErrorCode } from "../../core/errors.ts";
@@ -23,7 +24,12 @@ function isClearRequest(req: unknown): req is DataClearRequest {
   return isRecord(req) && Object.keys(req).length === 1 && (req.scope === "cache" || req.scope === "notes" || req.scope === "all");
 }
 
-const isExportIn = (message: unknown): message is BackupExportIn => isRecord(message) && hasOnly(message, ["type"]) && message.type === "start";
+const isExportIn = (message: unknown): message is BackupExportIn =>
+  isRecord(message) &&
+  ((hasOnly(message, ["type", "partial", "legacy"]) && message.partial === true && message.legacy === true) ||
+    hasOnly(message, ["type"]) ||
+    (hasOnly(message, ["type", "partial"]) && typeof message.partial === "boolean")) &&
+  message.type === "start";
 
 function isImportIn(message: unknown): message is BackupImportIn {
   return (
@@ -56,15 +62,30 @@ export function dataPorts({ data, log }: DataRouteDeps): DataPorts {
         const session = data.openExport();
         let started = false;
         return {
-          async onMessage() {
+          async onMessage(message) {
             if (started) return;
             started = true;
             try {
+              const proof = transferProof();
+              if (session.stream) {
+                const skipped = await session.stream(
+                  !!message.partial,
+                  (counts, exportedAt) => port.post({ type: "head", counts, exportedAt }),
+                  (part) => port.post({ type: "part", part, seq: proof.add(part) }),
+                  !!message.legacy,
+                );
+                port.post({ type: "end", ...skipped, ...(await proof.end()) });
+                return;
+              }
               const backup = await session.read();
               const { exportedAt, notes, overviews, qa, translations } = backup;
-              port.post({ type: "head", exportedAt, counts: { notes: notes.length, overviews: overviews.length, qa: qa.length, translations: translations.length } });
-              for (const part of splitBackup(backup)) port.post({ type: "part", part });
-              port.post({ type: "end" });
+              port.post({
+                type: "head",
+                exportedAt,
+                counts: { notes: notes.length, overviews: overviews.length, qa: qa.length, translations: translations.length },
+              });
+              for (const part of splitBackup(backup)) port.post({ type: "part", part, seq: proof.add(part) });
+              port.post({ type: "end", ...(await proof.end()) });
             } catch (error) {
               abort(port, log, "导出备份", error);
             }
@@ -108,8 +129,19 @@ export function dataPorts({ data, log }: DataRouteDeps): DataPorts {
   };
 }
 
-export function dataRoutes({ data }: Pick<DataRouteDeps, "data">): { readonly "data.clear": Route<"data.clear"> } {
+export function dataRoutes({ data }: Pick<DataRouteDeps, "data">): {
+  readonly "data.clear": Route<"data.clear">;
+  readonly "data.protection": Route<"data.protection">;
+} {
   return {
+    "data.protection": {
+      senders: ["page"],
+      pages: ["options"],
+      beforeEnable: true,
+      validate: (req): req is { retry?: boolean } =>
+        isRecord(req) && (hasOnly(req, []) || (hasOnly(req, ["retry"]) && typeof req.retry === "boolean")),
+      handler: async (req) => ok({ phase: (await data.protection?.(req.retry)) ?? "ready" }),
+    },
     "data.clear": {
       senders: ["page"],
       pages: ["options"],

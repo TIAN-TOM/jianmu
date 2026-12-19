@@ -1,6 +1,6 @@
 // 设置页。确认启用之前只显示启用说明，和确认前就允许的导出备份、清除本机数据；确认之后才有 AI 服务、YouTube、打开就出结论、速读和精读、播放页卡片和外观（要先设置好才能用的排在前面）。「关于」一节启用前后都有。
 // 状态和动作都在 state.ts，这里只渲染。文字取自文案表（text.ts），跟着界面语言重画。
-import { useId, useRef, useState } from "preact/hooks";
+import { useEffect,useId, useRef, useState } from "preact/hooks";
 import type { ClearScope } from "../../core/clear-guard.ts";
 import { ACTIVATION_TABLE, noticeLines, noticeStatus, type ActivationKind, type NoticeItem } from "../../core/consent.ts";
 import { describe } from "../../core/errors.ts";
@@ -166,6 +166,23 @@ function TriageSection() {
 
 function DataSection({ state, enabled }: { readonly state: OptionsState; readonly enabled: boolean }) {
   const t = optionsText().data;
+  const [phase,setPhase]=useState("");
+  const checking = useRef(false);
+  const check = async (retry = false) => {
+    if (checking.current) return;
+    checking.current = true;
+    if (retry) setPhase("");
+    try { setPhase(await state.protection?.(retry) ?? ""); }
+    finally { checking.current = false; }
+  };
+  useEffect(()=>{
+    if(!working)void check();
+  },[state.busy.value]);
+  useEffect(()=>{
+    if(!["copy","clean","verify"].includes(phase))return;
+    const timer=setInterval(()=>void check(),2500);
+    return ()=>clearInterval(timer);
+  },[phase]);
   const file = useRef<HTMLInputElement>(null);
   const busy = state.busy.value;
   const working = busy !== null;
@@ -180,7 +197,19 @@ function DataSection({ state, enabled }: { readonly state: OptionsState; readonl
   return (
     <section class="card" id="learning-data">
       <h2>{t.title}</h2>
+      <details>
+        <summary><span role="status">{t.phases[phase as keyof typeof t.phases] || t.checking}</span></summary>
+        <p>{t.protection}</p>
+        {phase==="protected"&&<p>{t.recovery}</p>}
+      </details>
+      {["quota","blocked","protected","damaged","clearing","rescue","unconfirmed"].includes(phase)&& <div class="actions">
+        <Button disabled={working} onClick={()=>void check(true)}>{optionsText().retry}</Button>
+        {phase!=="clearing"&&<Button disabled={working} onClick={()=>void state.exportBackup(true)}>{t.partial}</Button>}
+        {(phase==="protected"||phase==="damaged"||phase==="unconfirmed"||phase==="rescue")&&<details><summary>{t.legacyTitle}</summary><p>{t.legacy}</p>
+          <Button disabled={working} onClick={()=>void state.exportBackup(true,true)}>{t.legacyTitle}</Button></details>}
+      </div>}
       <p class="hint">{t.hint}</p>
+      <p class="hint">{t.warning}</p>
       <div class="actions">
         <Button disabled={working} onClick={() => void state.exportBackup()}>
           {busy === "export" ? t.exporting : t.export}

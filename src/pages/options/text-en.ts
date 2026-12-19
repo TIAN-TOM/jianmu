@@ -45,6 +45,9 @@ export const OPTIONS_EN: OptionsText = {
   },
 
   data: {
+    addressFailure:"The service address is unavailable. Model requests are disabled. You can still lock or delete your key.",
+    checking:"Checking local data…",recovery:"Export and check readable data first. Keep this browser open. Avoid uninstalling or clearing data. Check independent backups in a new Chrome profile.",legacyTitle:"Export older copies",legacy:"These readable originals may predate your latest edits. Keep them separate from your current data.",unknownCount:"Only readable items were exported. The number missing is unknown.",noReadable:"No readable items to export. No file was created.",
+    protection:"Study data is encrypted automatically on this device. Anyone with access to this browser profile can still read it. Locking the API key only restricts model access.", warning:"JSON and Markdown exports are unencrypted. Keep them safe and retain your original subtitle files.", partial:"Export readable items only",partialCount:(n:number,m:number)=>`Exported ${n} items. Omitted ${m}.`, phases:{rescue:"A clear operation is incomplete. Export other readable data before retrying.",unconfirmed:"An earlier clear request could not be verified. Migration is paused. Export your data before deciding whether to clear it again.","ready": "Local encryption is on.", "copy": "Encrypting existing data…", "waiting": "Originals retained until verification at the next browser start.", "verify": "Verifying encrypted data…", "clean": "Removing verified originals…", "damaged": "Some items cannot be opened. Retry or export readable items.", "protected": "Unable to verify the data or keys. Keep this browser profile. Avoid clearing data or uninstalling.", "quota": "Storage is full. Free some space and retry.", "blocked": "Close other windows using the database and retry.", "clearing": "Clearing is incomplete. Please retry."},
     title: "Saved data",
     hint: "Backups exclude personal ratings, API keys, settings and imported subtitle files. Restoring a backup merges your data and keeps anything stored only on this device.",
     exporting: "Exporting…",
@@ -60,7 +63,7 @@ export const OPTIONS_EN: OptionsText = {
     clearNotesQuestion: "Delete notes for every video on this computer? This can't be undone.",
     clearNotesConfirm: "Delete notes",
     clearAll: "Clear all data",
-    clearAllQuestion: "Clear all local data? This deletes notes, overviews, Q&A, ratings, imported subtitles, cached data, settings and your API key. Ratings aren’t backed up. This can’t be undone.",
+    clearAllQuestion: "Clear study records, ratings, caches, settings, keys and consent in this Chrome profile? This cannot be undone. Backups exclude ratings and imported subtitles. Exported files, site permissions, passkeys and data already received by providers are unaffected.",
     clearAllConfirm: "Clear everything",
   },
 
@@ -138,9 +141,8 @@ export const OPTIONS_EN: OptionsText = {
     clearKeyConfirm: "Delete key",
     keyHint: "By default the key is forgotten when you close the browser or Jianmu updates, so you'll need to enter it again.",
     localKeyHint: " If a service on this computer doesn't need a key, leave this blank.",
-    remember: "Remember the key on this computer",
-    rememberAsk: { label: "Remember the key?", question: "Remember the key on this computer?", yes: "Remember", no: "No thanks" },
-    rememberHint: "The key is stored unencrypted in the extension's storage on this computer and keeps working after a browser restart. Any program or person that can read this computer's browser data could get the key, so don't turn this on for a shared computer. Unticking deletes the copy on this computer straight away. The key is never included in backups or synced with your browser account.",
+    remember: "Encrypt and save with a passkey",
+    rememberHint: "Verify your identity after restarting Chrome. The encrypted API key stays on this device and is excluded from backups. Your provider may sync the passkey. Removing the encrypted key does not delete the passkey.",
     model: "Model",
     modelPlaceholder: "Enter a model name, or fetch the list with the button on the right",
     modelPick: "Choose from fetched models",
@@ -184,7 +186,7 @@ export const OPTIONS_EN: OptionsText = {
     updated: "The notice has changed. Here's what's new:",
     full: "See the full notice",
     agree: "I understand and agree to send the above when I use AI features",
-    agreeHint: "No AI requests are sent until you tick this. Unticking takes effect straight away.",
+    agreeHint: "No model requests are sent without your consent. Withdrawing consent stops new requests. Requests already sent may still incur charges.",
   },
 
   efforts: {
@@ -210,7 +212,7 @@ export const OPTIONS_EN: OptionsText = {
 
   auto: {
     title: "Summarise on open",
-    hint: "When this is on, a video longer than the set length gets an overview and a key takeaway as soon as you open it, shown on the video page card. Tabs opened in the background are queued too, including ones already open when you turn this on. Each video uses your API credit, so the more tabs you open, the more you spend. Up to two are generated at a time, and no more than 40 every 10 minutes. Videos in other languages aren't translated automatically.",
+    hint: "Videos over the threshold are queued for an overview and key takeaway. This includes background tabs and videos already open when you turn this on. Subtitles and video details may be sent and charges may apply before you watch. Up to two videos at once and 40 in 10 minutes. Subtitles are not translated automatically.",
     instant: "Changes take effect straight away.",
     toggle: "Summarise on open (uses API credit)",
     askLabel: "Agree to the data notice before turning this on",
@@ -232,7 +234,7 @@ export const OPTIONS_EN: OptionsText = {
     noPermission: (origin) => `Access to ${origin} wasn't granted, so AI features can't be used.`,
     notSaved: (reason) => `Not saved: ${reason}`,
     saved: "Saved.",
-    savedRemembered: "Saved. The key is remembered on this computer.",
+    savedRemembered: "API key encrypted and saved on this device.",
     savedNotReady: (errors) => `Saved, but AI features can't be used yet: ${errors}`,
     modelsFailed: (reason) => `Saved, but the model list couldn't be fetched: ${reason}`,
     fetchedNone: "Saved, but the service didn't return any models. Enter a model name yourself.",
@@ -241,7 +243,7 @@ export const OPTIONS_EN: OptionsText = {
     fetchedReady: (head, notes) => [`${head}. You can choose one in the model field.`, ...notes].join(" "),
     notListed: (model) => `“${model}” isn't in the list. It may be an old name or a typo, so check it. Some services also accept aliases that aren't listed.`,
     notReady: (errors) => `AI features can't be used yet: ${errors}`,
-    keyMissing: "There's no key here yet. Unless “Remember the key on this computer” is ticked, you need to enter it again after restarting the browser or updating the extension.",
+    keyMissing: "Enter an API key. Session keys are cleared on restart or update.",
     connected: (feature, model, reply, truncated) => `${feature} (${model}) is connected. Reply: “${reply}”${truncated ? " (cut short)" : ""}`,
     testFailed: (feature, reason) => `${feature}: ${reason}`,
     rememberAfterSave: "The key will be remembered on this computer once you click “Save”.",
@@ -278,7 +280,8 @@ export const OPTIONS_EN: OptionsText = {
         qa.skipped ? plural(qa.skipped, "Q&A entry", "Q&A entries") : "",
         translations.skipped ? plural(translations.skipped, "translation", "translations") : "",
       ].filter(Boolean);
-      if (skipped.length) parts.push(`Skipped ${skipped.join(", ")} in the backup because the format was wrong.`);
+      if (skipped.length) parts.push(`Skipped ${skipped.join(", ")} because the backup was incomplete or merging could remove local content.`);
+      if(translations.omittedSegments) parts.push(`The storage limit prevented ${translations.omittedSegments} translated or tidied segments from being restored. Keep the original backup.`);
       if (promptsDropped) parts.push("Custom prompts in the backup weren't imported, as only the built-in prompts are used now.");
       return parts.join(" ");
     },

@@ -78,7 +78,7 @@ Select an image to see it at full size. The card shows chapter four of nine. The
 
 Jianmu uses the Chrome side panel and requires Chrome 116 or later. You don’t need a Jianmu account.
 
-Tested by hand on real video pages in Chrome 159 on macOS 27.
+Version 0.1.0 was tested by hand on real video pages in Chrome 159 on macOS 27.
 
 ### Install
 
@@ -110,7 +110,11 @@ npm run package
 
 ### Update without losing your data
 
-Copy the new package contents over the existing files in the same folder. **Keep the extension installed.** Removing it deletes local data. Jianmu reloads when it detects the new files, waiting for any generation, export, restore or data clearing to finish. Reopen the side panel afterwards. If you didn’t ask Jianmu to remember your key, you’ll need to enter it again.
+**Before updating from 0.1.0, make sure you can retrieve or replace your API key.** Version 0.1.1 removes the old unencrypted copy. Backups exclude keys. Enter your key again after the update.
+
+Export a backup first and keep the original subtitle files separately. Version 0.1.1 encrypts study material automatically and checks the migration on the next browser startup. Check its status in Settings. If verification fails, keep your profile and avoid downgrading, uninstalling or clearing data. Chrome can decrypt the records automatically, so anyone with access to the full profile may still read them. Exported JSON, Markdown and subtitle files are unencrypted.
+
+Copy the new package contents over the existing files in the same folder. **Keep the extension installed.** Removing it deletes local data. Jianmu reloads when it detects the new files, waiting for any generation, export, restore or data clearing to finish. Reopen the side panel afterwards. Enter your session key again or unlock your encrypted key.
 
 Jianmu doesn’t check for updates. To receive notifications, select **Watch → Custom → Releases** on GitHub.
 
@@ -119,7 +123,7 @@ Jianmu doesn’t check for updates. To receive notifications, select **Watch →
 Jianmu has no developer-operated server. Your browser stores your notes, overviews, Q&A history, settings and caches locally. Your last 500 video ratings stay on this device and are never uploaded or included in backups. Clearing the cache keeps your ratings. Clearing all data removes them. Read the [privacy policy](PRIVACY.md) for details.
 
 - You give separate consent before using a model. Depending on the feature, Jianmu sends your chosen service the subtitles, video details, questions, relevant official summaries or a frame you ask it to explain. The extension uses that frame once and doesn’t save it. Bring your own API key for cloud services and pay the provider directly. Leave the key blank for a local service that doesn’t require one.
-- By default, the key lasts for the current session. If you choose to remember it, Jianmu stores an unencrypted copy locally. Avoid this on a shared computer.
+- The default is session-only storage. On supported devices, choose “Encrypt and save with a passkey” to unlock after restarting Chrome. Your provider may sync the passkey. If you lose it, enter your API key again. Unlocking or re-entering a key skips videos already open.
 - **Summarise on open** is off by default. Once enabled, it queues videos above your duration threshold, including background tabs and YouTube videos you’ve granted access to. The threshold starts at ten minutes. The service receives the subtitles, title, duration, creator or channel name and description. Opening more tabs can use more of your quota.
 - Translation is manual. Once started, translation and subtitle tidying continue in the background after you close the side panel. They use your quota until they finish or you stop them.
 

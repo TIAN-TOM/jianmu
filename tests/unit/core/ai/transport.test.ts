@@ -2899,3 +2899,29 @@ test("服务的原话：请求时回显了完整密钥，原话里也看不到",
   assert.ok(!said.includes(key));
   assert.ok(!said.includes("0000aaaa"));
 });
+
+test("第一次发送后锁定并立即解锁，旧重试与翻页凭据都失效", async()=>{
+  let keyEpoch="first";
+  const getSettings=async()=>({...makeSettings({}),keyEpoch});
+  const initial=await getSettings();
+  let sends=0;
+  const t=makeTransport(async()=>{
+    sends++;
+    keyEpoch="second";
+    return openaiReply("", {finish_reason:"length"});
+  },{getSettings});
+  await assert.rejects(t.requestAiCompletion({messages:MESSAGES,maxTokens:100,lang:"zh"}),{code:"TASK_CANCELED"});
+  const guarded=createConsentGuardedGetter({getSettings,settingsRules:SETTINGS.settingsRules, send:async()=>{sends++;}});
+  await assert.rejects(guarded({url:initial.aiBaseUrl,headers:{}},initial),{code:"TASK_CANCELED"});
+  assert.equal(sends,1);
+});
+
+test("429 退避期间锁定并立即解锁，旧的请求不会重发",async()=>{
+  let keyEpoch="first", sent=0;
+  const t=makeTransport(async()=>{
+    sent++;
+    return {ok:false,status:429,headers:new Headers({"retry-after":"1"}),text:json({error:{message:"rate limited"}})};
+  },{getSettings:async()=>({...makeSettings({}),keyEpoch}),sleep:async()=>{keyEpoch="new";}});
+  await assert.rejects(t.requestAiCompletion({messages:MESSAGES,maxTokens:100,lang:"zh"}),{code:"TASK_CANCELED"});
+  assert.equal(sent,1);
+});

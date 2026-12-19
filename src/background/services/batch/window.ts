@@ -55,6 +55,7 @@ export interface WindowBatch {
   count(windowId: number, listener: WindowListener): Promise<void>;
   start(windowId: number, listener: WindowListener): Promise<void>;
   stop(windowId: number): void;
+  stopAll(): void;
   retry(windowId: number, video: VideoKey, listener: WindowListener): Promise<void>;
   watch(windowId: number, listener: WindowListener): void;
   dismiss(windowId: number, listener: WindowListener): void;
@@ -103,6 +104,7 @@ export function titleOfTab(title: string, fallback: string): string {
 export function createWindowBatch(deps: WindowBatchDeps): WindowBatch {
   const { log } = deps;
   const { rules } = deps;
+  let session = 0;
   const runs = new Map<number, Run>();
   /** 每个端口最近一次清点的结果，按窗口记。 */
   const counted = new Map<string, Map<number, readonly WindowCountItem[]>>();
@@ -310,7 +312,8 @@ export function createWindowBatch(deps: WindowBatchDeps): WindowBatch {
       if (current && busy(current)) return refuse(listener, windowId, "BATCH_RUNNING");
       const items = counted.get(listener.id)?.get(windowId)?.filter((item) => item.state === "to-generate") ?? [];
       if (items.length === 0) return refuse(listener, windowId, "BATCH_NOT_COUNTED");
-      if (!(await deps.ai.configCheck()).ready) return refuse(listener, windowId, "NO_AI_CONFIG");
+      const expected = session;
+      if (!(await deps.ai.configCheck()).ready || session !== expected) return refuse(listener, windowId, "NO_AI_CONFIG");
       // 等配置检查的工夫别的页面已经开了一批。
       const again = runs.get(windowId);
       if (again && busy(again)) return refuse(listener, windowId, "BATCH_RUNNING");
@@ -330,6 +333,11 @@ export function createWindowBatch(deps: WindowBatchDeps): WindowBatch {
       await pace(run);
     },
 
+    stopAll() {
+      session++;
+      counted.clear();
+      for (const id of runs.keys()) this.stop(id);
+    },
     stop(windowId) {
       const run = runs.get(windowId);
       if (!run || !busy(run)) return;
@@ -348,7 +356,8 @@ export function createWindowBatch(deps: WindowBatchDeps): WindowBatch {
       const run = runs.get(windowId);
       const entry = run?.entries.get(video);
       if (!run || !entry || !RETRYABLE.has(entry.status)) return;
-      if (!(await deps.ai.configCheck()).ready) return refuse(listener, windowId, "NO_AI_CONFIG");
+      const expected = session;
+      if (!(await deps.ai.configCheck()).ready || session !== expected) return refuse(listener, windowId, "NO_AI_CONFIG");
       if (!RETRYABLE.has(entry.status)) return;
       const since = deps.guard.epoch();
       run.stopping = false;

@@ -51,7 +51,7 @@ export const PANEL_ZH = {
   },
 
   notices: {
-    connect: "视频页还没连上简幕，刷新后才能跳转和跟着播放滚动",
+    connect: "视频页还没连上简幕。若页面已加载完，请刷新视频页。",
     reloadPage: "刷新视频页",
     switchedToStudy: "已切到精读",
     backToSkim: "回到速读",
@@ -174,6 +174,8 @@ export const PANEL_ZH = {
   },
 
   notes: {
+    incomplete:"部分目录无法读取，以下笔记可能不完整。",
+    searching:"正在查找…",damaged:(n:number)=>`有 ${n} 条笔记暂时无法打开，原记录已保留。`,unsaved:"还没保存。内容已留在当前页面，请重试或复制。", retry:"重试",copy:"复制",plain:"导出的 Markdown 文件未加密，请妥善保管。",
     saved: "已存为笔记",
     duplicate: "这个时间点已经有一条笔记",
     deleted: "已删除这条笔记",
@@ -226,7 +228,7 @@ export const PANEL_ZH = {
     exportSrt: "导出 SRT",
     exportSrtHint: (mode: string) => `内容跟着${mode}视图`,
     importFile: "导入字幕文件",
-    importHint: "SRT 或 VTT，只存在这台电脑上",
+    importHint: "SRT 或 VTT。备份不含导入字幕，请保留源文件。",
     removeImport: "移除导入的字幕",
     removeImportHint: "换回视频网站的字幕",
     imported: (fileName: string) => `已导入 ${fileName}，只存在这台电脑上`,
@@ -253,6 +255,8 @@ export const PANEL_ZH = {
     matches: (count: number) => `${count} 处`,
     backToCurrent: "回到当前句",
     loading: "正在读取字幕…",
+    waitForPage: "视频页连上后就能读取字幕。等页面加载完，如果还不能读取，请检查连接。",
+    checkConnection: "检查连接",
     readTitle: "读取这个视频的字幕",
     read: "读取字幕",
     manualReadHint: "先在视频页上打开文字稿，等文字出来，再点读取。简幕只读文字稿里已经显示的内容。",

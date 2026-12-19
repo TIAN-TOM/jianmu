@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { VideoKey } from "../../../../src/core/video-ref.ts";
 import { createPlayer, RECONNECT_MS } from "../../../../src/pages/sidepanel/player.ts";
-import { nextTurn } from "../../../helpers/deferred.ts";
+import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { until } from "../../../helpers/wait-until.ts";
 
 const VIDEO = "youtube:jmSample0001" as VideoKey;
@@ -61,5 +61,69 @@ test("一直连不上：问完这几次就停；换了视频以后旧的重问�
   stale?.run();
   await nextTurn();
   assert.equal(asks(), before, "作废的重问不再发");
+  player.stop();
+});
+
+test("跳转后立即记笔记取新时间，不等待下一次字幕轮询", async () => {
+  let atSec = 15;
+  const player = createPlayer({ tabs: { async sendMessage() {
+    return { ok: true, value: { status: "playing", atSec, durationSec: 99 } };
+  } } });
+  player.watch(7, VIDEO);
+  await until(() => player.position.peek()?.atSec === 15);
+  atSec = 41.25;
+  assert.equal(await player.positionForNote(7, VIDEO), 41.25);
+  assert.equal(await player.positionForNote(8, VIDEO), null);
+  assert.equal(await player.positionForNote(7, OTHER), null);
+  player.stop();
+});
+
+test("记笔记期间切走再返回、广告、播放失败或失联，都不能用过期位置", async () => {
+  let state: unknown = { status: "paused", atSec: 5, durationSec: 100 };
+  const player = createPlayer({ tabs: { async sendMessage() {
+    if (state === null) throw new Error("disconnected");
+    return { ok: true, value: state };
+  } } });
+  player.watch(7, VIDEO);
+  await nextTurn();
+  const pending = player.positionForNote(7, VIDEO);
+  player.watch(7, OTHER);
+  player.watch(7, VIDEO);
+  assert.equal(await pending, null);
+  for (state of [{ status:"ad" }, { status:"paused",atSec:0,durationSec:0 }, null])
+    assert.equal(await player.positionForNote(7, VIDEO), null);
+  player.stop();
+});
+
+test("同一标签页切换视频后，上一条迟到的回复不能使新页面提前可读", async () => {
+  const old = deferred();
+  let calls = 0;
+  const player = createPlayer({
+    tabs: { sendMessage: () => ++calls === 1 ? old.promise.then(() => ({ ok: true, value: { status: "paused", atSec: 1, durationSec: 20 } })) : Promise.resolve(undefined) },
+    later: () => undefined,
+  });
+  player.watch(7, VIDEO);
+  player.watch(7, OTHER);
+  await nextTurn();
+  old.resolve();
+  await nextTurn();
+  assert.equal(player.connected.value, false);
+  player.stop();
+});
+
+test("重连用尽后，同一视频重新加载完成会重新探测，晚到的其他页事件不探测", async () => {
+  const { player, pending, asks } = setup(RECONNECT_MS.length + 1);
+  player.watch(7, VIDEO);
+  for (const _ of RECONNECT_MS) {
+    assert.ok(await until(() => pending.length === 1));
+    pending.shift()?.run();
+  }
+  await nextTurn();
+  assert.equal(player.connected.peek(), false);
+  player.pageLoaded(8, VIDEO);
+  player.pageLoaded(7, OTHER);
+  assert.equal(asks(), RECONNECT_MS.length + 1);
+  player.pageLoaded(7, VIDEO);
+  assert.ok(await until(() => player.connected.peek() === true));
   player.stop();
 });

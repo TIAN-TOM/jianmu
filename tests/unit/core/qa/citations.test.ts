@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { citationLabel, groundQaAnswer, splitAnswerByTimestamps } from "../../../../src/core/qa/citations.ts";
+import { answerDisplayParts, citationLabel, groundQaAnswer, splitAnswerByTimestamps } from "../../../../src/core/qa/citations.ts";
 
 test("问答的按钮按时分秒显示，区间的两端分别换算，原文和跳转的秒数保留", () => {
   const [part] = splitAnswerByTimestamps("[59:59-1000:30]");
@@ -52,4 +52,31 @@ test("短引在不同位置重复时只认确实相符的起点；没写原文�
   ].join("\n"), rows);
   assert.equal(result.answer, "请带行李。[1:37]\n第二次靠岸。[1:37]");
   assert.deepEqual(result.citations, [{ startSeconds: 97, quote: "船已经靠岸。请带好行李。" }]);
+});
+
+test("只有出处或标点的行不构成回答，也不把它的时间点挂到别的结论上", () => {
+  const rows = [{ start: 4, text: "河岸" }, { start: 8, text: "涨水" }];
+  assert.deepEqual(groundQaAnswer("前一句没有依据。\n【0:04|河岸】。", rows), { answer: "", citations: [] });
+  assert.deepEqual(groundQaAnswer("【0:04|河岸】\n涨水了。【0:08|涨水】", rows), {
+    answer: "涨水了。[0:08]", citations: [{ startSeconds: 8, quote: "涨水" }],
+  });
+  assert.equal(groundQaAnswer("8【0:08|涨水】", rows).answer, "8[0:08]");
+});
+
+test("相邻的相同时间只显示一次，不合并区间、不同落点或另一句的引用", () => {
+  const parts = answerDisplayParts("甲[1:22][1:22] [1:22][1:23][1:23-1:24]\n乙[1:22]");
+  assert.deepEqual(parts.map(part => part.text), ["甲", "1:22", "1:23", "1:23-1:24", "\n乙", "1:22"]);
+  assert.deepEqual(answerDisplayParts("[1:22]\n[1:22]").map(part => part.text), ["1:22", "\n", "1:22"]);
+});
+
+test("已有出处的正文紧跟另一条独立短引时保留两个落点，不跨越未核实的正文", () => {
+  const rows = [{ start: 15, text: "先入库" }, { start: 32, text: "再贴标" }];
+  const line = "入库后再贴标。【0:15|先入库】";
+  const extra = "【0:32|再贴标】";
+  const result = groundQaAnswer(line + "\n" + extra, rows);
+  assert.equal(result.answer, "入库后再贴标。[0:15]\n[0:32]");
+  assert.deepEqual(result.citations.map(c => c.startSeconds), [15, 32]);
+  for (const gap of ["", "另一条没有出处的说法", "假说。【0:15|不存在】"]) {
+    assert.deepEqual(groundQaAnswer([line, gap, extra].join("\n"), rows).citations.map(c => c.startSeconds), [15]);
+  }
 });

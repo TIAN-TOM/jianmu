@@ -30,6 +30,7 @@ export interface TaskView {
 
 /** 任务创建时取定的生成配置，跑到一半改设置也不影响这个任务。effort 是实际生效的档位。 */
 export interface FrozenGen {
+  readonly keyEpoch?: string;
   readonly feature: FeatureId;
   readonly baseUrl: string;
   readonly model: string;

@@ -2,7 +2,10 @@
 // 导出：后台先报每类多少条，再一段段发记录，这里拼回整份。导入：这里先认格式、读出记录，
 // 再一段段发给后台合并，每段等后台回了才发下一段；计数按主键去重，和整份一次合并算出来的一样。
 // 导出交给下载、导入读所选文件也在这里，都回一句给用户看的结果。
-import { BACKUP_KIND, BACKUP_VERSION, backupText, readBackup, type Backup } from "../../core/backup/format.ts";
+import { fileCheck, verifiedFile } from "../../core/backup/file-check.ts";
+import { transferProof } from "../../core/backup/integrity.ts";
+import { BACKUP_KIND, BACKUP_VERSION, readBackup, type Backup } from "../../core/backup/format.ts";
+import type { TranslationRecord } from "../../core/notes/records.ts";
 import { joinParts, splitBackup, type BackupPart } from "../../core/backup/parts.ts";
 import { RECORD_KINDS, type ImportedBackup, type RecordKind } from "../../core/backup/records.ts";
 import { fail, ok, type ErrorCode, type Failure, type Result } from "../../core/errors.ts";
@@ -46,23 +49,34 @@ function stopped(event: { readonly type: string; readonly code?: ErrorCode }): E
 }
 
 /** 从后台取一份完整的备份：条数和开头报的对不上就算没传完。 */
-export async function receiveBackup(api: Pick<PageApi, "connect">): Promise<Result<Backup>> {
+export async function receiveBackup(api: Pick<PageApi, "connect">, partial = false): Promise<Result<Backup & { skipped?: number }>> {
+  const proof = transferProof();
   const { port, next } = open(api, "backup.export");
   try {
-    if (!port.post({ type: "start" })) return fail(stopped(await next()));
+    if (!port.post(partial ? { type: "start", partial: true } : { type: "start" })) return fail(stopped(await next()));
     const first = await next();
     if (first.type !== "head") return fail(stopped(first));
     const parts: BackupPart[] = [];
     for (;;) {
       const event = await next();
       if (event.type === "part") {
+        if (proof.add(event.part) !== event.seq) return fail("BACKGROUND_DROPPED");
         parts.push(event.part);
         continue;
       }
       if (event.type !== "end") return fail(stopped(event));
+      if (!(await proof.matches(event)) || event.unknownCount) return fail("BACKGROUND_DROPPED");
       const contents = joinParts(parts);
-      if (RECORD_KINDS.some((kind) => contents[kind].length !== first.counts[kind])) return fail("BACKGROUND_DROPPED");
-      return ok({ kind: BACKUP_KIND, version: BACKUP_VERSION, exportedAt: first.exportedAt, ...contents });
+      const missing = RECORD_KINDS.reduce((n, k) => n + first.counts[k] - contents[k].length, 0);
+      if (missing !== (partial ? (event.skipped ?? 0) : 0) || RECORD_KINDS.some((k) => contents[k].length > first.counts[k]))
+        return fail("BACKGROUND_DROPPED");
+      return ok({
+        kind: BACKUP_KIND,
+        version: BACKUP_VERSION,
+        exportedAt: first.exportedAt,
+        ...contents,
+        ...(partial ? { skipped: missing } : {}),
+      });
     }
   } finally {
     port.close();
@@ -93,6 +107,7 @@ async function sendBackup({ port, next }: Channel<"backup.import">, imported: Im
   const tallies = Object.fromEntries(
     RECORD_KINDS.map((kind) => [kind, { added: new Set<string>(), updated: new Set<string>(), skipped: imported.skipped[kind] }]),
   ) as Record<RecordKind, Tally>;
+  let omittedSegments = 0;
   const parts = splitBackup(imported.contents);
   for (const [seq, part] of parts.entries()) {
     if (!port.post({ type: "part", seq, kind: part.kind, records: part.records })) return fail(stopped(await next()));
@@ -102,11 +117,17 @@ async function sendBackup({ port, next }: Channel<"backup.import">, imported: Im
     for (const key of event.added) tally.added.add(key);
     for (const key of event.updated) tally.updated.add(key);
     tally.skipped += event.skipped;
+    if (part.kind === "translations") omittedSegments += event.omittedSegments ?? 0;
   }
   const counts = Object.fromEntries(
     RECORD_KINDS.map((kind) => {
       const { added, updated, skipped } = tallies[kind];
-      const count: ImportCount = { added: added.size, updated: [...updated].filter((key) => !added.has(key)).length, skipped };
+      const count: ImportCount = {
+        ...(kind === "translations" && omittedSegments ? { omittedSegments } : {}),
+        added: added.size,
+        updated: [...updated].filter((key) => !added.has(key)).length,
+        skipped,
+      };
       return [kind, count];
     }),
   ) as Record<RecordKind, ImportCount>;
@@ -122,26 +143,89 @@ export function importSummary(reply: BackupImportReply, lang: UiLang): string {
  * 备份收发失败时给用户看的一句话。中途断开对备份来说不是「可能计费、先别重试」：导出再点一次就行；
  * 导入可能已经写进去一部分，再导一次同一个文件不会重复。其余的失败按 failureText 说。
  */
-export function backupFailureText(failure: Failure, kind: "export" | "import", failureText: (failure: Failure) => string, lang: UiLang): string {
+export function backupFailureText(
+  failure: Failure,
+  kind: "export" | "import",
+  failureText: (failure: Failure) => string,
+  lang: UiLang,
+): string {
   const t = textOf(lang).backup;
-  if (failure.code === "BACKGROUND_DROPPED" || failure.code === "BACKGROUND_UNREACHABLE") return kind === "export" ? t.exportDropped : t.importDropped;
+  if (failure.code === "BACKGROUND_DROPPED" || failure.code === "BACKGROUND_UNREACHABLE")
+    return kind === "export" ? t.exportDropped : t.importDropped;
   return (kind === "export" ? t.exportFailed : t.importFailed)(failureText(failure));
 }
 
-/** 导出备份并交给下载，stamp 是文件名里的日期。回一句给用户看的结果。 */
+/** 出口只留下载所需的文本块和最后一条可能跨段的译文。未收到完整结束标记时不交给下载。 */
 export async function exportBackupFile(
   api: Pick<PageApi, "connect">,
   download: (filename: string, chunks: readonly string[]) => void,
   stamp: string,
   failureText: (failure: Failure) => string,
   lang: UiLang,
+  partial = false,
+  legacy = false,
 ): Promise<Status> {
-  const reply = await receiveBackup(api);
-  if (!reply.ok) return { text: backupFailureText(reply, "export", failureText, lang), tone: "error" };
   const t = textOf(lang).backup;
-  download(t.fileName(stamp), backupText(reply.value));
-  const { notes, overviews, qa, translations } = reply.value;
-  return { text: t.exported({ notes: notes.length, overviews: overviews.length, qa: qa.length, translations: translations.length }), tone: "ok" };
+  const proof = transferProof();
+  const { port, next } = open(api, "backup.export");
+  const error = (code: ErrorCode): Status => ({ text: backupFailureText(fail(code), "export", failureText, lang), tone: "error" });
+  try {
+    if (!port.post(legacy ? { type: "start", partial: true, legacy: true } : partial ? { type: "start", partial: true } : { type: "start" }))
+      return error(stopped(await next()));
+    const head = await next();
+    if (head.type !== "head") return error(stopped(head));
+    const counts = { notes: 0, overviews: 0, qa: 0, translations: 0 };
+    const fields: Record<RecordKind, string[]> = { notes: [], overviews: [], qa: [], translations: [] };
+    const file = fileCheck();
+    const add = (kind: RecordKind, item: unknown) => {
+      file.add(kind, item);
+      fields[kind].push((counts[kind]++ ? "," : "") + "\n    " + JSON.stringify(item, null, 2).replaceAll("\n", "\n    "));
+    };
+    let last: TranslationRecord | undefined;
+    for (;;) {
+      const event = await next();
+      if (event.type === "part") {
+        if (proof.add(event.part) !== event.seq) return error("BACKGROUND_DROPPED");
+        const part = event.part;
+        if (part.kind === "translations") {
+          for (const record of part.records) {
+            if (last?.id === record.id) Object.assign(last.segments, record.segments);
+            else {
+              if (last) add("translations", last);
+              last = { ...record, segments: { ...record.segments } };
+            }
+          }
+        } else for (const row of part.records) add(part.kind, row);
+        continue;
+      }
+      if (event.type !== "end") return error(stopped(event));
+      if (!(await proof.matches(event)) || (!partial && event.unknownCount)) return error("BACKGROUND_DROPPED");
+      if (last) add("translations", last);
+      const missing = RECORD_KINDS.reduce((n, k) => n + head.counts[k] - counts[k], 0);
+      if (missing !== (partial ? (event.skipped ?? 0) : 0) || RECORD_KINDS.some((k) => counts[k] > head.counts[k]))
+        return error("BACKGROUND_DROPPED");
+      const chunks = [JSON.stringify({ kind: BACKUP_KIND, version: BACKUP_VERSION, exportedAt: head.exportedAt }, null, 2).slice(0, -2)];
+      for (const kind of RECORD_KINDS) {
+        chunks.push(',\n  "' + kind + '": [');
+        for (const chunk of fields[kind]) chunks.push(chunk);
+        chunks.push(counts[kind] ? "\n  ]" : "]");
+      }
+      const manifest = await file.finish(BACKUP_KIND, BACKUP_VERSION, head.exportedAt);
+      chunks.push(',\n  "fileCheck": ' + JSON.stringify(manifest) + "\n}\n");
+
+      const included = Object.values(counts).reduce((n, x) => n + x, 0);
+      const copy = textOf(lang).data;
+      if (partial && !included) return { text: copy.noReadable, tone: "error" };
+      download((legacy ? "partial-legacy-" : partial ? "partial-" : "") + t.fileName(stamp), chunks);
+      const warning = legacy ? copy.legacy : event.unknownCount ? copy.unknownCount : "";
+      return {
+        text: warning ? t.exported(counts) + " " + warning : partial ? copy.partialCount(included, missing) : t.exported(counts),
+        tone: warning ? "error" : "ok",
+      };
+    }
+  } finally {
+    port.close();
+  }
 }
 
 /** 读所选的文件，认出是简幕的备份再分段交给后台合并。读文件时已经占着导入连接。回一句给用户看的结果。 */
@@ -165,9 +249,16 @@ export function importBackupFile(
     } catch {
       return { text: t.notBackup, tone: "error" };
     }
+    if (!(await verifiedFile(payload).catch(() => false)))
+      return { text: t.importFailed(failureText(fail("BACKUP_DAMAGED"))), tone: "error" };
     const read = readBackup(payload);
     if (!read.ok) return { text: t.importFailed(failureText(read)), tone: "error" };
     const reply = await send(read.value);
-    return reply.ok ? { text: importSummary(reply.value, lang), tone: "ok" } : { text: backupFailureText(reply, "import", failureText, lang), tone: "error" };
+    return reply.ok
+      ? {
+          text: importSummary(reply.value, lang),
+          tone: Object.values(reply.value.counts).some((v) => v.skipped || v.omittedSegments) ? "warn" : "ok",
+        }
+      : { text: backupFailureText(reply, "import", failureText, lang), tone: "error" };
   });
 }

@@ -1,15 +1,16 @@
+import type { Locks } from "../platform/locks.ts";
 // 打开就出结论的接线：设置、窗口和标签页、本机概览、取字幕和任务登记都从这里交给自动生成服务。
 // 自动任务和用户点的「生成概览」登记成同一种任务、取定同样的配置，侧边栏和卡片再点就接上它。
 // 要经页面读字幕的站（YouTube）只在交来了页面读取时才自动读：时长问视频页，字幕让视频页替用户点开文字稿面板再读。
 import type { ClearGuard } from "../core/clear-guard.ts";
 import type { ErrorCode } from "../core/errors.ts";
-import type { VideoRef } from "../core/video-ref.ts";
+import { videoKeyOrNull, type VideoRef } from "../core/video-ref.ts";
 import type { SettingsStore } from "../platform/settings-store.ts";
 import type { StorageArea } from "../platform/storage.ts";
 import type { Tabs } from "../platform/tabs.ts";
 import type { Broadcast } from "../shared/messages.ts";
 import type { TranscriptView } from "../shared/messages/transcript.ts";
-import { SETTINGS_REVISION_KEY, SETTINGS_STORAGE_KEY } from "../shared/names.ts";
+import { SETTINGS_LOCK_NAME, AUTO_SKIP_KEY, SETTINGS_STORAGE_KEY } from "../shared/names.ts";
 import { activationStatus } from "../shared/settings-schema.ts";
 import { captionsInPage, watchRefOf } from "../sites/rules.ts";
 import type { SiteRules } from "../sites/types.ts";
@@ -23,6 +24,7 @@ import type { OverviewStore } from "./stores/overviews.ts";
 import type { TaskRunner } from "./tasks.ts";
 
 export interface AutoWiringDeps {
+  readonly locks?: Locks;
   readonly settings: Pick<SettingsStore, "loadPublic">;
   readonly tabs: Pick<Tabs, "focusedWindow" | "activeTab" | "allTabs">;
   /** 内容脚本匹配的视频页地址规则，含按授权动态注册的：只看这些网站的标签页。 */
@@ -32,6 +34,7 @@ export interface AutoWiringDeps {
   readonly rules: readonly SiteRules[];
   readonly ai: Pick<AiWiring, "configCheck" | "freeze">;
   readonly tasks: Pick<TaskRunner, "register" | "list">;
+  readonly autoReadable?: (video:string)=>Promise<boolean>;
   readonly overviews: Pick<OverviewStore, "find">;
   readonly transcript: Pick<TranscriptService, "knownDuration" | "light" | "ensure">;
   readonly overview: Pick<OverviewService, "generate">;
@@ -59,12 +62,39 @@ export function createAutoWiring(deps: AutoWiringDeps): AutoGenerate {
     },
     focusedWindow: deps.tabs.focusedWindow,
     activeTab: deps.tabs.activeTab,
-    videoTabs: async () => (await deps.tabs.allTabs(await deps.watchPages())).map(({ tabId, url }) => ({ id: tabId, url })),
+    videoTabs: async () => {
+      const tabs = await deps.tabs.allTabs(await deps.watchPages());
+      // 与设置页发布新跳过记录、清除全部数据用同一把锁，避免旧扫描覆盖新快照。
+      const filter = async () => {
+        const skipped = (await deps.storage.get(AUTO_SKIP_KEY))[AUTO_SKIP_KEY];
+        if (!skipped || typeof skipped !== "object") return tabs.map(({ tabId: id, url }) => ({ id, url }));
+        const old = { ...skipped } as Record<string, string | null>;
+        let dirty = false;
+        const allowed = tabs.flatMap(({ tabId: id, url }) => {
+          const ref = parseWatchUrl(url);
+          const video = ref && videoKeyOrNull(ref);
+          if (Object.hasOwn(old, id)) {
+            if (!video || old[id] === video) return [];
+            if (old[id] === null) {
+              old[id] = video;
+              dirty = true;
+              return [];
+            }
+            delete old[id];
+            dirty = true;
+          }
+          return [{ id, url }];
+        });
+        if (dirty) await deps.storage.set({ [AUTO_SKIP_KEY]: old });
+        return allowed;
+      };
+      return deps.locks ? deps.locks.exclusive(SETTINGS_LOCK_NAME, filter) : filter();
+    },
     parseWatchUrl,
     autoReads: (platform) => !captionsInPage(platform, deps.rules) || deps.pageTranscript !== null,
     configReady: async () => (await ai.configCheck()).ready,
     running: () => tasks.list().filter((task) => task.origin === "auto" && task.state === "running").length,
-    hasOverview: async (video) => (await deps.overviews.find(video)) !== null,
+    hasOverview: async (video) => (await deps.overviews.find(video)) !== null || (!!deps.autoReadable && !await deps.autoReadable(video)),
     knownDuration: (ref) => deps.transcript.knownDuration(ref),
     async lightDuration(ref, tabId) {
       // 经页面读的站：本机不知道就问视频页，不点、不读字幕。
@@ -109,7 +139,10 @@ export function createAutoWiring(deps: AutoWiringDeps): AutoGenerate {
 }
 
 /** 视频页的地址规则：清单里的，加上已授权的站按授权动态注册的。 */
-export function watchPagesOf(tabs: Pick<Tabs, "contentScripts">, granted: (() => Promise<readonly { readonly matches: readonly string[] }[]>) | undefined): () => Promise<readonly string[]> {
+export function watchPagesOf(
+  tabs: Pick<Tabs, "contentScripts">,
+  granted: (() => Promise<readonly { readonly matches: readonly string[] }[]>) | undefined,
+): () => Promise<readonly string[]> {
   const fixed = tabs.contentScripts().flatMap((script) => script.matches);
   return async () => [...fixed, ...((await granted?.()) ?? []).flatMap((script) => script.matches)];
 }
@@ -134,28 +167,6 @@ function durationOf(view: TranscriptView): number {
 export function stopsReading(code: ErrorCode): "stop" | "broken" | null {
   if (code === "RATE_LIMITED" || code === "NEED_LOGIN") return "stop";
   return code === "MALFORMED" ? "broken" : null;
-}
-
-/**
- * 这次存储变化是不是设置页保存了新的密钥或服务地址：保存时修订号换新，只换外观、模型这类写入不换。
- * 因为密钥被拒停着的打开就出结论，保存成功以后自己恢复。
- */
-export function aiCredentialsSaved(changes: Readonly<Record<string, { readonly oldValue?: unknown; readonly newValue?: unknown }>>, area: string): boolean {
-  const change = area === "local" ? changes[SETTINGS_REVISION_KEY] : undefined;
-  return typeof change?.newValue === "string" && change.newValue !== "" && change.newValue !== change.oldValue;
-}
-
-/**
- * 存储变化以后打开就出结论要不要从暂停里恢复：开关一动就恢复；因为密钥被拒停着时，设置页保存了新的密钥或地址也恢复，
- * 不用用户再点。额度用完、本机服务拒绝的要用户自己点「恢复」。
- */
-export async function resumesAfter(
-  changes: Readonly<Record<string, { readonly oldValue?: unknown; readonly newValue?: unknown }>>,
-  area: string,
-  auto: Pick<AutoGenerate, "paused">,
-): Promise<boolean> {
-  if (autoSwitchToggled(changes, area)) return true;
-  return aiCredentialsSaved(changes, area) && (await auto.paused().catch(() => null)) === "key";
 }
 
 /** 这次存储变化是不是关掉或打开了开关：开关一动就从额度用完、密钥不对的暂停里恢复。 */

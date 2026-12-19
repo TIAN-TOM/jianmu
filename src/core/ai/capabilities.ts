@@ -7,6 +7,7 @@
 //
 // 设置页「拉取模型列表」和后台都会写这份缓存：后台在缓存过期或缺失时自己拉一次，
 // 免得用户没点过拉取就一直用不上能力数据。resolveCapabilities 把三种协议的能力合成同一个形状。
+import {cacheAddress,privateKeys} from "./cache-address.ts";
 import { NO_CLEAR_GUARD, type ClearEpoch, type ClearGuard } from "../clear-guard.ts";
 import { dataConsentErrorText, dataConsentGiven, type DataConsentRules, type StoredDataConsent } from "../consent.ts";
 import { CAPABILITY_STORAGE_KEY } from "../../shared/names.ts";
@@ -223,6 +224,7 @@ export interface CapabilitySaveOptions {
 }
 
 export interface CapabilityCache {
+  readonly lookupModels: (address: string) => Promise<ModelCapabilityMap | null>;
   readonly lookup: (settings: Pick<AiSettings, "aiBaseUrl" | "aiModel">) => Promise<CapabilityLookup>;
   readonly save: (
     settings: Pick<AiSettings, "aiBaseUrl">,
@@ -332,24 +334,27 @@ export function createCapabilityCache({
     }
   }
 
+  // null 表示要重新获取。空表也是有效缓存，包括短期内不重试的失败记录。
+  async function lookupModels(address: string): Promise<ModelCapabilityMap | null> {
+    const entry = (await privateKeys(await readAll()))[await cacheAddress(address)];
+    if (!entry) return null;
+    const age = now() - Number(entry.fetchedAt || 0);
+    return age >= 0 && age < (entry.failed ? FAILURE_TTL_MS : ttlMs) ? entry.models ?? {} : null;
+  }
+
   return {
-    /**
-     * fresh 为 false 表示缺失或过期，该重新拉了；model 是当前模型的能力，
-     * 列表里没有这个模型或服务没给能力时为 null。
-     */
+    lookupModels,
     async lookup(settings) {
-      const entry = (await readAll())[settings.aiBaseUrl];
-      const age = now() - Number(entry?.fetchedAt || 0);
-      const fresh = Boolean(entry) && age >= 0 && age < (entry?.failed ? FAILURE_TTL_MS : ttlMs);
-      return { fresh, model: (fresh && entry?.models?.[settings.aiModel]) || null };
+      const models = await lookupModels(settings.aiBaseUrl);
+      return { fresh: models !== null, model: models?.[settings.aiModel] || null };
     },
     // 返回有没有写进去：清除过了、或者存储出错都回 false。
     async save(settings, models, { failed = false, since } = {}) {
       try {
         return await clearGuard.track(async () => {
           if (clearGuard.clearedSince(since, "cache")) return false;
-          const all = await readAll();
-          all[settings.aiBaseUrl] = {
+          const all = await privateKeys(await readAll());
+          all[await cacheAddress(settings.aiBaseUrl)] = {
             fetchedAt: now(),
             models: models || {},
             ...(failed ? { failed: true } : {}),
@@ -404,7 +409,9 @@ export function createJsonGetter(fetchImpl: JsonFetch, timeoutMs = FETCH_TIMEOUT
  */
 export function createConsentGuardedGetter({ getSettings, settingsRules, send }: ConsentGuardDeps): ConsentGuardedSend {
   const guarded: ModelsSend = async (request, settings) => {
-    if (!dataConsentGiven(await getSettings(), settingsRules)) {
+    const current = await getSettings() as StoredDataConsent & Pick<AiSettings,"keyLocked" | "keyEpoch">;
+    if (current.keyLocked || current.keyEpoch !== settings?.keyEpoch) throw Object.assign(new Error("Credential changed"),{code:"TASK_CANCELED"});
+    if (!dataConsentGiven(current, settingsRules)) {
       const error: ProviderError = withEnglish(new Error(settingsRules.dataConsentError), dataConsentErrorText("en"), dataConsentErrorText("zh-Hant"));
       error.code = "NO_DATA_CONSENT";
       throw error;
@@ -442,12 +449,13 @@ export function createCapabilityResolver(deps: CapabilityResolverDeps): Capabili
 
   return async function capabilitiesFor(settings) {
     if (settings?.protocol !== PROTOCOLS.ANTHROPIC) return null;
-    const cached = await cache.lookup(settings);
-    if (cached.fresh) return cached.model;
     const key = settings.aiBaseUrl;
     let pending = inflight.get(key);
     if (!pending) {
-      pending = refresh(settings).finally(() => inflight.delete(key));
+      // 读缓存也包含异步地址摘要。先登记，再读，避免较慢的旧快照在刷新完成后重复发请求。
+      pending = cache.lookupModels(key)
+        .then((models) => models ?? refresh(settings))
+        .finally(() => inflight.delete(key));
       inflight.set(key, pending);
     }
     const capabilities = await pending;

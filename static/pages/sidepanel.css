@@ -27,7 +27,7 @@ body {
 
 /* ---------- 动效 ----------
  * 写法统一在 ui/motion.css。这里只挑侧边栏里哪些东西用哪一种：
- *   换样子、换模式、换视频：整块淡进来（模式内容里有固定定位的「回到当前句」，只淡不移）；
+ *   换样子、换模式、换视频：整块淡进来（模式内容里有吸底的「回到当前句」，只淡不移）；
  *   等结果的那几行（进度、报错、提示）和新到的问答：淡进来，高度一步到位；
  *   结论在这一屏上写好：从下面升上来，标记有「有结果了」那一下。 */
 .panel,
@@ -635,8 +635,12 @@ body {
 
 /* 「回到当前句」一直挂着：离开当前句时从下面浮上来，点了或者又跟上时沉下去；藏着时不进 Tab 顺序也不进读屏。
  * 居中用 translate，浮上沉下用 transform，两者互不覆盖。 */
+.cue-region {
+  position: relative;
+  isolation: isolate;
+}
 .follow-pill {
-  position: fixed;
+  position: sticky;
   bottom: calc(var(--dock-h) + var(--space-3));
   left: 50%;
   z-index: 3;

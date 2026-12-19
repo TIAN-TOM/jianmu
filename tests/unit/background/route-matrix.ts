@@ -67,7 +67,7 @@ export const ROUTE_MATRIX: readonly MatrixRow[] = [
   ...row(["grants.release"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: true }),
   ...row(["backup.export"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: true }, true),
   ...row(["backup.import"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: false }, true),
-  ...row(["data.clear"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: true }),
+  ...row(["data.clear","data.protection"], { ...OPTIONS_ONLY, card: false, content: [], beforeEnable: true }),
   // 解释当前画面：只在构建开关打开时有，测试构建打开了开关。
   ...row(["frame.explain", "frame.recent"], { ...PANEL_ONLY, card: false, content: [], beforeEnable: false }),
   ...row(["frame.explainHere"], { ...NO_PAGES, card: false, content: BOTH, beforeEnable: false }),

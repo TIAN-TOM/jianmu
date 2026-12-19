@@ -97,6 +97,7 @@ export interface TaskAi {
 
 export interface AiWiring {
   /** 配置够不够发起一次请求。只回能不能用和给用户看的提示，不带设置和密钥。 */
+  readonly abortRequests?: () => void;
   readonly configCheck: () => Promise<ConfigCheckView>;
   /** 按当前设置发一次模型请求，功能另选了模型就用那个；推理强度按请求里给的，不给就是关。 */
   readonly requestAiCompletion: (request: CompletionRequest) => Promise<CompletionResult>;
@@ -200,7 +201,7 @@ function taskTimeoutMs(gen: BudgetGen): number | undefined {
 // 冻结的地址和现在的对不上：密钥属于现在的地址，按冻结的地址取不到，按配置错误收尾。
 // 直接报错，不靠清空密钥让校验去拦：本机地址可以不填密钥，清空了照样能发，会把任务发到新地址。
 function frozenSettings(current: LoadedSettings, frozen: FrozenGen): LoadedSettings {
-  if (current.aiBaseUrl !== frozen.baseUrl) {
+  if (current.aiBaseUrl !== frozen.baseUrl || current.keyLocked || (frozen.keyEpoch !== undefined && frozen.keyEpoch !== (current.keyEpoch ?? ""))) {
     throw codedError("NO_AI_CONFIG", (text) => text.addressChanged);
   }
   return { ...current, aiModel: frozen.model, featureModels: {} };
@@ -221,13 +222,15 @@ export function createAiWiring(deps: AiWiringDeps): AiWiring {
     }
   }
 
-  const jsonFetch: JsonFetch = deps.fetch;
+  let network = new AbortController();
+  const guardedFetch: ModelServiceFetch = (url,init) => deps.fetch(url,{...init,signal:AbortSignal.any([init.signal,network.signal])});
+  const jsonFetch: JsonFetch = guardedFetch;
   const consentedGet = createConsentGuardedGetter({ getSettings: load, settingsRules: rules, send: createJsonGetter(jsonFetch) });
   const capabilityCache = createCapabilityCache({ storage: storage.local, clearGuard, now });
   const shared = {
     ensureHostPermission,
     settingsRules: rules,
-    fetch: deps.fetch,
+    fetch: guardedFetch,
     // 后台被回收后醒来不必重新挨一次参数被拒；关掉浏览器才清空。
     relaxMemory: createRelaxMemory({ storage: storage.session, clearGuard }),
     getModelCapabilities: createCapabilityResolver({ storage: storage.local, send: consentedGet, clearGuard, now }),
@@ -286,7 +289,7 @@ export function createAiWiring(deps: AiWiringDeps): AiWiring {
         const hant = validateForSave(current, "zh-Hant").errors.join(" ");
         throw withEnglish(Object.assign(new Error(base.errors.join(" ")), { code: "INVALID_BASE_URL" }), english, hant);
       }
-      if (!current.aiApiKey && !isLocalBaseUrl(current.aiBaseUrl)) throw codedError("NO_AI_CONFIG", (text) => text.noKey);
+      if (current.keyLocked || (!current.aiApiKey && !isLocalBaseUrl(current.aiBaseUrl))) throw codedError("NO_AI_CONFIG", (text) => text.noKey);
       await ensureHostPermission(current.aiBaseUrl);
       // 拉列表要等网络，这期间清除了缓存就不把能力写回去。
       const since = clearGuard.epoch();
@@ -331,6 +334,10 @@ export function createAiWiring(deps: AiWiringDeps): AiWiring {
   }
 
   return {
+    abortRequests() {
+      network.abort();
+      network = new AbortController();
+    },
     async configCheck() {
       const settings = await load();
       // 提示按界面语言写；缺的是什么直接看设置，不认提示的文字。
@@ -339,7 +346,7 @@ export function createAiWiring(deps: AiWiringDeps): AiWiring {
       const needsConsent = !dataConsentGiven(rules.normalize(settings), rules);
       // 只缺密钥：补上一个密钥就够了，说明服务商、模型和同意都在，是以前配好过的。本机服务不要密钥，不会落到这里。
       // 只缺同意：没同意，而且提示只有这一条。
-      const missing = rules.validate({ ...settings, aiApiKey: "-" }, "zh").ok ? "key" : needsConsent && errors.length === 1 ? "consent" : null;
+      const missing = settings.keyLocked ? "locked" : rules.validate({ ...settings, aiApiKey: "-" }, "zh").ok ? "key" : needsConsent && errors.length === 1 ? "consent" : null;
       return { ready, errors: [...errors], ...(missing ? { missing } : {}), ...(needsConsent ? { needsConsent } : {}) };
     },
     requestAiCompletion: (request) => transport.requestAiCompletion(request),
@@ -350,6 +357,7 @@ export function createAiWiring(deps: AiWiringDeps): AiWiring {
       const { effective } = await sendPlan(current, model, requested);
       return {
         feature,
+        ...(current.keyEpoch ? {keyEpoch:current.keyEpoch} : {}),
         baseUrl: current.aiBaseUrl,
         model,
         effort: effective,

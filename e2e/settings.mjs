@@ -1,3 +1,4 @@
+import {API_KEY_SESSION_KEY, KEY_EPOCH} from "../src/shared/names.ts";
 // 用真实的设置读写算出存储里该有的样子：选好服务商、填好密钥、同意数据说明、确认启用，要的话再打开「打开就出结论」。脚本里不手写键名和形状。
 import { createSettingsStore } from "../src/platform/settings-store.ts";
 
@@ -26,5 +27,10 @@ export async function storedSettings(service, auto) {
   await store.setDataConsent(true);
   await store.confirmActivation();
   if (auto) await store.update({ autoOverview: true, autoOverviewMinutes: auto.minutes });
+  // 不同场景会分开载入设置和会话。固定模拟资料的同一代密钥，将两份版本配对。
+  if (session[API_KEY_SESSION_KEY]) {
+    local[KEY_EPOCH]="fixture-epoch";
+    session[API_KEY_SESSION_KEY].epoch=local[KEY_EPOCH];
+  }
   return { local, session };
 }

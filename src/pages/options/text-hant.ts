@@ -44,6 +44,9 @@ export const OPTIONS_HANT: OptionsText = {
   },
 
   data: {
+    addressFailure:"暫時無法開啟服務位址，模型請求已停用。仍可鎖定或刪除金鑰。",
+    checking:"正在核對本機資料…",recovery:"如仍可讀取，請先匯出並核對資料。請勿關閉瀏覽器、解除安裝或清除。需要還原時，請在新的 Chrome 個人資料中核對獨立備份。",legacyTitle:"匯出舊副本",legacy:"僅含升級前仍保留的可讀記錄，可能早於最近編輯。請與最新資料分開保管。",unknownCount:"只匯出了可讀資料，無法確定遺漏數量。",noReadable:"沒有可匯出的可讀記錄，未產生檔案。",
+    protection:"學習資料會在本機自動加密，無需另設密碼。能使用這份瀏覽器資料的人仍可讀取。鎖定 API 金鑰只會限制模型服務。", warning:"JSON 和 Markdown 匯出檔案未加密，請妥善保管。匯入的字幕請另存原始檔案。", partial:"僅匯出可讀資料",partialCount:(n:number,m:number)=>`已匯出 ${n} 筆，未匯出 ${m} 筆。`, phases:{rescue:"部分清除作業尚未完成。請先匯出其他可讀資料，再重試。",unconfirmed:"無法驗證舊的清除要求，已暫停移轉。請先匯出資料，再決定是否重新清除。","ready": "學習資料已啟用本機加密。", "copy": "正在加密舊資料。", "waiting": "仍保留舊副本，等待瀏覽器下次啟動時複核。", "verify": "正在複核加密資料。", "clean": "正在清理已核對的舊副本。", "damaged": "部分資料暫時無法開啟，請重試或匯出可讀資料。", "protected": "無法驗證資料或金鑰。請保留目前的瀏覽器資料，勿解除安裝或清除。", "quota": "儲存空間不足，請釋放空間後重試。", "blocked": "請關閉其他佔用資料庫的視窗後重試。", "clearing": "清除尚未完成，請重試。"},
     title: "學習資料",
     hint: "備份不含個人評分、API 金鑰、設定和匯入的字幕檔案。還原時只合併資料，不會刪除本機獨有的內容。",
     exporting: "正在匯出",
@@ -59,7 +62,7 @@ export const OPTIONS_HANT: OptionsText = {
     clearNotesQuestion: "要刪除這台電腦上所有影片的筆記嗎？刪了就找不回來。",
     clearNotesConfirm: "確認刪除",
     clearAll: "清除全部資料",
-    clearAllQuestion: "要清除本機全部資料嗎？筆記、概覽、問答、個人評分、匯入的字幕、快取、設定和金鑰都會刪除。個人評分不在備份裡。此操作無法復原。",
+    clearAllQuestion: "清除這份 Chrome 設定檔中的學習記錄、評分、快取、設定、金鑰和同意記錄嗎？此操作無法復原。評分和匯入的字幕不在備份中。已匯出的檔案、網站授權、通行密鑰和服務商收到的資料不會被刪除。",
     clearAllConfirm: "全部清除",
   },
 
@@ -137,9 +140,8 @@ export const OPTIONS_HANT: OptionsText = {
     clearKeyConfirm: "刪除金鑰",
     keyHint: "預設關掉瀏覽器就不保留了，下次要重新填寫；簡幕更新以後也一樣。",
     localKeyHint: "本機的服務不需要金鑰時可以留空。",
-    remember: "在這台電腦上記住金鑰",
-    rememberAsk: { label: "要不要記住金鑰", question: "要把金鑰記在這台電腦上嗎？", yes: "記住", no: "不用" },
-    rememberHint: "金鑰會以未加密的方式存在這台電腦上，重新啟動瀏覽器後還能用。能看到這台電腦瀏覽器資料的人或程式可能拿到它，公用的電腦不要勾選。取消勾選會馬上刪掉。金鑰不會放進備份，也不會跟瀏覽器帳號同步。",
+    remember: "使用通行密鑰加密儲存",
+    rememberHint: "重新啟動瀏覽器後需驗證身分。密文只儲存在本機，不含於備份。通行密鑰可能由憑證提供者同步，刪除密文不會刪除通行密鑰。",
     model: "模型",
     modelPlaceholder: "填模型名稱，或點右邊的按鈕取得",
     modelPick: "從清單裡選",
@@ -183,7 +185,7 @@ export const OPTIONS_HANT: OptionsText = {
     updated: "說明有更新，新增的內容：",
     full: "查看完整說明",
     agree: "我已了解，同意在我使用 AI 功能時傳送上述內容",
-    agreeHint: "沒勾選時不會發出任何 AI 請求。取消勾選馬上生效。",
+    agreeHint: "未同意時不向模型服務傳送請求。撤回同意後停止傳送新請求，已傳送的請求仍可能產生費用。",
   },
 
   efforts: {
@@ -209,7 +211,7 @@ export const OPTIONS_HANT: OptionsText = {
 
   auto: {
     title: "開啟時產生概覽",
-    hint: "開啟時，超過設定長度的影片一打開就自動生成概覽和核心結論，顯示在播放頁卡片上。在背景打開的分頁也會排隊生成，開啟這個選項時已經開著的也算。每部影片都會用掉你的 API 額度，分頁開得越多花得越多；同時最多生成兩部，10 分鐘最多 40 部。外語影片不會自動翻譯。",
+    hint: "開啟後，超過設定長度的影片會自動產生概覽和核心結論。背景分頁和當時已開啟的影片也會排入佇列，即使還沒觀看，也可能傳送字幕和影片資訊並產生費用。同時最多產生 2 部，10 分鐘內最多 40 部。外語字幕不會自動翻譯。",
     instant: "改了馬上生效。",
     toggle: "開啟時產生概覽（花 API 額度）",
     askLabel: "開啟前先同意資料說明",
@@ -231,7 +233,7 @@ export const OPTIONS_HANT: OptionsText = {
     noPermission: (origin) => `沒有取得 ${origin} 的存取權限，AI 功能無法使用。`,
     notSaved: (reason) => `沒有儲存：${reason}`,
     saved: "已儲存。",
-    savedRemembered: "已儲存，金鑰已記在這台電腦上。",
+    savedRemembered: "金鑰已在本機加密儲存。",
     savedNotReady: (errors) => `已儲存，但 AI 功能暫時無法使用：${errors}`,
     modelsFailed: (reason) => `已儲存，但沒有取得模型清單：${reason}`,
     fetchedNone: "已儲存，但服務沒有傳回模型，請手動填寫模型名稱。",
@@ -240,7 +242,7 @@ export const OPTIONS_HANT: OptionsText = {
     fetchedReady: (head, notes) => `${head}，可以在模型欄裡直接選。${notes.join("")}`,
     notListed: (model) => `模型欄裡的「${model}」不在清單裡，可能是舊名稱或打錯了，請核對一下；有些服務也接受清單以外的別名。`,
     notReady: (errors) => `AI 功能暫時無法使用：${errors}`,
-    keyMissing: "這裡還沒有金鑰：沒勾選「在這台電腦上記住金鑰」時，重新啟動瀏覽器或簡幕更新以後要重新填寫。",
+    keyMissing: "請輸入 API 金鑰。僅本次使用的金鑰會在重新啟動或更新後清除。",
     connected: (feature, model, reply, truncated) => `${feature}（${model}）連線正常，回覆「${reply}」${truncated ? "（回覆被截斷）" : ""}`,
     testFailed: (feature, reason) => `${feature}：${reason}`,
     rememberAfterSave: "點選「儲存」以後，金鑰才會記在這台電腦上。",
@@ -274,7 +276,8 @@ export const OPTIONS_HANT: OptionsText = {
         qa.skipped ? `${qa.skipped} 則問答` : "",
         translations.skipped ? `${translations.skipped} 份譯文` : "",
       ].filter(Boolean);
-      if (skipped.length) text += `備份裡有 ${skipped.join("、")}格式不對，已略過。`;
+      if (skipped.length) text += `備份裡有 ${skipped.join("、")}內容不完整或無法安全合併，已略過。`;
+      if(translations.omittedSegments) text+=`有 ${translations.omittedSegments} 段譯文或整理字幕因達到儲存上限未能合併，請保留原始備份。`;
       if (promptsDropped) text += "備份裡的自訂提示詞沒有匯入：現在只用內建的提示詞。";
       return text;
     },

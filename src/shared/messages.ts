@@ -67,7 +67,7 @@ export type Broadcast =
   | { readonly type: "task.changed"; readonly task: TaskView }
   | { readonly type: "overview.preview"; readonly video: VideoKey; readonly taskId: string; readonly analysis: LearningAnalysis; readonly done: number; readonly total: number }
   | { readonly type: "overview.updated"; readonly video: VideoKey; readonly verdictPending: boolean }
-  | { readonly type: "notes.changed"; readonly video?: VideoKey }
+  | { readonly type: "notes.changed"; readonly deleted?:true; readonly id?:string; readonly video?: VideoKey }
   /** 只通知重新算，不广播视频、频道和星级。 */
   | { readonly type: "ratings.changed" }
   /** 这个视频导入或移除了字幕文件：卡片重读，跟现在用的字幕比结论是不是基于旧字幕。 */

@@ -86,6 +86,23 @@ export function splitAnswerByTimestamps(answer: string | null | undefined): Answ
   return segments;
 }
 
+/** 只折叠同一行紧邻的重复单点按钮。历史记录、复制原文和时间区间不变。 */
+export function answerDisplayParts(answer: string): AnswerSegment[] {
+  const parts: AnswerSegment[] = [];
+  for (const part of splitAnswerByTimestamps(answer)) {
+    if (part.seconds !== undefined && !part.text.includes("-")) {
+      const space = /^[ \t]+$/.test(parts.at(-1)?.text ?? "");
+      const previous = parts.at(space ? -2 : -1);
+      if (previous?.seconds === part.seconds && !previous.text.includes("-")) {
+        if (space) parts.pop();
+        continue;
+      }
+    }
+    parts.push(part);
+  }
+  return parts;
+}
+
 /** 将回答里的短引对回本次发出的字幕行，再生成历史记录和界面共用的时间点。 */
 export function groundQaAnswer(answer: string, entries: readonly CitationEntry[]): { answer: string; citations: Citation[] } {
   const rows = entries.map((entry) => ({
@@ -95,12 +112,17 @@ export function groundQaAnswer(answer: string, entries: readonly CitationEntry[]
   }));
   const accepted: string[] = [];
   const quotes = new Map<number, Set<string>>();
+  let canContinue = false;
   for (const line of answer.split(/\r?\n/)) {
     const found: typeof rows = [];
     let invalid = false;
     const mark = /【(\d{1,5}:[0-5]\d)\s*[|｜]([^【】\n]+)】/g;
     // 旧式裸时间和不完整的标记都缺少可核对的原文。
     const prose = line.replace(mark, "");
+    // 已有有效出处的正文可在紧接的下一行补充其他出处。空行、无依据的正文和坏引文都中断关联。
+    const continuation = canContinue && !prose.trim();
+    canContinue = false;
+    if (!continuation && !/[\p{L}\p{N}]/u.test(prose)) continue;
     if (/[【】]/.test(prose) || extractTimestamps(prose).length) continue;
     const text = line.replace(mark, (_marker, time: string, quote: string) => {
       const needle = normaliseQuote(quote);
@@ -117,6 +139,7 @@ export function groundQaAnswer(answer: string, entries: readonly CitationEntry[]
       return `[${formatTimestamp(row.seconds)}]`;
     });
     if (invalid || !found.length) continue;
+    canContinue = true;
     accepted.push(text);
     for (const row of found) {
       const snippets = quotes.get(row.seconds) ?? new Set<string>();

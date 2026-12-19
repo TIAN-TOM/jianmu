@@ -212,6 +212,21 @@ function timeRangeOf(
   };
 }
 
+const QUESTION_TIME = /(?<!\d)(?<!\d[:：])(?:(\d{1,3})[:：]([0-5]\d)|(\d{1,5}))[:：]([0-5]\d)(?!\d|[:：]\d)/g;
+
+// 播放器显示 H:MM:SS，字幕时间则用累计分钟。时间指向上一句开始、下一句尚未开始的区间。
+function timedChunks(list: readonly QaChunk[], question: string, duration?: number): Set<number> {
+  const hits = new Set<number>();
+  const end = list.reduce((max, chunk) => Math.max(max, chunk.endSeconds), duration ?? 0);
+  for (const match of question.matchAll(QUESTION_TIME)) {
+    const seconds = Number(match[1] ?? 0) * 3600 + Number(match[2] ?? match[3]) * 60 + Number(match[4]);
+    if (seconds > end) continue;
+    const chunk = list.findLast(item => item.startSeconds <= seconds);
+    if (chunk) hits.add(chunk.index);
+  }
+  return hits;
+}
+
 export const DEFAULT_MAX_CHUNKS = 6;
 export const DEFAULT_BUDGET_CHARS = QA_BUDGET_CHARS;
 
@@ -240,8 +255,9 @@ export function selectContext({
     return { mode: "full", chunks: list, timeRange: timeRangeOf(list, totalDurationSeconds) };
   }
 
-  const scored = scoreChunks(list, question, chapters);
-  const relevant = scored.filter((entry) => entry.score > 0);
+  const scored = scoreChunks(list, question?.replace(QUESTION_TIME, " "), chapters);
+  const timed = timedChunks(list, question ?? "", totalDurationSeconds);
+  const relevant = scored.filter((entry) => entry.score > 0 || timed.has(entry.chunk.index));
 
   if (!relevant.length) {
     // 阶梯 2：零内容词问题或字幕确实无关。骨架 + 系统提示词的
@@ -254,33 +270,28 @@ export function selectContext({
     };
   }
 
-  relevant.sort((a, b) => b.score - a.score || a.chunk.index - b.chunk.index);
-  const picked = new Set(
-    relevant.slice(0, maxChunks).map((entry) => entry.chunk.index),
-  );
-  // 相邻块一并带上：答案经常跨块边界，孤立的半段话会让引用悬空。
-  // 只对原始命中的块各扩左右一块，Set.add 幂等，不需要按"已在集合里"
-  // 抄近路——前一块已选并不意味着本块的后一块已被覆盖，跳过会漏块。
-  for (const index of [...picked]) {
-    const previous = list.find((chunk) => chunk.index === index - 1);
-    if (previous) picked.add(previous.index);
-    const next = list.find((chunk) => chunk.index === index + 1);
-    if (next) picked.add(next.index);
-  }
-
-  // picked 里的序号都取自 list，find 必定找得到。
-  const ordered = [...picked]
-    .sort((a, b) => a - b)
-    .map((index) => list.find((chunk) => chunk.index === index)!);
-
-  // 预算从尾部裁：保住最早的上下文，至少留一块。
-  const trimmed: QaChunk[] = [];
+  relevant.sort((a, b) =>
+    Number(timed.has(b.chunk.index)) - Number(timed.has(a.chunk.index)) ||
+    b.score - a.score || a.chunk.index - b.chunk.index);
+  // 先按重要程度分配预算。若提前按时间排序，片头的邻块会挤掉片尾的直接命中。
+  const hits = relevant.slice(0, maxChunks).map((entry) => entry.chunk);
+  const byIndex = new Map(list.map((chunk) => [chunk.index, chunk]));
+  const picked = new Map<number, QaChunk>();
   let used = 0;
-  for (const chunk of ordered) {
-    if (used + (chunk.text?.length || 0) > budgetChars && trimmed.length) break;
-    trimmed.push(chunk);
-    used += chunk.text?.length || 0;
+  function take(chunk: QaChunk | undefined) {
+    if (!chunk || picked.has(chunk.index)) return;
+    const size = chunk.text.length;
+    if (used + size > budgetChars && picked.size) return;
+    picked.set(chunk.index, chunk);
+    used += size;
   }
+  for (const hit of hits) take(hit);
+  for (const hit of hits) {
+    if (!picked.has(hit.index)) continue;
+    take(byIndex.get(hit.index - 1));
+    take(byIndex.get(hit.index + 1));
+  }
+  const trimmed = [...picked.values()].sort((a, b) => a.index - b.index);
 
   return {
     mode: "selected",

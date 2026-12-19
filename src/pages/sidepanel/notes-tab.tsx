@@ -1,9 +1,9 @@
 // 笔记页签：本视频或全部笔记，按关键词筛；点时间跳过去（别的视频的笔记在新标签页打开），能改、能删、能导出 Markdown。
 // 删掉的那一条淡掉、收起，下面的跟着顶上来（shared/ui/list-exit.ts）；筛选和换范围时照旧当场换。
-import { useState } from "preact/hooks";
-import { hasMatch, splitMatches } from "../../core/highlight.ts";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { splitMatches } from "../../core/highlight.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
-import { formatTimestamp } from "../../core/transcript/segment.ts";
+
 import type { NoteItemView } from "../../shared/messages/notes.ts";
 import { Button } from "../shared/ui/button.tsx";
 import { useListExit, type ExitRowProps } from "../shared/ui/list-exit.ts";
@@ -20,30 +20,54 @@ import { panelText } from "./text.ts";
 
 const SCOPES: readonly NotesScope[] = ["video", "all"];
 
-function matches(note: NoteItemView, needle: string): boolean {
-  if (!needle) return true;
-  if (needle.includes(":") && [formatDuration(note.atSec), formatTimestamp(note.atSec)].some((time) => time.includes(needle))) return true;
-  return [note.text, note.quote ?? "", note.snapshot.title, note.snapshot.author].some((field) => hasMatch(splitMatches(field, needle)));
-}
-
 function highlighted(text: string, query: string) {
-  return query ? splitMatches(text, query).map((part, index) => part.hit ? <mark key={index}>{part.text}</mark> : part.text) : text;
+  return query ? splitMatches(text, query).map((part, index) => (part.hit ? <mark key={index}>{part.text}</mark> : part.text)) : text;
 }
 
-function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly panel: Panel; readonly note: NoteItemView; readonly showVideo: boolean; readonly query: string; readonly row: ExitRowProps; readonly onDelete: () => void }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+interface Draft {
+  video: string;
+  text: string;
+  failed: boolean;
+  saving: boolean;
+  revision: number;
+}
+type Edit = (id: string, change: (current: Draft | undefined) => Draft | undefined) => void;
+
+function NoteItem({
+  draft,
+  edit,
+  panel,
+  note,
+  showVideo,
+  query,
+  row,
+  onDelete,
+}: {
+  readonly draft?: Draft;
+  readonly edit: Edit;
+  readonly panel: Panel;
+  readonly note: NoteItemView;
+  readonly showVideo: boolean;
+  readonly query: string;
+  readonly row: ExitRowProps;
+  readonly onDelete: () => void;
+}) {
+  if (draft?.video !== note.video) draft = undefined;
+  const failed = draft?.failed;
+  const saving = draft?.saving;
   const here = note.video === panel.follow.target.value.video;
   const time = formatDuration(note.atSec);
   const p = panelText();
   const t = p.notes;
   const save = async (): Promise<void> => {
-    if (draft === null) return;
-    setSaving(true);
-    const problem = await panel.notes.update(note.id, draft);
-    setSaving(false);
+    if (!draft || draft.saving) return;
+    edit(note.id, () => ({ ...draft, saving: true }));
+    const problem = await panel.notes.update(note.id, draft.text);
+    edit(note.id, (current) => {
+      if (!current || (!problem && current.revision === draft.revision)) return undefined;
+      return { ...current, saving: false, failed: !!problem };
+    });
     if (problem) panel.say(problem);
-    else setDraft(null);
   };
   return (
     <li class="note" data-id={note.id} {...row}>
@@ -57,29 +81,55 @@ function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly p
             {time}
           </a>
         )}
-        {showVideo && note.snapshot.title ? <span class="note-video" title={note.snapshot.title}>{highlighted(note.snapshot.title, query)}</span> : null}
-        {showVideo && note.snapshot.author ? <span class="note-author" title={note.snapshot.author}>{highlighted(note.snapshot.author, query)}</span> : null}
+        {showVideo && note.snapshot.title ? (
+          <span class="note-video" title={note.snapshot.title}>
+            {highlighted(note.snapshot.title, query)}
+          </span>
+        ) : null}
+        {showVideo && note.snapshot.author ? (
+          <span class="note-author" title={note.snapshot.author}>
+            {highlighted(note.snapshot.author, query)}
+          </span>
+        ) : null}
         {note.polishing ? <span class="note-flag">{t.polishing}</span> : null}
         <Menu
           label={t.actions}
           items={[
             { label: t.copyText, onSelect: () => void copyText(panel, note.text) },
             { label: t.copyLink, onSelect: () => void copyText(panel, note.url) },
-            { label: t.edit, onSelect: () => setDraft(note.text) },
+            {
+              label: t.edit,
+              onSelect: () => {
+                edit(note.id, (current) =>
+                  current?.video === note.video ? current : { video: note.video, text: note.text, failed: false, saving: false, revision: 0 },
+                );
+              },
+            },
             { label: t.delete, hint: t.deleteHint, danger: true, onSelect: onDelete },
           ]}
         />
       </div>
-      {draft === null ? (
+      {!draft ? (
         <p class="note-text">{highlighted(note.text, query)}</p>
       ) : (
         <div class="note-edit">
-          <textarea class="note-input" aria-label={t.content} value={draft} onInput={(event) => setDraft(event.currentTarget.value)} rows={4} />
+          <textarea
+            class="note-input"
+            aria-label={t.content}
+            value={draft.text}
+            onInput={(event) => {
+              const text = event.currentTarget.value;
+              edit(note.id, (current) => current && { ...current, text, revision: current.revision + 1 });
+            }}
+            rows={4}
+          />
+          {failed && <p role="alert">{t.unsaved}</p>}
           <span class="state-actions">
-            <Button variant="primary" disabled={saving || !draft.trim()} onClick={() => void save()}>
-              {t.save}
+            <Button variant="primary" disabled={saving || !draft.text.trim()} onClick={() => void save()}>
+              {failed ? t.retry : t.save}
             </Button>
-            <Button variant="text" onClick={() => setDraft(null)}>
+            {failed && <Button onClick={() => void copyText(panel, draft.text)}>{t.copy}</Button>}
+            <Button variant="text" disabled={saving} onClick={() => edit(note.id, () => undefined)}>
               {p.cancel}
             </Button>
           </span>
@@ -91,10 +141,60 @@ function NoteItem({ panel, note, showVideo, query, row, onDelete }: { readonly p
 }
 
 export function NotesTab({ panel }: { readonly panel: Panel }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(panel.notes.state.peek().query ?? "");
   const state = panel.notes.state.value;
   const needle = query.trim();
-  const shown = state.notes.filter((note) => matches(note, needle));
+  const [limit, setLimit] = useState(50);
+  const end = useRef<HTMLDivElement>(null);
+  const [drafts, setDrafts] = useState(() => new Map<string, Draft>());
+  const edit: Edit = (id, fn) =>
+    setDrafts((previous) => {
+      const next = new Map(previous);
+      const draft = fn(previous.get(id));
+      if (draft) next.set(id, draft);
+      else next.delete(id);
+      return next;
+    });
+  useLayoutEffect(
+    () =>
+      panel.notes.watchEditors?.({
+        ids: () => [...drafts.keys()],
+        remove: (id) => {
+          if (id) edit(id, () => undefined);
+          else setDrafts(new Map());
+        },
+      }),
+    [panel, drafts],
+  );
+  // 同一 textarea 被排序挪动时，浏览器可能把焦点退回 body。
+  // 只恢复这次渲染仍在场的原节点，不抢走用户已经移给其他控件的焦点。
+  const list=useRef<HTMLOListElement>(null);
+  const focused=list.current?.ownerDocument.activeElement;
+  const selection=focused instanceof HTMLTextAreaElement&&list.current?.contains(focused)
+    ? {node:focused,start:focused.selectionStart,end:focused.selectionEnd,direction:focused.selectionDirection}
+    : undefined;
+  useLayoutEffect(()=>{
+    if(!selection||!list.current?.contains(selection.node))return;
+    const {node,start,end,direction}=selection;
+    const doc=node.ownerDocument;
+    if(doc.activeElement!==doc.body||!node.isConnected)return;
+    node.focus({preventScroll:true});
+    node.setSelectionRange(start,end,direction);
+  });
+  const shown = state.notes.filter((note, i) => i < limit || drafts.has(note.id));
+  useEffect(() => {
+    if (!end.current || (!state.after && limit >= state.notes.length)) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (limit < state.notes.length) setLimit((n) => n + 50);
+        else if (!state.searching) void panel.notes.more?.();
+      },
+      { rootMargin: "200px" },
+    );
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [state, limit]);
   const exit = useListExit(shown, (note) => note.id);
   const p = panelText();
   const t = p.notes;
@@ -102,12 +202,15 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
     exit.expect(id);
     void panel.notes.remove(id).then((problem) => {
       if (problem) exit.cancel(id);
+      else edit(id, () => undefined);
       panel.say(problem || panelText().notes.deleted);
     });
   };
-  const exportNotes = (): void => {
+  const exportNotes = async (): Promise<void> => {
+    const all = panel.notes.complete ? await panel.notes.complete() : state.notes;
+    if (!all) return panel.say(t.nothingToExport);
     const title = state.scope === "video" ? (shown[0]?.snapshot.title ?? "") : t.allNotes;
-    const file = notesExport(shown, { grouped: state.scope === "all", title }, uiLang.peek());
+    const file = notesExport(all, { grouped: state.scope === "all", title }, uiLang.peek());
     if (!file) return panel.say(t.nothingToExport);
     downloadFile(file.fileName, [file.markdown], "text/markdown;charset=utf-8");
   };
@@ -122,33 +225,64 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
           ))}
         </span>
         <span class="toolbar-actions">
-          <span class="toolbar-count">{state.loaded ? t.count(shown.length) : ""}</span>
-          <Button variant="text" onClick={exportNotes} disabled={shown.length === 0}>
+          <span class="toolbar-count">{state.loaded ? t.count(state.notes.length) : ""}</span>
+          <Button
+            variant="text"
+            onClick={() => void exportNotes()}
+            disabled={!shown.length || state.incomplete || state.searching || !!state.skipped || !!state.error}
+          >
             {t.exportMarkdown}
           </Button>
         </span>
       </div>
       <div class="search-row">
-        <input class="search-input" type="search" placeholder={t.searchPlaceholder} aria-label={t.searchLabel} value={query} onInput={(event) => setQuery(event.currentTarget.value)} />
+        <input
+          class="search-input"
+          type="search"
+          placeholder={t.searchPlaceholder}
+          aria-label={t.searchLabel}
+          value={query}
+          onInput={(event) => {
+            const text = event.currentTarget.value;
+            setQuery(text);
+            setLimit(50);
+            panel.notes.search?.(text.trim());
+          }}
+        />
       </div>
+      <p class="hint">{t.plain}</p>
+      {state.searching && <p role="status">{t.searching}</p>}
+      {state.incomplete && <p role="alert">{t.incomplete}</p>}
+      {!!state.skipped && <p role="alert">{t.damaged(state.skipped)}</p>}
       {state.error ? (
         <p class="error-line" role="alert">
           {state.error}
         </p>
       ) : null}
-      {state.loaded && exit.rows.length === 0 ? (
+      {state.loaded && !state.searching && !state.incomplete && !state.skipped && !state.error && !state.after && exit.rows.length === 0 ? (
         needle ? (
           <p class="empty-line">{p.notFound(needle)}</p>
         ) : (
           <StateBlock title={t.emptyTitle} impact={t.emptyImpact} />
         )
       ) : (
-        <ol class="note-list exit-list">
+        <ol ref={list} class="note-list exit-list">
           {exit.rows.map((row) => (
-            <NoteItem key={row.key} panel={panel} note={row.item} showVideo={state.scope === "all"} query={needle} row={exit.rowProps(row)} onDelete={() => remove(row.key)} />
+            <NoteItem
+              key={row.key}
+              draft={drafts.get(row.item.id)}
+              edit={edit}
+              panel={panel}
+              note={row.item}
+              showVideo={state.scope === "all"}
+              query={needle}
+              row={exit.rowProps(row)}
+              onDelete={() => remove(row.key)}
+            />
           ))}
         </ol>
       )}
+      <div ref={end} aria-hidden="true" />
     </div>
   );
 }

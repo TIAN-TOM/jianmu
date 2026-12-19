@@ -38,6 +38,7 @@ export interface BatchListener {
 }
 
 export interface BatchService {
+  stopAll(): void;
   /** 端口上来的一条消息：开始一步要等这一步结束才返回。 */
   handle(message: BatchIn, listener: BatchListener): Promise<void>;
   /** 页面断开了：退订；订阅的页面都走了，正在跑的那一步不再开始新的条目。 */
@@ -311,6 +312,10 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
   }
 
   return {
+    stopAll() {
+      if (current) halt(current,false);
+      windows.stopAll();
+    },
     busy: () => current !== null || windows.busy(),
     handle(message, listener) {
       if (isWindowIn(message)) return handleWindow(message, listener);

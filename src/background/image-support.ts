@@ -43,7 +43,8 @@ export function isImageRejection(error: unknown): boolean {
   return status >= 400 && status < 500 && status !== 401 && status !== 403 && status !== 404 && status !== 429 && IMAGE_REJECTION.test(String(failure?.message ?? ""));
 }
 
-const keyOf = (gen: Pick<FrozenGen, "baseUrl" | "model">): string => `${gen.baseUrl}|${gen.model}`;
+import {cacheAddress,privateKeys} from "../core/ai/cache-address.ts";
+const keyOf = (gen: Pick<FrozenGen, "baseUrl" | "model">) => cacheAddress(`${gen.baseUrl}|${gen.model}`);
 
 export interface ImageSupportDeps {
   readonly storage: Pick<StorageArea, "get" | "set">;
@@ -72,7 +73,7 @@ export function createImageSupport({ storage, clearGuard, ai, now }: ImageSuppor
   }
 
   async function remembered(gen: FrozenGen): Promise<boolean | null> {
-    const entry = (await readAll())[keyOf(gen)];
+    const entry = (await privateKeys(await readAll()))[await keyOf(gen)];
     const age = now() - Number(entry?.at);
     return typeof entry?.imageInput === "boolean" && age >= 0 && age < PROBE_TTL_MS ? entry.imageInput : null;
   }
@@ -82,8 +83,8 @@ export function createImageSupport({ storage, clearGuard, ai, now }: ImageSuppor
   async function remember(gen: FrozenGen, imageInput: boolean, since: ReturnType<ClearGuard["epoch"]>): Promise<void> {
     try {
       await write(since, async () => {
-        const all = await readAll();
-        all[keyOf(gen)] = { imageInput, at: now() };
+        const all = await privateKeys(await readAll());
+        all[await keyOf(gen)] = { imageInput, at: now() };
         const kept = Object.entries(all)
           .sort((a, b) => Number(b[1]?.at) - Number(a[1]?.at))
           .slice(0, MAX_PROBES);

@@ -1,4 +1,5 @@
 // 问答仓储：一条问答记下后不改，按视频查，最新的在前。读出来的行不信：形状不对的滤掉，不认识的字段不往外带。
+import {deleted} from "./import-guard.ts";
 import type { ClearGuard } from "../../core/clear-guard.ts";
 import type { QaCitation, QaRecord } from "../../core/notes/records.ts";
 import { parseVideoKey, type VideoKey } from "../../core/video-ref.ts";
@@ -11,6 +12,7 @@ export const QA_ID_PREFIX = "qa_";
 export interface QaChange {
   readonly put?: readonly QaRecord[];
   readonly remove?: readonly string[];
+  readonly accept?: (id:string)=>boolean;
 }
 
 export interface QaStoreDeps {
@@ -71,9 +73,12 @@ export function createQaStore({ driver, guard }: QaStoreDeps): QaStore {
   return {
     all: async () => readable(await driver.getAllByIndex("byCreated")).reverse(),
     byVideo: async (video) => readable(await driver.getAllByIndex("byVideo", video)).sort(newestFirst),
-    async commit({ put = [], remove = [] }, { since } = {}) {
+    async commit({ put = [], remove = [],accept }, { since } = {}) {
       const written = await gate(since, async () => {
-        await driver.write({ put: readable(put), remove });
+        const rows=readable(put);
+        const incoming=accept?rows.filter(row=>accept(row.id)):rows;
+        await driver.write({put:incoming,remove});
+        deleted(guard,"qa",remove);
         return true;
       });
       return written === true;

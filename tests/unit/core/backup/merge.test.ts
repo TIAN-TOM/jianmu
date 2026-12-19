@@ -224,3 +224,49 @@ test("文件里同一版字幕重复好几条也撑不大：合并后每条最�
   const future = mergeTranslations([], [translation(KEY_B, "en", { e5e5e5e5e5e5e5e5: "x" }, 1e300)], 5000);
   assert.equal(future.all[0]?.updatedAt, 5000);
 });
+
+test("较新的空壳概览不能覆盖本机章节",()=>{
+ const local=overview(KEY_A,100);
+ const empty={...local,updatedAt:200,analysis:{}};
+ assert.deepEqual(mergeOverviews([local],[empty]).all,[local]);
+});
+
+test("译文到达上限时只数真正缺失且未补入的段，同一哈希不重复计数",async()=>{
+ const {SEGMENTS_MAX}=await import("../../../../src/core/backup/records.ts");
+ const big=Object.fromEntries(Array.from({length:SEGMENTS_MAX-1},(_,i)=>[i.toString(16).padStart(16,"0"),"本机"]));
+ const local=translation(KEY_A,"zh",big);
+ const more=translation(KEY_A,"zh",{"0000000000000000":"重复",aaaaaaaa:"补入",bbbbbbbb:"超出"});
+ const result=mergeTranslations([local],[more,more]);
+ assert.equal(result.omittedSegments,1);
+ assert.equal(result.changed[0]?.segments.aaaaaaaa,"补入");
+ assert.equal(result.changed[0]?.segments.bbbbbbbb,undefined);
+});
+
+test("新版备份同 ID 不能挪走时间、视频或抹掉引语和快照，保留正常编辑",()=>{
+ const original=note("same",1,"旧正文",{quote:"引语"});
+ for(const patch of [{video:KEY_B},{atSec:88},{quote:undefined},{snapshot:{title:"",author:""}}]){
+   const incoming={...original,text:"新正文",updatedAt:2,...patch};
+   const merged=mergeNotes([original],[incoming]);
+   assert.deepEqual(merged.all,[original]);
+   assert.equal(merged.protectedCount,1);
+ }
+ assert.equal(mergeNotes([original],[{...original,text:"新正文",updatedAt:2}]).updated,1);
+});
+
+test("已知截断、缺块、采样或不完整的概览不能靠时间戳覆盖完整记录",()=>{
+ const row=overview(KEY_A,1);
+ const verdict={summary:"已完整保存"};
+ const analysis={...row.analysis,verdict};
+ const original={...row,analysis};
+ for(const patch of [
+  {analysis:{...analysis,verdict:{summary:"不完整",incomplete:true}}},
+  {analysis:{...analysis,verdict:{summary:"被截断",truncated:true}}},
+  {analysis:{...analysis,sampled:true as const}},
+  {analysis:{...analysis,truncatedRanges:[{startSeconds:0,endSeconds:20}]}},
+  {analysisFailures:[{index:0,startSeconds:0,endSeconds:20}]}
+ ]){
+   const newer={...original,updatedAt:2,...patch};
+   assert.deepEqual(mergeOverviews([original],[newer]).all,[original]);
+   assert.equal(mergeOverviews([],[newer]).added,1);
+ }
+});

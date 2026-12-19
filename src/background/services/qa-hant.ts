@@ -1,2 +1,5 @@
-// 问答兜底回答的繁体这份：一个有效出处都没有时整条换成它，跟着回答的语言存。模块顶层只放字面量。
-export const FALLBACK_ANSWER_HANT = "未能從字幕中找到足夠的根據來回答這個問題。可以換個說法再問一次，或先確認這部影片裡是否有你想問的內容。";
+// 問答沒有可核對的回答時，跟著輸出語言存入歷史紀錄。
+export const FALLBACK_ANSWER_HANT = "模型沒有提供可核對的字幕出處，無法核實這次回答。可以指定影片時間再問一次。";
+export const PARTIAL_HANT = "這次只查看了部分字幕。";
+export const NO_ANSWER_HANT = "模型在提供的字幕裡沒有找到答案。";
+export const REFUSAL_HANT = "給到的字幕裡沒有講到這一點";

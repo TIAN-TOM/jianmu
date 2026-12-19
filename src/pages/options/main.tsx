@@ -1,3 +1,4 @@
+import {openVideos} from "../shared/open-videos.ts";
 /// <reference types="chrome" />
 // 设置页入口：先按首帧缓存同步定下界面语言，再核对后台是不是同一次构建，接上启用状态、外观和设置仓库，渲染页面。
 import { render } from "preact";
@@ -58,7 +59,7 @@ const root = document.getElementById("app");
 function start(): void {
   const activation = createActivation({ api });
   const state = createOptionsState({
-    store: createSettingsStore({ storage: extensionStorage(), locks: createLocks() }),
+    store: createSettingsStore({openVideos,  storage: extensionStorage(), locks: createLocks() }),
     api,
     requestHost: (pattern) => chrome.permissions.request({ origins: [pattern] }),
     download,

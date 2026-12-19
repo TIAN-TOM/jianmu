@@ -122,6 +122,10 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
       sessionId,
       targetId,
       /** 在页面里求值，表达式的结果要能转成 JSON。 */
+      worker: async (expression) => {
+        const worker = await until("后台接上调试", () => findSession(info => info.type === "service_worker" && info.url === "chrome-extension://" + extensionId + "/background.js"));
+        return evaluate(worker, expression);
+      },
       evaluate: (expression, options) => evaluate(sessionId, expression, options),
       /** 调用一个写成字符串的函数，参数按 JSON 传进去。 */
       call: (fnSource, ...args) => evaluate(sessionId, `(${fnSource})(...${JSON.stringify(args)})`),

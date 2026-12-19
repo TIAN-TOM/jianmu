@@ -1,4 +1,7 @@
 // 设置页这头的备份传输：后台中途断开、说了原因再断开、条数对不上、回的段号不对，都判失败，不会一直等，也不把失败当成功。
+import {transferProof} from "../../../../src/core/backup/integrity.ts";
+import {splitBackup} from "../../../../src/core/backup/parts.ts";
+import {exportBackupFile} from "../../../../src/pages/options/backup-transfer.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ImportedBackup } from "../../../../src/core/backup/records.ts";
@@ -68,12 +71,15 @@ function fakeApi(script: Script): { readonly api: Pick<PageApi, "connect">; read
 const COUNTS = { notes: 2, overviews: 0, qa: 0, translations: 0 };
 
 test("导出：报完条数、发完各段再报完才算成功，页面关掉连接", async () => {
+  const proof=transferProof();
+  for(const n of [1,2])proof.add({kind:"notes",records:[note(n)]});
+  const end=await proof.end();
   const fake = fakeApi({
     onPost(_message, reply) {
       reply.event({ type: "head", exportedAt: "2026-11-19T00:00:00.000Z", counts: COUNTS });
-      reply.event({ type: "part", part: { kind: "notes", records: [note(1)] } });
-      reply.event({ type: "part", part: { kind: "notes", records: [note(2)] } });
-      reply.event({ type: "end" });
+      reply.event({ type: "part", seq:0,part: { kind: "notes", records: [note(1)] } });
+      reply.event({ type: "part", seq:1,part: { kind: "notes", records: [note(2)] } });
+      reply.event({ type: "end",...end });
     },
   });
   const result = await receiveBackup(fake.api);
@@ -90,7 +96,7 @@ test("导出：中途断开、说了原因再断开、条数和开头报的对�
       "发了一段就断开",
       (_message, reply) => {
         reply.event({ type: "head", exportedAt: "x", counts: COUNTS });
-        reply.event({ type: "part", part: { kind: "notes", records: [note(1)] } });
+        reply.event({ type: "part", seq:0,part: { kind: "notes", records: [note(1)] } });
         reply.close();
       },
       "BACKGROUND_DROPPED",
@@ -100,7 +106,7 @@ test("导出：中途断开、说了原因再断开、条数和开头报的对�
       "少了一段就报完",
       (_message, reply) => {
         reply.event({ type: "head", exportedAt: "x", counts: COUNTS });
-        reply.event({ type: "part", part: { kind: "notes", records: [note(1)] } });
+        reply.event({ type: "part", seq:0,part: { kind: "notes", records: [note(1)] } });
         reply.event({ type: "end" });
       },
       "BACKGROUND_DROPPED",
@@ -163,9 +169,43 @@ test("导入完那一句和失败那一句：缺省中文，选英文时是英�
   const skipped = { ...reply, counts: { ...reply.counts, notes: count(0, 0, 1), translations: count(1, 2) } };
   assert.equal(
     importSummary(skipped, "en"),
-    "Merge complete. Notes: 0 added, 0 updated. Overviews: 0 added, 0 updated. Q&A: 2 added. Translations and tidied subtitles: 1 added, 2 filled in. Skipped 1 note in the backup because the format was wrong.",
+    "Merge complete. Notes: 0 added, 0 updated. Overviews: 0 added, 0 updated. Q&A: 2 added. Translations and tidied subtitles: 1 added, 2 filled in. Skipped 1 note because the backup was incomplete or merging could remove local content.",
   );
   const reason = () => "原因";
   assert.equal(backupFailureText(fail("BACKGROUND_DROPPED"), "export", reason, "zh"), "导出失败：简幕的后台中途断开了，没导出来，再点一次「导出备份」。");
   assert.equal(backupFailureText(fail("AI_NETWORK_ERROR"), "import", reason, "en"), "Restore failed: 原因");
+});
+
+test("跨包译文核对顺序、总包数和摘要，漏段、重放和改字均不能生成下载",async()=>{
+  const transcript={video:VIDEO,kind:"auto" as const,lang:"en",fingerprint:"tag"};
+  const segments=Object.fromEntries(Array.from({length:12},(_,i)=>[i.toString(16).padStart(8,"0"),"z".repeat(128)]));
+  const parts=splitBackup({notes:[],qa:[],overviews:[],translations:[{id:VIDEO+"|tag|en",video:VIDEO,target:"en",transcript,segments,derived:{basis:{source:"legacy-unknown"}},updatedAt:1}]},640);
+  assert.ok(parts.length>=3);
+  const proof=transferProof();
+  const packets=parts.map(part=>({type:"part",seq:proof.add(part),part}));
+  const end=await proof.end();
+  for(const fault of ["none","missing","last","replay","change"]){
+    const copy=structuredClone(packets);
+    if(fault==="missing")copy.splice(1,1);
+    if(fault==="last")copy.pop();
+    if(fault==="replay")copy.splice(1,0,copy[0]!);
+    if(fault==="change")copy[1]!.part=parts[0]!;
+    const fake=fakeApi({onPost(_,reply){
+      reply.event({type:"head",counts:{notes:0,overviews:0,qa:0,translations:1},exportedAt:"2026-01-01T00:00:00Z"});
+      for(const packet of copy)reply.event(packet);
+      reply.event({type:"end",...end,skipped:0});
+    }});
+    const files:string[]=[];
+    const status=await exportBackupFile(fake.api,(_,chunks)=>files.push(chunks.join("")),"stamp",String,"zh");
+    assert.equal(files.length,fault==="none"?1:0,fault);
+    if(fault==="none")assert.deepEqual(JSON.parse(files[0]!).translations[0].segments,segments);
+    else assert.equal(status.tone,"error");
+  }
+});
+
+test("译文超过容量时，三种语言均警告实际漏段数且提示保留备份",()=>{
+  const counts={notes:{added:0,updated:0,skipped:0},qa:{added:0,updated:0,skipped:0},overviews:{added:0,updated:0,skipped:0},translations:{added:0,updated:1,skipped:0,omittedSegments:17}};
+  for(const lang of ["zh","zh-Hant","en"] as const){
+    assert.match(importSummary({counts,promptsDropped:false},lang),/17.*(备份|備份|backup)/);
+  }
 });

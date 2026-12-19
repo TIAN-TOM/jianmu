@@ -59,6 +59,9 @@ export const OPTIONS_ZH = {
   },
 
   data: {
+    addressFailure:"暂时无法打开服务地址，模型请求已停用。仍可锁定或删除密钥。",
+    checking:"正在核对本机资料…",recovery:"如仍可读取，请先导出并核对资料。请勿关闭浏览器、卸载或清除。需要恢复时，在新的 Chrome 个人资料中核对独立备份。",legacyTitle:"导出旧副本",legacy:"仅含升级前仍保留的可读记录，可能早于最近编辑。请与最新资料分开保管。",unknownCount:"只导出了可读资料，无法确定遗漏数量。",noReadable:"没有可导出的可读记录，未生成文件。",
+    protection:"学习资料会在本机自动加密，无需另设密码。能使用这份浏览器资料的人仍可读取。锁定 API 密钥只会限制模型服务。", warning:"JSON 和 Markdown 导出文件未加密，请妥善保管。导入的字幕请另存源文件。", partial:"仅导出可读资料",partialCount:(n:number,m:number)=>`已导出 ${n} 条，未导出 ${m} 条。`, phases:{rescue:"分项清除未完成。先导出其他可读资料，再重试。",unconfirmed:"旧清除请求无法核验，已暂停迁移。请先导出资料，再决定是否重新清除。","ready": "学习资料已启用本机加密。", "copy": "正在加密旧资料。", "waiting": "旧副本仍保留，等待浏览器下次启动时复核。", "verify": "正在复核已加密的资料。", "clean": "正在清理已核对的旧副本。", "damaged": "部分资料暂时无法打开，请重试或导出可读资料。", "protected": "无法核验资料或密钥。请保留当前浏览器资料，勿卸载或清除。", "quota": "存储空间不足，请释放空间后重试。", "blocked": "请关闭其他占用数据库的窗口后重试。", "clearing": "清除未完成，请重试。"},
     title: "学习资料",
     hint: "备份不含个人评分、API 密钥、设置和导入的字幕文件。恢复时只合并资料，不删除本机独有的内容。",
     exporting: "正在导出",
@@ -74,7 +77,7 @@ export const OPTIONS_ZH = {
     clearNotesQuestion: "删除这台电脑上所有视频的笔记？删了找不回来。",
     clearNotesConfirm: "确认删除",
     clearAll: "清除全部数据",
-    clearAllQuestion: "清除本机全部数据？笔记、概览、问答、个人评分、导入的字幕、缓存、设置和密钥都会删除。个人评分不在备份里。此操作无法撤销。",
+    clearAllQuestion: "清除这份 Chrome 个人资料中的学习记录、评分、缓存、设置、密钥和同意记录？此操作无法撤销。评分和导入的字幕不在备份中。已导出的文件、网站授权、通行密钥和服务商收到的数据不会被删除。",
     clearAllConfirm: "全部清除",
   },
 
@@ -154,10 +157,8 @@ export const OPTIONS_ZH = {
     keyHint: "默认关掉浏览器就不留了，下次要重填；简幕更新以后也一样。",
     // 只在选了 Ollama 或自定义时接在 keyHint 后面，句子之间要空格的语言把空格写在开头。
     localKeyHint: "本机的服务不要密钥时可以留空。",
-    remember: "在这台电脑上记住密钥",
-    // 保存密钥以后就地问的那一句，下面照写 rememberHint。两个按钮一样分量，不替用户选。
-    rememberAsk: { label: "要不要记住密钥", question: "要把密钥记在这台电脑上吗？", yes: "记住", no: "不用" },
-    rememberHint: "密钥会不加密地存在这台电脑上，重启浏览器后还能用。能看到这台电脑浏览器数据的人或程序可能拿到它，公用的电脑别勾。取消勾选马上删掉。密钥不进备份，也不跟浏览器账号同步。",
+    remember: "使用通行密钥加密保存",
+    rememberHint: "重启浏览器后需验证身份。密文只保存在本机，不进备份。通行密钥可能由凭据提供方同步，删除密文不会删除通行密钥。",
     model: "模型",
     modelPlaceholder: "填模型名称，或点右边的按钮获取",
     modelPick: "从列表里选",
@@ -201,7 +202,7 @@ export const OPTIONS_ZH = {
     updated: "说明有更新，新增的内容：",
     full: "查看完整说明",
     agree: "我已了解，同意在我使用 AI 功能时发送上述内容",
-    agreeHint: "没勾选时不发任何 AI 请求。取消勾选马上生效。",
+    agreeHint: "未同意时不向模型服务发送请求。撤回同意后停止发送新请求，已发出的请求仍可能产生费用。",
   },
 
   efforts: {
@@ -227,7 +228,7 @@ export const OPTIONS_ZH = {
 
   auto: {
     title: "打开时生成概览",
-    hint: "开着时，超过设定时长的视频一打开就自动生成概览和核心结论，显示在播放页卡片上。后台打开的标签页也排队生成，打开开关时已经开着的也算。每个视频都花你的 API 额度，标签页开得越多花得越多；同时最多生成两个，10 分钟最多 40 个。外文视频不自动翻译。",
+    hint: "开启后，超过设定时长的视频会自动生成概览和核心结论。后台标签页和开启时已打开的视频也会排队，即使还没观看，也可能发送字幕和视频信息并产生费用。同时最多生成 2 个，10 分钟内最多 40 个。外文字幕不会自动翻译。",
     instant: "改了马上生效。",
     toggle: "打开时生成概览（花 API 额度）",
     askLabel: "打开前先同意数据说明",
@@ -249,7 +250,7 @@ export const OPTIONS_ZH = {
     noPermission: (origin: string) => `没有拿到 ${origin} 的访问权限，AI 功能用不了。`,
     notSaved: (reason: string) => `没有保存：${reason}`,
     saved: "已保存。",
-    savedRemembered: "已保存，密钥已记在这台电脑上。",
+    savedRemembered: "密钥已在本机加密保存。",
     savedNotReady: (errors: string) => `已保存，但 AI 功能暂时用不了：${errors}`,
     modelsFailed: (reason: string) => `已保存，但没获取到模型列表：${reason}`,
     fetchedNone: "已保存，但服务没有返回模型，请手动填写模型名称。",
@@ -258,7 +259,7 @@ export const OPTIONS_ZH = {
     fetchedReady: (head: string, notes: readonly string[]) => `${head}，可以在模型框里直接选。${notes.join("")}`,
     notListed: (model: string) => `模型框里的「${model}」不在列表里，可能是旧名字或打错了，核对一下；有的服务也认列表外的别名。`,
     notReady: (errors: string) => `AI 功能暂时用不了：${errors}`,
-    keyMissing: "这里还没有密钥：没勾「在这台电脑上记住密钥」时，重启浏览器或简幕更新以后要重新填。",
+    keyMissing: "仅本次使用的 API 密钥已清空，请重新填写。",
     connected: (feature: string, model: string, reply: string, truncated: boolean) => `${feature}（${model}）连接正常，回复「${reply}」${truncated ? "（回复被截断）" : ""}`,
     testFailed: (feature: string, reason: string) => `${feature}：${reason}`,
     rememberAfterSave: "点「保存」以后，密钥才会记在这台电脑上。",
@@ -292,7 +293,8 @@ export const OPTIONS_ZH = {
         qa.skipped ? `${qa.skipped} 条问答` : "",
         translations.skipped ? `${translations.skipped} 份译文` : "",
       ].filter(Boolean);
-      if (skipped.length) text += `备份里有 ${skipped.join("、")}格式不对，已跳过。`;
+      if (skipped.length) text += `备份里有 ${skipped.join("、")}内容不完整或无法安全合并，已跳过。`;
+      if(translations.omittedSegments) text+=`有 ${translations.omittedSegments} 段译文或整理字幕因达到存储上限未能合入，请保留原备份。`;
       if (promptsDropped) text += "备份里的自定义提示词没有导入：现在只用内置的提示词。";
       return text;
     },

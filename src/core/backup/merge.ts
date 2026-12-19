@@ -1,6 +1,8 @@
 // 备份合并：按记录的主键对上本机的记录，更新时间严格更大才覆盖，平局留本机；只把真正新增或更新的列为待写入。
 // 问答记下以后不改，只补本机没有的。合并只加和改，本机多出来的记录原样留着，同一份备份导入几次结果都一样。
 import type { NoteRecord, OverviewRecord, QaRecord, TranslationRecord } from "../notes/records.ts";
+import { overviewWasShortened } from "../notes/records.ts";
+import { meaningful } from "./integrity.ts";
 import { SEGMENTS_MAX, type BackupContents } from "./records.ts";
 
 export interface MergeResult<T> {
@@ -13,13 +15,21 @@ export interface MergeResult<T> {
   /** 新增和更新的主键：分段导入时页面按主键去重，同一条在后面几段又改了也只算一次。 */
   readonly addedKeys: string[];
   readonly updatedKeys: string[];
+  readonly protectedCount?: number;
 }
 
 function resultOf<T>(byKey: ReadonlyMap<string, T>, localKeys: ReadonlySet<string>, changed: ReadonlyMap<string, T>): MergeResult<T> {
   const addedKeys: string[] = [];
   const updatedKeys: string[] = [];
   for (const key of changed.keys()) (localKeys.has(key) ? updatedKeys : addedKeys).push(key);
-  return { all: [...byKey.values()], changed: [...changed.values()], added: addedKeys.length, updated: updatedKeys.length, addedKeys, updatedKeys };
+  return {
+    all: [...byKey.values()],
+    changed: [...changed.values()],
+    added: addedKeys.length,
+    updated: updatedKeys.length,
+    addedKeys,
+    updatedKeys,
+  };
 }
 
 export interface MergedBackup {
@@ -50,22 +60,71 @@ function mergeBy<T>(
 }
 
 // 严格大于：重放同一份备份不会再写一遍，导出以后本机又改过的也不会被备份盖回去。
-const newer = <T extends { readonly updatedAt: number }>(incoming: T, current: T): boolean =>
-  incoming.updatedAt > current.updatedAt;
+const newer = <T extends { readonly updatedAt: number }>(incoming: T, current: T): boolean => incoming.updatedAt > current.updatedAt;
 
+function keepsSnapshot(next: NoteRecord | OverviewRecord, old: NoteRecord | OverviewRecord) {
+  return (["title", "author", "channel"] as const).every((field) => !old.snapshot?.[field] || Boolean(next.snapshot?.[field]?.trim()));
+}
 export function mergeNotes(local: readonly NoteRecord[], incoming: readonly NoteRecord[]): MergeResult<NoteRecord> {
-  return mergeBy(local, incoming, (note) => note.id, newer);
+  let protectedCount = 0;
+  const result = mergeBy(
+    local,
+    incoming,
+    (note) => note.id,
+    (next, old) => {
+      if (!newer(next, old)) return false;
+      if (
+        next.video === old.video &&
+        next.atSec === old.atSec &&
+        (!old.quote || next.quote === old.quote) &&
+        keepsSnapshot(next, old) &&
+        (!old.text.trim() || next.text.trim())
+      )
+        return true;
+      protectedCount++;
+      return false;
+    },
+  );
+  return protectedCount ? { ...result, protectedCount } : result;
 }
 
-export function mergeOverviews(
-  local: readonly OverviewRecord[],
-  incoming: readonly OverviewRecord[],
-): MergeResult<OverviewRecord> {
-  return mergeBy(local, incoming, (record) => record.videoKey, newer);
+export function mergeOverviews(local: readonly OverviewRecord[], incoming: readonly OverviewRecord[]): MergeResult<OverviewRecord> {
+  // 只带结论、章节或金句的新资料可以独立恢复，但不能删掉已保存的其他部分。
+  const valid = incoming.filter((row) => meaningful(row.analysis));
+  let protectedCount = incoming.length - valid.length;
+  const result = mergeBy(
+    local,
+    valid,
+    (row) => row.videoKey,
+    (next, old) => {
+      if (!newer(next, old)) return false;
+      const before = old.analysis,
+        after = next.analysis;
+      const safe =
+        keepsSnapshot(next, old) &&
+        (!before.verdict?.translatedTitle || !!after.verdict?.translatedTitle) &&
+        (!before.verdict || !("comments" in before.verdict) || !!(after.verdict && "comments" in after.verdict)) &&
+        (!before.chapters?.length || !!after.chapters?.length) &&
+        (!before.keyQuotes?.length || !!after.keyQuotes?.length) &&
+        (!before.verdict || !!after.verdict) &&
+        !overviewWasShortened(after) &&
+        !next.analysisFailures?.length &&
+        !after.verdict?.incomplete &&
+        !after.verdict?.truncated;
+      if (!safe) protectedCount++;
+      return safe;
+    },
+  );
+  return protectedCount ? { ...result, protectedCount } : result;
 }
 
 export function mergeQa(local: readonly QaRecord[], incoming: readonly QaRecord[]): MergeResult<QaRecord> {
-  return mergeBy(local, incoming, (entry) => entry.id, () => false);
+  return mergeBy(
+    local,
+    incoming,
+    (entry) => entry.id,
+    () => false,
+  );
 }
 
 /**
@@ -74,7 +133,13 @@ export function mergeQa(local: readonly QaRecord[], incoming: readonly QaRecord[
  * 合并后每条最多 SEGMENTS_MAX 段：文件里同一版重复好几条也撑不大。更新时间不信文件：本机已有的那条保留本机的时间，
  * 新加的不晚于 now，免得一条记录永远排在本机重新生成的前面。
  */
-export function mergeTranslations(local: readonly TranslationRecord[], incoming: readonly TranslationRecord[], now = Number.POSITIVE_INFINITY): MergeResult<TranslationRecord> {
+export function mergeTranslations(
+  local: readonly TranslationRecord[],
+  incoming: readonly TranslationRecord[],
+  now = Number.POSITIVE_INFINITY,
+  omitted = new Map<string, Set<string>>(),
+): MergeResult<TranslationRecord> & { omittedSegments: number } {
+  let omittedSegments = 0;
   const byKey = new Map<string, TranslationRecord>();
   for (const record of local) byKey.set(record.id, record);
   const localKeys = new Set(byKey.keys());
@@ -88,11 +153,19 @@ export function mergeTranslations(local: readonly TranslationRecord[], incoming:
       continue;
     }
     const room = SEGMENTS_MAX - Object.keys(current.segments).length;
-    if (room <= 0) continue;
+
     const missing: [string, string][] = [];
     for (const entry of Object.entries(record.segments)) {
-      if (missing.length >= room) break;
-      if (!Object.hasOwn(current.segments, entry[0])) missing.push(entry);
+      const [hash] = entry;
+      if (Object.hasOwn(current.segments, hash)) continue;
+      if (missing.length < room) {
+        missing.push(entry);
+        continue;
+      }
+      const unmerged = omitted.get(record.id) ?? new Set<string>();
+      if (!unmerged.has(hash)) omittedSegments++;
+      unmerged.add(hash);
+      omitted.set(record.id, unmerged);
     }
     if (!missing.length) continue;
     // 补的段接在本机的后面：分段导入时一条译文分几次补进来，段的顺序和文件里一样。
@@ -100,7 +173,7 @@ export function mergeTranslations(local: readonly TranslationRecord[], incoming:
     byKey.set(record.id, merged);
     changed.set(record.id, merged);
   }
-  return resultOf(byKey, localKeys, changed);
+  return { ...resultOf(byKey, localKeys, changed), omittedSegments };
 }
 
 export function mergeBackup(local: BackupContents, incoming: BackupContents): MergedBackup {

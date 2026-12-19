@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import "../../helpers/prompt-modules.ts";
-import { STORAGE_PLAN } from "../../../src/shared/storage-plan.ts";
+import { STORAGE_PLAN, STUDY_PLAN } from "../../../src/shared/storage-plan.ts";
 import { STORAGE_KEYS } from "../../../src/shared/names.ts";
 import { createFakeChrome, senders, type FakeChrome, type FakeChromeOptions } from "../../helpers/chrome.ts";
 import { until } from "../../helpers/wait-until.ts";
@@ -52,7 +52,7 @@ test("service worker 启动时不读存储；笔记、概览和备份只走 Inde
   await fake.send({ type: "appearance.get", req: {} }, senders.panel());
   await fake.send({ type: "activation.confirm", req: {} }, senders.options());
 
-  const known = new Set<unknown>(STORAGE_KEYS);
+  const known = new Set<unknown>([...STORAGE_KEYS,...Object.keys(STUDY_PLAN)]);
   for (const { keys } of fake.calls.storageReads) {
     assert.notEqual(keys, null, "不读整份存储");
     assert.notEqual(keys, undefined, "不读整份存储");

@@ -1,5 +1,6 @@
 // 笔记仓储：按创建时间倒序读。读出来的行不信：形状不对的滤掉，不认识的字段不往外带，
 // 链接只从身份现拼，库里存着什么链接都不交出去。
+import {deleted} from "./import-guard.ts";
 import type { ClearGuard } from "../../core/clear-guard.ts";
 import type { NoteRecord } from "../../core/notes/records.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
@@ -23,7 +24,9 @@ export interface NoteStoreDeps {
   readonly canonicalUrl: (ref: VideoRef, atSec?: number) => string;
 }
 
+import type { StudyDriver, PageQuery, PageRows } from "../study/store.ts";
 export interface NoteStore {
+  page?: (query: PageQuery) => Promise<PageRows<NoteView>>;
   /** 全部笔记，最新的在前。 */
   readonly all: () => Promise<NoteView[]>;
   /** 一个视频的笔记，最新的在前。 */
@@ -38,7 +41,7 @@ export interface NoteStore {
    */
   readonly update: <R>(
     plan: (current: NoteRecord[]) => NoteChange<R> | Promise<NoteChange<R>>,
-    options?: WriteOptions,
+    options?: WriteOptions & { ids?: string[]; point?: PageQuery },
   ) => Promise<R | null>;
 }
 
@@ -85,10 +88,21 @@ export function createNoteStore({ driver, guard, canonicalUrl }: NoteStoreDeps):
 
   const readAll = async (): Promise<NoteRecord[]> => readable(await driver.getAllByIndex("byCreated")).reverse();
 
-  const applyChange = ({ put = [], remove = [] }: NoteChange): Promise<void> =>
-    driver.write({ put: readable(put), remove });
+  const applyChange = async ({put=[],remove=[]}:NoteChange):Promise<void>=>{
+    await driver.write({put:readable(put),remove});
+    deleted(guard,"notes",remove);
+  };
 
+  const paged = driver as Partial<StudyDriver<NoteRecord>>;
   return {
+    ...(paged.page
+      ? {
+          async page(q: PageQuery) {
+            const result = await paged.page!(q);
+            return { ...result, rows: readable(result.rows).map(withUrl) };
+          },
+        }
+      : {}),
     async all() {
       return (await readAll()).map(withUrl);
     },
@@ -108,9 +122,14 @@ export function createNoteStore({ driver, guard, canonicalUrl }: NoteStoreDeps):
       return written === true;
     },
 
-    update(plan, { since } = {}) {
+    update(plan, { since, ids, point } = {}) {
       return gate(since, async () => {
-        const change = await plan(await readAll());
+        const rows = ids
+          ? readable((await Promise.all([...new Set(ids)].map((id) => driver.get(id)))).filter((v): v is NoteRecord => !!v))
+          : point && paged.page
+            ? readable((await paged.page(point)).rows)
+            : await readAll();
+        const change = await plan(rows);
         await applyChange(change);
         return change.result ?? null;
       });

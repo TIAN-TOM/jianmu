@@ -17,8 +17,8 @@ export const FRAME_DATA_ITEMS = [
   {
     kind: "category",
     id: "current-frame",
-    text: "点「解释当前画面」时视频当前的一帧画面，只用于这一次，不保存",
-    en: "The current video frame when you click “Explain this frame”, used only that once and not saved",
+    text: "点「解释当前画面」时当前画面和时间点，简幕不保存图片",
+    en: "The current frame and timestamp when you select “Explain this frame”. Jianmu does not save the image",
   },
   {
     kind: "purpose",

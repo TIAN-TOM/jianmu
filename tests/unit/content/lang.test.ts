@@ -47,17 +47,17 @@ test("没带语言选项、选项认不出时按跟随浏览器", () => {
 });
 
 test("播放页上的字：中文照旧，英文是英文", () => {
-  assert.equal(contentText("zh").noteTitle, "在当前时间点记一条笔记（快捷键 n）");
+  assert.equal(contentText("zh").noteTitle, "在当前时间点记笔记（快捷键 N）。同意使用模型后，自动润色可能产生费用。");
   assert.equal(NOTE_TITLE, contentText("zh").noteTitle);
   assert.equal(noteIcon("zh").title, NOTE_TITLE);
-  assert.equal(noteIcon("en").title, "Add a note at the current time (shortcut: n)");
+  assert.equal(noteIcon("en").title, "Add a note at the current time (shortcut N). Once you consent to model requests, automatic polishing may incur charges.");
   assert.equal(contentText("en").cardTitle, "Jianmu summary card");
   assert.equal(frameIcon("zh").title, "解释当前画面");
   assert.equal(frameIcon("en").title, "Explain this frame");
 });
 
 test("播放页上的字：繁体是繁体那份", () => {
-  assert.equal(contentText("zh-Hant").noteTitle, "在目前時間點記一則筆記（快速鍵 n）");
+  assert.equal(contentText("zh-Hant").noteTitle, "在目前時間點做筆記（快速鍵 N）。同意使用模型後，自動潤飾可能產生費用。");
   assert.equal(noteIcon("zh-Hant").title, contentText("zh-Hant").noteTitle);
   assert.equal(frameIcon("zh-Hant").title, "解釋目前畫面");
 });

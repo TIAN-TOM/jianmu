@@ -339,7 +339,7 @@ test("第 1 版的备份照常能读，没有译文这一类", () => {
   assert.deepEqual(imported.skipped, { notes: 0, overviews: 0, qa: 0, translations: 0 });
 });
 
-test("坏的译文记录逐条跳过：主键对不上、目标认不出、视频和字幕版本对不上、一段能用的都没有；坏的段只丢那一段", () => {
+test("坏的译文记录逐条跳过：主键对不上、目标认不出、视频和字幕版本对不上、一段能用的都没有；含损坏段的译文计为跳过", () => {
   const bad = [
     { ...TIDIED, id: "随便写的主键" },
     { ...TIDIED, target: "fr" },
@@ -352,7 +352,47 @@ test("坏的译文记录逐条跳过：主键对不上、目标认不出、视�
   bad.push({ ...TIDIED, segments: proto });
   const mixed = { ...TIDIED, segments: { a1a1a1a1a1a1a1a1: "留下的一段。", b2b2b2b2b2b2b2b2: "", [""]: "空的指纹", c3c3c3c3c3c3c3c3: "字".repeat(30_000) } };
   const imported = read({ kind: BACKUP_KIND, version: 2, translations: [...bad, mixed] });
-  assert.equal(imported.skipped.translations, bad.length);
-  assert.deepEqual(imported.contents.translations.map((record) => record.segments), [{ a1a1a1a1a1a1a1a1: "留下的一段。" }]);
+  assert.equal(imported.skipped.translations, bad.length + 1);
+  assert.deepEqual(imported.contents.translations, []);
   assert.deepEqual(readBackup({ kind: BACKUP_KIND, version: 2, translations: { 0: TIDIED } }), { ok: false, code: "BACKUP_DAMAGED", detail: "translations" });
+});
+
+test("v2 恢复不能让高时间戳的损坏内容覆盖本机原件",()=>{
+  const result=read({kind:BACKUP_KIND,version:2,
+    overviews:[{...OVERVIEW,updatedAt:999999,analysis:{chapters:[{title:"未完成",summary:"x".repeat(1501),timestampSeconds:0}]}}],
+    qa:[{...QA,citations:[...QA.citations,{quote:"缺少时间"}]}],
+    translations:[{...TIDIED,segments:{...TIDIED.segments,cccccccc:""}}]});
+  assert.deepEqual(result.skipped,{notes:0,qa:1,overviews:1,translations:1});
+  assert.deepEqual(result.contents,{notes:[],qa:[],overviews:[],translations:[]});
+});
+
+test("v1 和 v2 的空概览、被截短的章节和坏引文都在规整前拒绝，保留仅有结论的有效记录",()=>{
+  for(const version of [1,2]){
+    const record=(analysis:unknown)=>({...OVERVIEW,updatedAt:9000,analysis});
+    const result=read({kind:BACKUP_KIND,version,
+      overviews:[record({}),record({chapters:[],keyQuotes:[]}),record({chapters:[{title:"开头",timestampSeconds:0,summary:"长".repeat(1601)}]}),record({verdict:OVERVIEW.analysis.verdict})],
+      qa:[{...QA,citations:[...QA.citations,{quote:"有原文但缺时间"}]}]});
+    assert.equal(result.skipped.overviews,3);
+    assert.equal(result.skipped.qa,1);
+    assert.equal(result.contents.overviews.length,1);
+    assert.ok(result.contents.overviews[0]?.analysis.verdict);
+  }
+});
+
+test("v1 与 v2 的有损标题译名不能覆盖原结论",()=>{
+ const row={...OVERVIEW,analysis:{...OVERVIEW.analysis,verdict:{...OVERVIEW.analysis.verdict,translatedTitle:"x".repeat(301)}}};
+ for(const version of [1,2])assert.equal(read({kind:BACKUP_KIND,version,overviews:[row]}).skipped.overviews,1);
+});
+
+test("v2 文件校验识别整条丢失、字段替换和顺序变化，仍接受没有校验字段的历史备份",async()=>{
+ const {fileCheck,verifiedFile}=await import("../../../../src/core/backup/file-check.ts");
+ const source=buildBackup({notes:[NOTE,{...NOTE,id:"note_other"}]},EXPORTED_AT);
+ const digest=fileCheck();
+ for(const row of source.notes)digest.add("notes",row);
+ const file={...source,fileCheck:await digest.finish(source.kind,source.version,source.exportedAt)};
+ assert.ok(await verifiedFile(file));
+ assert.ok(await verifiedFile(source));
+ assert.equal(await verifiedFile({...file,notes:source.notes.slice(1)}),false);
+ assert.equal(await verifiedFile({...file,notes:[...source.notes].reverse()}),false);
+ assert.equal(await verifiedFile({...file,notes:[{...NOTE,text:"篡改"},source.notes[1]]}),false);
 });

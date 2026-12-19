@@ -1,3 +1,5 @@
+import {cacheAddress} from "../../../src/core/ai/cache-address.ts";
+import {fakePasskey} from "../../helpers/passkey.ts";
 // 模型服务接线：传输层按设置规则建，按功能和按任务取模型，模型能力和参数放宽的缓存，密钥、同意和清除闸门的约定。
 // 设置读取、传输层和能力查询都是真的，只有网络换成替身；经路由的几条走真实的后台分发。
 import assert from "node:assert/strict";
@@ -127,7 +129,7 @@ test("Claude 官方：后台先拉一次模型能力再发请求，之后直接�
 
   await ai.requestAiCompletion(EXPLAIN);
   assert.equal(service.sent.length, 3, "能力已缓存，第二次不再拉列表");
-  assert.ok((fake.local.data[CAPABILITY_STORAGE_KEY] as Record<string, unknown>)["https://api.anthropic.com"]);
+  assert.ok((fake.local.data[CAPABILITY_STORAGE_KEY] as Record<string, unknown>)[await cacheAddress("https://api.anthropic.com")]);
 });
 
 test("后台把放宽结果存进 storage.session，被回收后醒来不必再挨一次 400", async () => {
@@ -336,22 +338,22 @@ test("后台：会话清空后配置检查回没设置好", async () => {
   assert.deepEqual(service.sent, []);
 });
 
-test("后台：选了记住时 service worker 和浏览器重启后照常能用 AI；没选记住的重启后报没设置好", async () => {
+test("后台：加密保存后完整重启需要先解锁；没选记住的重启后报没设置好", async () => {
   async function savedThenRestarted(rememberApiKey: boolean) {
     const before = createFakeChrome();
     const store = createSettingsStore({ storage: { local: before.local, session: before.session }, locks: createLocks() });
     const { settingsRevision } = await store.load();
-    await store.save({ ...DEEPSEEK, ...SETTINGS.DATA_CONSENT_CONFIRMED, aiApiKey: "sk-ds", rememberApiKey }, settingsRevision);
+    await store.save({ ...DEEPSEEK, ...SETTINGS.DATA_CONSENT_CONFIRMED, aiApiKey: "sk-ds", rememberApiKey }, settingsRevision, fakePasskey());
     await store.confirmActivation();
     // 重启以后本机存储还在，会话存储是空的；新的后台从头建。
     const restarted = setup({ local: structuredClone(before.local.data) });
     const check = await restarted.ask("config.check");
     assert.ok(check.ok);
-    return (check.value as { ready: boolean }).ready;
+    return (check.value as { missing?:string }).missing;
   }
 
-  assert.equal(await savedThenRestarted(true), true);
-  assert.equal(await savedThenRestarted(false), false);
+  assert.equal(await savedThenRestarted(true), "locked");
+  assert.equal(await savedThenRestarted(false), "key");
 });
 
 test("后台请求的超时跟着设置规则里的默认超时走：规则改了，接线建的传输层跟着变", async (t: TestContext) => {

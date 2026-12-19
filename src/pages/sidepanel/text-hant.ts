@@ -37,7 +37,7 @@ export const PANEL_HANT: PanelText = {
   },
 
   notices: {
-    connect: "影片頁還沒連上簡幕，重新整理後才能跳轉和跟著播放捲動",
+    connect: "影片頁還沒連上簡幕。若網頁已載入完畢，請重新整理影片頁。",
     reloadPage: "重新整理影片頁",
     switchedToStudy: "已切到精讀",
     backToSkim: "回到速讀",
@@ -158,6 +158,8 @@ export const PANEL_HANT: PanelText = {
   },
 
   notes: {
+    incomplete:"部分目錄無法讀取，以下筆記可能不完整。",
+    searching:"正在搜尋…",damaged:(n:number)=>`有 ${n} 筆筆記暫時無法開啟，原始記錄已保留。`,unsaved:"尚未儲存。內容已留在目前頁面，請重試或複製。", retry:"重試",copy:"複製",plain:"匯出的 Markdown 檔案未加密，請妥善保管。",
     saved: "已存為筆記",
     duplicate: "這個時間點已經有一則筆記",
     deleted: "已刪除這則筆記",
@@ -210,7 +212,7 @@ export const PANEL_HANT: PanelText = {
     exportSrt: "匯出 SRT",
     exportSrtHint: (mode) => `內容跟著${mode}檢視`,
     importFile: "匯入字幕檔案",
-    importHint: "SRT 或 VTT，只存在這台電腦上",
+    importHint: "SRT 或 VTT。備份不含匯入字幕，請保留原始檔案。",
     removeImport: "移除匯入的字幕",
     removeImportHint: "換回影片網站的字幕",
     imported: (fileName) => `已匯入 ${fileName}，只存在這台電腦上`,
@@ -237,6 +239,8 @@ export const PANEL_HANT: PanelText = {
     matches: (count) => `${count} 處`,
     backToCurrent: "回到目前這句",
     loading: "正在讀取字幕…",
+    waitForPage: "影片頁連上後就能讀取字幕。等網頁載入完畢，如果還無法讀取，請檢查連線。",
+    checkConnection: "檢查連線",
     readTitle: "讀取這部影片的字幕",
     read: "讀取字幕",
     manualReadHint: "先在影片頁上打開轉錄稿，等文字出來，再點選讀取。簡幕只讀取轉錄稿裡已經顯示的內容。",

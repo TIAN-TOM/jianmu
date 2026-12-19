@@ -4,7 +4,13 @@
 import { fail } from "../../core/errors.ts";
 import { videoKeyOrNull } from "../../core/video-ref.ts";
 import { CONTENT_SENDERS } from "../../shared/messages.ts";
-import type { NoteAtTimeRequest, NoteDeleteRequest, NoteListRequest, NoteSaveRequest, NoteUpdateRequest } from "../../shared/messages/notes.ts";
+import type {
+  NoteAtTimeRequest,
+  NoteDeleteRequest,
+  NoteListRequest,
+  NoteSaveRequest,
+  NoteUpdateRequest,
+} from "../../shared/messages/notes.ts";
 import type { Route } from "../router.ts";
 import type { NotesService } from "../services/notes.ts";
 import { isBoundedSeconds, isId, isPlainObject, isText, isVideoKey, keysWithin } from "./validate.ts";
@@ -20,16 +26,34 @@ type NoteRoutes = { readonly [K in "notes.save" | "notes.saveAtTime" | "notes.li
 const PAGES = ["options", "triage"] as const;
 
 function isSaveRequest(req: unknown): req is NoteSaveRequest {
-  return isPlainObject(req) && keysWithin(req, ["video", "atSec"], ["text"]) && isVideoKey(req.video) && isBoundedSeconds(req.atSec) && (req.text === undefined || isText(req.text));
+  return (
+    isPlainObject(req) &&
+    keysWithin(req, ["video", "atSec"], ["text"]) &&
+    isVideoKey(req.video) &&
+    isBoundedSeconds(req.atSec) &&
+    (req.text === undefined || isText(req.text))
+  );
 }
 
 function isAtTimeRequest(req: unknown): req is NoteAtTimeRequest {
   return isPlainObject(req) && keysWithin(req, ["video", "atSec"]) && isVideoKey(req.video) && isBoundedSeconds(req.atSec);
 }
 
-const isListRequest = (req: unknown): req is NoteListRequest => isPlainObject(req) && keysWithin(req, [], ["video"]) && (req.video === undefined || isVideoKey(req.video));
+const isListRequest = (req: unknown): req is NoteListRequest =>
+  isPlainObject(req) &&
+  keysWithin(req, [], ["video", "after", "query", "id"]) &&
+  (req.id === undefined || (isId(req.id) && req.after === undefined)) &&
+  (req.query === undefined || isText(req.query)) &&
+  (req.after === undefined ||
+    (Array.isArray(req.after) &&
+      req.after.length === 2 &&
+      Number.isFinite(req.after[0]) &&
+      typeof req.after[1] === "string" &&
+      req.after[1].length <= 200)) &&
+  (req.video === undefined || isVideoKey(req.video));
 
-const isUpdateRequest = (req: unknown): req is NoteUpdateRequest => isPlainObject(req) && keysWithin(req, ["id", "text"]) && isId(req.id) && isText(req.text);
+const isUpdateRequest = (req: unknown): req is NoteUpdateRequest =>
+  isPlainObject(req) && keysWithin(req, ["id", "text"]) && isId(req.id) && isText(req.text);
 
 const isDeleteRequest = (req: unknown): req is NoteDeleteRequest => isPlainObject(req) && keysWithin(req, ["id"]) && isId(req.id);
 
@@ -57,7 +81,7 @@ export function noteRoutes({ notes, playerNotePolish }: NoteRouteDeps): NoteRout
       pages: PAGES,
       idempotent: true,
       validate: isListRequest,
-      handler: (req) => notes.list(req.video),
+      handler: (req) => notes.list(req.video, req.after, req.query, req.id),
     },
     "notes.update": {
       senders: ["panel", "page"],

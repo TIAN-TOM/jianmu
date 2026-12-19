@@ -136,6 +136,7 @@ export type FeatureEfforts = Readonly<Record<FeatureSlotId, Effort>>;
 export interface SettingsInput {
   readonly presetId?: unknown;
   readonly protocol?: unknown;
+  readonly keyLocked?: unknown;
   readonly aiApiKey?: unknown;
   readonly aiApiKeyOrigin?: unknown;
   readonly aiBaseUrl?: unknown;
@@ -160,6 +161,7 @@ export interface SettingsInput {
 }
 
 export interface NormalizedSettings extends AiSettings {
+  readonly keyLocked?: true;
   readonly presetId: PresetId;
   /** 密钥所属的 API 来源，见 bindApiKey。 */
   readonly aiApiKeyOrigin: string;
@@ -337,6 +339,7 @@ export function normalize(input: unknown = {}): NormalizedSettings {
   return {
     presetId: preset.id,
     protocol,
+    ...(source.keyLocked === true ? { keyLocked: true as const } : {}),
     aiApiKey: apiKey.key,
     aiApiKeyOrigin: apiKey.origin,
     aiBaseUrl,
@@ -434,7 +437,7 @@ export function validate(settings: unknown, lang: OutputLang): SettingsCheck {
   const normalized = normalize(settings);
   const say = settingsCheckText(lang);
   const errors: string[] = [];
-  if (!normalized.aiApiKey && !isLocalBaseUrl(normalized.aiBaseUrl)) errors.push(say.missingKey);
+  if (normalized.keyLocked || (!normalized.aiApiKey && !isLocalBaseUrl(normalized.aiBaseUrl))) errors.push(say.missingKey);
   if (!dataConsentGiven(normalized, DATA_CONSENT_CONFIRMED)) errors.push(dataConsentErrorText(lang));
   const base = validateBaseUrl(normalized.aiBaseUrl, normalized.protocol, lang);
   if (!base.ok) errors.push(base.error);

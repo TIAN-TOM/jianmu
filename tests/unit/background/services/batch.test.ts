@@ -814,6 +814,22 @@ test("全部停止：正在生成的停下，没轮到的不再开始", async ()
   assert.equal(harness.tasks.list().filter((task) => task.state === "running").length, 0);
 });
 
+test("密钥锁定：所有窗口批次中止，再次解锁后不续跑", async () => {
+  const tabs = ids.slice(0, 3).map((id) => ({ url: watchUrl(id), title: id }));
+  const { service, harness, page } = setup({ tabs, respond: (ask) => hang(ask.request.signal) });
+  const panel = page("panel");
+  await service.handle({ type: "window.count", windowId: 7 }, panel.listener);
+  const running = service.handle({ type: "window.start", windowId: 7 }, panel.listener);
+  assert.ok(await until(() => harness.chunkAsks().length >= 1));
+  const count=harness.chunkAsks().length;
+  service.stopAll();
+  await running;
+  assert.ok(await until(() => statuses(panel.last("window.state")).every((status) => status === "canceled")));
+  assert.equal(panel.last("window.state")?.run?.stopping, false);
+  assert.equal(harness.chunkAsks().length,count);
+  assert.equal(harness.tasks.list().filter((task) => task.state === "running").length, 0);
+});
+
 test("清除了本机数据：这一批不再读下一个，也不再登记新的任务", async () => {
   const tabs = ids.slice(0, 3).map((id) => ({ url: watchUrl(id), title: id }));
   const { service, harness, timers, ensured, page } = setup({ tabs, respond: (ask) => hang(ask.request.signal) });

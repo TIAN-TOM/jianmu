@@ -1,5 +1,5 @@
 // 设置页：确认启用之前只有启用说明、资料和「关于」两节，「关于」里的版本号、构建标识和四个链接都对；确认以后能保存服务商、密钥和模型，拉模型列表（状态行说已保存，框里的型号不在列表里时提醒）、测试连接对着模拟的模型服务走通，
-// 密钥只进会话存储，保存了密钥以后问一次要不要记住（答「不用」不再问，答「记住」就记下）；本机 http 地址不填密钥也能保存、拉列表和测试连接，Ollama 预设不填密钥也能保存，本机服务回 403 时报来源被拒；导出的备份清除全部数据后能再导回来，
+// 密钥默认只进会话存储，保存后不再回填或二次询问；本机 http 地址不填密钥也能保存、拉列表和测试连接，Ollama 预设不填密钥也能保存，本机服务回 403 时报来源被拒；导出的备份清除全部数据后能再导回来，
 // 超过单条消息上限的备份也一样；清除数据的确认框同一时间只开一个。各测试开头先清除全部数据，从没启用的状态开始。
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -197,15 +197,8 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   // 没勾同意先保存：提示还差同意。勾上以后这句话跟着变，不留着「请勾选」。
   await clickButton(page, "保存");
   assert.match(await statusStarts(page, "ai-service", "已保存，但 AI 功能暂时用不了"), /我已了解/);
-  // 保存了密钥、没记住：按钮下面问要不要记住，下面照写不加密的说明，两个按钮一样分量；答「不用」就收起，之后再保存也不问。
-  await page.waitFor("问要不要记住密钥", `document.getElementById("rememberAsk") !== null`);
-  const ask = await page.evaluate(`(() => { const box = document.getElementById("rememberAsk"); return { question: box.querySelector(".confirm-question").textContent, hint: box.querySelector(".hint").textContent, buttons: [...box.querySelectorAll("button")].map((node) => [node.textContent.trim(), node.dataset.variant]) }; })()`);
-  assert.equal(ask.question, "要把密钥记在这台电脑上吗？");
-  assert.match(ask.hint, /不加密/);
-  assert.deepEqual(ask.buttons, [["记住", "secondary"], ["不用", "secondary"]]);
-  assert.equal(await page.evaluate(`document.getElementById("rememberApiKey").checked`), false, "默认照旧不记住");
-  await clickButton(page, "不用", "#rememberAsk");
-  await page.waitFor("那一问收起", `document.getElementById("rememberAsk") === null`);
+  assert.equal(await page.evaluate('document.querySelector("#rememberAsk") === null'),true);
+  assert.equal(await page.evaluate('document.querySelector("#aiApiKey") === null'),true);
   await page.click("#dataConsent");
   await page.waitFor("同意记下了", `document.getElementById("dataConsent").checked`);
   await page.waitFor("那句还差同意的提示换掉了", `${statusText("ai-service")} === "已保存。"`);
@@ -283,16 +276,11 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   await page.waitFor("点候选填进模型框", `document.getElementById("aiModel").value === ${JSON.stringify(ANTHROPIC.model)}`);
   assert.equal(await page.overflowsX(), false);
 
-  // 勾记住密钥：要点保存才算数的那句话写在勾选框下面；取消以后也写在那里。没保存过，密钥还是只在会话里。
-  await page.click("#rememberApiKey");
-  assert.equal(await statusStarts(page, "ai-service", "点「保存」以后"), "点「保存」以后，密钥才会记在这台电脑上。");
-  const remembering = await placedStatus(page, "#rememberApiKey");
-  assert.deepEqual({ at: remembering.at, inView: remembering.inView, shown: remembering.shown }, { at: "remember", inView: true, shown: 1 });
-  assert.ok(remembering.gap >= 0 && remembering.gap <= 16, `离勾选框 ${remembering.gap} 像素`);
-  await page.click("#rememberApiKey");
-  await statusStarts(page, "ai-service", "已不再记住密钥");
-  assert.equal((await placedStatus(page, "#rememberApiKey")).at, "remember");
-
+  if(await page.evaluate('!!document.querySelector("#rememberApiKey")')){
+    await page.click("#rememberApiKey");
+    assert.equal(await page.evaluate('document.querySelector("#rememberApiKey").checked'),true);
+    await page.click("#rememberApiKey");
+  }
   await clickButton(page, "保存");
   assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存。");
   assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true, "答过不用，不再问");
@@ -314,7 +302,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   // 重新打开设置页，表单按存着的设置填回来。
   const reopened = await open(PAGE_PATHS.options, { width: WIDTH });
   await reopened.waitFor("重新打开后表单填回来", `document.getElementById("aiModel")?.value === ${JSON.stringify(ANTHROPIC.model)}`);
-  assert.equal(await reopened.evaluate(`document.getElementById("aiApiKey").value`), ANTHROPIC.key);
+  assert.equal(await reopened.evaluate(`document.getElementById("aiApiKey")`), null);
   assert.equal(await statusOf(reopened, "ai-service"), "", "密钥还在，不提示");
 
   // 浏览器重启以后会话里的密钥没了：再打开设置页，密钥框下面直接说要重新填，也不再摆「先选一类服务」。
@@ -333,34 +321,22 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   assert.equal(await restarted.evaluate(`document.getElementById("rememberAsk") === null`), true);
 });
 
-test("设置页：保存后问要不要记住密钥，能限制本机存储的访问才记住，否则只留在会话里", async ({ open }) => {
-  const page = await freshOptions(open);
+test("设置页：只在保存前选择加密，默认不打扰，保存后不回填明文", async ({open})=>{
+  const page=await freshOptions(open);
   await enable(page);
-  await fill(page, "#preset", ANTHROPIC.presetId);
-  await fill(page, "#aiApiKey", ANTHROPIC.key);
+  await fill(page,"#preset",ANTHROPIC.presetId);
+  await fill(page,"#aiApiKey",ANTHROPIC.key);
+  assert.equal(await page.evaluate('!!document.querySelector("#rememberApiKey")?.checked'),false);
   await page.click("#dataConsent");
-  await page.waitFor("同意记下了", `document.getElementById("dataConsent").checked`);
-  await clickButton(page, "保存");
-  await page.waitFor("问要不要记住密钥", `document.getElementById("rememberAsk") !== null`);
-  await clickButton(page, "记住", "#rememberAsk");
-  if (await page.evaluate('typeof chrome.storage.local.setAccessLevel !== "function"')) {
-    assert.match(await statusStarts(page, "ai-service", "没有保存"), /没能限制本机存储的访问范围/);
-    const [local, session] = await page.evaluate(`Promise.all([chrome.storage.local.get(${JSON.stringify(API_KEY_LOCAL_KEY)}), chrome.storage.session.get(${JSON.stringify(API_KEY_SESSION_KEY)})])`);
-    assert.equal(local[API_KEY_LOCAL_KEY], undefined);
-    assert.equal(session[API_KEY_SESSION_KEY]?.key, ANTHROPIC.key);
-    return;
-  }
-  assert.equal(await statusStarts(page, "ai-service", "已保存，密钥"), "已保存，密钥已记在这台电脑上。");
-  assert.equal(await page.evaluate(`document.getElementById("rememberApiKey").checked`), true);
-  assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true);
-  const local = await page.evaluate(`chrome.storage.local.get(${JSON.stringify(API_KEY_LOCAL_KEY)})`);
-  assert.equal(local[API_KEY_LOCAL_KEY]?.key, ANTHROPIC.key);
-  // 取消记住、再保存：记住过就算问过，不再问。
-  await page.click("#rememberApiKey");
-  await statusStarts(page, "ai-service", "已不再记住密钥");
-  await clickButton(page, "保存");
-  assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存。");
-  assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true);
+  await clickButton(page,"保存");
+  await statusStarts(page,"ai-service","已保存");
+  assert.equal(await page.evaluate('!!document.querySelector("#rememberAsk, #aiApiKey")'),false);
+  assert.equal(await page.evaluate('JSON.stringify(document.body.innerText).includes('+JSON.stringify(ANTHROPIC.key)+')'),false);
+  const data=await page.evaluate("chrome.storage.local.get(null)");
+  assert.equal(data[API_KEY_LOCAL_KEY],undefined);
+  assert.equal(JSON.stringify(data).includes(ANTHROPIC.key),false);
+  await clickButton(page,"更换 API 密钥");
+  await page.waitFor("输入新密钥", 'document.querySelector("#aiApiKey")?.value===""');
 });
 
 /** 本机的 OpenAI 兼容服务，只开 http、不要密钥。记下每个请求的地址和认证头。models 是它列出的模型。 */
@@ -529,7 +505,11 @@ test("设置页：自定义填本机 http 地址、密钥留空，保存、拉�
     assert.equal(await statusStarts(page, "ai-service", "默认模型"), "默认模型（local-model）连接正常，回复「可用」");
 
     const stored = await page.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}])`);
-    assert.equal(stored.aiBaseUrl, local.base);
+    assert.equal(stored.aiBaseUrl, undefined);
+    assert.ok(stored.protectedEndpoint?.data?.length);
+    assert.ok(!JSON.stringify(stored).includes(local.base));
+    await page.reload();
+    await page.waitFor("地址解密回填", `document.querySelector("#aiBaseUrl")?.value===${JSON.stringify(local.base)}`);
     assert.deepEqual(local.seen.map(({ path }) => path), ["/v1/models", "/v1/chat/completions"]);
     for (const request of local.seen) assert.deepEqual([request.authorization, request.apiKey], [null, null], request.path);
   } finally {
@@ -598,7 +578,12 @@ test("设置页：打开时生成概览默认关；没同意时勾开关先列�
   await page.click("#autoOverview");
   await page.waitFor("列出数据说明", `document.querySelector("#auto-overview .consent-lines") !== null`);
   const listed = await page.evaluate(`document.querySelector("#auto-overview .consent-lines").textContent`);
-  assert.match(listed, /启用「打开时生成概览」以后/);
+  const consent = await page.evaluate(`document.getElementById("dataConsentBox").innerText`);
+  for (const line of [listed, consent]) {
+    assert.match(line, /21 条字幕/);
+    assert.match(line, /后台.*已打开.*费用/);
+  }
+  assert.match(sectionText, /后台.*已打开.*费用/);
   assert.equal(await page.evaluate(`document.getElementById("autoOverview").checked`), false, "同意之前不打开");
   assert.equal((await stored()).autoOverview, false);
 
@@ -735,7 +720,12 @@ test("设置页：导出的备份清除全部数据后能再导回来", async ({
   const exported = JSON.parse(await page.evaluate(`window.__downloads.at(-1).text()`));
   assert.equal(exported.kind, "jianmu-backup");
   assert.equal(exported.notes.length, 1);
-
+  assert.equal(exported.fileCheck.counts.notes,1);
+  exported.notes[0].text="不应覆盖本机";
+  exported.notes[0].updatedAt+=100;
+  await chooseBackup(page,JSON.stringify(JSON.stringify(exported)));
+  await statusStarts(page,"learning-data","恢复失败");
+  assert.equal((await send(page,"notes.list",{})).value.notes[0].text,"页面测试写的笔记");
   await clearAllAndEnable(page);
   await chooseBackup(page, `window.__downloads.at(-1)`);
   assert.match(await statusStarts(page, "learning-data", "合并完成"), /笔记新增 1 条/);
@@ -807,7 +797,17 @@ test(
     const restored = await statusStarts(page, "learning-data", "合并完成", 120_000);
     assert.match(restored, /笔记新增 200 条、更新 0 条/);
     assert.match(restored, /译文和整理过的字幕新增 50 份、补上 0 份/);
-    assert.equal((await send(page, "notes.list", {})).value.notes.length, 200);
+    const restoredNotes = new Map();
+    let after;
+    do {
+      const reply = await send(page, "notes.list", after ? { after } : {});
+      assert.equal(reply.ok, true);
+      assert.equal(reply.value.notes.length, 50);
+      for (const note of reply.value.notes) restoredNotes.set(note.id, note.atSec);
+      after = reply.value.after;
+    } while (after);
+    assert.equal(restoredNotes.size, 200);
+    for (let i=0; i<200; i++) assert.equal(restoredNotes.get("note_page-" + i), i);
 
     // 再导一次：什么都不新增。
     await chooseBackup(page, `window.__downloads.at(-1)`);
@@ -964,6 +964,9 @@ test("设置页：繁体下数据说明的条目、勾选框、校验提示和�
   const listed = await page.evaluate(`document.querySelector("#auto-overview .consent-lines").innerText`);
   assert.deepEqual(simplified(listed), [], listed);
   assert.ok(listed.includes(DATA_CONSENT_HANT_FIRST), listed);
+  for (const line of [listed, consent]) {
+    for (const word of ["21 條字幕", "背景", "已開啟", "費用"]) assert.ok(line.includes(word), word);
+  }
 
   // 测试连接（放在整页检查之前，状态行也算在整页里）：发给模型的是繁体那句，模型回的词显示在状态行里。
   await page.click("#dataConsent");
@@ -1032,6 +1035,9 @@ test("设置页：English 下数据说明的条目、勾选框和校验提示都
   const listed = await page.evaluate(`document.querySelector("#auto-overview .consent-lines").innerText`);
   assert.doesNotMatch(listed, han, listed);
   assert.ok(listed.includes(DATA_CONSENT_EN_FIRST), listed);
+  for (const line of [listed, consent]) {
+    for (const word of ["21 subtitle", "Background", "already open", "charges"]) assert.ok(line.includes(word), word);
+  }
 
   // 测试连接（放在整页检查之前，状态行也算在整页里）：发给模型的那句话是英文，模型回的词显示在状态行里，也是英文。
   await page.click("#dataConsent");
@@ -1173,3 +1179,26 @@ test("设置页：推理强度新安装全关；每项功能单独选，改了�
   assert.equal(await reopened.evaluate(`document.getElementById("advanced").open`), true, "有一项不是默认值，重新打开时展开着");
   assert.equal(await reopened.overflowsX(), false);
 });
+
+test("设置页：49,999 段加两段时，保留已存内容并明确报告最后一段没有恢复",async({open})=>{
+  const page=await freshOptions(open);
+  await enable(page);
+  await keepDownloads(page);
+  await page.call(`video=>{
+    const transcript={video,kind:"human",lang:"en",fingerprint:"limit-test"};
+    window.limitFile=segments=>new Blob([JSON.stringify({kind:"jianmu-backup",version:2,translations:[{
+      id:video+"|limit-test|en",target:"en",video,transcript,segments,updatedAt:1,derived:{basis:{source:"legacy-unknown"}}
+    }]})]);
+    return true;
+  }`,VIDEO);
+  await chooseBackup(page,'limitFile(Object.fromEntries(Array.from({length:49999},(_,i)=>[i.toString(16).padStart(16,"0"),"original"])))');
+  await page.waitFor("首份恢复完成",`${statusText("learning-data")}.includes("字幕新增 1 份")`,60000);
+  await chooseBackup(page,'limitFile({aaaaaaaa:"first",bbbbbbbb:"second"})');
+  await page.waitFor("提示未合入一段",`${statusText("learning-data")}.includes("有 1 段译文")`,60000);
+  await clickButton(page,"导出备份");
+  await statusStarts(page,"learning-data","已导出",60000);
+  assert.deepEqual(await page.evaluate(`window.__downloads.at(-1).text().then(text=>{
+    const s=JSON.parse(text).translations[0].segments;
+    return [Object.keys(s).length,s["0000000000000000"],s.aaaaaaaa,Object.hasOwn(s,"bbbbbbbb")];
+  })`),[50000,"original","first",false]);
+},{timeoutMs:120000});

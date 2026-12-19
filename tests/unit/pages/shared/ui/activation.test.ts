@@ -31,6 +31,6 @@ test("从没确认过：标题和按钮是「先看看简幕会读什么」「�
   const updated = activationCopy(true, "zh");
   assert.deepEqual([fresh.title, fresh.confirm], ["先看看简幕会读什么", "启用简幕"]);
   assert.deepEqual([updated.title, updated.confirm], ["简幕要多读一样东西", "继续使用简幕"]);
-  assert.equal(fresh.footnote, "启用只在本机读取和处理。发给模型服务要另外在设置页同意。");
+  assert.equal(fresh.footnote, "启用后可以从视频网站读取资料。向模型服务发送内容需要另行同意。");
   assert.equal(updated.saving, "正在启用");
 });

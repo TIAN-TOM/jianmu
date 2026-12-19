@@ -1,3 +1,5 @@
+import {unlockPanel} from "./unlock.ts";
+import {keyText} from "../shared/key-text.ts";
 // 侧边栏外壳：没确认启用时只有启用说明；没有视频时说明怎么用；有视频时是头部（含模式切换）、一行提示、
 // 当前模式的内容（速读或精读）和底部工具条（提问框在最左）。问答抽屉和笔记层挂在最外面，切模式时不卸载，草稿和在途回答都留着。
 // 视频页没连上扩展、还没设置 AI 服务、字幕和视频对不上、打开就出结论停着，都放在头部下面的一行提示里；这一行和模式切换一起吸顶。
@@ -171,13 +173,16 @@ function Toolbar({ panel }: { readonly panel: Panel }) {
   const study = panel.mode.view.value.mode === "study";
   const t = panelText().dock;
   const saveNote = async (): Promise<void> => {
-    const { video } = panel.follow.target.peek();
-    const position = panel.player.position.peek();
-    if (!video || !position || position.video !== video) return panel.say(panelText().dock.noPosition);
+    const { tabId, video } = panel.follow.target.peek();
+    if (tabId === null || !video) return panel.say(t.noPosition);
+    const at = await panel.player.positionForNote(tabId, video);
+    const target = panel.follow.target.peek();
+    if (target.video !== video || target.tabId !== tabId || panel.notes.state.peek().video !== video) return;
+    if (at === null) return panel.say(t.noPosition);
     const now = panel.transcript.state.peek();
-    const segments = now.state === "ready" ? now.view.transcript.segments : [];
-    const line = segments[activeIndex(segments, position.atSec)]?.text ?? "";
-    panel.say(await panel.notes.save(position.atSec, line));
+    const segments = now.state === "ready" && now.video === video ? now.view.transcript.segments : [];
+    const line = segments[activeIndex(segments, at)]?.text ?? "";
+    panel.say(await panel.notes.save(at, line));
   };
   return (
     <Dock>
@@ -197,7 +202,7 @@ const AUTO_SWITCHED = "auto-switched";
 function notices(panel: Panel): (NoticeEntry | null)[] {
   const { tabId } = panel.follow.target.value;
   const toast = panel.toast.value;
-  const unreachable = panel.player.connected.value === false || (tabId !== null && panel.activation.unreachableTabs.value.includes(tabId));
+  const unreachable = panel.player.connected.value === false || (panel.player.connected.value === null && tabId !== null && panel.activation.unreachableTabs.value.includes(tabId));
   const config = panel.config.state.value;
   const now = panel.transcript.state.value;
   const p = panelText();
@@ -217,7 +222,11 @@ function notices(panel: Panel): (NoticeEntry | null)[] {
       ? { id: AUTO_SWITCHED, priority: 1.5, text: t.switchedToStudy, tone: "accent", action: { label: t.backToSkim, run: () => void panel.mode.undo() } }
       : null,
     now.state === "ready" && now.view.subtitleMismatch ? { id: "mismatch", priority: 2, text: errorCopy("SUBTITLE_MISMATCH", undefined, uiLang.value).cause, tone: "warn" } : null,
-    config.state === "checked" && !config.view.ready
+    now.state==="failed" && now.failure.code==="NEED_LOGIN"
+      ? {id:"login",priority:3,text:sharedText().setup.login,tone:"plain"}
+      : config.state==="checked" && config.view.missing==="locked"
+      ? {id:"locked",priority:3,text:keyText(uiLang.value).notice,tone:"plain",action:{label:keyText(uiLang.value).unlock,run:()=>void unlockPanel(panel)}}
+      : config.state === "checked" && !config.view.ready && (now.state!=="failed" || now.failure.code==="NOT_CACHED")
       ? { id: "config", priority: 3, text: setupNotice(config, uiLang.value), tone: "plain", action: { label: cardPanelText().openSettings, run: () => panel.openSettingsAt("ai-service") } }
       : null,
     FEATURE_KEEP_CONSENT ? carriedNotice(panel) : null,
@@ -227,7 +236,7 @@ function notices(panel: Panel): (NoticeEntry | null)[] {
           priority: 4,
           text: sharedText().autoPaused.reasons[config.view.autoPaused],
           tone: "warn",
-          // 额度用完、本机服务拒绝：用户自己决定什么时候接着花额度，点「恢复」就接着做。密钥被拒：去设置页改，保存以后后台自己恢复。
+          // 额度用完、本机服务拒绝：用户自己决定什么时候接着花额度，点「恢复」就接着做。密钥被拒时先去设置页修改，再由用户恢复。
           action:
             config.view.autoPaused === "key"
               ? { label: cardPanelText().openSettings, run: () => panel.openSettingsAt("ai-service") }

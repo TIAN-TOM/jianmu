@@ -161,13 +161,13 @@ export function createAiTransport({
     // sendChatWithRelax 里面重发，不回到下面的循环，所以拦在这里。已经发出的请求不受影响。
     let sends = 0;
     const send = async (request: ChatRequest): Promise<unknown> => {
-      await assertConsentStillGiven();
+      await assertConsentStillGiven(configured);
       throwIfTaskCanceled(retrySignal);
       if (stillWanted && !stillWanted()) throw taskCanceledError();
       if (beforeSend) {
         if (!(await beforeSend())) throw taskCanceledError();
         // 钩子里还要等别的（比如写记录）：等的工夫撤回了同意、停掉了任务，都不发。
-        await assertConsentStillGiven();
+        await assertConsentStillGiven(configured);
         throwIfTaskCanceled(retrySignal);
         if (stillWanted && !stillWanted()) throw taskCanceledError();
       }
@@ -346,8 +346,10 @@ export function createAiTransport({
   // 用户可能在请求途中取消了数据说明的确认：已经发出的那次照常等它回来，
   // 之后的加码重试、放宽重发都不再发。开头的校验和第一次请求之间还隔着查模型能力
   // （Anthropic 要联网），所以每次发之前都查一遍，第一次也不例外。
-  async function assertConsentStillGiven(): Promise<void> {
-    if (dataConsentGiven(settingsRules.normalize(await getSettings()), settingsRules)) return;
+  async function assertConsentStillGiven(initial: Awaited<ReturnType<typeof getSettings>>): Promise<void> {
+    const current = await getSettings();
+    if (current.keyLocked || initial.keyEpoch !== current.keyEpoch) throw taskCanceledError();
+    if (dataConsentGiven(settingsRules.normalize(current), settingsRules)) return;
     const error: TransportError = withEnglish(
       new Error(transportText("zh").notConfigured(settingsRules.dataConsentError)),
       transportText("en").notConfigured(dataConsentErrorText("en")),

@@ -463,6 +463,7 @@
   color: var(--danger);
 }
 
+.activation-intro,
 .activation-personal,
 .activation-footnote {
   color: var(--text-muted);

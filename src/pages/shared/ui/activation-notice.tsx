@@ -1,3 +1,4 @@
+import {sharedText} from "../text.ts";
 // 首次启用说明：确认前侧边栏只有这一页，设置页顶部也是它，确认状态两边共用。
 // 说明更新了就只列新增的内容，完整说明收在下面。点按钮由页面去写确认，写入失败时留在这一页说明原因。
 import { useId } from "preact/hooks";
@@ -48,7 +49,13 @@ export function ActivationNotice({ updated, sections, fullSections, phase, error
       <h2 class="activation-title" id={`${id}-title`}>
         {copy.title}
       </h2>
-      <Sections sections={sections} level={3} />
+      {updated ? <Sections sections={sections} level={3} /> : <>
+        <p class="activation-intro">{sharedText().activation.intro}</p>
+        <details class="activation-full">
+          <summary>{sharedText().activation.full}</summary>
+          <Sections sections={sections} level={3} />
+        </details>
+      </>}
       {!updated ? <p class="activation-personal">{ratingsText().notice}</p> : null}
       {updated && fullSections?.length ? (
         <details class="activation-full">
@@ -56,6 +63,7 @@ export function ActivationNotice({ updated, sections, fullSections, phase, error
           <Sections sections={fullSections} level={4} />
         </details>
       ) : null}
+      <p class="activation-personal">{sharedText().activation.protection}</p>
       <div class="activation-foot">
         {phase === "failed" && error ? (
           <p class="activation-error" role="alert">

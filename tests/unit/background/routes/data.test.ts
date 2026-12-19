@@ -178,7 +178,7 @@ test("删除全部笔记清掉所有视频的笔记，挡住之前开始的导�
   const settings = await bg.fake.local.get(SETTINGS_STORAGE_KEY);
   const broadcasts = bg.fake.calls.broadcasts.length;
   assert.deepEqual(await bg.send("data.clear", { scope: "notes" }, senders.options()), { ok: true, value: {} });
-  assert.deepEqual(bg.fake.calls.broadcasts.slice(broadcasts), [{ type: "notes.changed" }]);
+  assert.deepEqual(bg.fake.calls.broadcasts.slice(broadcasts), [{ type: "notes.changed", deleted: true }]);
   port.send({ type: "part", seq: 1, kind: "notes", records: [NOTE] });
   assert.ok(await until(() => port.disconnected));
   assert.deepEqual(port.posted.at(-1), { type: "port.error", code: "LOCAL_DATA_CLEARED" });
@@ -346,4 +346,49 @@ test("清缓存和清全部会停任务、在闸门里忘掉字幕；只删笔�
   await data.clear("all");
   assert.equal(cancelled, 2);
   assert.deepEqual(forgotten, ["cache:true", "all:true"]);
+});
+
+test("已连接的恢复不能复活刚删除的笔记和问答，新的主动恢复仍能补回", async()=>{
+  const bg=studyBackground({withoutAi:true});
+  const qa={id:"qa_race",video:VIDEO,question:"问题",answer:"答案",citations:[],clickable:[],createdAt:1,derived:{basis:{source:"legacy-unknown"}}};
+  const file={kind:"jianmu-backup",version:2,notes:[NOTE],qa:[qa],translations:[],overviews:[]};
+  assert.ok((await importOver(bg.fake,bg.app,file)).ok);
+  const port=bg.fake.connect("backup.import",senders.options());
+  port.send({type:"part",seq:0,kind:"notes",records:[]});
+  assert.ok(await until(()=>port.posted.length===1));
+  assert.ok((await bg.send("notes.delete",{id:NOTE.id})).ok);
+  assert.ok((await bg.send("qa.delete",{id:qa.id})).ok);
+  port.send({type:"part",seq:1,kind:"notes",records:[NOTE]});
+  port.send({type:"part",seq:2,kind:"qa",records:[qa]});
+  assert.ok(await until(()=>port.posted.length===3));
+  for(const seq of [1,2])assert.deepEqual(port.posted[seq],{type:"merged",seq,added:[],updated:[],skipped:1});
+  port.disconnect();
+  const before=await exportOver(bg.fake,bg.app);
+  assert.ok(before.ok);
+  assert.deepEqual([before.value.notes.length,before.value.qa.length],[0,0]);
+  const again=await importOver(bg.fake,bg.app,file);
+  assert.ok(again.ok);
+  assert.deepEqual([again.value.counts.notes.added,again.value.counts.qa.added],[1,1]);
+});
+
+test("后台拒绝空壳概览，分段合并返回真实的超限漏段数",async()=>{
+  const bg=studyBackground({withoutAi:true});
+  pageApiOver(bg.fake,bg.app);
+  const port=bg.fake.connect("backup.import",senders.options());
+  const base={videoKey:VIDEO,updatedAt:1,snapshot:{title:"title",author:"author"},analysis:{chapters:[{title:"kept",summary:"content",timestampSeconds:2}]}};
+  port.send({type:"part",seq:0,kind:"overviews",records:[base]});
+  port.send({type:"part",seq:1,kind:"overviews",records:[{...base,updatedAt:2,analysis:{}}]});
+  assert.ok(await until(()=>port.posted.length===2));
+  assert.deepEqual(port.posted[1],{type:"merged",seq:1,added:[],updated:[],skipped:1});
+  port.disconnect();
+  const backup=await exportOver(bg.fake,bg.app);
+  assert.ok(backup.ok);
+  assert.equal(backup.value.overviews[0]?.analysis.chapters?.[0]?.title,"kept");
+  const transcript={video:VIDEO,kind:"auto",lang:"en",fingerprint:"test-limit"} as const;
+  const record={video:VIDEO,transcript,target:"en",id:translationId(transcript,"en"),derived:{basis:{source:"legacy-unknown"}},updatedAt:1};
+  const original=Object.fromEntries(Array.from({length:49999},(_,i)=>[i.toString(16).padStart(16,"0"),"a"]));
+  const file={kind:"jianmu-backup",version:2,translations:[{...record,segments:original},{...record,segments:{aaaaaaaa:"first",bbbbbbbb:"second"}}]};
+  const result=await importOver(bg.fake,bg.app,file);
+  assert.ok(result.ok);
+  assert.equal(result.value.counts.translations.omittedSegments,1);
 });

@@ -10,7 +10,7 @@ import { errorCopy } from "../../src/core/errors.ts";
 import { translationId } from "../../src/core/notes/records.ts";
 import { textFingerprint } from "../../src/core/transcript/fingerprint.ts";
 import { channelKey, videoKey } from "../../src/core/video-ref.ts";
-import { API_KEY_SESSION_KEY, AUTO_LEDGER_KEY, DATABASE_NAME, OPEN_PANELS_KEY, RATINGS_STORAGE_KEY, SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY, WATCH_SESSIONS_KEY } from "../../src/shared/names.ts";
+import { KEY_EPOCH, API_KEY_SESSION_KEY, AUTO_LEDGER_KEY, OPEN_PANELS_KEY, RATINGS_STORAGE_KEY, SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY, WATCH_SESSIONS_KEY } from "../../src/shared/names.ts";
 import { ANTHROPIC, BRIEF_SAMPLE, PLAYING_SAMPLE, VIDEOS } from "../fixtures.mjs";
 import { playingWatchPage, PROBE, watchPage } from "../mock-server.mjs";
 import { storedSettings } from "../settings.mjs";
@@ -227,7 +227,7 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
 });
 
 test("侧边栏：未配置模型也能主动评分，键盘改分、重新打开、撤销和设置页清空", async (ctx) => {
-  const stored = `chrome.storage.local.get("${RATINGS_STORAGE_KEY}").then((data) => data["${RATINGS_STORAGE_KEY}"] ?? [])`;
+  const stored = `fixtureStore.area.get("${RATINGS_STORAGE_KEY}").then((data) => data["${RATINGS_STORAGE_KEY}"] ?? [])`;
   async function show(panel) {
     await waitIn(panel, "我的评分入口", 'Boolean(document.querySelector(".rating-trigger"))');
     await tap(panel, ".rating-trigger");
@@ -243,13 +243,13 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
   try {
     await withVideo(ctx, async (panel) => {
       await show(panel);
-      assert.deepEqual(await panel.evaluate(stored), [], "打开未写入");
+      assert.deepEqual(await panel.worker(stored), [], "打开未写入");
       await tap(panel, ".rating-choice input");
-      assert.deepEqual(await panel.evaluate(stored), [], "脚本点击不记偏好");
+      assert.deepEqual(await panel.worker(stored), [], "脚本点击不记偏好");
       await pick(panel, 4);
       await panel.press("ArrowRight");
       await waitIn(panel, "方向键改成五星", 'document.querySelector(".rating-trigger").textContent.includes("5")');
-      const saved = await panel.evaluate(stored);
+      const saved = await panel.worker(stored);
       assert.equal(saved.length, 1);
       assert.equal(saved[0].stars, 5);
       assert.ok(!JSON.stringify(saved).includes(FIRST_ID));
@@ -260,7 +260,7 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
       await panel.evaluate('document.querySelector(".rating-controls button").focus(), true');
       await panel.pressEnter();
       await waitIn(panel, "已撤销评分", '!document.querySelector(".rating-controls button")');
-      assert.deepEqual(await panel.evaluate(stored), []);
+      assert.deepEqual(await panel.worker(stored), []);
       await pick(panel, 2);
     });
     const options = await ctx.open("pages/options.html");
@@ -269,13 +269,13 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     assert.equal(await options.evaluate('document.querySelector(".rating-impact")'), null);
     await options.click("#personal-ratings summary");
     await options.waitFor("未识别类型时只提示频道", `${textOf("#personal-ratings details")}.includes("未识别出视频类型")`);
-    const course = { ...((await options.evaluate(stored))[0]), kind: "course", stars: 5 };
+    const course = { ...((await options.worker(stored))[0]), kind: "course", stars: 5 };
     const others = [
       { ...course, video: "a".repeat(64) },
       { ...course, video: "b".repeat(64), kind: "review", stars: 1 },
       { ...course, video: "c".repeat(64), kind: "music", stars: 3, channel: null },
     ];
-    await options.evaluate(`chrome.storage.local.set({ [${JSON.stringify(RATINGS_STORAGE_KEY)}]: ${JSON.stringify([course, ...others])} }).then(() => true)`);
+    await options.worker(`fixtureStore.area.set({ [${JSON.stringify(RATINGS_STORAGE_KEY)}]: ${JSON.stringify([course, ...others])} }).then(() => true)`);
     await options.click("#personal-ratings summary");
     await options.waitFor("收起不保留分项", '!document.querySelector("#personal-ratings details").open && !document.querySelector(".rating-impact")');
     await options.click("#personal-ratings summary");
@@ -283,7 +283,7 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     const impacts = '[...document.querySelectorAll(".rating-impact li")].map(node => [...node.querySelectorAll("span")].map(part=>part.textContent))';
     assert.deepEqual(await options.evaluate(impacts), [["课程", "2 个", "+0.2"], ["音乐", "1 个", "0.0"], ["评测", "1 个", "−0.1"]]);
     assert.match(await options.evaluate(textOf("#personal-ratings details")), /1 个频道/);
-    assert.equal((await options.evaluate(stored)).length, 4, "读汇总没有写入");
+    assert.equal((await options.worker(stored)).length, 4, "读汇总没有写入");
     const previous = await setLanguage(options, "en");
     try {
       await options.waitFor("偏好英文", `${textOf("#personal-ratings details")}.includes("courses")`);
@@ -300,7 +300,7 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     })()`);
     await options.click("#personal-ratings button");
     await options.waitFor("评分清空要确认", 'Boolean(document.querySelector("#personal-ratings .confirm"))');
-    assert.equal((await options.evaluate(stored)).length, 4);
+    assert.equal((await options.worker(stored)).length, 4);
     // 只中断本次汇总刷新。后台仍按正常流程清空本机样例评分。
     await options.evaluate(`(() => {
       const original = chrome.runtime.sendMessage;
@@ -313,7 +313,7 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     try {
       await options.click("#personal-ratings .confirm .actions button");
       await options.waitFor("清空成功但读取最新数量失败", `${textOf("#personal-ratings [role=alert]")}.includes("无法核对最新数量")`);
-      assert.deepEqual(await options.evaluate(stored), []);
+      assert.deepEqual(await options.worker(stored), []);
       assert.doesNotMatch(await options.evaluate(textOf("#personal-ratings")), /已评 4 个视频|清空个人评分/);
       assert.equal(await options.evaluate('document.querySelector("#personal-ratings details")'), null);
     } finally {
@@ -321,10 +321,10 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
     }
     await options.click("#personal-ratings [role=alert] button");
     await options.waitFor("评分清空", `${textOf("#personal-ratings .hint")}.includes("已评 0 个视频")`);
-    assert.deepEqual(await options.evaluate(stored), []);
+    assert.deepEqual(await options.worker(stored), []);
     assert.equal(await options.evaluate('document.querySelector("#personal-ratings details")'), null, "清空后不留旧偏好");
   } finally {
-    await from.evaluate(`chrome.storage.local.remove("${RATINGS_STORAGE_KEY}").then(() => true)`);
+    await from.worker(`fixtureStore.area.remove("${RATINGS_STORAGE_KEY}").then(() => true)`);
   }
 });
 
@@ -372,7 +372,7 @@ test("侧边栏：重开后恢复这个视频的双语显示，缺译文的段�
     const second = "窗外的月亮升高了。";
     const srt = `1\n00:00:01,000 --> 00:00:07,000\n${first}\n\n2\n00:00:28,000 --> 00:00:32,000\n${second}\n`;
     let recordId;
-    const settings = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+    const settings = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
     const session = await panel.evaluate(`chrome.storage.session.get(${JSON.stringify([TRANSCRIPT_MODES_KEY, API_KEY_SESSION_KEY])})`);
     const stored = await storedSettings(ANTHROPIC);
     try {
@@ -399,7 +399,7 @@ test("侧边栏：重开后恢复这个视频的双语显示，缺译文的段�
       // 要到设置页去改的错：那一句下面跟着「打开设置」；没设置好时不摆「接着翻译」。
       await waitIn(panel, "第一次主动翻译因服务未设置而结束", `${textOf(".cue-tools .settings-exit .button")} === "打开设置"`);
       assert.equal(await panel.evaluate(`${textOf(".cue-tools .progress-row .button")}.includes("接着翻译")`), false);
-      await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
+      await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
       const since = ctx.requests.length;
       await panel.reload();
       await waitIn(panel, "双语恢复，只有第一段显示译文，第二段保留原文", `${textOf(button)} === "双语" && ${textOf(".cue:first-child .cue-sub")} === ${JSON.stringify(translated)} && ${textOf(".cue:nth-child(2) .cue-text")} === ${JSON.stringify(second)} && !document.querySelector(".cue:nth-child(2) .cue-sub")`);
@@ -435,11 +435,11 @@ test("侧边栏：字幕选区能直接存笔记，保留选中文字和所在�
     const action = (label) => `[...document.querySelectorAll(".explain-pick button")].find((button) => button.textContent === ${JSON.stringify(label)} && !button.disabled)`;
     const notes = `chrome.runtime.sendMessage({ type: "notes.list", req: { video: ${JSON.stringify(VIDEO)} } }).then((reply) => reply.value.notes)`;
     const before = await panel.evaluate(notes);
-    const settings = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+    const settings = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
     const stored = await storedSettings(ANTHROPIC);
     assert.equal((await send("imports.add", { video: VIDEO, fileName: "选区.srt", text: srt })).ok, true);
     try {
-      await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
+      await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
       await panel.reload();
       await waitIn(panel, "选区样例显示", `${textOf(".cue-text")} === ${JSON.stringify(sample)}`);
       await selectWords();
@@ -533,14 +533,14 @@ test("侧边栏：没设置 AI 服务时点顶上那行的「打开设置」，�
 test("侧边栏：配好过、密钥随浏览器重启清空时，顶上那行直说要重新填密钥、提一句记住密钥，主按钮写「重新填密钥」", async (ctx) => {
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
-    const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+    const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
     const stored = await storedSettings(ANTHROPIC);
     // 存着服务商、模型和同意，会话里没有密钥：就是浏览器重启以后的样子。
-    await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
+    await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
     try {
       const notice = textOf(`.notice[data-id="config"] .notice-text`);
-      await waitIn(panel, "那一行改说重新填密钥", `${notice}.includes("API 密钥随浏览器重启或扩展更新清空了")`);
-      assert.match(await panel.evaluate(notice), /要在设置页重新填；勾选「在这台电脑上记住密钥」就不用每次填/);
+      await waitIn(panel, "那一行改说重新填密钥", `${notice}.includes("API 密钥已清空")`);
+      assert.match(await panel.evaluate(notice), /请重新填写.*使用通行密钥加密保存/);
       await waitIn(panel, "主按钮改说重新填密钥", `[...document.querySelectorAll(".ai-overview .button")].some((node) => node.textContent === "重新填密钥")`);
     } finally {
       await panel.evaluate(`chrome.storage.local.set(${JSON.stringify(before)}).then(() => true)`);
@@ -590,14 +590,42 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
   });
 });
 
+test("侧边栏：从问答去设置，回到原视频恢复草稿而不自动发送", async (ctx) => {
+  await withVideo(ctx, async (panel,from,tabId)=>{
+    await waitIn(panel,"字幕读到","document.querySelectorAll('.cue').length > 0");
+    const since=Date.now();
+    await askFromDock(panel,"要保留的问题");
+    await waitIn(panel,"问答打开",`${qaSheet}?.open===true`);
+    await tap(panel,".qa-form .button");
+    await waitIn(panel,"侧边栏已切离视频","!document.querySelector('.modes')");
+    const settings=await from.evaluate("chrome.tabs.query({active:true,currentWindow:true}).then(t=>t[0].id)");
+    try {
+      await from.evaluate(`chrome.tabs.update(${tabId},{active:true}).then(()=>true)`);
+      await waitIn(panel,"恢复草稿",`${qaSheet}?.open===true && document.querySelector(".qa-form input")?.value==="要保留的问题"`);
+      assert.equal(qaAsked(ctx.requests,since),false);
+    } finally { if (settings!==tabId) await closeTab(from,settings); }
+  });
+});
+
 test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和点「问答记录」只打开抽屉；打字后回车或点发送只发一次，清空提问框，答案在抽屉里", async (ctx) => {
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
-    const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+    const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
     const stored = await storedSettings(ANTHROPIC);
-    await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
+    await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
     try {
       await waitIn(panel, "设置好了，生成概览能点", `[...document.querySelectorAll(".button")].some((node) => node.textContent === "生成概览" && !node.disabled)`);
+      await panel.setWidth(360,535);
+      await waitIn(panel,"窄窗口批量按钮和提问框未被浮动按钮遮挡",`(()=>{
+        const batch=[...document.querySelectorAll(".overview-actions button")].find(b=>b.textContent==="本窗口全部生成");
+        const input=document.querySelector(".ask-entry input");
+        if(!batch||!input)return false;
+        return [batch,input].every(node=>{
+          const r=node.getBoundingClientRect();
+          return [0.25,0.5,0.8].every(y=>node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height*y)));
+        });
+      })()`);
+      await panel.setWidth(360,800);
       const since = Date.now();
       await askFromDock(panel, "");
       await waitIn(panel, "空着回车打开问答抽屉", `${qaSheet}?.open === true`);
@@ -781,17 +809,14 @@ test("侧边栏：笔记层里删掉一条，那一条留在原位淡掉、收�
   });
 });
 
-/** 在扩展页面里直接改本机数据库：放进或删掉记录，测试做完自己收拾。 */
+/** 用后台的写入路径放入合成资料，测试完成后只删这些记录。 */
 const editDatabase = (page, puts, deletes = {}) =>
-  page.evaluate(`(async () => {
-    const db = await new Promise((done, failed) => { const open = indexedDB.open(${JSON.stringify(DATABASE_NAME)}); open.onsuccess = () => done(open.result); open.onerror = () => failed(open.error); });
+  page.worker(`(async () => {
     const puts = ${JSON.stringify(puts)};
     const deletes = ${JSON.stringify(deletes)};
-    const tx = db.transaction([...new Set([...Object.keys(puts), ...Object.keys(deletes)])], "readwrite");
-    for (const [store, rows] of Object.entries(puts)) for (const row of rows) tx.objectStore(store).put(row);
-    for (const [store, keys] of Object.entries(deletes)) for (const key of keys) tx.objectStore(store).delete(key);
-    await new Promise((done, failed) => { tx.oncomplete = done; tx.onerror = () => failed(tx.error); });
-    db.close();
+    for (const kind of new Set([...Object.keys(puts),...Object.keys(deletes)])) {
+      await fixtureStore.driver(kind).write({put:puts[kind],remove:deletes[kind]});
+    }
     return true;
   })()`);
 
@@ -1297,7 +1322,7 @@ test("侧边栏：已有概览但服务没配好时只给一次设置入口，�
     analysis: { chapters: [{ title: "旧章节", timestampSeconds: 0, summary: "还能阅读。" }], keyQuotes: [] },
     analysisFailures: [{ index: 1, startSeconds: 30, endSeconds: 60 }],
   };
-  const before = await from.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+  const before = await from.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
   const stored = await storedSettings(ANTHROPIC);
   try {
     await editDatabase(from, { overviews: [overview] });
@@ -1307,7 +1332,7 @@ test("侧边栏：已有概览但服务没配好时只给一次设置入口，�
       await waitIn(panel, "设置入口代替两个停用的操作", `${buttons}.includes("设置 AI 服务")`);
       assert.equal(await panel.evaluate('document.querySelector(".overview-actions .button:disabled") === null'), true);
       assert.deepEqual(await panel.evaluate(buttons), ["设置 AI 服务", "导出学习稿"]);
-      await panel.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}).then(() => true)`);
+      await panel.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}).then(() => true)`);
       await waitIn(panel, "重载后没记住密钥", `${buttons}.includes("重新填密钥")`);
       await panel.evaluate(`chrome.storage.session.set(${JSON.stringify(stored.session)}).then(() => true)`);
       await waitIn(panel, "填好密钥后可补缺和重新生成", `${buttons}.includes("补上缺的部分") && ${buttons}.includes("重新生成")`);
@@ -1441,9 +1466,9 @@ test("侧边栏：没设置 AI 服务时不摆本窗口全部生成；设置好�
     assert.equal(await panel.evaluate(`Boolean(${batchButton})`), false, "没设置时不摆");
 
     // 只在这个测试里配好模型服务，做完还原，后面的测试照旧是没设置的样子。
-    const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+    const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
     const stored = await storedSettings(ANTHROPIC);
-    await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
+    await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
     try {
       await waitIn(panel, "批量按钮能点", `${batchButton}?.disabled === false`);
       assert.equal(await panel.evaluate(`(${batchButton}).dataset.variant`), "text", "和导出学习稿一个样子");
@@ -1465,7 +1490,7 @@ test("侧边栏：没设置 AI 服务时不摆本窗口全部生成；设置好�
 test("侧边栏：打开时生成概览因为额度用完停着时，顶上一行说停了、给「恢复」，点了就恢复；再停一次，关掉开关以后这一行也消失", async (ctx) => {
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
-    const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+    const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
     const stored = await storedSettings(ANTHROPIC);
     // 点「恢复」以后后台会把开着的视频页过一遍：门槛调到最高，这个 30 分钟的视频不会真的生成。
     const settings = { ...stored.local[SETTINGS_STORAGE_KEY], autoOverview: true, autoOverviewMinutes: 180 };
@@ -1536,10 +1561,10 @@ test("侧边栏：模型服务回了带说明的报错时，三段式下面有�
   try {
     await withVideo(ctx, async (panel) => {
       await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
-      const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)})`);
+      const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
       const configure = async (key) => {
         const stored = await storedSettings({ presetId: "custom", key, model: "sample-old", fields: { protocol: "openai", aiBaseUrl: service.base } });
-        await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
+        await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
       };
       const generateButton = `[...document.querySelectorAll(".button")].find((node) => node.textContent === "生成概览")`;
       const generate = async (label) => {
@@ -2052,4 +2077,63 @@ test("侧边栏：English 下精读的底部工具条、字幕视图和解释画
     },
     BRIEF_SAMPLE.id,
   );
+});
+
+test("侧边栏：保存后继续输入、跨窗口插入挤出第 50 行，未保存的草稿仍留在原记录上",async ctx=>{
+  const from=await ctx.open("pages/options.html");
+  const notes=Array.from({length:60},(_,i)=>({id:"note_draft_"+i,kind:"note",origin:"user",video:VIDEO,atSec:i+10,createdAt:1,updatedAt:1,snapshot:{title:"测试",author:"样例"},text:"正文"+i}));
+  await editDatabase(from,{notes});
+  try{
+    await withVideo(ctx,async panel=>{
+      await waitIn(panel,"笔记入口",`!!document.querySelector(".mode-row [aria-label='笔记']")`);
+      await tap(panel,".mode-row [aria-label='笔记']");
+      await waitIn(panel,"选择当前视频",`!!document.querySelector(".notes .segment")`);
+      await tap(panel,".notes .segment");
+      await waitIn(panel,"前五十条",`!!document.querySelector('[data-id="note_draft_49"]')`);
+      const edit=async i=>{
+        const row='[data-id="note_draft_'+i+'"]';
+        await panel.evaluate(`document.querySelector('${row} button[aria-label="笔记操作"]').click()`);
+        await panel.evaluate(`[...document.querySelectorAll('${row} [role=menuitem]')].find(b=>b.textContent.trim()==="编辑").click()`);
+        await waitIn(panel,"编辑框",`!!document.querySelector('${row} textarea')`);
+      };
+      await edit(0);
+      await panel.evaluate(`(async()=>{
+        const input=document.querySelector(".note-edit textarea");
+        function type(s){input.value=s;input.dispatchEvent(new Event("input",{bubbles:true}));}
+        type("已提交");await Promise.resolve();
+        document.querySelector(".note-edit button").click();
+        type("随后输入的草稿");
+      })()`);
+      await waitIn(panel,"第一版已保存",`chrome.runtime.sendMessage({type:"notes.list",req:{id:"note_draft_0"}}).then(r=>r.value.notes[0]?.text==="已提交")`);
+      await waitIn(panel,"保存结束",`!document.querySelector(".note-edit button")?.disabled`);
+      assert.equal(await panel.evaluate('document.querySelector(".note-edit textarea")?.value'),"随后输入的草稿");
+      await edit(49);
+      await panel.evaluate(`(()=>{const input=document.querySelector('[data-id="note_draft_49"] textarea');input.value="第 50 条的草稿";input.dispatchEvent(new Event("input",{bubbles:true}));input.focus()})()`);
+      const restore=async rows=>from.call(`records=>new Promise(resolve=>{
+        const p=chrome.runtime.connect({name:"backup.import"});
+        p.onMessage.addListener(e=>{p.disconnect();resolve(e)});
+        p.postMessage({type:"part",seq:0,kind:"notes",records});
+      })`,rows);
+      const earlier=Array.from({length:55},(_,i)=>({...notes[0],id:"note_early_"+i,atSec:1,text:"较早的笔记"}));
+      notes.push(...earlier);
+      assert.equal((await restore(earlier)).added.length,55);
+      await waitIn(panel,"前面已插入",`document.querySelector('[data-id="note_early_0"] .note-text')?.textContent==="较早的笔记"`);
+      assert.equal(await panel.evaluate(`document.querySelector('[data-id="note_draft_49"] textarea')?.value`),"第 50 条的草稿");
+      assert.equal(await panel.evaluate(`document.activeElement===document.querySelector('[data-id="note_draft_49"] textarea')`),true);
+      // 换时间点必须被拒绝。切换到按更新时间排序的「全部」后再重排同一行。
+      const now=Date.now()+1000;
+      assert.equal((await restore([{...notes[49],atSec:0,updatedAt:now}])).skipped,1);
+      assert.equal((await restore([{...notes[49],updatedAt:now},{...notes[1],updatedAt:now+1}])).updated.length,2);
+      await tap(panel,".notes .segment:last-child");
+      await waitIn(panel,"全部笔记按更新时间排列",`document.querySelector(".notes .note")?.dataset.id==="note_draft_1"&&!!document.querySelector('[data-id="note_draft_49"] textarea')`);
+      await panel.evaluate(`(()=>{const t=document.querySelector('[data-id="note_draft_49"] textarea');t.focus();t.setSelectionRange(1,4)})()`);
+      assert.equal((await restore([{...notes[49],updatedAt:now+2}])).updated.length,1);
+      await waitIn(panel,"正在编辑的笔记移到了第一行",`document.querySelector(".notes .note")?.dataset.id==="note_draft_49"`);
+      assert.deepEqual(await panel.evaluate(`[document.activeElement===document.querySelector('[data-id="note_draft_49"] textarea'),document.activeElement.selectionStart,document.activeElement.selectionEnd]`),[true,1,4]);
+      assert.ok((await from.evaluate(`chrome.runtime.sendMessage({type:"notes.delete",req:{id:"note_draft_49"}})`)).ok);
+      await waitIn(panel,"已删除笔记的草稿已移除",`!document.querySelector('[data-id="note_draft_49"] textarea')`);
+      assert.equal((await restore([{...notes[49],updatedAt:now+3,text:"从备份恢复"}])).added.length,1);
+      await waitIn(panel,"恢复同 ID 不重用旧草稿",`document.querySelector('[data-id="note_draft_49"] .note-text')?.textContent==="从备份恢复"`);
+    });
+  }finally{await editDatabase(from,{}, {notes:notes.map(n=>n.id)});}
 });

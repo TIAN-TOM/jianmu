@@ -1,7 +1,9 @@
+import {unlockPanel} from "./unlock.ts";
+import {keyText} from "../shared/key-text.ts";
 // 问答页签：针对当前视频提问，回答里的时间点能点就跳过去，下面列出引用的原句；复制回答和删除收在每条的「⋯」菜单里，和笔记一样。
 // 换过字幕时，依据旧字幕的回答标「基于旧字幕」。删掉的那一条淡掉、收起，下面的跟着顶上来（shared/ui/list-exit.ts）。
 // 输入框和底部的提问框共用一份草稿。AI 服务没设置好时，提问按钮的位置是「打开设置」，原因写在它下面。
-import { citationLabel, splitAnswerByTimestamps } from "../../core/qa/citations.ts";
+import { citationLabel, answerDisplayParts } from "../../core/qa/citations.ts";
 import { onOldTranscript, transcriptFingerprintOf, type QaRecord } from "../../core/notes/records.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import { Button } from "../shared/ui/button.tsx";
@@ -23,7 +25,7 @@ function Answer({ panel, entry }: { readonly panel: Panel; readonly entry: QaRec
   const clickable = new Set(entry.clickable);
   return (
     <p class="qa-answer">
-      {splitAnswerByTimestamps(entry.answer).map((part, index) =>
+      {answerDisplayParts(entry.answer).map((part, index) =>
         part.seconds !== undefined && clickable.has(part.seconds) ? (
           <button key={index} type="button" class="stamp" aria-label={sharedText().jumpTo(formatDuration(part.seconds))} onClick={() => void panel.seek(part.seconds ?? 0)}>
             {citationLabel(part.text)}
@@ -87,7 +89,10 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
   const current = transcript.state === "ready" ? transcript.view.transcript.ref.fingerprint : null;
   const t = panelText().qa;
   const reason = askReason(panel);
-  const setup = needsSetup(panel.config.state.value);
+  const cfg = panel.config.state.value;
+  const setup = needsSetup(cfg);
+  const locked = cfg.state==="checked" && cfg.view.missing==="locked";
+  const unlockAsk = locked && !cfg.view.needsConsent && transcript.state==="ready" && !!question.trim();
   const exit = useListExit(state.entries, (entry) => entry.id);
   const remove = (id: string): void => {
     exit.expect(id);
@@ -107,7 +112,13 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
       <form class="qa-form" onSubmit={submit}>
         {/* 抽屉打开时焦点直接进这个框，不停在关闭按钮上。 */}
         <input class="search-input" type="text" autoFocus placeholder={cardPanelText().ask.placeholder} aria-label={t.ask} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
-        {setup ? (
+        {locked ? (
+          <Button variant="primary" disabled={panel.unlockBusy.value} onClick={()=>void unlockPanel(panel,unlockAsk ? ()=>{
+            if (panel.draft.peek() !== question || !canSend(askReason(panel),question)) return;
+            void panel.qa.ask(question);
+            panel.draft.value="";
+          }:undefined,true)}>{unlockAsk ? keyText(uiLang.value).ask : keyText(uiLang.value).unlock}</Button>
+        ) : setup ? (
           <Button variant="primary" note={reason} onClick={() => panel.openSettingsAt("ai-service")}>
             {cardPanelText().openSettings}
           </Button>

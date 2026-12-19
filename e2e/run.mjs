@@ -67,6 +67,10 @@ cdp.on(({ method, params, sessionId }) => {
     cdp.send("Runtime.runIfWaitingForDebugger", {}, params.sessionId).catch(() => {});
     return;
   }
+  if (method === "Target.detachedFromTarget") {
+    sessions.delete(params.sessionId);
+    return;
+  }
   // 刚建的目标先停在空白页上，导航以后才是真正的地址。
   if (method === "Target.targetInfoChanged") {
     for (const [id, info] of sessions) if (info.targetId === params.targetInfo.targetId) sessions.set(id, params.targetInfo);
@@ -194,6 +198,22 @@ async function panelFlow(launcher, panelUrl, videoId) {
   await until("原始字幕按行分开", async () => (await evaluate(panel, `[...document.querySelectorAll(".study .cue-line")].map((line) => line.textContent).join("|")`)) === "样例台词一|样例台词二");
   console.log("✓ 整理字幕：点了才整理，整理后的替换原文显示，能切回原始字幕");
   await until("说记住了这个频道", async () => (await textOf(panel, ".notice-text")).includes("以后先进精读"));
+  // 用模拟站点已有的静音媒体，让隔离世界也能读到真实时长。改变位置后立即点击，不等字幕轮询。
+  await evaluate(video, `(async () => {
+    const v = document.querySelector("video");
+    v.src = URL.createObjectURL(await (await fetch("/e2e/quiet.wav")).blob());
+    v.load();
+  })()`);
+  await until("模拟媒体可以定位", () => evaluate(video, `(() => {
+    const v = document.querySelector("video");
+    return v.readyState >= 2 && v.seekable.length && v.seekable.end(0) > 42;
+  })()`));
+  await evaluate(video, `(document.querySelector("video").currentTime = 41.25, true)`);
+  if (!(await clickIn(panel, ".dock button", "存笔记"))) throw new Error("没有存笔记入口");
+  await until("笔记采用跳转后的实时时间", () => evaluate(panel, `chrome.runtime.sendMessage({type:"notes.list",req:{}}).then(reply =>
+    reply.ok && reply.value.notes.some(note => note.atSec === 41 && note.text.includes("样例台词")))`));
+  console.log("✓ 跳转后立即存笔记，时间和字幕均来自落点");
+  await evaluate(video, `(document.querySelector("video").currentTime = 0, true)`);
   await until("精读时卡片收起", async () => (await cardCollapsed()) === "true");
   await until("切回速读", () => clickIn(panel, ".mode", "速读"));
   await until("回到速读的章节", async () => (await textOf(panel, ".chapter-name")).includes("模拟服务写的章节"));
@@ -304,6 +324,9 @@ try {
   console.log("✓ 卡片显示官方总结，没配模型服务时摆「打开设置」；笔记图标平时藏着、悬停才露、跟着控制栏信号走，穿过透明层点图标、按 n 各存下一条笔记");
   await watch.generate(card, page, ANTHROPIC);
   console.log("✓ 配好模型服务后能在卡片上生成概览，从更多操作打开章节下面的官方总结");
+  // 用真实评分入口给另一条合成视频设置第二个频道的偏好，供稍后再看排序测试。
+  const rating = await evaluate(card, `chrome.runtime.sendMessage({type:"ratings.set",req:{video:${JSON.stringify(FIRST)},channelId:String(${VIDEOS[SECOND_ID].mid}),kind:null,stars:5}}).then(r=>r.ok)`);
+  if (!rating) throw new Error("未能写入测试评分");
   await watch.wideScreen();
   console.log("✓ 宽屏时卡片挪到弹幕列表下面");
   // 第一个视频的概览卡片已经生成过，侧边栏用第二个视频从头走。
@@ -313,6 +336,27 @@ try {
     const shown = panel ? await evaluate(panel, `document.getElementById("app")?.innerText ?? ""`).catch(() => "") : "";
     throw new Error(`${error.message}\n侧边栏上显示：${shown}`);
   });
+  // 确认实际业务写入的引文、章节和整理字幕能通过完整备份校验。
+  const exportTarget = await cdp.send("Target.createTarget", {url: `chrome-extension://${id}/pages/options.html`});
+  const exportTab = await until("备份页接上", () => [...sessions].find(([,info])=>info.targetId===exportTarget.targetId)?.[0]);
+  await until("备份页就绪",()=>evaluate(exportTab,"Boolean(globalThis.chrome?.runtime?.id)"));
+  const exported = await evaluate(exportTab, `new Promise(resolve=>{
+    const p=chrome.runtime.connect({name:"backup.export"});
+    const kinds=new Set();
+    p.onMessage.addListener(e=>{
+      if(e.type==="part")kinds.add(e.part.kind);
+      if(e.type==="end"||e.type==="port.error"){
+        resolve(e.type==="end"&&e.skipped===0&&kinds.size===4);
+        p.disconnect();
+      }
+    });
+    p.onDisconnect.addListener(()=>resolve(false));
+    p.postMessage({type:"start"});
+  })`);
+  if(!exported)throw Error("四类资料没有完整导出");
+  await cdp.send("Target.closeTarget",{targetId:exportTarget.targetId});
+  sessions.delete(exportTab);
+  console.log("✓ 侧边栏和卡片保存的四类学习资料可以完整导出");
   await triageFlow({ until, evaluate, cdp, findSession, mock, extensionId: id, downloads });
   await windowFlow({ until, evaluate, cdp, sessions, launcher: page, panelUrl: pageUrl, mock }).catch(async (error) => {
     const panel = [...sessions].filter(([sessionId, info]) => info.url === pageUrl && sessionId !== page).at(-1)?.[0];

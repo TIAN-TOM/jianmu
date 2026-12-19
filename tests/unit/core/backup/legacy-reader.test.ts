@@ -355,3 +355,10 @@ test("旧格式版本号更高的报来自更新的版本；笔记不是列表�
     assert.deepEqual(result, { ok: false, code: "BACKUP_DAMAGED", detail: part });
   }
 });
+
+test("旧格式的摘要不能被截掉末尾再参与覆盖",()=>{
+ const learning=[{bvid:ID_A,analysis:{verdict:{summary:"长".repeat(201)}},updatedAt:9000}];
+ const imported=read(legacyBackup({learning}));
+ assert.equal(imported.skipped.overviews,1);
+ assert.deepEqual(imported.contents.overviews,[]);
+});

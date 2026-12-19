@@ -1,6 +1,8 @@
-// 设置页的状态和动作：设置直接经设置仓库读写（排在同一把锁里，密钥不落盘），拉模型、测试连接、备份和清除发给后台。
+// 设置页的状态和动作：设置直接经设置仓库读写（排在同一把锁里，明文密钥不落盘），拉模型、测试连接、备份和清除发给后台。
 // 主机权限的申请要在用户点击的同一个调用栈里发起，所以保存先同步发起申请，再等别的。
-// 密钥默认不记住；保存密钥成功、还没记住也没问过时，就地问一句要不要记在这台电脑上，答过就不再问。
+import { passkeys, UnsupportedPasskey } from "../shared/passkey.ts";
+import {keyText} from "../shared/key-text.ts";
+import {ownerOf} from "../../platform/vault.ts";
 import { signal, type ReadonlySignal } from "@preact/signals";
 import type { ClearScope } from "../../core/clear-guard.ts";
 import { describe, isErrorCode, type Failure } from "../../core/errors.ts";
@@ -13,20 +15,17 @@ import { originOf, validateForSave, type FeatureSlotId } from "../../shared/sett
 import type { PageApi } from "../shared/api.ts";
 import { createAiStatus, type AiPlace, type PlacedStatus, type Status } from "./ai-status.ts";
 import { exportBackupFile, importBackupFile } from "./backup-transfer.ts";
-import { asksRememberAfterSave, chosenFeatures, formOf, sameCredentials, settingsInput, withAddress, withPreset, type AiForm } from "./form.ts";
+import { chosenFeatures, formOf, settingsInput, withAddress, withPreset, type AiForm } from "./form.ts";
 import { probeFrameImage } from "./image-probe.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
 import { slotLabel, textOf } from "./text.ts";
-
 export type { AiPlace, PlacedStatus, Status, Tone } from "./ai-status.ts";
-
 /** 正在做的事，同一时间只做一件，按钮据此停用。 */
+const display = (s: LoadedSettings): LoadedSettings => ({...s, hasKey:!!s.aiApiKey||s.hasKey===true, aiApiKey:""});
 export type Busy = "save" | "models" | "test" | "export" | "import" | "clear" | null;
-
 type StorageListener = (changes: object, area: string) => void;
-
 export interface OptionsDeps {
-  readonly store: Pick<SettingsStore, "load" | "save" | "update" | "setDataConsent">;
+  readonly store: Pick<SettingsStore, "load" | "save" | "update" | "setDataConsent"> & Partial<Pick<SettingsStore,"lock" | "unlock">>;
   readonly api: Pick<PageApi, "send" | "connect">;
   /** 申请一条主机权限；必须在点击的同步调用栈里调用。 */
   readonly requestHost: (pattern: string) => Promise<boolean>;
@@ -37,7 +36,6 @@ export interface OptionsDeps {
   /** 状态行用哪种语言写，页面传当前的界面语言。 */
   readonly lang: () => UiLang;
 }
-
 export interface OptionsState {
   readonly saved: ReadonlySignal<LoadedSettings | null>;
   readonly form: ReadonlySignal<AiForm | null>;
@@ -50,10 +48,10 @@ export interface OptionsState {
   readonly models: ReadonlySignal<readonly string[]>;
   /** 每项功能实际生效的推理档位，后台按已保存的服务、模型和档位算；问不到时是 null。 */
   readonly efforts: ReadonlySignal<readonly EffortPreviewItem[] | null>;
-  /** 刚保存了密钥、还没记住也没问过：就地问要不要记在这台电脑上。 */
-  readonly rememberAsk: ReadonlySignal<boolean>;
+  manageKey(action:"lock" | "unlock" | "rotate" | "session"): Promise<void>;
   load(): Promise<void>;
   edit(patch: Partial<Pick<AiForm, "aiModel" | "rememberApiKey">>): void;
+  resetInput(): void;
   editKey(key: string): void;
   editFeatureModel(id: FeatureSlotId, model: string): void;
   /** 重问实际档位，只在本机算，不发模型请求。 */
@@ -67,26 +65,23 @@ export interface OptionsState {
   /** 打开就出结论：先同意当前的数据说明，同意存上了才打开开关。 */
   enableAuto(): Promise<void>;
   setRemember(remember: boolean): Promise<void>;
-  /** 答保存后那一问：记住等于勾上「记住密钥」再保存（要在点击里同步调用，保存要申请权限）；不用就记下问过，不再问。 */
-  answerRemember(remember: boolean): Promise<void>;
   clearKey(): Promise<void>;
   fetchModels(): Promise<void>;
   testConnection(all: boolean): Promise<void>;
   /** 探一次画面分析的模型能不能看图（只在构建开关打开时有这个按钮）。 */
   probeImage(): Promise<void>;
-  exportBackup(): Promise<void>;
+  protection?(retry?:boolean):Promise<string>;
+  exportBackup(partial?:boolean,legacy?:boolean): Promise<void>;
   /** read 读出所选文件的文字，读不出来时给一句说明。 */
   importBackup(read: () => Promise<string>): Promise<void>;
   clearData(scope: ClearScope): Promise<void>;
   stop(): void;
 }
-
 /** 后台回来的失败给用户看的一句话：模型服务的失败带着脱敏后的原话，其余按码。 */
 export function failureText(failure: Failure, lang: UiLang): string {
   if (Object.hasOwn(AI_ERROR_TEXT, failure.code) && failure.detail) return failure.detail;
   return describe(failure.code, failure.detail, lang);
 }
-
 // 不带码的错误多半是浏览器自己报的，原话是浏览器的语言（多半是英文），不放进界面，留在控制台里。
 const errorTextIn = (error: unknown, lang: UiLang): string => {
   const code = (error as { code?: unknown } | null)?.code;
@@ -94,11 +89,8 @@ const errorTextIn = (error: unknown, lang: UiLang): string => {
   console.warn("[jianmu] 设置页的操作出错：", error);
   return textOf(lang).unexpected;
 };
-
 const isStale = (error: unknown): boolean => (error as { code?: unknown } | null)?.code === "SETTINGS_STALE";
-
 const pad = (value: number): string => String(value).padStart(2, "0");
-
 export function createOptionsState(deps: OptionsDeps): OptionsState {
   const { store, api } = deps;
   const lang = deps.lang;
@@ -117,26 +109,24 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
   const busy = signal<Busy>(null);
   const models = signal<readonly string[]>([]);
   const efforts = signal<readonly EffortPreviewItem[] | null>(null);
-  const rememberAsk = signal(false);
   // 表单打开时的修订号：保存时在锁里核对，即改即存后比对，别的页面改过就重新载入。
   let revision = "";
   let ownWrites = 0;
   let stopped = false;
-
   async function load(): Promise<void> {
     try {
       const settings = await store.load();
       if (stopped) return;
       revision = settings.settingsRevision;
-      saved.value = settings;
+      saved.value = display(settings);
       form.value = formOf(settings);
       loadError.value = null;
-      rememberAsk.value = false;
       void refreshEfforts();
       const check = validateForSave(settings, lang());
       if (!check.ok) say("actions", check.errors.join(" "), "error");
       // 同意过数据说明、要密钥的服务却没有密钥：多半是重启或更新以后清空了，打开设置页就在密钥框下面说，不用自己找原因。
-      else if (settings.dataConsentVersion > 0 && !settings.aiApiKey && !isLocalBaseUrl(settings.aiBaseUrl)) ai.sayKeyMissing();
+      else if (settings.legacyRemoved) say("key",keyText(lang()).legacy,"warn");
+      else if (!settings.keyLocked && settings.dataConsentVersion > 0 && !settings.aiApiKey && !isLocalBaseUrl(settings.aiBaseUrl)) ai.sayKeyMissing();
     } catch (error) {
       loadError.value = copy().loadFailedDetail(errorText(error));
     }
@@ -170,7 +160,7 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
         return null;
       }
       revision = written.settingsRevision;
-      saved.value = written;
+      saved.value = display(written);
       return written;
     } finally {
       ownWrites -= 1;
@@ -184,7 +174,7 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
       const settings = await store.load().catch(() => null);
       if (!settings || stopped) return;
       if (settings.settingsRevision !== revision) return reloadStale();
-      saved.value = settings;
+      saved.value = display(settings);
     });
 
   const onStorage: StorageListener = (changes, area) => {
@@ -199,8 +189,6 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
   deps.storageChanged?.addListener(onStorage);
 
   const setForm = (next: AiForm): void => {
-    const before = form.peek(); // 那一问问的是刚保存的那把：换了服务商、地址或密钥就收起，免得点「记住」把没保存的新密钥记上。
-    if (before && !sameCredentials(next, before)) rememberAsk.value = false;
     form.value = next;
   };
 
@@ -229,6 +217,12 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
       say(at, check.errors.join(" ") || status().badAddress, "error");
       return false;
     }
+    if (current.keyTyped && !current.aiApiKey.trim() && (before.hasKey || before.rememberApiKey)) {
+      say("key",status().keyMissing,"warn");
+      return false;
+    }
+    if ((before.hasKey || before.rememberApiKey) && (current.keyTyped || ownerOf(before) !== ownerOf(check.settings)) &&
+        typeof window !== "undefined" && !window.confirm(keyText(lang()).replace)) return false;
     const asked = deps.requestHost(`${origin}*`);
     const reloadsAtClick = reloads;
     busy.value = "save";
@@ -255,13 +249,14 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
         ownWrites += 1;
         try {
           // 表单上没有的字段（同意、外观、推理强度、概览分块）用排在前面的写入落地之后的设置补全，不拿点击时的旧值盖回去。
-          const result = await store.save(settingsInput(current, saved.peek() ?? before), revision);
+          const result = await store.save(settingsInput(current, saved.peek() ?? before), revision, passkeys);
           revision = result.settingsRevision;
-          saved.value = result;
+          saved.value = display(result);
           return result;
         } catch (error) {
           if (isStale(error)) await reloadStale(at);
-          else say(at, status().notSaved(errorText(error)), "error");
+          else if (error instanceof UnsupportedPasskey) say(at, keyText(lang()).unsupported(error.credentialName), "error");
+          else say(at, current.rememberApiKey ? keyText(lang()).fallback : status().notSaved(errorText(error)), "error");
           return null;
         } finally {
           ownWrites -= 1;
@@ -273,8 +268,6 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
       // 回收是尽力而为：失败只是多留几条授权。
       await api.send("grants.release", {});
       saySaved(at, written);
-      // 保存收尾等后台回话的这一会儿里改过密钥、服务商或勾选框的，以眼下的表单为准，不再问。
-      rememberAsk.value = asksRememberAfterSave(form.peek(), written);
       return true;
     } finally {
       busy.value = null;
@@ -324,11 +317,15 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
     busy,
     models,
     efforts,
-    rememberAsk,
+
     load,
     edit(patch) {
       const current = form.peek();
       if (current) setForm({ ...current, ...patch });
+    },
+    resetInput() {
+      const current = form.peek();
+      if(current) setForm({...current,aiApiKey:"",keyTyped:false,rememberApiKey:saved.peek()?.rememberApiKey ?? false});
     },
     editKey(key) {
       const current = form.peek();
@@ -376,45 +373,42 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
     },
     async setRemember(remember) {
       const current = form.peek();
-      if (!current) return;
-      // 自己动了勾选，那一问就不用再摆着。
-      rememberAsk.value = false;
-      setForm({ ...current, rememberApiKey: remember });
-      if (remember) {
-        say("remember", status().rememberAfterSave, "warn");
-        return;
-      }
-      try {
-        const written = await ownWrite(() => store.update({ rememberApiKey: false }), "remember");
-        if (written) say("remember", status().rememberOff, "ok");
-      } catch (error) {
-        setForm({ ...current, rememberApiKey: true });
-        say("remember", status().rememberOffFailed(errorText(error)), "error");
-      }
+      if (current) setForm({...current,rememberApiKey:remember});
+      if (remember) say("remember",status().rememberAfterSave,"warn");
+      else ai.clear();
     },
-    async answerRemember(remember) {
-      const current = form.peek();
-      if (!current) return;
-      rememberAsk.value = false;
-      if (remember) {
-        // 等于勾上再点保存：保存先同步申请权限，所以这里前面不能有等待。记住过的密钥由设置仓库记成问过。
-        setForm({ ...current, rememberApiKey: true });
-        await save();
-        return;
-      }
-      // 答了「不用」：勾选框也回到不记，免得留着一个没保存的勾，下次保存时把密钥记上。
-      if (current.rememberApiKey) setForm({ ...current, rememberApiKey: false });
+    async manageKey(action) {
+      if (busy.peek() && action !== "lock") return;
+      const expected = revision;
+      const before = saved.peek();
+      if (!before) return;
+      const t = keyText(lang());
       try {
-        await ownWrite(() => store.update({ rememberKeyAsked: true }), "remember");
+        if (action === "lock" && store.lock) {
+          await store.lock();
+          await load();
+          return;
+        }
+        busy.value = "save";
+        const written = await ownWrite(async()=>{
+          if (action === "unlock" && store.unlock) return store.unlock(passkeys,expected);
+          const input = {...before, aiApiKey: undefined, rememberApiKey:action==="rotate"};
+          return store.save(input,expected,passkeys,action==="rotate");
+        },"key");
+        if (!written) return;
+        form.value = formOf(written);
+        say("key",action==="session"?t.session:t.open,"ok");
       } catch (error) {
-        say("remember", status().notSaved(errorText(error)), "error");
-      }
+        if (revision !== (await store.load()).settingsRevision) await reloadStale("key");
+        else if (error instanceof UnsupportedPasskey) say("key", t.unsupported(error.credentialName), "error");
+        else say("key",t.failed,"error");
+      } finally { busy.value = null; }
     },
     async clearKey() {
       try {
         const written = await ownWrite(() => store.update({ aiApiKey: "" }), "key");
         if (!written) return;
-        rememberAsk.value = false;
+
         const current = form.peek();
         if (current) setForm({ ...current, aiApiKey: "", keyTyped: false, rememberApiKey: false });
         say("key", status().keyCleared, "ok");
@@ -448,13 +442,17 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
             say("probe", probed.text, probed.tone);
           })
       : async () => undefined,
-    async exportBackup() {
+    async protection(retry=false){
+      const reply=await api.send("data.protection",{retry});
+      return reply.ok?reply.value.phase:"protected";
+    },
+    async exportBackup(partial=false,legacy=false) {
       if (busy.peek()) return;
       busy.value = "export";
       try {
         const date = (deps.now ?? (() => new Date()))();
         const stamp = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
-        dataStatus.value = await exportBackupFile(api, deps.download, stamp, failText, lang());
+        dataStatus.value = await exportBackupFile(api, deps.download, stamp, failText, lang(),partial,legacy);
       } finally {
         busy.value = null;
       }

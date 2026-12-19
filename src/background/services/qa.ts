@@ -17,7 +17,7 @@ import { QA_BUDGET_CHARS, QA_FALLBACK_BUDGET_CHARS } from "../../core/qa/budget.
 import { selectContext, type QaChapter, type QaContext } from "../../core/qa/retrieval.ts";
 import { genInfo } from "../../core/tasks.ts";
 import { inLang, outputLangOf, type OutputLang } from "../../core/output-lang.ts";
-import { FALLBACK_ANSWER_HANT } from "./qa-hant.ts";
+import { FALLBACK_ANSWER_HANT, NO_ANSWER_HANT, PARTIAL_HANT, REFUSAL_HANT } from "./qa-hant.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
 import type { EmptyRequest } from "../../shared/messages/core.ts";
 import type { QaAnswerView, QaHistoryView } from "../../shared/messages/qa.ts";
@@ -37,17 +37,27 @@ export const QUESTION_MAX = 2000;
 export const ANSWER_MAX_TOKENS = 4096;
 
 /** 零有效引用时整条替换：宁可少答，不可编造。 */
-export const FALLBACK_ANSWER = "未能从字幕中找到足够的依据来回答这个问题。可以换个说法再问一次，或先确认这个视频里是否有你想问的内容。";
+export const FALLBACK_ANSWER = "模型没有提供可核对的字幕出处，无法核实这次回答。可以指定视频时间再问一次。";
 
 /** 兜底文案跟着回答的语言存，按 fallbackAnswer 取。 */
 export const FALLBACK_ANSWERS = Object.freeze({
   zh: FALLBACK_ANSWER,
   "zh-Hant": FALLBACK_ANSWER_HANT,
-  en: "Couldn't find enough support in the subtitles to answer this. Try rephrasing the question, or check whether this video covers what you're asking about.",
+  en: "The model gave no verifiable subtitle references. Try asking about a specific time in the video.",
 });
 
 /** 指定语言的兜底文案。 */
 export const fallbackAnswer = (lang: OutputLang): string => inLang(lang, FALLBACK_ANSWERS.zh, FALLBACK_ANSWERS.en, FALLBACK_ANSWERS["zh-Hant"]);
+
+// 只认提示词约定的拒答开头。没有可核对的出处时，原始回答里的其他断言一律不展示。
+function unverifiedAnswer(raw: string, mode: QaContext["mode"], lang: OutputLang): string {
+  const prefix = mode === "full" ? "" : inLang(lang, "这次只查看了部分字幕。", "Only part of the subtitles was checked. ", PARTIAL_HANT);
+  const refusal = inLang(lang, "给到的字幕里没有讲到这一点", "The subtitles provided don't cover this.", REFUSAL_HANT);
+  const reason = raw.trimStart().startsWith(refusal)
+    ? inLang(lang, "模型在提供的字幕里没有找到答案。", "The model found no answer in the supplied subtitles.", NO_ANSWER_HANT)
+    : fallbackAnswer(lang);
+  return prefix + reason;
+}
 
 /** 用户消息的三块，按发出的先后。 */
 export const QA_USER_SECTIONS = ["用户消息：视频信息", "用户消息：字幕", "用户消息：问题"] as const;
@@ -116,7 +126,7 @@ export interface QaService {
 function parseAnswer(raw: string): string | null {
   try {
     const parsed = parseLooseJson(raw) as { readonly answer?: unknown } | null;
-    return typeof parsed?.answer === "string" ? parsed.answer : "";
+    return typeof parsed?.answer === "string" ? parsed.answer : null;
   } catch {
     return raw.includes("{") ? null : raw.trim();
   }
@@ -163,10 +173,17 @@ export function createQaService(deps: QaServiceDeps): QaService {
     if (!snapshot.ok) return trimFailure(snapshot);
     throwIfTaskCanceled(run.signal);
     const view: TranscriptView = snapshot.value.view;
-    const chunks = planAnalysisChunks(view.transcript.segments, await deps.chunkOptions());
-    const input = { chunks, question, chapters: await chapters(video), totalDurationSeconds: Math.floor(view.info.durationSec || 0) };
+    let chunks = planAnalysisChunks(view.transcript.segments, await deps.chunkOptions());
+    const input = { question, chapters: await chapters(video), totalDurationSeconds: Math.floor(view.info.durationSec || 0) };
     const budget = deps.budget ?? { chars: QA_BUDGET_CHARS, fallbackChars: QA_FALLBACK_BUDGET_CHARS };
-    let context = selectContext({ ...input, budgetChars: budget.chars });
+    const select = (budgetChars: number) => {
+      // 长段模式加上时间戳后，单块就可能超过重试预算。只改变分块，不拆原句和时间点。
+      if (chunks.some(chunk => chunk.text.length > budgetChars)) {
+        chunks = planAnalysisChunks(view.transcript.segments, { maxChars: Math.floor(budgetChars / 3), singleChars: 0 });
+      }
+      return selectContext({ ...input, chunks, budgetChars });
+    };
+    let context = select(budget.chars);
     if (!context.chunks.length) return fail("NO_TRANSCRIPT");
 
     run.progress({ phase: "generating", message: say.qaAnswering });
@@ -192,7 +209,7 @@ export function createQaService(deps: QaServiceDeps): QaService {
     } catch (error) {
       // 模型装不下：缩到小预算再发一次，这次不让传输层自己重发；第一次已经重发过就不再发。
       if (!isInputTooLong(error)) throw error;
-      const smaller = selectContext({ ...input, budgetChars: budget.fallbackChars });
+      const smaller = select(budget.fallbackChars);
       const shrinks = smaller.chunks.reduce((sum, chunk) => sum + chunk.text.length, 0) < context.chunks.reduce((sum, chunk) => sum + chunk.text.length, 0);
       if ((error as { readonly noAutoRetry?: unknown }).noAutoRetry || !shrinks) return fail("QA_INPUT_TOO_LONG");
       throwIfTaskCanceled(run.signal);
@@ -208,7 +225,7 @@ export function createQaService(deps: QaServiceDeps): QaService {
     const { text, truncated } = reply;
     throwIfTaskCanceled(run.signal);
     const raw = parseAnswer(text);
-    if (raw === null) return fail("QA_PARSE_FAILED");
+    if (!raw?.trim()) return fail("QA_PARSE_FAILED");
 
     const evidence = context.chunks.flatMap((chunk) => {
       const rows = chunks[chunk.index]!.segments;
@@ -221,7 +238,7 @@ export function createQaService(deps: QaServiceDeps): QaService {
     const grounded = groundQaAnswer(raw, evidence);
     const { citations } = grounded;
     const fromModel = citations.length > 0;
-    const shown = fromModel ? grounded.answer : fallbackAnswer(outputLangOf(run.gen));
+    const shown = fromModel ? grounded.answer : unverifiedAnswer(raw, context.mode, lang);
     const entry: QaRecord = {
       id: `${QA_ID_PREFIX}${deps.newId()}`,
       video,

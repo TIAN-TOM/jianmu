@@ -43,6 +43,7 @@ export interface FollowDeps {
   readonly api: Pick<PageApi, "on">;
   readonly enabled: ReadonlySignal<boolean>;
   readonly browser?: FollowBrowser;
+  readonly onPageLoaded?: (tabId: number, video: VideoKey) => void;
 }
 
 export interface Follow {
@@ -71,7 +72,7 @@ function browserFollow(): FollowBrowser {
   };
 }
 
-export function createFollow({ api, enabled, browser = browserFollow() }: FollowDeps): Follow {
+export function createFollow({ api, enabled, onPageLoaded, browser = browserFollow() }: FollowDeps): Follow {
   const target = signal<FollowTarget>(NONE);
   let windowId: number | null = null;
   /** 正在认的标签页：认的途中它换了地址，要再认一次。 */
@@ -128,6 +129,11 @@ export function createFollow({ api, enabled, browser = browserFollow() }: Follow
   };
   const onUpdated: UpdatedListener = (tabId, change, tab) => {
     if (stopped || !enabled.peek() || tabId !== watching) return;
+    // 同一地址刷新不会切换跟随目标，但之前没接通的页面需要重新探测。
+    if (change.status === "complete") {
+      const now = target.peek();
+      if (now.tabId === tabId && now.video && now.video === videoOfUrl(tab.url)) onPageLoaded?.(tabId, now.video);
+    }
     // 去了没有访问权限的网站时，地址和标题都看不到，只收得到加载状态：这时也重新认一次，按没有视频处理。
     const unseen = change.status !== undefined && !tab.url;
     if (change.url === undefined && change.title === undefined && !unseen) return;

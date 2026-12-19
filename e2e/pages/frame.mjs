@@ -5,7 +5,7 @@
 // 模拟的播放页不报广告，无头 Chrome 里切标签页、最小化窗口，页面都还算看得见。
 import assert from "node:assert/strict";
 import { videoKey } from "../../src/core/video-ref.ts";
-import { INJECTED, SETTINGS_STORAGE_KEY } from "../../src/shared/names.ts";
+import { INJECTED, SETTINGS_STORAGE_KEY, KEY_EPOCH, API_KEY_SESSION_KEY } from "../../src/shared/names.ts";
 import { ANTHROPIC, VIDEOS } from "../fixtures.mjs";
 import { watchPage } from "../mock-server.mjs";
 import { storedSettings } from "../settings.mjs";
@@ -73,7 +73,13 @@ test("解释当前画面：播放页浮层多一个图标，截帧指令的拒�
   const launcher = await open(LAUNCHER);
   const before = await launcher.evaluate(`chrome.storage.local.get(null)`);
   const stored = await storedSettings(ANTHROPIC);
-  await launcher.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY] })}).then(() => true)`);
+  // 此用例独立配对模拟会话和修订号，不依赖另一个页面测试留下的密钥。
+  const priorKey=await launcher.evaluate(`chrome.storage.session.get("${API_KEY_SESSION_KEY}")`);
+  await launcher.call(`async (local,session)=>{
+    await chrome.storage.local.set(local);
+    await chrome.storage.session.set(session);
+    return true;
+  }`,{[SETTINGS_STORAGE_KEY]:stored.local[SETTINGS_STORAGE_KEY],[KEY_EPOCH]:stored.local[KEY_EPOCH]},stored.session);
   try {
     const page = await openPage(URL);
     const capture = (req) => launcher.call(CAPTURE, URL, req);
@@ -193,6 +199,7 @@ test("解释当前画面：播放页浮层多一个图标，截帧指令的拒�
     await page.evaluate(`document.querySelector("video").remove(), true`);
     assert.deepEqual(await capture({ video: KEY, maxEdge: 1456 }), { ok: false, code: "NO_VIDEO" });
   } finally {
+    await launcher.call(`async old=>{await chrome.storage.session.remove("${API_KEY_SESSION_KEY}");await chrome.storage.session.set(old);return true}`,priorKey);
     await launcher.evaluate(`chrome.storage.local.clear().then(() => chrome.storage.local.set(${JSON.stringify(before)})).then(() => true)`);
   }
 });

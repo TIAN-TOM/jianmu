@@ -1,4 +1,5 @@
 // 浏览器里的真实依赖，交给 createApp。只在第一个事件来了以后调。
+import { createStudy } from "./study/store.ts";
 import { chromePing } from "../platform/keepalive.ts";
 import { createLocks } from "../platform/locks.ts";
 import { createTabPageChannel } from "../platform/page-channel.ts";
@@ -34,6 +35,7 @@ export function chromeDeps(prompts: PromptTable): AppDeps {
     windows: chrome.windows,
     permissions: chrome.permissions,
     storage: extensionStorage(),
+    study: createStudy(globalThis.indexedDB, chrome.storage.local),
     indexedDB: () => globalThis.indexedDB,
     locks: createLocks(),
     siteRules: Object.values(siteRules),

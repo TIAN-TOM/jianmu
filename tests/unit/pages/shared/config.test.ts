@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { signal } from "@preact/signals";
 import { createPageApi } from "../../../../src/pages/shared/api.ts";
 import { CONFIG_DEBOUNCE_MS, CONFIG_KEYS, cardSetupHint, createConfigWatch, needsSetup, setupAction, setupNotice, setupReason, touchesConfig, type ConfigState } from "../../../../src/pages/shared/config.ts";
-import { API_KEY_LOCAL_KEY, API_KEY_SESSION_KEY, SETTINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY, WATCH_SESSIONS_KEY } from "../../../../src/shared/names.ts";
+import { VAULT_KEY, KEY_EPOCH, API_KEY_LOCAL_KEY, API_KEY_SESSION_KEY, SETTINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY, WATCH_SESSIONS_KEY } from "../../../../src/shared/names.ts";
 import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { fakeRuntime } from "../../../helpers/fake-runtime.ts";
 import { manualTimers } from "../../../helpers/manual-timers.ts";
@@ -72,7 +72,7 @@ test("只换密钥不用刷新：设置、会话里的密钥、记住的密钥�
   timers.advance(CONFIG_DEBOUNCE_MS);
   assert.ok(await until(() => fake.attempts("config.check") === 2));
   assert.ok(await until(() => watch.state.value.state === "checked" && !watch.state.value.view.ready));
-  assert.deepEqual([...CONFIG_KEYS].sort(), [API_KEY_LOCAL_KEY, API_KEY_SESSION_KEY, SETTINGS_STORAGE_KEY].sort());
+  assert.deepEqual([...CONFIG_KEYS].sort(), [API_KEY_LOCAL_KEY, API_KEY_SESSION_KEY, SETTINGS_STORAGE_KEY, VAULT_KEY, KEY_EPOCH].sort());
 });
 
 test("存储变化只看键名，不读新旧值：密钥不经过页面", async () => {
@@ -152,7 +152,7 @@ test("没设置好时的说法按缺什么分开：密钥没了直说重新填�
   // 侧边栏头部下面那行提示。
   assert.equal(setupNotice(fresh, "zh"), "字幕不用设置就能看；概览和问答要先设置 AI 服务");
   assert.match(setupNotice(keyGone, "zh"), /API 密钥.*清空.*重新填/);
-  assert.match(setupNotice(keyGone, "zh"), /「在这台电脑上记住密钥」/);
+  assert.match(setupNotice(keyGone, "zh"), /「使用通行密钥加密保存」/);
   assert.match(setupNotice(consent, "zh"), /数据说明/);
   assert.doesNotMatch(setupNotice(consent, "zh"), /密钥/);
 
@@ -166,7 +166,7 @@ test("没设置好时的说法按缺什么分开：密钥没了直说重新填�
   // 卡片：原来并在一句里的三种原因各说各的。
   assert.equal(cardSetupHint(fresh, "zh"), "还没设置 AI 服务，生成概览要先填服务商和密钥。");
   assert.match(cardSetupHint(keyGone, "zh"), /API 密钥.*清空.*重新填/);
-  assert.match(cardSetupHint(keyGone, "zh"), /「在这台电脑上记住密钥」/);
+  assert.match(cardSetupHint(keyGone, "zh"), /「使用通行密钥加密保存」/);
   assert.match(cardSetupHint(consent, "zh"), /勾选数据说明/);
   for (const hint of [cardSetupHint(fresh, "zh"), cardSetupHint(keyGone, "zh"), cardSetupHint(consent, "zh")]) assert.doesNotMatch(hint, /（或/);
 

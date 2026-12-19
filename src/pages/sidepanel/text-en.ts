@@ -38,7 +38,7 @@ export const PANEL_EN: PanelText = {
   },
 
   notices: {
-    connect: "The video page isn't connected to Jianmu yet. Refresh it to jump around and follow playback.",
+    connect: "The video page hasn’t connected to Jianmu yet. If it has finished loading, refresh it.",
     reloadPage: "Refresh video page",
     switchedToStudy: "Switched to Study",
     backToSkim: "Back to Skim",
@@ -163,6 +163,8 @@ export const PANEL_EN: PanelText = {
   },
 
   notes: {
+    incomplete:"Part of the index is unavailable. Some notes may be missing.",
+    searching:"Searching…",damaged:(n:number)=>`Unable to open ${n} notes. Originals retained.`,unsaved:"Unsaved. Your text is still on this page. Retry or copy it.", retry:"Retry",copy:"Copy",plain:"Markdown exports are unencrypted. Keep them safe.",
     saved: "Saved as a note",
     duplicate: "There's already a note at this time",
     deleted: "Note deleted",
@@ -215,7 +217,7 @@ export const PANEL_EN: PanelText = {
     exportSrt: "Export SRT",
     exportSrtHint: (mode) => `Matches the ${mode} view`,
     importFile: "Import subtitle file",
-    importHint: "SRT or VTT, stored only on this computer",
+    importHint: "SRT or VTT. Keep the original files. Backup excludes imported subtitles.",
     removeImport: "Remove imported subtitles",
     removeImportHint: "Switch back to the video site's subtitles",
     imported: (fileName) => `Imported ${fileName}. It's stored only on this computer`,
@@ -242,6 +244,8 @@ export const PANEL_EN: PanelText = {
     matches: (count) => plural(count, "match", "matches"),
     backToCurrent: "Back to current line",
     loading: "Loading subtitles…",
+    waitForPage: "You can read subtitles once the video page connects. If the page has finished loading, check the connection.",
+    checkConnection: "Check connection",
     readTitle: "Read this video's subtitles",
     read: "Read subtitles",
     manualReadHint: "Open the transcript on the video page and wait for the text to appear, then click Read subtitles. Jianmu only reads what the transcript is already showing.",

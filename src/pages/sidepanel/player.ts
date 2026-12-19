@@ -35,8 +35,11 @@ export interface Player {
   readonly position: ReadonlySignal<PlayPosition | null>;
   /** 换视频或换标签页：清空连接状态和位置，马上问一次。 */
   watch(tabId: number | null, video: VideoKey | null): void;
+  pageLoaded(tabId: number, video: VideoKey): void;
   /** 读播放位置的轮询，只在需要跟着播放滚动时开。 */
   setPolling(on: boolean): void;
+  /** 点击存笔记时向原视频重新取一次位置，不用上一轮字幕跟随的时间。 */
+  positionForNote(tabId: number, video: VideoKey): Promise<number | null>;
   stop(): void;
 }
 
@@ -57,6 +60,7 @@ export function createPlayer({
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   async function send<K extends PanelCommandName>(tabId: number, type: K, req: ContentCommands[K]["req"]): Promise<PlayerReply<K>> {
+    const target = current;
     let raw: unknown;
     try {
       raw = await tabs.sendMessage(tabId, { type, req });
@@ -65,7 +69,7 @@ export function createPlayer({
     }
     const reply: PlayerReply<K> =
       isRecord(raw) && (raw.ok === true || (raw.ok === false && typeof raw.code === "string")) ? (raw as ContentReply<K>) : { ok: false, code: "UNREACHABLE" };
-    if (current?.tabId === tabId) connected.value = reply.ok || reply.code !== "UNREACHABLE";
+    if (target === current && target?.tabId === tabId && target.video === req.video) connected.value = reply.ok || reply.code !== "UNREACHABLE";
     return reply;
   }
 
@@ -108,6 +112,21 @@ export function createPlayer({
       connected.value = null;
       position.value = null;
       restart();
+    },
+    pageLoaded(tabId, video) {
+      if (current?.tabId !== tabId || current.video !== video || connected.peek() === true) return;
+      // 旧页面的迟到回复不能覆盖本次连接结果。
+      current = { tabId, video };
+      restart();
+    },
+    async positionForNote(tabId, video) {
+      const target = current;
+      if (!target || target.tabId !== tabId || target.video !== video) return null;
+      const reply = await send(tabId, "player.getState", { video });
+      if (current !== target || !reply.ok || reply.value.status === "ad") return null;
+      const { atSec, durationSec } = reply.value;
+      if (!Number.isFinite(atSec) || atSec < 0 || !Number.isFinite(durationSec) || durationSec <= 0 || atSec > durationSec) return null;
+      return atSec;
     },
     setPolling(on) {
       if (polling === on) return;
