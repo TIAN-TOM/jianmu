@@ -124,8 +124,13 @@ test("侧边栏：确认启用前只有启用说明，点启用以后说明怎�
   const size = await panel.evaluate("[innerWidth, innerHeight]");
   await panel.setWidth(340, 450);
   await tap(panel, ".activation-full summary");
-  await panel.evaluate('document.querySelector(".activation .button").focus(), true');
-  assert.ok(await panel.evaluate("scrollY > 0"));
+  await waitIn(panel, "展开后的说明超过窗口高度", 'document.querySelector(".activation-full").open && document.documentElement.scrollHeight > innerHeight');
+  await panel.evaluate(`(() => {
+    const button = document.querySelector(".activation .button");
+    button.scrollIntoView({ block: "center", behavior: "instant" });
+    button.focus({ preventScroll: true });
+  })()`);
+  await waitIn(panel, "从说明末尾的启用按钮开始", 'scrollY > 0 && document.activeElement.matches(".activation .button")');
   await panel.pressEnter();
   await waitIn(panel, "没有视频时的说明", `${appText}.includes("打开一个 B 站或 YouTube 视频")`);
   await waitIn(panel, "从长说明末尾启用后，欢迎页从标题开始", 'scrollY === 0 && document.querySelector(".start-brand")?.getBoundingClientRect().top >= 0');
