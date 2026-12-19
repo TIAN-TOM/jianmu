@@ -2,6 +2,7 @@
 // 没确认启用时给一个去设置页启用的按钮，这一页不能确认。状态和动作都在 state.ts，这里只渲染。
 // 第二步没有可写的视频时不摆按钮，只说为什么；「关掉这个页面……」是费用提示，只在第二步（写结论）在跑或在等确认时显示。
 import { hasOfficialContent, isOfficialDone } from "../../core/triage/batch.ts";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { formatDuration, progressText } from "../../core/triage/export.ts";
 import { GROUPS, groupItems, groupKeyOf, groupName, hasVerdict, type TriageVerdict } from "../../core/triage/groups.ts";
 import type { TriageItem } from "../../core/triage/state.ts";
@@ -44,10 +45,26 @@ function StatusLine({ status, onSettings }: { readonly status: Status | null; re
 
 function Confirm({ state }: { readonly state: TriageState }) {
   const ask = state.pending.value;
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // 从键盘打开确认时，继续按回车不能直接开始计费。
+    box.current?.querySelector<HTMLButtonElement>('button[data-variant="text"]')?.focus();
+  }, [ask]);
   if (!ask) return null;
   const t = triageText();
+  const cancel = () => {
+    const step = box.current?.closest(".step");
+    state.cancel();
+    requestAnimationFrame(() => step?.querySelector<HTMLButtonElement>(':scope > .actions button:enabled')?.focus());
+  };
   return (
-    <div class="confirm" role="group" aria-label={t.confirmLabel} data-step={ask.step}>
+    <div class="confirm" ref={box} role="group" aria-label={t.confirmLabel} data-step={ask.step}
+      onKeyDown={event => {
+        if (event.key === "Escape" && !event.isComposing) {
+          event.preventDefault();
+          cancel();
+        }
+      }}>
       {ask.lines.map((line) => (
         <p class="confirm-question" key={line}>
           {line}
@@ -57,7 +74,7 @@ function Confirm({ state }: { readonly state: TriageState }) {
         <Button variant="primary" onClick={() => state.confirm()}>
           {t.confirm}
         </Button>
-        <Button variant="text" onClick={() => state.cancel()}>
+        <Button variant="text" onClick={cancel}>
           {t.cancel}
         </Button>
       </div>

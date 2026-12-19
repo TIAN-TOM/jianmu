@@ -17,7 +17,7 @@ import { ModeSwitch } from "../shared/ui/mode-switch.tsx";
 import { PersonalRating } from "../shared/ui/personal-rating.tsx";
 import { Notice } from "../shared/ui/notice.tsx";
 import { pickNotice, type NoticeEntry } from "../shared/ui/notice.ts";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { StateBlock } from "../shared/ui/state-block.tsx";
 import { stateCopy } from "../shared/ui/state.ts";
 import { Layer, Sheet } from "../shared/ui/overlay.tsx";
@@ -191,12 +191,14 @@ function Toolbar({ panel }: { readonly panel: Panel }) {
     <Dock dockRef={dock}>
       <AskBox panel={panel} />
       {study ? (
-        <Button variant="text" onClick={() => void saveNote()}>
-          <Icon name="note" />
-          {t.saveNote}
-        </Button>
+        <div class="study-actions">
+          <Button variant="text" onClick={() => void saveNote()}>
+            <Icon name="note" />
+            {t.saveNote}
+          </Button>
+          {FEATURE_FRAME_EXPLAIN && panel.frame ? <FrameButton panel={panel} frame={panel.frame} /> : null}
+        </div>
       ) : null}
-      {FEATURE_FRAME_EXPLAIN && study && panel.frame ? <FrameButton panel={panel} frame={panel.frame} /> : null}
     </Dock>
   );
 }
@@ -286,6 +288,8 @@ function BilibiliNoVideo(_props: { readonly panel: Panel }) {
 const NoVideo = FEATURE_YOUTUBE ? YoutubeNoVideo : BilibiliNoVideo;
 
 function StartHere({ panel }: { readonly panel: Panel }) {
+  // 用户可能在长说明的底部按下启用。新页面从标题和设置入口开始。
+  useLayoutEffect(() => window.scrollTo({ top: 0, behavior: "instant" }), []);
   const t = panelText();
   const config = panel.config.state.value;
   const modes = sharedText().modes;

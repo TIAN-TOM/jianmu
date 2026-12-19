@@ -26,6 +26,7 @@ import { copyText } from "./copy.ts";
 import { CreatorChapters, OfficialSummary } from "./guides.tsx";
 import type { Panel } from "./panel.ts";
 import { SettingsExit } from "./settings-exit.tsx";
+import { useStickyHeight } from "./sticky.ts";
 import { activeIndex, copyTextOf, noteSegmentIndex, explainable, mainBreaks, refreshLang, selectedNote, srtOf, transcriptRows } from "./reading.ts";
 import { needsSetup, setupReason } from "../shared/config.ts";
 import { uiLang, type UiLang } from "../shared/ui-lang.ts";
@@ -83,7 +84,14 @@ function ExplainSheet({ panel }: { readonly panel: Panel }) {
   );
 }
 
-function Toolbar({ panel, view, onSearch, searching, onImport }: { readonly panel: Panel; readonly view: TranscriptView; readonly onSearch: () => void; readonly searching: boolean; readonly onImport: () => void }) {
+function Toolbar({ panel, view, onSearch, searching, matches, onImport }: {
+  readonly panel: Panel;
+  readonly view: TranscriptView;
+  readonly onSearch: () => void;
+  readonly searching: boolean;
+  readonly matches: number | null;
+  readonly onImport: () => void;
+}) {
   const { translation, transcript, follow } = panel;
   const mode = translation.mode.value;
   const position = panel.player.position.value;
@@ -121,7 +129,8 @@ function Toolbar({ panel, view, onSearch, searching, onImport }: { readonly pane
   ];
   return (
     <div class="toolbar">
-      <span class="toolbar-count">{t.segments(view.transcript.segments.length)}</span>
+      {matches === null ? <span class="toolbar-count">{t.segments(view.transcript.segments.length)}</span>
+        : <span class="search-count" role="status">{t.matches(matches)}</span>}
       <span class="toolbar-actions">
         <Menu label={t.view} icon="chevron" text={modeLabel[mode]} items={modeItems} />
         <IconButton icon="search" label={t.search} pressed={searching} onClick={onSearch} />
@@ -239,6 +248,7 @@ function TranslateRow({ panel, view }: { readonly panel: Panel; readonly view: T
 }
 
 function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: TranscriptView; readonly follow: boolean }) {
+  const tools = useStickyHeight<HTMLDivElement>("--cue-tools-h", follow);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [following, setFollowing] = useState(follow);
@@ -335,8 +345,9 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
   return (
     <>
       {/* 工具行、搜索框和翻译进度：精读里吸在当前章节下面。 */}
-      <div class="cue-tools">
-        <Toolbar panel={panel} view={view} searching={searching} onSearch={() => { setSearching(!searching); setQuery(""); }} onImport={() => fileInput.current?.click()} />
+      <div class="cue-tools" ref={tools}>
+        <Toolbar panel={panel} view={view} searching={searching} matches={needle ? shown.length : null}
+          onSearch={() => { setSearching(!searching); setQuery(""); }} onImport={() => fileInput.current?.click()} />
         <ImportInput panel={panel} inputRef={fileInput} />
         {searching ? (
           <div class="search-row">
@@ -362,7 +373,6 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
                 }
               }}
             />
-            <span class="search-count">{needle ? t.matches(shown.length) : ""}</span>
           </div>
         ) : null}
         <TranslateRow panel={panel} view={view} />

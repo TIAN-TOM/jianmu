@@ -241,7 +241,7 @@ export const PANEL_HANT: PanelText = {
     translateStopped: "翻譯停了",
     continueTranslate: "繼續翻譯",
     searchPlaceholder: "搜尋字幕（原文和譯文都會搜尋）",
-    matches: (count) => `${count} 處`,
+    matches: (count) => `找到 ${count} 段`,
     backToCurrent: "回到目前這句",
     loading: "正在讀取字幕…",
     waitForPage: "影片頁連上後就能讀取字幕。等網頁載入完畢，如果還無法讀取，請檢查連線。",

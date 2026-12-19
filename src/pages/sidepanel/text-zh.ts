@@ -257,7 +257,7 @@ export const PANEL_ZH = {
     translateStopped: "翻译停了",
     continueTranslate: "接着翻译",
     searchPlaceholder: "搜索字幕（原文和译文都会搜）",
-    matches: (count: number) => `${count} 处`,
+    matches: (count: number) => `找到 ${count} 段`,
     backToCurrent: "回到当前句",
     loading: "正在读取字幕…",
     waitForPage: "视频页连上后就能读取字幕。等页面加载完，如果还不能读取，请检查连接。",

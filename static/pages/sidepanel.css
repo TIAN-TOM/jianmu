@@ -406,6 +406,27 @@ body {
   min-width: min(100%, 8rem);
 }
 
+.ask-entry:lang(en) {
+  min-width: min(100%, 10rem);
+}
+
+.study-actions {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
+.study-actions .control {
+  flex: 1 1 auto;
+  align-items: stretch;
+}
+
+.study-actions .button {
+  flex: 1;
+  text-wrap: balance;
+  overflow-wrap: normal;
+}
+
 .ask-entry .search-input {
   grid-area: 1 / 1;
   padding: var(--space-2) var(--space-3);
@@ -464,6 +485,11 @@ body {
   background: var(--panel-bg);
 }
 
+.study :is(.cue, .cue-time, .tidy-row button) {
+  scroll-margin-block: calc(var(--panel-top-h) + var(--chapter-bar-h) + var(--cue-tools-h, 0px) + var(--space-2))
+    calc(var(--dock-height, var(--dock-h)) + var(--space-2));
+}
+
 /* 小窗或很矮的分屏里，保留整段正文的阅读空间。 */
 @media (max-height: 519px) {
   .panel .chapter-bar,
@@ -474,6 +500,7 @@ body {
 
   .panel .mode-view {
     --chapter-bar-h: 0px;
+    --cue-tools-h: 0px;
     --dock-height: 0px;
   }
 }
@@ -492,18 +519,6 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-
-.cue-tools .search-row {
-  flex-wrap: wrap;
-}
-
-.cue-tools .search-row .search-input {
-  flex-basis: 12rem;
-}
-
-.search-count:empty {
-  display: none;
 }
 
 .search-input,
@@ -1183,8 +1198,13 @@ body {
 
 .qa-form {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2);
+}
+
+.qa-form .search-input {
+  flex-basis: 10rem;
 }
 
 .qa-question {

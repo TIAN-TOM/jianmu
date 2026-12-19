@@ -246,7 +246,7 @@ export const PANEL_EN: PanelText = {
     translateStopped: "Translation stopped",
     continueTranslate: "Keep translating",
     searchPlaceholder: "Search subtitles (original and translation)",
-    matches: (count) => plural(count, "match", "matches"),
+    matches: (count) => plural(count, "matching segment", "matching segments"),
     backToCurrent: "Back to current line",
     loading: "Loading subtitles…",
     waitForPage: "You can read subtitles once the video page connects. If the page has finished loading, check the connection.",

@@ -121,8 +121,15 @@ test("侧边栏：确认启用前只有启用说明，点启用以后说明怎�
     await restoreSettings(panel, beforeHant);
   }
   await waitIn(panel, "界面换回简体", `document.documentElement.lang === "zh-CN"`);
-  await tap(panel, ".activation .button");
+  const size = await panel.evaluate("[innerWidth, innerHeight]");
+  await panel.setWidth(340, 450);
+  await tap(panel, ".activation-full summary");
+  await panel.evaluate('document.querySelector(".activation .button").focus(), true');
+  assert.ok(await panel.evaluate("scrollY > 0"));
+  await panel.pressEnter();
   await waitIn(panel, "没有视频时的说明", `${appText}.includes("打开一个 B 站或 YouTube 视频")`);
+  await waitIn(panel, "从长说明末尾启用后，欢迎页从标题开始", 'scrollY === 0 && document.querySelector(".start-brand")?.getBoundingClientRect().top >= 0');
+  await panel.setWidth(...size);
   // 测试构建里 YouTube 开关打开；没给过授权，认不出视频的页面都带启用按钮。
   await waitIn(panel, "YouTube 的启用按钮", `[...document.querySelectorAll(".state-block .button")].map((node) => node.textContent.trim()).join() === "在 YouTube 上启用"`);
   await waitIn(panel, "能找到独立的模型设置入口", '!!document.querySelector(".start-mode .button")');
@@ -220,7 +227,7 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     await typeSearch(panel, "台词二");
     await waitIn(panel, "只留命中的段落", `document.querySelectorAll(".cue").length === 1 && document.querySelector(".cue mark")?.textContent === "台词二"`);
     assert.equal(await panel.evaluate(`document.querySelector(".cue mark")?.closest(".cue-line")?.textContent`), "样例台词二", "高亮落在第二行里");
-    assert.equal(await panel.evaluate(textOf(".search-count")), "1 处");
+    assert.equal(await panel.evaluate(textOf(".search-count")), "找到 1 段");
     assert.equal(await pressAtFocus(panel, "/"), true, "搜索框自己能输入斜杠");
     assert.equal(await pressAtFocus(panel, "Escape"), false);
     await waitIn(panel, "搜索收起并恢复全部段落", `!document.querySelector("${search}") && !document.querySelector(".cue mark")`);
