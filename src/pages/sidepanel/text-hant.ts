@@ -186,7 +186,7 @@ export const PANEL_HANT: PanelText = {
     searchPlaceholder: "搜尋筆記、標題或 UP 主",
     searchLabel: "搜尋筆記",
     emptyTitle: "還沒有筆記",
-    emptyImpact: "在「精讀」中選取字幕，點選「存筆記」。也可以在影片播放頁按 n 記下目前的時間點。",
+    emptyImpact: "在「精讀」中選取字幕，點選「摘錄到筆記」。也可以在影片播放頁按 n 記下目前的時間點。",
   },
 
   qa: {
@@ -205,7 +205,7 @@ export const PANEL_HANT: PanelText = {
 
   transcript: {
     modes: { original: "原文", translated: "譯文", bilingual: "雙語" },
-    explain: "解釋",
+    explain: "AI 解釋",
     explainTitle: (selection) => `解釋：${selection}`,
     explaining: "正在請模型解釋…",
     translateHint: "會請模型翻譯還沒譯過的段落，要用 API 額度；關掉側邊欄也會譯完",
@@ -214,6 +214,12 @@ export const PANEL_HANT: PanelText = {
     reload: "重新讀取字幕",
     reloadHint: "不看本機快取",
     copyAll: "複製全部字幕",
+    copyExcerpt: "複製引用",
+    saveExcerpt: "摘錄到筆記",
+    copiedExcerpt: "已複製選取的文字和影片時間連結",
+    importedSource: "匯入字幕",
+    tidiedSource: "整理後",
+    originalCount: (n) => `${n} 段尚未翻譯，保留原文`,
     exportSrt: "匯出 SRT",
     exportSrtHint: (mode) => `內容跟著${mode}檢視`,
     importFile: "匯入字幕檔案",
@@ -242,6 +248,9 @@ export const PANEL_HANT: PanelText = {
     continueTranslate: "繼續翻譯",
     searchPlaceholder: "搜尋字幕（原文和譯文都會搜尋）",
     matches: (count) => `找到 ${count} 段`,
+    previousMatch: "上一段相符的字幕",
+    nextMatch: "下一段相符的字幕",
+    matchAt: (index, count) => `第 ${index} / ${count} 段`,
     backToCurrent: "回到目前這句",
     loading: "正在讀取字幕…",
     waitForPage: "影片頁連上後就能讀取字幕。等網頁載入完畢，如果還無法讀取，請檢查連線。",

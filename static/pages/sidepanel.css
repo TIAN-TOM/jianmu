@@ -485,7 +485,8 @@ body {
   background: var(--panel-bg);
 }
 
-.study :is(.cue, .cue-time, .tidy-row button) {
+.study :is(.cue, .cue-time, .tidy-row button),
+.cue mark {
   scroll-margin-block: calc(var(--panel-top-h) + var(--chapter-bar-h) + var(--cue-tools-h, 0px) + var(--space-2))
     calc(var(--dock-height, var(--dock-h)) + var(--space-2));
 }
@@ -519,6 +520,61 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.cue-tools .icon-button[aria-pressed] {
+  scroll-margin-block-start: calc(var(--panel-top-h) + var(--space-2));
+}
+
+.match-steps {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.match-steps button:first-child .icon {
+  transform: rotate(180deg);
+}
+
+.match-steps .icon-button {
+  color: var(--text);
+  outline-offset: -2px;
+}
+
+.cue[data-match] mark {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: var(--fw-semibold);
+}
+
+/* 逐段查看结果时让搜索框留在视野里。矮窗口只固定这一行，保留阅读空间。 */
+.skim-transcript .cue-tools:has(.match-steps) {
+  position: sticky;
+  top: var(--panel-top-h);
+  z-index: 1;
+  padding-block: var(--space-2);
+  background: var(--panel-bg);
+}
+
+@media (max-height: 519px) {
+  .panel .cue-tools:has(.match-steps) {
+    display: contents;
+  }
+
+  .cue-tools .search-row:has(.match-steps) {
+    position: sticky;
+    z-index: 1;
+    top: var(--panel-top-h);
+    margin-inline: calc(-1 * var(--panel-pad));
+    padding: var(--space-2) var(--panel-pad);
+    background: var(--panel-bg);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel .cue-tools:has(.match-steps) ~ .cue-region {
+    --cue-tools-h: 3.75rem;
+  }
 }
 
 .search-input,
@@ -776,19 +832,36 @@ body {
   line-height: var(--lh-body);
 }
 
-/* 选中字以后在选区下面长出来的两个按钮：从右上角长出来，点了就走，不留离场。 */
+/* 选中字幕后把本机操作放在解释之前。提示面板可以在窄栏里换行。 */
 .explain-pick {
   display: flex;
   flex-wrap: wrap;
+  box-sizing: border-box;
   justify-content: flex-end;
   max-width: 100%;
   gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   position: absolute;
   right: 0;
   z-index: 1;
   list-style: none;
   transform-origin: top right;
   animation: pop-in var(--dur-fast) var(--ease);
+}
+
+.explain-pick .control {
+  flex: 1 1 auto;
+  align-items: stretch;
+}
+
+.explain-pick .button {
+  min-height: 2rem;
+  padding-inline: var(--space-2);
+  font-size: var(--fs-meta);
 }
 
 /* 「回到当前句」用自身宽度居中，窄屏里的长标签也留在字幕区。 */

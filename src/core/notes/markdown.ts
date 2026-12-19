@@ -155,6 +155,20 @@ function inlineMultiline(text: unknown, continuationPrefix: string): string {
     .join("\n");
 }
 
+/** 只复制用户选中的正文。标题来自页面，链接只从视频身份和第一段的起点生成。 */
+export function subtitleExcerpt(
+  input: { readonly video: VideoKey; readonly atSec: number; readonly title: string; readonly text: string; readonly source: string },
+  linkOf: VideoLinkOf,
+): string | null {
+  const at = secondsOrNull(input.atSec);
+  if (at === null || !input.text.trim()) return null;
+  const href = videoHref(input.video, at, linkOf);
+  if (!href) return null;
+  const label = [input.title.replace(/\s+/g, " ").trim(), input.source, formatDuration(at)].filter(Boolean).join(" · ");
+  const quote = inlineMultiline(escapeMarkdown(input.text.replace(/\r\n?/g, "\n")), "> ");
+  return `> ${quote}\n\n${mdLink(escapeMarkdown(label), href)}`;
+}
+
 function formatStamp(seconds: number | null | undefined, fallback?: unknown): string {
   const label = String(fallback || "").trim();
   return label && label !== formatTimestamp(seconds) ? label : formatDuration(seconds);

@@ -4,11 +4,15 @@ import type { Panel } from "./panel.ts";
 import { panelText } from "./text.ts";
 
 /** 把文字写进剪贴板，成功时说 done（缺省「已复制」），被拒时说没能复制。 */
-export function copyText(panel: Pick<Panel, "say">, text: string, done?: string): Promise<void> {
-  return navigator.clipboard.writeText(text).then(
-    () => panel.say(done ?? panelText().copied),
-    () => panel.say(panelText().copyFailed),
-  );
+export async function copyText(panel: Pick<Panel, "say">, text: string, done?: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    panel.say(panelText().copyFailed);
+    return false;
+  }
+  panel.say(done ?? panelText().copied);
+  return true;
 }
 
 /** 回答的文字：界面上去掉了方括号的时间点按 [分:秒] 写回去，区间照样是「起-止」。 */

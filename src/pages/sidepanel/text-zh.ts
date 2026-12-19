@@ -202,7 +202,7 @@ export const PANEL_ZH = {
     searchPlaceholder: "搜索笔记、标题或 UP 主",
     searchLabel: "搜索笔记",
     emptyTitle: "还没有笔记",
-    emptyImpact: "在「精读」里选中字幕，点「存笔记」。也可以在播放页按 n 记下当前时间点。",
+    emptyImpact: "在「精读」里选中字幕，点「摘录到笔记」。也可以在播放页按 n 记下当前时间点。",
   },
 
   qa: {
@@ -221,7 +221,7 @@ export const PANEL_ZH = {
 
   transcript: {
     modes: { original: "原文", translated: "译文", bilingual: "双语" } satisfies Readonly<Record<TranscriptMode, string>>,
-    explain: "解释",
+    explain: "AI 解释",
     explainTitle: (selection: string) => `解释：${selection}`,
     explaining: "正在请模型解释…",
     translateHint: "会请模型翻译没译过的段落，要用 API 额度；关掉侧边栏也会译完",
@@ -230,6 +230,12 @@ export const PANEL_ZH = {
     reload: "重新读取字幕",
     reloadHint: "不看本机缓存",
     copyAll: "复制全部字幕",
+    copyExcerpt: "复制引用",
+    saveExcerpt: "摘录到笔记",
+    copiedExcerpt: "已复制选文和原片时间链接",
+    importedSource: "导入字幕",
+    tidiedSource: "整理后",
+    originalCount: (n: number) => `${n} 段未翻译，保留原文`,
     exportSrt: "导出 SRT",
     exportSrtHint: (mode: string) => `内容跟着${mode}视图`,
     importFile: "导入字幕文件",
@@ -258,6 +264,9 @@ export const PANEL_ZH = {
     continueTranslate: "接着翻译",
     searchPlaceholder: "搜索字幕（原文和译文都会搜）",
     matches: (count: number) => `找到 ${count} 段`,
+    previousMatch: "上一段匹配字幕",
+    nextMatch: "下一段匹配字幕",
+    matchAt: (index: number, count: number) => `第 ${index} / ${count} 段`,
     backToCurrent: "回到当前句",
     loading: "正在读取字幕…",
     waitForPage: "视频页连上后就能读取字幕。等页面加载完，如果还不能读取，请检查连接。",

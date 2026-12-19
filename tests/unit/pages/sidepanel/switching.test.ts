@@ -249,6 +249,30 @@ test("换视频：旧视频的字幕回复晚到，不盖掉新视频", async ()
   assert.equal(now.state === "failed" ? now.video : null, SECOND);
 });
 
+test("划词解释：已知未设置好时不登记任务，切换视频清除提示，设置好后仍可解释", async () => {
+  const { fake, api } = setup();
+  fake.reply("qa.history", { value: { ok: true, value: { entries: [] } } });
+  fake.reply("task.list", { value: { ok: true, value: { tasks: [] } } });
+  fake.reply("task.start", { value: { ok: true, value: { task: { id: "e1" }, joined: false } } });
+  fake.reply("explain.selection", { value: { ok: true, value: { explanation: "样例解释" } } });
+  const qa = createQaStore({ api, lang: () => "zh" });
+  qa.bind(FIRST);
+  const missing = { ready: false, errors: [] };
+  await qa.explainSelection("索引", "样例", { state: "checked", view: missing });
+  assert.equal(qa.explain.peek().code, "NO_AI_CONFIG");
+  await qa.explainSelection("索引", "样例", { state: "checked", view: { ...missing, needsConsent: true } });
+  assert.equal(qa.explain.peek().code, "NO_DATA_CONSENT");
+  assert.equal(fake.attempts("task.start"), 0);
+  assert.equal(fake.attempts("explain.selection"), 0);
+  qa.bind(SECOND);
+  assert.equal(qa.explain.peek().phase, "idle");
+  await qa.explainSelection("参数", "样例", { state: "checked", view: { ready: true, errors: [] } });
+  assert.deepEqual(qa.explain.peek(), { phase: "done", selection: "参数", text: "样例解释" });
+  assert.equal(fake.attempts("task.start"), 1);
+  assert.equal(fake.attempts("explain.selection"), 1);
+  qa.stop();
+});
+
 test("换视频：还在路上的回答回来时不放进新视频的问答列表", async () => {
   const { fake, api } = setup();
   const gate = deferred();
