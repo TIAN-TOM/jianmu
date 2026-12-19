@@ -38,7 +38,7 @@ const PATH: Look = { ...PINNED, display: "inline", background: "rgba(0, 0, 0, 0)
 const LABEL: Look = { ...PINNED, display: "inline", background: "rgba(0, 0, 0, 0)" };
 const REST = PINNED.background;
 const hexRgb = (hex: string): string => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(", ");
-// 五套主题亮起来时：标志色 0.92 透明度的底配这套的字色，线条和提示文字也是这个字色。
+// 额外覆盖半透明背景的边界：五套主题的标志色按 0.92 的不透明度叠到视频上。
 const LIT = Object.entries(ACCENT_SWATCHES).map(([theme, { fill, ink }]) => ({ theme, color: `rgb(${hexRgb(ink)})`, background: `rgba(${hexRgb(fill)}, 0.92)` }));
 
 test("颜色：不透明度和最坏情况的对比度；认不出的格式、超出范围的分量按看不见", () => {
