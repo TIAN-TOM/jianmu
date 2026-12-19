@@ -153,6 +153,7 @@ export const PANEL_EN: PanelText = {
     overviewLabel: "Overview written by the model",
     needTranscript: "Subtitles need to load first",
     exportStudy: "Export study notes",
+    exportScope: "Includes all notes for this video. The file is unencrypted.",
     transcriptLabel: "Subtitles",
   },
 
@@ -180,6 +181,7 @@ export const PANEL_EN: PanelText = {
     content: "Note text",
     save: "Save",
     nothingToExport: "There are no notes to export",
+    exportFailed: "Some notes couldn't be read. No file was exported. Check your notes and try again.",
     allNotes: "All notes",
     count: (count) => plural(count, "note", "notes"),
     exportMarkdown: "Export Markdown",

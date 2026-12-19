@@ -16,7 +16,7 @@ import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { TranscriptSegment } from "../../core/transcript/segment.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CueView } from "../../shared/messages/transcript.ts";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
 import { chapterChecks, contrastingChapter, missingPercent } from "./reading-checks.ts";
 import { readingExcerpts } from "./reading-excerpts.ts";
@@ -349,22 +349,39 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
     </>
   );
 
-  const notes = panel.notes.state.value;
-  const learning = (exportedAt: number) => ({
+  const material = {
     title: info?.title ?? "",
     author: info?.author ?? "",
     ...(state.video ? { videoKey: state.video } : {}),
-    exportedAt,
     analysis: state.saved?.analysis ?? null,
     analysisFailures: state.saved?.analysisFailures ?? [],
     officialSummary: official?.status === "ok" ? official : null,
     creatorChapters: chapters ?? [],
-    notes: notes.scope === "video" ? notes.notes : [],
-  });
-  // 有东西可导才摆按钮：概览、官方总结、UP 主分段、本视频的笔记，一样都没有时导出是空的。
-  const canExport = useMemo(() => learningExport(learning(0), "zh") !== null, [state.saved, official, chapters, notes]);
-  const exportLearning = (): void => {
-    const file = learningExport(learning(Date.now()), uiLang.peek());
+  };
+  const hasMaterial = useMemo(() => learningExport(material, "zh") !== null, [state.saved, official, chapters]);
+  const notes = panel.notes.state.value;
+  const open = panel.notesOpen.value;
+  const filtered = notes.scope !== "video" || !!notes.query;
+  const [hasFilteredOutNotes, setHasFilteredOutNotes] = useState(false);
+  const hasNotes = filtered ? hasFilteredOutNotes : notes.notes.length > 0;
+  const [exporting, setExporting] = useState(false);
+  // 没有导读或概览、抽屉又只列出筛选结果时，先看本视频的第一页，点导出才读全。
+  useEffect(() => {
+    if (!video || hasMaterial || !filtered || open) return;
+    let stale = false;
+    void panel.api.send("notes.list", { video }).then((reply) => {
+      if (!stale) setHasFilteredOutNotes(reply.ok && reply.value.notes.length > 0);
+    });
+    return () => { stale = true; };
+  }, [video, hasMaterial, notes, filtered, open]);
+  const exportLearning = async (): Promise<void> => {
+    if (!video || state.video !== video || exporting) return;
+    setExporting(true);
+    const all = await panel.notes.complete(video);
+    setExporting(false);
+    if (panel.follow.target.peek().video !== video) return;
+    if (!all) return panel.say(panelText().notes.exportFailed);
+    const file = learningExport({ ...material, exportedAt: Date.now(), notes: all }, uiLang.peek());
     if (!file) return panel.say(t.nothingToExport);
     downloadFile(file.fileName, [file.markdown], "text/markdown;charset=utf-8");
   };
@@ -444,8 +461,8 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
               </Button>
             )}
             {setup ? null : <BatchStart panel={panel} ready={ready} />}
-            {!running && canExport ? (
-              <Button variant="text" onClick={exportLearning}>
+            {!running && (hasMaterial || hasNotes) ? (
+              <Button variant="text" note={t.exportScope} disabled={exporting} onClick={() => void exportLearning()}>
                 {t.exportStudy}
               </Button>
             ) : null}

@@ -148,6 +148,7 @@ export const PANEL_HANT: PanelText = {
     overviewLabel: "模型生成的概覽",
     needTranscript: "要先讀到字幕",
     exportStudy: "匯出學習稿",
+    exportScope: "包含本影片的所有筆記，檔案未加密。",
     transcriptLabel: "字幕",
   },
 
@@ -175,6 +176,7 @@ export const PANEL_HANT: PanelText = {
     content: "筆記內容",
     save: "儲存",
     nothingToExport: "沒有可以匯出的筆記",
+    exportFailed: "未能讀取所有筆記，沒有匯出檔案。請檢查筆記後再試一次。",
     allNotes: "全部筆記",
     count: (count) => `${count} 則`,
     exportMarkdown: "匯出 Markdown",

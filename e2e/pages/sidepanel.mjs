@@ -823,6 +823,62 @@ const editDatabase = (page, puts, deletes = {}) =>
     return true;
   })()`);
 
+test("侧边栏：学习稿带上本视频所有分页的笔记，不受抽屉里搜索和范围的影响", async (ctx) => {
+  const from = await ctx.open(LAUNCHER);
+  const notes = Array.from({ length: 52 }, (_, index) => ({
+    id: `note_export_${index}`, kind: "note", origin: "user", atSec: index, createdAt: 1, updatedAt: index + 1,
+    video: index < 51 ? VIDEO : videoKey({ platform: "bilibili", videoId: BRIEF_SAMPLE.id }),
+    snapshot: { title: "样例课堂", author: "" }, text: `听课记录第${index}条`,
+  }));
+  await editDatabase(from, { notes });
+  try {
+    await withVideo(ctx, async (panel) => {
+      await waitIn(panel, "可以导出学习稿", `${textOf(".overview-actions")}.includes("导出学习稿")`);
+      const scope = await panel.evaluate(`(() => {
+        const button = [...document.querySelectorAll(".overview-actions button")].find(node => node.textContent === "导出学习稿");
+        return document.getElementById(button.getAttribute("aria-describedby"))?.innerText;
+      })()`);
+      assert.equal(scope, "含本视频的全部笔记，文件未加密。");
+      await panel.evaluate(`(() => {
+        window.exports = [];
+        const create = URL.createObjectURL.bind(URL);
+        URL.createObjectURL = blob => { window.exports.push(blob); return create(blob); };
+      })()`);
+      const check = async (count) => {
+        assert.ok(await clickText(panel, ".overview-actions button", "导出学习稿"));
+        await waitIn(panel, "生成文件", `window.exports.length === ${count}`);
+        const markdown = await panel.evaluate("window.exports.at(-1).text()");
+        assert.deepEqual(markdown.match(/听课记录第\d+条/g), notes.slice(0, 51).map(note => note.text));
+      };
+      await check(1);
+      await tap(panel, ".mode-row [aria-label='笔记']");
+      await waitIn(panel, "本视频首批笔记", '!!document.querySelector(".notes .note-text")');
+      assert.ok(await clickText(panel, ".notes .segment", "全部"));
+      await panel.evaluate(`(() => {
+        const input = document.querySelector(".notes .search-input");
+        input.value = "第51条";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      })()`);
+      await waitIn(panel, "抽屉里只剩其他视频的笔记", `${textOf(".note-text")} === "听课记录第51条"`);
+      await tap(panel, ".layer .overlay-head button");
+      await check(2);
+      await tap(panel, ".mode-row [aria-label='笔记']");
+      await waitIn(panel, "导出没有改动搜索结果", `${textOf(".note-text")} === "听课记录第51条" && document.querySelector(".notes .search-input")?.value === "第51条"`);
+      // 后面的场景还会复用这个侧边栏，恢复到当前视频、无筛选的状态。
+      await tap(panel, ".notes .segment:first-child");
+      await panel.evaluate(`(() => {
+        const input = document.querySelector(".notes .search-input");
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      })()`);
+      await waitIn(panel, "当前视频恢复到首批笔记", 'document.querySelector(".note-text")?.textContent === "听课记录第0条"');
+      await tap(panel, ".layer .overlay-head button");
+    });
+  } finally {
+    await editDatabase(from, {}, { notes: notes.map(note => note.id) });
+  }
+});
+
 test("侧边栏：搜索笔记时标出正文和引文里的关键词，全部笔记还显示并标出视频标题和作者", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const note = {

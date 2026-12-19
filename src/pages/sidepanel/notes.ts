@@ -30,7 +30,8 @@ export interface NotesStore {
   setScope(scope: NotesScope): void;
   search?(query: string): void;
   more?(): Promise<void>;
-  complete?(): Promise<readonly NoteItemView[] | null>;
+  /** 笔记层导出当前筛选结果。学习稿传入视频，只读这个视频的全部笔记。 */
+  complete(video?: VideoKey): Promise<readonly NoteItemView[] | null>;
   /** 存一条已经整理好的笔记（不再过模型）；回一句给用户看的结果。 */
   save(atSec: number, text: string): Promise<string>;
   update(id: string, text: string): Promise<string>;
@@ -153,23 +154,34 @@ export function createNotesStore({ api, lang }: { readonly api: Pick<PageApi, "s
     more: async () => {
       if (state.peek().after) await reload(true);
     },
-    async complete() {
+    async complete(video) {
       const snapshot = state.peek();
-      if (snapshot.error || snapshot.incomplete || snapshot.skipped || fetching || pendingRefresh.size) return null;
+      if (video !== undefined && video !== snapshot.video) return null;
+      if (!video) {
+        if (!snapshot.loaded || snapshot.error || snapshot.incomplete || snapshot.skipped || fetching || pendingRefresh.size) return null;
+        if (!snapshot.after) return snapshot.notes;
+      }
       const asked = generation,
         version = changes;
-      const all = new Map(snapshot.notes.map((n) => [n.id, n]));
-      let after = snapshot.after;
-      while (after) {
+      const target = video ?? (snapshot.scope === "video" ? snapshot.video : null);
+      const query = video ? "" : snapshot.query;
+      // 抽屉里的列表可能经过筛选，甚至来自别的视频。学习稿从第一页单独读，不改变抽屉。
+      const all = new Map<string, NoteItemView>();
+      if (!video) for (const note of snapshot.notes) all.set(note.id, note);
+      let after = video ? undefined : snapshot.after;
+      do {
         const reply = await api.send("notes.list", {
-          after,
-          ...(snapshot.scope === "video" && snapshot.video ? { video: snapshot.video } : {}),
-          ...(snapshot.query ? { query: snapshot.query } : {}),
+          ...(after ? { after } : {}),
+          ...(target ? { video: target } : {}),
+          ...(query ? { query } : {}),
         });
         if (!reply.ok || reply.value.incomplete || reply.value.skipped || asked !== generation || version !== changes) return null;
-        for (const n of reply.value.notes) all.set(n.id, n);
+        for (const n of reply.value.notes) {
+          if (target && n.video !== target) return null;
+          all.set(n.id, n);
+        }
         after = reply.value.after;
-      }
+      } while (after);
       return [...all.values()];
     },
     state,
