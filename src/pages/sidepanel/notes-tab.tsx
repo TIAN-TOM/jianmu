@@ -113,6 +113,7 @@ function NoteItem({
         {note.polishing ? <span class="note-flag">{t.polishing}</span> : null}
         <Menu
           label={t.actions}
+          context={showVideo && note.snapshot.title ? `${formatDuration(note.atSec)} · ${note.snapshot.title}` : formatDuration(note.atSec)}
           items={[
             { label: t.copyText, onSelect: () => void copyText(panel, note.text) },
             { label: t.copyLink, onSelect: () => void copyText(panel, note.url) },

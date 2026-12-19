@@ -18,14 +18,18 @@ export interface MenuItem {
 export interface MenuProps {
   /** 打开菜单的按钮的无障碍名称。 */
   readonly label: string;
+  /** 同一列表有多个菜单时，读出对应的条目。悬停提示仍用短名称。 */
+  readonly context?: string;
   readonly icon?: IconName;
   /** 按钮上的可见文字；不给就是只有图标的按钮。 */
   readonly text?: string;
   readonly items: readonly MenuItem[];
 }
 
-export function Menu({ label, icon = "more", text, items }: MenuProps) {
+export function Menu({ label, context, icon = "more", text, items }: MenuProps) {
   const id = useId();
+  const detail = context?.trim().replace(/\s+/g, " ").replace(/^(.{36}).+$/u, "$1…");
+  const name = detail ? `${label} · ${detail}` : label;
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
 
@@ -87,7 +91,7 @@ export function Menu({ label, icon = "more", text, items }: MenuProps) {
         type="button"
         class={text ? "button" : "icon-button"}
         data-variant={text ? "text" : undefined}
-        aria-label={text ? undefined : label}
+        aria-label={text ? undefined : name}
         title={text ? undefined : label}
         aria-haspopup="menu"
         popovertarget={`${id}-menu`}
@@ -95,7 +99,7 @@ export function Menu({ label, icon = "more", text, items }: MenuProps) {
         <Icon name={icon} />
         {text ? <span>{text}</span> : null}
       </button>
-      <div ref={popup} id={`${id}-menu`} class="menu" popover="auto" role="menu" aria-label={label} onToggle={onToggle} onKeyDown={onKeyDown}>
+      <div ref={popup} id={`${id}-menu`} class="menu" popover="auto" role="menu" aria-label={name} onToggle={onToggle} onKeyDown={onKeyDown}>
         {items.map((item, index) => (
           <button
             key={index}

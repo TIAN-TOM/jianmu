@@ -28,6 +28,7 @@ function Entry({ panel, entry, unsaved, current, row, onDelete }: { readonly pan
         <span>{entry.question}</span>
         <Menu
           label={t.actions}
+          context={entry.question}
           items={[
             { label: t.copyAnswer, onSelect: () => void copyText(panel, answerCopyText(entry.answer)) },
             { label: t.delete, hint: panelText().notes.deleteHint, danger: true, onSelect: onDelete },

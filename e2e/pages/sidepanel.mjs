@@ -951,6 +951,7 @@ test("侧边栏：选编辑后能直接输入，取消和保存都把焦点还�
       const row = '.note[data-id="note_focus_1"]';
       const trigger = `${row} .menu-anchor > button`;
       await waitIn(panel, "列出第二条", `!!document.querySelector('${trigger}')`);
+      assert.equal(await panel.evaluate(`document.querySelector('${trigger}').getAttribute("aria-label")`), `笔记操作 · 0:01 · ${FIRST_TITLE}`);
       for (const action of ["取消", "保存"]) {
         await tap(panel, trigger);
         assert.ok(await clickText(panel, `${row} .menu-item`, "编辑"));
@@ -1189,6 +1190,7 @@ test("侧边栏：问答的「⋯」菜单里「复制回答」复制回答，�
 
     await tap(panel, ".dock [aria-label='问答记录']");
     await waitIn(panel, "问答里列出那一条", `${textOf(".qa-entry .qa-question")}.includes("页面测试的复制问题")`);
+    assert.equal(await panel.evaluate('document.querySelector(".qa-entry .menu-anchor button").getAttribute("aria-label")'), "问答操作 · 页面测试的复制问题");
     const stamps = await panel.evaluate(`[...document.querySelectorAll(".qa-entry .qa-answer button")].map(button =>
       [button.textContent, button.getAttribute("aria-label"), button.parentElement.textContent])`);
     assert.deepEqual(stamps, [["0:02", "跳到 0:02", "0:02，"]], "仅已核对的时间可点，后面的逗号一起换行");
@@ -2344,7 +2346,7 @@ test("侧边栏：保存后继续输入、跨窗口插入挤出第 50 行，未�
       await waitIn(panel,"前五十条",`!!document.querySelector('[data-id="note_draft_49"]')`);
       const edit=async i=>{
         const row='[data-id="note_draft_'+i+'"]';
-        await panel.evaluate(`document.querySelector('${row} button[aria-label="笔记操作"]').click()`);
+        await panel.evaluate(`document.querySelector('${row} button[aria-label^="笔记操作 · "]').click()`);
         await panel.evaluate(`[...document.querySelectorAll('${row} [role=menuitem]')].find(b=>b.textContent.trim()==="编辑").click()`);
         await waitIn(panel,"编辑框",`!!document.querySelector('${row} textarea')`);
       };
