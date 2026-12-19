@@ -378,6 +378,12 @@ test("侧边栏：搜索字幕时，译文、整理后的字幕和原始字幕�
       await typeSearch(panel, "moon");
       await waitIn(panel, "译文的命中行高亮", `document.querySelector(".cue-sub mark")?.textContent === "moon"`);
       assert.equal(await panel.evaluate(textOf(".cue-text")), "样例旁白。");
+      for (const themeMode of ["light", "dark"]) {
+        await panel.setAppearance({ accentTheme: "band", themeMode, uiFontScale: 100 });
+        const ratio = await panel.contrastOf(".cue-sub mark");
+        assert.ok(ratio >= 4.5, `色带主题 ${themeMode} 下译文命中字的对比度只有 ${ratio}:1`);
+      }
+      await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 100 });
       await waitIn(panel, "可以切回原始字幕", `${textOf(".tidy-row button")}.includes("看原始字幕")`);
       assert.ok(await clickText(panel, ".tidy-row button", "看原始字幕"));
       await typeSearch(panel, "旁白");

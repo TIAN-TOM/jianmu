@@ -433,6 +433,11 @@ body {
   gap: var(--space-2);
 }
 
+/* 按钮直接贴着滚动区顶边时，给键盘焦点留出完整的轮廓。 */
+.card-body:has(> .card-offer:first-child) {
+  padding-top: max(4px, var(--card-body-top, 0.75rem));
+}
+
 /* 提问（正文最后一块）：上面是这一次的问题和回答，发送图标在输入框右侧。 */
 .card-ask {
   display: flex;
@@ -677,13 +682,19 @@ body {
 /* 章节多时的列表：固定露出前几章那么高、下一章露出大半（高度由 chapters.tsx 量好写上，这里的只是量好之前的那一帧），
  * 其余在列表里滚动。下面还有章节时下沿淡出，滚到底就不淡了。不拦滚轮：滚到底以后接着往外滚。 */
 .card-chapter-scroll {
+  box-sizing: border-box;
   max-height: 15rem;
   overflow-y: auto;
   scrollbar-width: thin;
-  /* 两边留出聚焦光圈的地方，不被滚动区裁掉。 */
-  margin-inline: -3px;
-  padding-inline: 3px;
+  /* 保留首章的位置，四边都给焦点框留出空间。 */
+  margin: -4px -4px 0;
+  padding: 4px;
   mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+}
+
+.card-chapter-scroll :is(.chapter-time, .chapter-toggle) {
+  /* 用键盘换章时让整个焦点框避开下沿的渐隐。 */
+  scroll-margin-block: 4px calc(2rem + 4px);
 }
 
 .card-chapter-scroll[data-end] {
@@ -850,7 +861,7 @@ body {
 }
 
 :root[data-accent-theme="band"] .card[data-band] .card-body {
-  --card-body-top: 0;
+  --card-body-top: 0px;
 }
 
 :root[data-accent-theme="band"] .card[data-band] #card-overview > .verdict:first-child {
@@ -876,7 +887,7 @@ body {
 /* 红黑：名字和判断加粗；「展开全部」是灰底胶囊，主按钮是正文色底的胶囊。 */
 :root[data-accent-theme="redblack"] .card {
   --card-gap: 0.625rem;
-  --card-body-top: 0;
+  --card-body-top: 0px;
 }
 
 :root[data-accent-theme="redblack"] .card-name {
