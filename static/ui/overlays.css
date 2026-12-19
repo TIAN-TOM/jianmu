@@ -2,6 +2,11 @@
 
 /* ---------- 抽屉和层 ---------- */
 
+/* 模态层打开时背景不可操作，避免两条并排的滚动条。 */
+html:has(dialog:modal) {
+  overflow: hidden;
+}
+
 .sheet,
 .layer {
   padding: 0;

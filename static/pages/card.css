@@ -483,6 +483,7 @@ body {
 }
 
 .card-stamp {
+  min-height: 1.5rem;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
@@ -567,6 +568,7 @@ body {
 /* 能展开的小节：不用浏览器自带的三角，在标题后面画一个小箭头，标题不被顶歪。
  * 箭头和标题栏的一样：收着朝右，展开转到朝下。 */
 .outline-details > summary {
+  min-height: 1.5rem;
   list-style: none;
   cursor: pointer;
 }

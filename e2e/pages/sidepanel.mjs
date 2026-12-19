@@ -124,6 +124,9 @@ test("侧边栏：确认启用前只有启用说明，点启用以后说明怎�
   await waitIn(panel, "没有视频时的说明", `${appText}.includes("打开一个 B 站或 YouTube 视频")`);
   // 测试构建里 YouTube 开关打开；没给过授权，认不出视频的页面都带启用按钮。
   await waitIn(panel, "YouTube 的启用按钮", `[...document.querySelectorAll(".state-block .button")].map((node) => node.textContent.trim()).join() === "在 YouTube 上启用"`);
+  await waitIn(panel, "能找到独立的模型设置入口", '!!document.querySelector(".start-mode .button")');
+  assert.match(await panel.evaluate(textOf(".start-mode")), /不用密钥.*搜索字幕.*存笔记/);
+  assert.ok(await panel.evaluate('document.documentElement.scrollHeight <= innerHeight || document.querySelector(".start").getBoundingClientRect().height > innerHeight - 60'));
 });
 
 test("侧边栏：没登录时也读到视频信息，长视频进速读；字幕那块说明原因，给重试和导入字幕文件，标题用读到的", async (ctx) => {
@@ -220,6 +223,7 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     assert.equal(await pressAtFocus(panel, "Escape"), false);
     await waitIn(panel, "搜索收起并恢复全部段落", `!document.querySelector("${search}") && !document.querySelector(".cue mark")`);
     await waitIn(panel, "搜索按钮可用", `Boolean(document.querySelector("button[aria-label='搜索字幕']"))`);
+    assert.equal((await panel.focused())?.label, "搜索字幕");
     await tap(panel, "button[aria-label='搜索字幕']");
     await waitIn(panel, "再次打开时搜索词已清空", `document.activeElement.matches("${search}") && document.activeElement.value === ""`);
     await typeSearch(panel, "这里没有这一句");
@@ -590,6 +594,7 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
     await closeQaSheet(panel);
     assert.equal(await panel.evaluate(`document.activeElement === document.querySelector(${JSON.stringify(ASK_INPUT)})`), true, "关上以后焦点回到底下的提问框");
     assert.equal(await panel.evaluate(`document.querySelector(${JSON.stringify(ASK_INPUT)}).value`), "页面测试想问的问题", "没发出去的字留着");
+    assert.equal(await panel.evaluate('document.querySelector(".ask-send:not([data-ready])")?.getAttribute("aria-label")'), "打开问答并保留草稿");
   });
 });
 
@@ -618,6 +623,8 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
     await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
     try {
       await waitIn(panel, "设置好了，生成概览能点", `[...document.querySelectorAll(".button")].some((node) => node.textContent === "生成概览" && !node.disabled)`);
+      assert.ok(await panel.evaluate(`[...document.querySelectorAll(".overview-actions .button")].every(button =>
+        !getComputedStyle(button).textDecorationLine.includes("underline") && button.getBoundingClientRect().height >= 24)`));
       await panel.setWidth(360,535);
       await waitIn(panel,"窄窗口批量按钮和提问框未被浮动按钮遮挡",`(()=>{
         const batch=[...document.querySelectorAll(".overview-actions button")].find(b=>b.textContent==="本窗口全部生成");
@@ -1998,7 +2005,8 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
         search: document.querySelector(".layer .search-input")?.placeholder,
         back: document.querySelector(".layer .overlay-head .icon-button")?.getAttribute("aria-label"),
       })`);
-      assert.deepEqual(notes, { title: "Notes", scopes: ["This video", "All"], exportButton: "Export Markdown", search: "Search notes, titles or creators", back: "Back" });
+      assert.deepEqual(notes, { title: "Notes", scopes: ["This video", "All"], exportButton: "Export Markdown", search: "Search notes", back: "Back" });
+      assert.equal(await panel.evaluate('document.querySelector(".notes input[type=search]").getAttribute("aria-description")'), "Search notes, titles or creators");
       await tap(panel, ".layer [aria-label='Back']");
       await waitIn(panel, "笔记层关上", `document.querySelector(".layer")?.open === false`);
 
@@ -2085,7 +2093,7 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
         back: document.querySelector(".layer .overlay-head .icon-button")?.getAttribute("aria-label"),
         all: document.querySelector(".layer").innerText,
       })`);
-      assert.equal(notes.search, PANEL_HANT.notes.searchPlaceholder);
+      assert.equal(notes.search, PANEL_HANT.notes.searchLabel);
       for (const [name, text] of Object.entries(notes)) {
         assert.ok(text, `笔记层 ${name} 是空的`);
         assert.deepEqual(simplifiedIn(text), [], `笔记层 ${name}：${text}`);

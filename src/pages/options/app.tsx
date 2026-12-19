@@ -297,8 +297,9 @@ function SectionIndex() {
     const cards = [...document.querySelectorAll<HTMLElement>(".page > .card[id]")];
     const track = (): void => {
       const bottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-      const visible = cards.filter(card => card.getBoundingClientRect().top <= innerHeight * 0.2);
-      const here = bottom ? cards.at(-1) : visible.at(-1);
+      const chosen = cards.find(card => card.contains(document.activeElement));
+      const here = bottom ? (chosen && chosen.getBoundingClientRect().top >= 0 ? chosen : cards.at(-1))
+        : cards.findLast(card => card.getBoundingClientRect().top <= innerHeight * 0.2);
       setCurrent(here?.id ?? "ai-service");
     };
     track();
@@ -316,6 +317,7 @@ function SectionIndex() {
     card.tabIndex = -1;
     card.focus({ preventScroll: true });
     card.scrollIntoView({ block: "start" });
+    setCurrent(id);
   };
   return (
     <nav class="settings-index" aria-label={t.jump}>

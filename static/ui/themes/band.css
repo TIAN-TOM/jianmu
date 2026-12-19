@@ -197,29 +197,9 @@
 
 /* ---------- 按钮和输入框 ---------- */
 
-:root[data-accent-theme="band"] .button:not([data-variant="primary"], [data-variant="text"], [data-variant="danger"]),
-:root[data-accent-theme="band"] .overview-actions .button[data-variant="text"] {
-  min-height: 2rem;
-  padding: 0 0.75rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
+:root[data-accent-theme="band"] .button[data-variant="text"] {
+  border-color: var(--border-strong);
   background: var(--panel-bg);
-  color: var(--text);
-  text-decoration-line: none;
-}
-
-:root[data-accent-theme="band"] .overview-actions .button[data-variant="text"]:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-
-:root[data-accent-theme="band"] .toolbar-actions .menu-anchor > .button {
-  min-height: auto;
-  padding: 0.1875rem 0.5625rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  font-size: 0.78125rem;
-  text-decoration-line: none;
 }
 
 :root[data-accent-theme="band"] .search-input,

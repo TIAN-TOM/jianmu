@@ -255,6 +255,23 @@ body {
   min-width: 0;
 }
 
+/* 切换频道后的可撤销提示比「已删除」长。窄栏把它放到标题下面，不把一个词拆成几行。 */
+@media (max-width: 440px) {
+  .layer .overlay-head:has(.layer-toast .control) {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+    padding-block: var(--space-1) var(--space-2);
+  }
+
+  .layer .overlay-actions:has(.layer-toast .control) {
+    flex-basis: 100%;
+  }
+
+  .layer .layer-toast {
+    flex: 1;
+  }
+}
+
 .mode-view {
   flex: 1;
   display: flex;
@@ -340,6 +357,7 @@ body {
 .chapter-bar-place {
   align-self: flex-start;
   padding: 0;
+  min-height: 1.5rem;
   border: 0;
   background: transparent;
   color: var(--text-muted);
@@ -474,6 +492,18 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+
+.cue-tools .search-row {
+  flex-wrap: wrap;
+}
+
+.cue-tools .search-row .search-input {
+  flex-basis: 12rem;
+}
+
+.search-count:empty {
+  display: none;
 }
 
 .search-input,
@@ -665,6 +695,8 @@ body {
 
 .stamp {
   flex: none;
+  min-height: 1.5rem;
+  min-width: 1.5rem;
   padding: 0 var(--space-1);
   border: 0;
   border-radius: var(--radius-sm);
@@ -714,6 +746,7 @@ body {
 
 .cue-time {
   grid-row: span 2;
+  min-height: 1.5rem;
   align-self: start;
   padding: 0 var(--space-1);
   border: 0;
@@ -1074,6 +1107,25 @@ body {
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  background: var(--card);
+}
+
+.note-head .stamp {
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--space-2);
+  background: var(--bg-subtle);
+  color: var(--accent-text-strong);
+  font-weight: var(--fw-medium);
+}
+
+.note-head .stamp:hover {
+  background: var(--bg-hover);
+}
+
+.notes > .hint {
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
 }
 
 .note-head,

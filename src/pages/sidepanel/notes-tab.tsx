@@ -241,7 +241,9 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
         <input
           class="search-input"
           type="search"
-          placeholder={t.searchPlaceholder}
+          placeholder={t.searchLabel}
+          title={t.searchPlaceholder}
+          aria-description={t.searchPlaceholder}
           aria-label={t.searchLabel}
           value={query}
           onInput={(event) => {

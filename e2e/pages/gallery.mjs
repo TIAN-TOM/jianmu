@@ -282,6 +282,15 @@ test("组件样张：菜单上下键移动、到头绕回，收起或选了一�
   await page.waitFor("焦点进了菜单", `document.activeElement?.getAttribute("role") === "menuitem"`);
   const menu = await page.evaluate(`(() => { const menu = document.querySelector("#menu-demo .menu"); const box = menu.getBoundingClientRect(); return { role: menu.getAttribute("role"), label: menu.getAttribute("aria-label"), expanded: document.querySelector(${JSON.stringify(trigger)}).getAttribute("aria-haspopup"), items: [...menu.querySelectorAll("[role='menuitem']")].length, inside: box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight }; })()`);
   assert.deepEqual(menu, { role: "menu", label: "任务", expanded: "menu", items: 3, inside: true });
+  await page.setWidth(320, 280);
+  await page.waitFor("窗口缩小后菜单仍完整显示，最后一项能点到", `(() => {
+    const menu = document.querySelector("#menu-demo .menu:popover-open");
+    const item = menu?.querySelector("[role=menuitem]:last-child");
+    if (!item) return false;
+    const box = menu.getBoundingClientRect();
+    const last = item.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= innerHeight && item.contains(document.elementFromPoint(last.left + last.width/2, last.top + last.height/2));
+  })()`);
   await page.press("ArrowDown");
   assert.match((await page.focused())?.text ?? "", /^全部停止/);
   await page.press("ArrowUp");
@@ -294,6 +303,7 @@ test("组件样张：菜单上下键移动、到头绕回，收起或选了一�
   await page.waitFor("菜单收起", `!${isOpen}`);
   assert.equal((await page.focused())?.text, "任务", "焦点回到菜单按钮");
 
+  await page.setWidth(320, 800);
   await page.click(trigger);
   await page.waitFor("菜单再打开", `document.activeElement?.getAttribute("role") === "menuitem"`);
   await page.click("#menu-demo .menu [role='menuitem']");

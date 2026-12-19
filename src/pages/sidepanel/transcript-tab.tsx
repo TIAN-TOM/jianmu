@@ -344,7 +344,10 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
               ref={searchInput}
               class="search-input"
               type="search"
-              placeholder={t.searchPlaceholder}
+              placeholder={t.search}
+              title={t.searchPlaceholder}
+              aria-description={t.searchPlaceholder}
+              aria-keyshortcuts="/"
               aria-label={t.search}
               value={query}
               onInput={(event) => setQuery(event.currentTarget.value)}
@@ -353,6 +356,7 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
                   event.preventDefault();
                   setQuery("");
                   setSearching(false);
+                  event.currentTarget.closest(".cue-tools")?.querySelector<HTMLButtonElement>(".icon-button[aria-pressed]")?.focus();
                 }
               }}
             />
