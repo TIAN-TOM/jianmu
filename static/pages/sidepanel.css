@@ -624,32 +624,6 @@ body {
   color: var(--danger);
 }
 
-.batch-progress {
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--rail-track);
-  overflow: hidden;
-}
-
-/* 进度往前走一截时滑过去，不是一格一格跳。只动 transform，不重排。 */
-.batch-progress-fill {
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  transition: transform var(--dur-mode) var(--ease);
-}
-
-/* 系统强制配色时背景色会被换掉：轨道画一圈边，填充用系统的高亮色，分得清走到哪了。 */
-@media (forced-colors: active) {
-  .batch-progress {
-    border: 1px solid CanvasText;
-  }
-
-  .batch-progress-fill {
-    background: Highlight;
-  }
-}
-
 .batch-actions {
   display: flex;
   flex-wrap: wrap;

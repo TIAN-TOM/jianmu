@@ -125,7 +125,8 @@ test("叠在底色上的选中文字、提示行、警告徽标，播放头、�
     for (const base of ["--bg", "--card", "--bg-hover"]) {
       for (const shape of ["--mark", "--mark-key", "--accent"]) assertContrast(`${label}：${shape} 在 ${base} 上`, color(shape), color(base), 3);
     }
-    // 输入框、下拉框的边框：和框里的底色、框所在的卡片都差 3:1。
+    assertContrast(`${label}：进度填充和剩余轨道`, color("--accent"), color("--rail-track"), 3);
+    // 输入框、下拉框和进度条的边框：和框里的底色、框所在的卡片都差 3:1。
     for (const base of ["--input", "--card"]) assertContrast(`${label}：--border-strong 在 ${base} 上`, color("--border-strong"), color(base), 3);
   });
 });

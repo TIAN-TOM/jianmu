@@ -239,7 +239,8 @@ body {
 .card-head-panel:active,
 .card-more:active,
 .card-fold-head:active {
-  opacity: 0.6;
+  background: var(--bg-active);
+  color: var(--text-strong);
   transition-duration: 0ms;
 }
 
@@ -608,29 +609,6 @@ body {
 
 .card-track {
   flex: 0 0 4rem;
-  height: 4px;
-  border-radius: var(--radius-pill);
-  background: var(--rail-track);
-  overflow: hidden;
-}
-
-/* 进度往前走一截时滑过去，不是一格一格跳。只动 transform，不重排。 */
-.card-bar {
-  height: 100%;
-  background: var(--accent);
-  transform-origin: left;
-  transition: transform var(--dur-mode) var(--ease);
-}
-
-/* 系统强制配色时背景色会被换掉：轨道画一圈边，填充用系统的高亮色，分得清走到哪了。 */
-@media (forced-colors: active) {
-  .card-track {
-    border: 1px solid CanvasText;
-  }
-
-  .card-bar {
-    background: Highlight;
-  }
 }
 
 .card-progress-text {
