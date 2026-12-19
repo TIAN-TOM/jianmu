@@ -51,6 +51,8 @@ test("复制字幕引用：保留换行、来源和分 P，标题中的链接语
     "> 第一行\n> \\<第二行\\>\n\n[课程\\[目录\\] 示例 · 导入字幕 · 1:05](https://www.bilibili.com/video/BV1Sample000?p=2&t=65)");
   assert.ok(subtitleExcerpt({ ...input, video: TUBE, atSec: 3661, source: "译文" }, videoLink)
     ?.includes("译文 · 1:01:01](https://www.youtube.com/watch?v=Sample00001&t=3661s)"));
+  assert.ok(subtitleExcerpt({ ...input, title: "" }, videoLink)
+    ?.endsWith("\n\n[导入字幕 · 1:05](https://www.bilibili.com/video/BV1Sample000?p=2&t=65)"));
   assert.equal(subtitleExcerpt(input, () => ""), null);
   assert.equal(subtitleExcerpt({ ...input, atSec: -1 }, videoLink), null);
   assert.equal(subtitleExcerpt({ ...input, text: " " }, videoLink), null);
