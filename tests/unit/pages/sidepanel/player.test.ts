@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { VideoKey } from "../../../../src/core/video-ref.ts";
-import { createPlayer, RECONNECT_MS } from "../../../../src/pages/sidepanel/player.ts";
+import { createPlayer, POLL_MS, RECONNECT_MS } from "../../../../src/pages/sidepanel/player.ts";
 import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { until } from "../../../helpers/wait-until.ts";
 
@@ -24,6 +24,40 @@ function setup(connectAfter: number) {
   });
   return { player, pending, asks: () => asks };
 }
+
+test("暂停时仍轮询，只在位置或播放状态变化时通知订阅方", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let asks = 0;
+  let state = { status: "paused", atSec: 42 };
+  const player = createPlayer({
+    tabs: {
+      async sendMessage() {
+        asks++;
+        return { ok: true, value: { ...state, durationSec: 100 } };
+      },
+    },
+  });
+  const seen: unknown[] = [];
+  const stop = player.position.subscribe((value) => seen.push(value));
+  player.setPolling(true);
+  player.watch(7, VIDEO);
+  await nextTurn();
+  for (const [status, atSec] of [["paused", 42], ["playing", 42], ["playing", 42.25], ["ad", 0], ["paused", 42.25]] as const) {
+    state = { status, atSec };
+    t.mock.timers.tick(POLL_MS);
+    await nextTurn();
+  }
+  player.stop();
+  stop();
+  assert.equal(asks, 6);
+  assert.deepEqual(seen, [
+    null,
+    { video: VIDEO, status: "paused", atSec: 42 },
+    { video: VIDEO, status: "playing", atSec: 42 },
+    { video: VIDEO, status: "playing", atSec: 42.25 },
+    { video: VIDEO, status: "paused", atSec: 42.25 },
+  ]);
+});
 
 test("第一次问没连上：隔 1、2、4、8 秒再问，连上了就停", async () => {
   const { player, pending, asks } = setup(2);
