@@ -1,9 +1,8 @@
 // YouTube 观看页：认当前视频、听站内换视频、找主视频、悬停图标和卡片的挂载点、读控制栏显隐和频道。
 // 只读页面结构，不插节点，不发请求，不碰播放器。站内跳转不重新加载页面，脚本在整个站点上跑，只有观看页认得出视频。
-import { repeat } from "../../core/concurrency.ts";
 import type { VideoRef } from "../../core/video-ref.ts";
 import type { MainVideo, SitePage } from "../page-types.ts";
-import { keyOf, waitFor, watchAttribute } from "../page-util.ts";
+import { controlsWatcher, videoWatcher, waitFor, type PageDeps } from "../page-util.ts";
 import { advertising, MAIN_VIDEO, PANELS, PLAYER, videoOnPage } from "./page/panel-dom.ts";
 import { youtubeRules } from "./url.ts";
 
@@ -26,16 +25,8 @@ const SECONDARY_COLUMNS = ["ytd-watch-flexy #secondary-inner", "ytd-watch-flexy 
 // 等页面外壳：先密后疏，没有外壳的页面（嵌入页、弹出的聊天窗口）不一直密集地查。
 const READY_POLL_MS = 200;
 const READY_POLL_MAX_MS = 5000;
-const VIDEO_CHECK_MS = 800;
-const CONTROLS_CHECK_MS = 800;
 
-export interface YoutubePageDeps {
-  document: Document;
-  location: Pick<Location, "href">;
-  sleep?: (ms: number, signal: AbortSignal) => Promise<void>; // 中止时要拒绝
-  every?: (ms: number, run: () => void) => () => void; // 返回停止函数
-  observeAttribute?: (element: Element, name: string, run: () => void) => () => void; // 属性变了就调，返回停止函数
-}
+export type YoutubePageDeps = PageDeps;
 
 /** 在侧栏面板里面：卡片不能插进去，也就不会被当成面板内容读到。 */
 const inPanel = (element: Element): boolean => element.closest(PANELS) !== null;
@@ -49,7 +40,8 @@ function afterPanels(column: Element): Node | null {
   return before;
 }
 
-export function createYoutubePage({ document, location, sleep = waitFor, every = repeat, observeAttribute = watchAttribute }: YoutubePageDeps): SitePage {
+export function createYoutubePage(deps: YoutubePageDeps): SitePage {
+  const { document, location, sleep = waitFor } = deps;
   const currentRef = (): VideoRef | null => youtubeRules.parseWatchUrl(location.href);
 
   return {
@@ -57,29 +49,7 @@ export function createYoutubePage({ document, location, sleep = waitFor, every =
     noteShortcut: "n",
     hoverIconTop: HOVER_ICON_TOP,
     currentRef,
-
-    // 站内跳转完成时页面会派发事件；事件漏了也有定时比地址兜底。
-    onVideoChange(cb) {
-      let last = keyOf(currentRef());
-      const check = (): void => {
-        const ref = currentRef();
-        const key = keyOf(ref);
-        if (key === last) return;
-        last = key;
-        cb(ref);
-      };
-      const timed = (): void => {
-        if (!document.hidden) check();
-      };
-      const stop = every(VIDEO_CHECK_MS, timed);
-      document.addEventListener(NAVIGATED, check);
-      document.addEventListener("visibilitychange", timed);
-      return () => {
-        stop();
-        document.removeEventListener(NAVIGATED, check);
-        document.removeEventListener("visibilitychange", timed);
-      };
-    },
+    onVideoChange: videoWatcher(deps, currentRef, NAVIGATED),
 
     // 页面的应用外壳出来就算激活：首页、搜索页也一样，界面挂上以后跟着站内跳转走。
     async whenPageReady(signal) {
@@ -102,33 +72,12 @@ export function createYoutubePage({ document, location, sleep = waitFor, every =
       return currentRef() ? document.querySelector(PLAYER) : null;
     },
 
-    // 播放器会被页面换掉，定时重认一次。不在观看页时按没给信号报。
-    watchControls(cb) {
-      let player: Element | null = null;
-      let unobserve = (): void => undefined;
-      let last: boolean | null | undefined;
-      const read = (): void => {
-        const visible = player && currentRef() ? !player.classList.contains(AUTOHIDE_CLASS) : null;
-        if (visible === last) return;
-        last = visible;
-        cb(visible);
-      };
-      const attach = (): void => {
-        const found = document.querySelector(PLAYER);
-        if (found !== player) {
-          unobserve();
-          player = found;
-          unobserve = found ? observeAttribute(found, "class", read) : () => undefined;
-        }
-        read();
-      };
-      attach();
-      const stop = every(CONTROLS_CHECK_MS, attach);
-      return () => {
-        stop();
-        unobserve();
-      };
-    },
+    watchControls: controlsWatcher(deps, {
+      selector: PLAYER,
+      attribute: "class",
+      reportInitialUnknown: true,
+      visible: (player) => (currentRef() ? !player.classList.contains(AUTOHIDE_CLASS) : null),
+    }),
 
     // 频道编号或频道的 @ 名，换视频的途中（观看页外壳上标的视频和地址对不上）不读，免得记到上一个视频的频道上。
     channelId() {
