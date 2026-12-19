@@ -9,12 +9,18 @@ const PUNCTUATION = /[，。！？；：、,.!?;:…]/;
 export const hasPunctuation = (text: string): boolean => PUNCTUATION.test(text);
 
 const isSpace = (char: string | undefined): boolean => char !== undefined && /\s/.test(char);
+type LineSegment = Pick<TranscriptSegment, "id" | "text">;
+type Cue = { readonly text: string; readonly start: number };
 
 /**
  * 每一段里新的一行从第几个字开始（不含 0）。按顺序把原始字幕逐字对到段落文字上，空白不算；
  * 一行原始字幕可能被切进两段。对不上时说明这份字幕和段落不是一回事，整份都不断开，回空表。
  */
-export function lineBreaks(segments: readonly Pick<TranscriptSegment, "id" | "text">[], cues: readonly { readonly text: string }[]): ReadonlyMap<string, readonly number[]> {
+export function lineBreaks(segments: readonly LineSegment[], cues: readonly Pick<Cue, "text">[]): ReadonlyMap<string, readonly number[]> {
+  return matchLines(segments, cues);
+}
+
+function matchLines(segments: readonly LineSegment[], cues: readonly Pick<Cue, "text">[], sources?: Map<string, number[]>): ReadonlyMap<string, readonly number[]> {
   const result = new Map<string, number[]>();
   let cueIndex = 0;
   let carry = "";
@@ -34,6 +40,7 @@ export function lineBreaks(segments: readonly Pick<TranscriptSegment, "id" | "te
   for (const segment of segments) {
     const text = segment.text;
     const breaks: number[] = [];
+    const indices: number[] | undefined = sources && [];
     let i = 0;
     while (i < text.length) {
       if (isSpace(text[i])) {
@@ -44,15 +51,32 @@ export function lineBreaks(segments: readonly Pick<TranscriptSegment, "id" | "te
       if (at >= carry.length) {
         if (!nextCue()) return new Map();
         while (at < carry.length && isSpace(carry[at])) at += 1;
-        if (i > 0) breaks.push(i);
+        if (i > 0) {
+          breaks.push(i);
+          indices?.push(cueIndex - 1);
+        }
       }
       if (carry[at] !== text[i]) return new Map();
       at += 1;
       i += 1;
     }
     if (breaks.length) result.set(segment.id, breaks);
+    if (indices?.length) sources?.set(segment.id, indices);
   }
   return result;
+}
+
+/** 在断行时一并保留每个断处对应的原字幕。即使原文有标点、界面不断行，仍可按字符位置回看。 */
+export function timedLines(segments: readonly LineSegment[], cues: readonly Cue[]) {
+  const sources = new Map<string, number[]>();
+  const breaks = matchLines(segments, cues, sources);
+  const startAt = (segment: Pick<TranscriptSegment, "id" | "start">, offset: number): number => {
+    const index = breaks.get(segment.id)?.findLastIndex(at => at <= offset) ?? -1;
+    const source = sources.get(segment.id)?.[index];
+    const start = source === undefined ? undefined : cues[source]?.start;
+    return start !== undefined && Number.isFinite(start) && start >= segment.start ? start : segment.start;
+  };
+  return { breaks, startAt };
 }
 
 /** 这一段要不要按原始字幕的行分开显示：找得到断处，而且原文没有标点。 */

@@ -4,7 +4,7 @@ import { computed } from "@preact/signals";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { hasMatch, splitMatches } from "../../core/highlight.ts";
 import { subtitleExcerpt } from "../../core/notes/markdown.ts";
-import { lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
+import { splitRuns, timedLines } from "../../core/transcript/lines.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import { OFFICIAL_SUBTITLE_LABEL, sourceLabel } from "../../core/transcript/sources.ts";
 import type { TranscriptView } from "../../shared/messages/transcript.ts";
@@ -49,7 +49,7 @@ function CueContent({ row, panel, needle, breaks }: {
   readonly row: ReturnType<typeof transcriptRows>[number];
   readonly panel: Panel;
   readonly needle: string;
-  readonly breaks: ReturnType<typeof lineBreaks>;
+  readonly breaks: ReturnType<typeof timedLines>["breaks"];
 }) {
   const jumpTo = sharedText().jumpTo;
   const { segment, main, sub, extra } = row;
@@ -129,7 +129,7 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
   const restoreSearch = useRef(false);
   const segments = view.transcript.segments;
   // 每段按原始字幕的哪几处断开：只看这一份字幕，换版本时整个列表重建。
-  const breaks = useMemo(() => lineBreaks(segments, view.transcript.cues), [segments, view.transcript.cues]);
+  const { breaks, startAt } = useMemo(() => timedLines(segments, view.transcript.cues), [segments, view.transcript.cues]);
   const mode = panel.translation.mode.value;
   const translated = panel.translation.lines.value;
   const tidied = panel.tidy.lines.value;
@@ -274,10 +274,21 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
     });
     const cue = part.start?.closest<HTMLElement>(".cue");
     if (!cue) return setPick(null);
-    const note = selectedNote(part.text, segments[Number(cue.dataset.index)]);
-    if (!note) return setPick(null);
+    const segment = segments[Number(cue.dataset.index)];
+    const note = selectedNote(part.text, segment);
+    if (!note || !segment) return setPick(null);
+    // 只给可逐字对齐的原文用原行时间。译文、整理结果和选区笔记仍按段落定位。
+    let atSec = note.atSec;
+    if (part.start === first && first.textContent === segment.text) {
+      const prefix = range.cloneRange();
+      prefix.setStart(first, 0);
+      prefix.setEnd(range.startContainer, range.startOffset);
+      const offset = prefix.toString().length;
+      const next = segment.text.slice(offset).search(/\S/);
+      if (next >= 0) atSec = startAt(segment, offset + next);
+    }
     const citation = view.subtitleMismatch ? null : subtitleExcerpt({
-      ...note, video: view.video, title: view.info.title, source: part.source,
+      text: note.text, atSec, video: view.video, title: view.info.title, source: part.source,
     }, videoLink);
     const rect = range.getBoundingClientRect();
     const offset = listNode.getBoundingClientRect().top - listNode.scrollTop;

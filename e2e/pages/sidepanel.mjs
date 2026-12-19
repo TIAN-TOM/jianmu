@@ -235,6 +235,17 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     assert.equal(await panel.evaluate(textOf(".search-count")), "找到 1 段");
     assert.ok(await panel.evaluate(`document.querySelector(".follow-pill").getBoundingClientRect().top >=
       document.querySelector(".cue").getBoundingClientRect().bottom - 1`), "回到当前句不会遮住唯一一段字幕");
+    await panel.evaluate(recordClipboard);
+    await panel.evaluate(`(() => {
+      const mark = document.querySelector(".cue mark");
+      getSelection().selectAllChildren(mark);
+      mark.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    })()`);
+    await waitIn(panel, "可以复制第二行中的选文", '!!document.querySelector(".explain-pick button")');
+    assert.ok(await clickText(panel, ".explain-pick button", "复制引用"));
+    await waitIn(panel, "引用已写入", "window.copiedTexts.length === 1");
+    assert.match((await panel.evaluate(copiedTexts))[0], /^> 台词二\n\n\[.*9:57\]\(.*[?&]t=597\)$/, "取原行起点，不能回到整段的开头");
+    await panel.evaluate(`document.querySelector("${search}").focus(), true`);
     assert.equal(await pressAtFocus(panel, "/"), true, "搜索框自己能输入斜杠");
     assert.equal(await pressAtFocus(panel, "Escape"), false);
     await waitIn(panel, "搜索收起并恢复全部段落", `!document.querySelector("${search}") && !document.querySelector(".cue mark")`);
@@ -1933,8 +1944,13 @@ const stickyLayout = `(() => {
   const shell = document.querySelector(".panel")?.style;
   return { top: box(".panel-top"), notice: box(".panel-top .notice"), chapter: box(".study .chapter-bar"), tools: box(".study .cue-tools"), scrolled: scrollY, viewport: innerHeight, vars: [shell?.getPropertyValue("--panel-top-h"), shell?.getPropertyValue("--chapter-bar-h")] };
 })()`;
-/** 三层首尾相接：吸顶那一层贴着顶，章节条接在它下面，工具行接在章节条下面。等的和后面断言的是同一组位置关系。 */
-const stickyStacked = `(() => { const at = ${stickyLayout}; return Boolean(at.top && at.chapter && at.tools && Math.abs(at.top.top) < 1 && Math.abs(at.chapter.top - at.top.bottom) < 1 && Math.abs(at.tools.top - at.chapter.bottom) < 1); })()`;
+/** 提示展开途中三层也可能碰巧相接。等提示完整露出，返回同一帧的位置供后面的断言使用。 */
+const stickyStacked = `(() => {
+  const at = ${stickyLayout};
+  return at.top && at.notice && at.chapter && at.tools && Math.abs(at.top.top) < 1 &&
+    at.notice.top >= 0 && at.notice.bottom <= at.top.bottom + 0.5 &&
+    Math.abs(at.chapter.top - at.top.bottom) < 1 && Math.abs(at.tools.top - at.chapter.bottom) < 1 && at;
+})()`;
 
 test("侧边栏：精读里往下滚，模式切换和提示一起吸在顶上，当前章节和字幕的工具行接着吸在下面、彼此不压；360 和 400 宽时加起来都不到视口的四成", async (ctx) => {
   await withVideo(
@@ -1959,14 +1975,11 @@ test("侧边栏：精读里往下滚，模式切换和提示一起吸在顶上�
           await waitIn(panel, `${width} 宽：滚下去了`, "scrollY > 0");
           // 换了宽度，提示和章节条的折行会变，两层的高度要等页面量好、写进变量，下面的层才跟上。章节条和工具行各跟各的变量，
           // 只等工具行接上章节条不够：吸顶那一层的变量还旧着时，这两层一起错开、彼此照样接得上。
-          try {
-            await waitIn(panel, `${width} 宽：三层首尾相接`, stickyStacked);
-          } catch (error) {
+          const at = await waitIn(panel, `${width} 宽：提示展开且三层首尾相接`, stickyStacked).catch(async (error) => {
             // 高度变量只在页面画新的一帧时更新：一并记下半秒里画了几帧、页面是不是可见。
             const frames = await panel.evaluate(`new Promise((done) => { let count = 0; const tick = () => { count += 1; requestAnimationFrame(tick); }; requestAnimationFrame(tick); setTimeout(() => done({ frames: count, visibility: document.visibilityState }), 500); })`);
             throw new Error(`${error.message}\n位置：${JSON.stringify(await panel.evaluate(stickyLayout))}\n半秒里：${JSON.stringify(frames)}`);
-          }
-          const at = await panel.evaluate(stickyLayout);
+          });
           const label = `${width} 宽：${JSON.stringify(at)}`;
           assert.ok(at.top && at.notice && at.chapter && at.tools, label);
           assert.ok(Math.abs(at.top.top) < 1, `模式切换和提示吸在顶上：${label}`);

@@ -2,11 +2,21 @@
 // 一行原始字幕被切进两段、对不上的字幕都处理得住。段落本身（分段规则）不变。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breaksToShow, hasPunctuation, lineBreaks, splitRuns } from "../../../../src/core/transcript/lines.ts";
+import { breaksToShow, hasPunctuation, lineBreaks, splitRuns, timedLines } from "../../../../src/core/transcript/lines.ts";
 import { groupTranscriptEntries } from "../../../../src/core/transcript/segment.ts";
 
 const cue = (start: number, text: string) => ({ start, duration: 2, text });
 const textsOf = (text: string, breaks: readonly number[]) => splitRuns([{ text }], breaks).map((line) => line.map((run) => run.text).join(""));
+
+test("同一段的选文按原字幕起点引用，保留重复原话、空行、标点和小数秒的边界", () => {
+  const segment = { id: "one", text: "开头。 开头。结尾", start: 7 };
+  const cues = [cue(7, "开头。"), cue(8, " "), cue(150.5, "开头。"), cue(172, "结尾")];
+  const { breaks, startAt } = timedLines([segment], cues);
+  assert.deepEqual(breaksToShow(segment, breaks), [], "不改变有标点时的显示");
+  assert.deepEqual([0, 2, 4, 6, 7, 8].map(i => startAt(segment, i)), [7, 7, 150.5, 150.5, 172, 172]);
+  const mismatch = timedLines([segment], [...cues.slice(0, 3), cue(172, "别的文字")]);
+  assert.equal(mismatch.startAt(segment, 5), 7, "后面有一行对不上，整段沿用原起点");
+});
 
 test("没有标点的中文字幕：分段照旧并成一段，显示时按原始字幕的行断开，拼起来和原文一样", () => {
   const cues = [cue(0, "大家好今天"), cue(2, "我们来聊一聊"), cue(4, "这个样例视频")];
@@ -50,6 +60,10 @@ test("一行原始字幕被切进两段：第二段开头不算新的一行，�
   const breaks = lineBreaks(segments, cues);
   assert.deepEqual(breaks.get("a"), [3]);
   assert.deepEqual(breaks.get("b"), [2]);
+  const { startAt } = timedLines(segments, cues);
+  const second = { ...segments[1]!, start: 1.5 };
+  assert.equal(startAt(second, 0), 1.5, "从上一行中间切开的段落不回退");
+  assert.equal(startAt(second, 2), 2);
 });
 
 test("字幕和段落对不上（换过版本、空行、多出来的字）：整份都不断开；空的原始字幕跳过", () => {
