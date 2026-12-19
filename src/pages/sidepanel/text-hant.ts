@@ -205,7 +205,7 @@ export const PANEL_HANT: PanelText = {
 
   transcript: {
     modes: { original: "原文", translated: "譯文", bilingual: "雙語" },
-    explain: "解釋",
+    explain: "AI 解釋",
     explainTitle: (selection) => `解釋：${selection}`,
     explaining: "正在請模型解釋…",
     translateHint: "會請模型翻譯還沒譯過的段落，要用 API 額度；關掉側邊欄也會譯完",

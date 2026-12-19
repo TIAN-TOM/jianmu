@@ -480,7 +480,7 @@ test("侧边栏：前后查找按段计数，复制多段选文只附起点链�
       await waitIn(panel, "上一个回到末尾", `${current} === "2"`);
       await pressAtFocus(panel, "Escape");
       await waitIn(panel, "退出搜索恢复字幕", 'document.querySelectorAll(".cue-text").length === 3 && !document.querySelector(".cue[data-match]")');
-      await panel.evaluate(`(() => {
+      const selectPassage = () => panel.evaluate(`(() => {
         const cues = document.querySelectorAll(".cue-text"), range = document.createRange();
         range.setStart(cues[0].firstChild, cues[0].textContent.length - 3);
         range.setEnd(cues[2].firstChild, 4);
@@ -489,6 +489,7 @@ test("侧边栏：前后查找按段计数，复制多段选文只附起点链�
         selection.addRange(range);
         cues[2].dispatchEvent(new MouseEvent("mouseup", {bubbles:true}));
       })()`);
+      await selectPassage();
       await waitIn(panel, "可以复制引用", `${textOf(".explain-pick")}.includes("复制引用")`);
       await panel.evaluate('window.previousWrite = navigator.clipboard.writeText; navigator.clipboard.writeText = async () => { throw Error("blocked") }; true');
       assert.ok(await clickText(panel, ".explain-pick button", "复制引用"));
@@ -500,6 +501,10 @@ test("侧边栏：前后查找按段计数，复制多段选文只附起点链�
       assert.ok(clip.startsWith(`> 索引。\n> ${middle}\n> 验证索引\n\n[`), clip);
       assert.ok(clip.includes("导入字幕 · 0:07](") && clip.endsWith("t=7)"), clip);
       assert.ok(!clip.includes("测试.srt"));
+      await selectPassage();
+      await waitIn(panel, "选文还可单独请模型解释", '!!document.querySelector(".explain-pick button")');
+      assert.ok(await clickText(panel, ".explain-pick button", "AI 解释"));
+      await waitIn(panel, "未设置服务时能从解释抽屉前往设置", `${textOf('dialog[open] .settings-exit button')} === "打开设置"`);
       assert.equal(ctx.requests.slice(before).filter(item => "kind" in item).length, 0);
     } finally {
       await send("imports.remove", { video: VIDEO });
@@ -535,7 +540,7 @@ test("侧边栏：字幕选区能直接存笔记，保留选中文字和所在�
       await panel.reload();
       await waitIn(panel, "选区样例显示", `${textOf(".cue-text")} === ${JSON.stringify(sample)}`);
       await selectWords();
-      await waitIn(panel, "选区有解释和摘录到笔记", `Boolean(${action("解释")} && ${action("摘录到笔记")})`);
+      await waitIn(panel, "选区有解释和摘录到笔记", `Boolean(${action("AI 解释")} && ${action("摘录到笔记")})`);
       const since = ctx.requests.length;
       // 在浮条上松开鼠标时，选区可能已经收起；松开的事件还会冒泡到字幕列表。
       await panel.evaluate(`(() => {

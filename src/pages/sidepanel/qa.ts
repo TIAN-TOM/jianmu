@@ -6,6 +6,7 @@ import type { QaRecord } from "../../core/notes/records.ts";
 import type { TaskView } from "../../core/tasks.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
 import type { PageApi } from "../shared/api.ts";
+import { setupReason, type ConfigState } from "../shared/config.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
 import { panelTextOf } from "./text.ts";
 
@@ -29,6 +30,7 @@ export interface ExplainState {
   readonly phase: "idle" | "running" | "done" | "failed";
   readonly selection: string;
   readonly text: string;
+  readonly code?: ErrorCode;
   /** 解释失败时模型服务自己说的话。 */
   readonly said?: string;
 }
@@ -42,7 +44,7 @@ export interface QaStore {
   ask(question: string): Promise<void>;
   /** 删掉一条问答；删成了回 true，没删成时说明写在 error 里。 */
   remove(id: string): Promise<boolean>;
-  explainSelection(selection: string, context: string): Promise<void>;
+  explainSelection(selection: string, context: string, config: ConfigState): Promise<void>;
   closeExplain(): void;
   stop(): void;
 }
@@ -145,24 +147,28 @@ export function createQaStore({ api, lang }: { readonly api: Pick<PageApi, "send
       patch(asked, { entries: state.peek().entries.filter((item) => item.id !== id) });
       return true;
     },
-    async explainSelection(raw, context) {
+    async explainSelection(raw, context, config) {
       const selection = raw.trim();
       const video = state.peek().video;
       if (!video || !selection) return;
       explainGeneration += 1;
       const mine = explainGeneration;
+      // 已确认未设置好时，就地给出下一步。选文不必交给后台登记任务。
+      if (config.state === "checked" && !config.view.ready) {
+        const missing = config.view.missing;
+        const code = config.view.needsConsent || missing === "consent" ? "NO_DATA_CONSENT" : "NO_AI_CONFIG";
+        const reason = code === "NO_AI_CONFIG" && (missing === "key" || missing === "locked") ? setupReason(config, lang()) : undefined;
+        explain.value = { phase: "failed", selection, code, text: reason ?? describe(code, undefined, lang()) };
+        return;
+      }
       explain.value = { phase: "running", selection, text: "" };
       const started = await api.send("task.start", { kind: "explain", video, selection, ...(context.trim() ? { context: context.trim() } : {}) });
       if (mine !== explainGeneration) return;
-      if (!started.ok) {
-        explain.value = { phase: "failed", selection, text: describe(started.code, started.detail, lang()), ...(started.said ? { said: started.said } : {}) };
-        return;
-      }
-      const reply = await api.send("explain.selection", { video, taskId: started.value.task.id });
+      const reply = started.ok ? await api.send("explain.selection", { video, taskId: started.value.task.id }) : started;
       if (mine !== explainGeneration) return;
       explain.value = reply.ok
         ? { phase: "done", selection, text: reply.value.explanation }
-        : { phase: "failed", selection, text: describe(reply.code, reply.detail, lang()), ...(reply.said ? { said: reply.said } : {}) };
+        : { phase: "failed", selection, code: reply.code, text: describe(reply.code, reply.detail, lang()), ...(reply.said ? { said: reply.said } : {}) };
     },
     closeExplain() {
       explainGeneration += 1;

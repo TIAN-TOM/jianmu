@@ -210,7 +210,7 @@ export const PANEL_EN: PanelText = {
 
   transcript: {
     modes: { original: "Original", translated: "Translation", bilingual: "Both" },
-    explain: "Explain",
+    explain: "Explain with AI",
     explainTitle: (selection) => `Explain: ${selection}`,
     explaining: "Asking the model to explain…",
     translateHint: "Asks the model to translate any segments not yet translated, using your API credit. It keeps going if you close the side panel",

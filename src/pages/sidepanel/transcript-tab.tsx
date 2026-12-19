@@ -24,6 +24,7 @@ import { videoLink } from "./files.ts";
 import { copyText } from "./copy.ts";
 import { CreatorChapters, OfficialSummary } from "./guides.tsx";
 import type { Panel } from "./panel.ts";
+import { SettingsExit } from "./settings-exit.tsx";
 import { ImportInput, TidyRow, TranscriptToolbar, TranslateRow } from "./transcript-tools.tsx";
 import { useStickyHeight } from "./sticky.ts";
 import { activeIndex, noteSegmentIndex, explainable, mainBreaks, selectedNote, transcriptRows } from "./reading.ts";
@@ -77,6 +78,7 @@ function ExplainSheet({ panel }: { readonly panel: Panel }) {
         {explain.phase === "running" ? t.explaining : explain.text}
       </p>
       {explain.phase === "failed" ? <ServiceSaid said={explain.said} /> : null}
+      <SettingsExit panel={panel} code={explain.code} />
     </Sheet>
   );
 }
@@ -354,7 +356,10 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
               {t.saveExcerpt}
             </Button>
             {explainable(pick.text) ? (
-              <Button variant="text" onClick={() => { setPick(null); void panel.qa.explainSelection(pick.text, pick.context); }}>
+              <Button variant="text" onClick={() => {
+                setPick(null);
+                if (panel.follow.target.peek().video === view.video) void panel.qa.explainSelection(pick.text, pick.context, panel.config.state.peek());
+              }}>
                 {t.explain}
               </Button>
             ) : null}

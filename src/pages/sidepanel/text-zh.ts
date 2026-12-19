@@ -221,7 +221,7 @@ export const PANEL_ZH = {
 
   transcript: {
     modes: { original: "原文", translated: "译文", bilingual: "双语" } satisfies Readonly<Record<TranscriptMode, string>>,
-    explain: "解释",
+    explain: "AI 解释",
     explainTitle: (selection: string) => `解释：${selection}`,
     explaining: "正在请模型解释…",
     translateHint: "会请模型翻译没译过的段落，要用 API 额度；关掉侧边栏也会译完",
