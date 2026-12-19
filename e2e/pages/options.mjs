@@ -136,10 +136,13 @@ test("设置页：宽屏目录和窄屏跳转指向同一组设置，操作后�
     await page.waitFor(`导航到 ${id}`, `document.activeElement?.id === "${id}" && document.querySelector(".settings-index [aria-current]")?.hash === "#${id}"`);
     assert.ok(await page.evaluate('document.activeElement.getBoundingClientRect().top >= 0 && document.activeElement.getBoundingClientRect().top < innerHeight'));
   }
+  await page.click('.settings-index a[href="#about"]');
+  await page.evaluate('document.querySelector("#learning-data button:last-of-type").focus(),true');
+  await page.waitFor("焦点回到学习资料时同步目录", 'document.querySelector(".settings-index [aria-current]")?.hash === "#learning-data"');
   await page.setWidth(320, 480);
   await page.setAppearance({ accentTheme: "marker", themeMode: "dark", uiFontScale: 125 });
   await fill(page, ".settings-index select", "appearance");
-  assert.equal((await page.focused())?.id, "appearance");
+  await page.waitFor("选中外观后焦点转到外观", 'document.activeElement.id === "appearance"');
   assert.equal(await page.overflowsX(), false);
   assert.ok(await page.evaluate(`[...document.querySelectorAll("#preset,#themeMode,#language,#uiFontScale")].every(node => {
     const box = node.getBoundingClientRect();

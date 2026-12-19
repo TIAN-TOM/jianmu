@@ -295,17 +295,26 @@ function SectionIndex() {
 
   useEffect(() => {
     const cards = [...document.querySelectorAll<HTMLElement>(".page > .card[id]")];
-    const track = (): void => {
+    const track = (event?: Event): void => {
+      const active = document.activeElement;
+      const chosen = active?.closest<HTMLElement>(".page > .card[id]");
+      if (chosen && active) {
+        const { top, bottom } = active.getBoundingClientRect();
+        if (event?.type === "focusin" || (top >= 0 && top < innerHeight && bottom > 0)) {
+          setCurrent(chosen.id);
+          return;
+        }
+      }
       const bottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
-      const chosen = cards.find(card => card.contains(document.activeElement));
-      const here = bottom ? (chosen && chosen.getBoundingClientRect().top >= 0 ? chosen : cards.at(-1))
-        : cards.findLast(card => card.getBoundingClientRect().top <= innerHeight * 0.2);
+      const here = bottom ? cards.at(-1) : cards.findLast(card => card.getBoundingClientRect().top <= innerHeight * 0.2);
       setCurrent(here?.id ?? "ai-service");
     };
     track();
+    document.addEventListener("focusin", track);
     window.addEventListener("scroll", track, { passive: true });
     window.addEventListener("resize", track);
     return () => {
+      document.removeEventListener("focusin", track);
       window.removeEventListener("scroll", track);
       window.removeEventListener("resize", track);
     };
@@ -322,8 +331,10 @@ function SectionIndex() {
   return (
     <nav class="settings-index" aria-label={t.jump}>
       <select class="input" aria-label={t.jump} value="" onChange={event => {
-        jump(event.currentTarget.value);
+        const target = event.currentTarget.value;
         event.currentTarget.value = "";
+        // 等下拉面板关闭并把焦点还给 select，再前往目标，防止键盘操作后滚回页首。
+        requestAnimationFrame(() => jump(target));
       }}>
         <option value="" disabled>{t.jump}</option>
         {sections.map(([id, label]) => <option key={id} value={id}>{label}</option>)}

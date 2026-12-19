@@ -251,6 +251,12 @@ test("侧边栏：未配置模型也能主动评分，键盘改分、重新打�
   const from = await ctx.open(LAUNCHER);
   try {
     await withVideo(ctx, async (panel) => {
+      await waitIn(panel, "能聚焦评分入口", '!!document.querySelector(".rating-trigger")');
+      await panel.evaluate('document.querySelector(".rating-trigger").focus(), true');
+      await panel.pressEnter();
+      await waitIn(panel, "评分已打开", '!!document.querySelector(".rating-sheet")');
+      assert.equal(await pressAtFocus(panel, "Escape"), false);
+      await waitIn(panel, "不必先进入星级就能关闭", '!document.querySelector(".rating-sheet") && document.activeElement.matches(".rating-trigger")');
       await show(panel);
       assert.deepEqual(await panel.worker(stored), [], "打开未写入");
       await tap(panel, ".rating-choice input");

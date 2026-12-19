@@ -310,6 +310,11 @@ test("组件样张：菜单上下键移动、到头绕回，收起或选了一�
   await page.waitFor("选了一项", `document.getElementById("picked").textContent === "停止这一项"`);
   assert.equal(await page.evaluate(isOpen), false);
   assert.equal((await page.focused())?.text, "任务");
+  await page.click(trigger);
+  await page.waitFor("菜单焦点", 'document.activeElement.matches("[role=menuitem]")');
+  await page.press("End");
+  await page.press("Tab");
+  await page.waitFor("Tab 离开后菜单不遮住新焦点", `!${isOpen} && !document.activeElement.closest("#menu-demo .menu-anchor")`);
 });
 
 test("组件样张：首次启用说明按三节列出完整说明；说明更新时只列新增、完整说明收起来；写入中停用、失败写原因", async ({ open }) => {

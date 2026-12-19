@@ -354,6 +354,8 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
               onKeyDown={(event) => {
                 if (event.key === "Escape" && !event.isComposing) {
                   event.preventDefault();
+                  // 退出搜索时留在放大镜旁；主动点「回到当前句」才滚回播放位置。
+                  if (needle) setFollowing(false);
                   setQuery("");
                   setSearching(false);
                   event.currentTarget.closest(".cue-tools")?.querySelector<HTMLButtonElement>(".icon-button[aria-pressed]")?.focus();

@@ -42,6 +42,14 @@ export function PersonalRating({ api, video, tabId, channel, title, original }: 
   const score = adjusted !== null && adjusted !== raw ? t.recommended(adjusted.toFixed(1)) : "";
   const factors = [view?.channelMatch ? t.channel : "", kind && view?.kindMatch ? t.kinds[kind] : ""].filter(Boolean).join(t.and);
   const label = stars ? t.rated(stars) : t.rate;
+  const onKeyDown = (event: KeyboardEvent) => {
+    setHover(0);
+    if (!open || event.key !== "Escape" || event.isComposing) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setOpen(false);
+    trigger.current?.focus();
+  };
 
   return (
     <>
@@ -52,6 +60,7 @@ export function PersonalRating({ api, video, tabId, channel, title, original }: 
         aria-label={score ? `${score} · ${label}` : label}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
+        onKeyDown={onKeyDown}
         onClick={() => {
           if (!open && failure === "read") void model.refresh();
           setOpen(!open);
@@ -63,14 +72,7 @@ export function PersonalRating({ api, video, tabId, channel, title, original }: 
         <span>{stars ?? t.rate}</span>
       </button>
       {open ? (
-        <div class="rating-sheet" id={id} onKeyDown={(event) => {
-          setHover(0);
-          if (event.key !== "Escape") return;
-          event.preventDefault();
-          event.stopPropagation();
-          setOpen(false);
-          trigger.current?.focus();
-        }}>
+        <div class="rating-sheet" id={id} onKeyDown={onKeyDown}>
           {score && typeof raw === "number" ? (
             <p class="rating-explain">{score} · {t.original(raw)}<br />{t.match(factors)}</p>
           ) : null}

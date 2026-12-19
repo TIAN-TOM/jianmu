@@ -66,6 +66,12 @@ export function Menu({ label, icon = "more", text, items }: MenuProps) {
   };
 
   const onKeyDown = (event: KeyboardEvent): void => {
+    // 离开菜单时先收起。焦点回到入口后，浏览器原生的 Tab 顺序会接着往前或往后走。
+    if (event.key === "Tab") {
+      hide();
+      trigger.current?.focus();
+      return;
+    }
     const list = entries();
     const current = list.findIndex((entry) => entry === event.target);
     const next = rovingTarget(event.key, current, list.length, "vertical");
