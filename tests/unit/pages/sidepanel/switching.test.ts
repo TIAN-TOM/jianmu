@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { signal } from "@preact/signals";
+import { noteSnapshot, observeImport } from "../../../../src/background/stores/import-guard.ts";
+import { createClearGuard } from "../../../../src/core/clear-guard.ts";
 import type { TaskView } from "../../../../src/core/tasks.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { createPageApi } from "../../../../src/pages/shared/api.ts";
@@ -487,6 +489,49 @@ test("同一个视频换了标签页：问答重读历史、接上别处在答�
   qa.stop();
 });
 
+for (const change of ["换视频", "笔记改变", "索引不完整", "跳过记录", "混入别的视频", "恢复中", "已恢复", "只改变筛选"] as const) {
+  test(`学习稿导出：第二页返回前${change}，只交付同一视频同一次读取的完整笔记`, async () => {
+    const { fake, api } = setup();
+    const guard = createClearGuard();
+    const pending = deferred();
+    const requested = deferred();
+    const entry = { id: "a", video: FIRST, text: "第一条", atSec: 1 };
+    fake.reply("notes.list", async (req) => {
+      const { after, video, query } = req as { after?: [number, string]; video?: string; query?: string };
+      if (!video || query) return { ok: true, value: { notes: [], snapshot: noteSnapshot(guard) } };
+      if (!after) return { ok: true, value: { notes: [entry], after: [1, "a"], snapshot: noteSnapshot(guard) } };
+      assert.equal(video, FIRST);
+      requested.resolve();
+      await pending.promise;
+      return { ok: true, value: {
+        notes: [{ ...entry, id: "b", video: change === "混入别的视频" ? SECOND : FIRST }],
+        snapshot: noteSnapshot(guard),
+        incomplete: change === "索引不完整", skipped: change === "跳过记录" ? 1 : 0,
+      } };
+    });
+    const store = createNotesStore({ api, lang: () => "zh" });
+    store.bind(FIRST);
+    assert.ok(await until(() => store.state.peek().loaded));
+    const file = store.complete(FIRST);
+    await requested.promise;
+    if (change === "换视频") store.bind(SECOND);
+    if (change === "笔记改变") fake.broadcast({ type: "notes.changed", video: FIRST });
+    if (change === "只改变筛选") {
+      store.setScope("all");
+      store.search?.("不匹配");
+      fake.broadcast({ type: "notes.changed", video: SECOND });
+    }
+    const restore = change === "恢复中" || change === "已恢复" ? observeImport(guard) : null;
+    if (change === "已恢复") restore?.release();
+    pending.resolve();
+    const result = await file;
+    if (change === "只改变筛选") assert.deepEqual(result?.map(note => note.id), ["a", "b"]);
+    else assert.equal(result, null);
+    restore?.release();
+    store.stop();
+  });
+}
+
 for (const action of ["更新", "删除"] as const) {
   test(`同一笔记刷新中再次${action}：旧回复最后到也不覆盖结果，其他笔记仍能独立刷新`, async () => {
     const { fake, api } = setup();
@@ -518,7 +563,7 @@ for (const action of ["更新", "删除"] as const) {
     fake.broadcast({ type: "notes.changed", video: FIRST, id: "b" });
     fake.broadcast({ type: "notes.changed", video: FIRST, id: "a", ...(action === "删除" ? { deleted: true } : {}) });
     await nextTurn();
-    assert.equal(await notes.complete?.(), null, "刷新未完成时不能导出旧快照");
+    assert.equal(await notes.complete(), null, "刷新未完成时不能导出旧快照");
     const expected = action === "删除" ? [] : ["最新内容"];
     const texts = () => notes.state.peek().notes.map((note) => note.text);
     assert.deepEqual(texts(), expected);
@@ -526,7 +571,7 @@ for (const action of ["更新", "删除"] as const) {
     await nextTurn();
     assert.deepEqual(texts(), [...expected, "另一条笔记"]);
     const final = [...expected, "另一条笔记"];
-    assert.deepEqual((await notes.complete?.())?.map((note) => note.text), final);
+    assert.deepEqual((await notes.complete())?.map((note) => note.text), final);
     earlier.resolve();
     await nextTurn();
     assert.deepEqual(texts(), final);

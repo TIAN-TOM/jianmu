@@ -164,6 +164,7 @@ export const PANEL_ZH = {
     overviewLabel: "模型生成的概览",
     needTranscript: "要先读到字幕",
     exportStudy: "导出学习稿",
+    exportScope: "含本视频的全部笔记，文件未加密。",
     transcriptLabel: "字幕",
   },
 
@@ -191,6 +192,7 @@ export const PANEL_ZH = {
     content: "笔记内容",
     save: "保存",
     nothingToExport: "没有可以导出的笔记",
+    exportFailed: "没能读全笔记，未导出文件。请检查笔记后重试。",
     allNotes: "全部笔记",
     count: (count: number) => `${count} 条`,
     exportMarkdown: "导出 Markdown",

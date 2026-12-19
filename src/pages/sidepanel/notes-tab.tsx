@@ -207,8 +207,8 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
     });
   };
   const exportNotes = async (): Promise<void> => {
-    const all = panel.notes.complete ? await panel.notes.complete() : state.notes;
-    if (!all) return panel.say(t.nothingToExport);
+    const all = await panel.notes.complete();
+    if (!all) return panel.say(t.exportFailed);
     const title = state.scope === "video" ? (shown[0]?.snapshot.title ?? "") : t.allNotes;
     const file = notesExport(all, { grouped: state.scope === "all", title }, uiLang.peek());
     if (!file) return panel.say(t.nothingToExport);
