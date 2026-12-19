@@ -935,9 +935,10 @@ const editDatabase = (page, puts, deletes = {}) =>
 
 test("侧边栏：选编辑后能直接输入，取消和保存都把焦点还给同一条笔记的操作按钮", async (ctx) => {
   const from = await ctx.open("pages/options.html");
+  const title = "示例课程第一讲｜如何比较索引列序及实际扫描行数";
   const notes = [1, 2].map((i) => ({
     id: `note_focus_${i}`, kind: "note", origin: "user", video: VIDEO, atSec: i, createdAt: i, updatedAt: i,
-    snapshot: { title: FIRST_TITLE, author: FIRST_AUTHOR }, text: `正文${i}`,
+    snapshot: { title, author: "自造软件课程频道" }, text: `正文${i}`,
   }));
   await editDatabase(from, { notes });
   try {
@@ -946,26 +947,38 @@ test("侧边栏：选编辑后能直接输入，取消和保存都把焦点还�
       await tap(panel, ".mode-row [aria-label='笔记']");
       await waitIn(panel, "可以切到全部笔记", `!!document.querySelector(".notes .segment:last-child")`);
       await tap(panel, ".notes .segment:last-child");
-      const first = 'document.querySelector(".notes .note")?.dataset.id';
-      await waitIn(panel, "全部笔记按更新时间排列", `${first} === "note_focus_2"`);
-      const row = '.note[data-id="note_focus_1"]';
-      const trigger = `${row} .menu-anchor > button`;
-      await waitIn(panel, "列出第二条", `!!document.querySelector('${trigger}')`);
-      assert.equal(await panel.evaluate(`document.querySelector('${trigger}').getAttribute("aria-label")`), `笔记操作 · 0:01 · ${FIRST_TITLE}`);
-      for (const action of ["取消", "保存"]) {
-        await tap(panel, trigger);
-        assert.ok(await clickText(panel, `${row} .menu-item`, "编辑"));
-        await waitIn(panel, "焦点进编辑框", `document.activeElement.matches('${row} textarea')`);
-        await panel.insertText("改");
-        const draft = await panel.evaluate("document.activeElement.value");
-        assert.match(draft, /改/);
-        await panel.press("Tab");
-        if (action === "取消") await panel.press("Tab");
-        assert.equal(await panel.evaluate("document.activeElement.textContent.trim()"), action);
-        await panel.pressEnter();
-        await waitIn(panel, "正文符合操作", `${textOf(`${row} .note-text`)} === ${JSON.stringify(action === "取消" ? notes[0].text : draft)}`);
-        if (action === "保存") await waitIn(panel, "保存后这条移到最前", `${first} === "note_focus_1"`);
-        await waitIn(panel, "焦点回到同一条笔记的操作按钮", `document.activeElement.matches('${trigger}')`);
+      const size = await panel.evaluate("[innerWidth, innerHeight]");
+      try {
+        await panel.setWidth(320, 600);
+        await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 125 });
+        const first = 'document.querySelector(".notes .note")?.dataset.id';
+        await waitIn(panel, "全部笔记按更新时间排列", `${first} === "note_focus_2"`);
+        const row = '.note[data-id="note_focus_1"]';
+        const trigger = `${row} .menu-anchor > button`;
+        await waitIn(panel, "列出第二条", `!!document.querySelector('${trigger}')`);
+        assert.equal(await panel.evaluate(`document.querySelector('${trigger}').getAttribute("aria-label")`), `笔记操作 · 0:01 · ${title}`);
+        assert.ok(await panel.evaluate(`[...document.querySelectorAll(".notes .note")].every(el => {
+          const r = el.querySelector(".menu-anchor button").getBoundingClientRect();
+          return el.scrollWidth <= el.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth;
+        })`), "长片名不会把操作按钮挤出窄栏");
+        for (const action of ["取消", "保存"]) {
+          await tap(panel, trigger);
+          assert.ok(await clickText(panel, `${row} .menu-item`, "编辑"));
+          await waitIn(panel, "焦点进编辑框", `document.activeElement.matches('${row} textarea')`);
+          await panel.insertText("改");
+          const draft = await panel.evaluate("document.activeElement.value");
+          assert.match(draft, /改/);
+          await panel.press("Tab");
+          if (action === "取消") await panel.press("Tab");
+          assert.equal(await panel.evaluate("document.activeElement.textContent.trim()"), action);
+          await panel.pressEnter();
+          await waitIn(panel, "正文符合操作", `${textOf(`${row} .note-text`)} === ${JSON.stringify(action === "取消" ? notes[0].text : draft)}`);
+          if (action === "保存") await waitIn(panel, "保存后这条移到最前", `${first} === "note_focus_1"`);
+          await waitIn(panel, "焦点回到同一条笔记的操作按钮", `document.activeElement.matches('${trigger}')`);
+        }
+      } finally {
+        await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 100 });
+        await panel.setWidth(...size);
       }
     });
   } finally {

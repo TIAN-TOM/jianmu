@@ -63,6 +63,7 @@ function NoteItem({
   const failed = draft?.failed;
   const saving = draft?.saving;
   const here = note.video === panel.follow.target.value.video;
+  const time = formatDuration(note.atSec);
   const p = panelText();
   const t = p.notes;
   const input = useRef<HTMLTextAreaElement>(null);
@@ -97,7 +98,7 @@ function NoteItem({
         ) : (
           <a class="stamp" href={note.url} target="_blank" rel="noreferrer">
             <Icon name="external" />
-            {formatDuration(note.atSec)}
+            {time}
           </a>
         )}
         {showVideo && note.snapshot.title ? (
@@ -113,7 +114,7 @@ function NoteItem({
         {note.polishing ? <span class="note-flag">{t.polishing}</span> : null}
         <Menu
           label={t.actions}
-          context={showVideo && note.snapshot.title ? `${formatDuration(note.atSec)} · ${note.snapshot.title}` : formatDuration(note.atSec)}
+          context={showVideo && note.snapshot.title ? `${time} · ${note.snapshot.title}` : time}
           items={[
             { label: t.copyText, onSelect: () => void copyText(panel, note.text) },
             { label: t.copyLink, onSelect: () => void copyText(panel, note.url) },
