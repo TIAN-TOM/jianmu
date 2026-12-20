@@ -24,6 +24,8 @@ export function officialRecordText(record: OfficialRecord | undefined, item: Tri
       return t.needLogin;
     default:
       if (record.reason === "RATE_LIMITED") return t.rateLimited;
+      if (record.reason === "TRIAGE_LIST_CHANGED") return t.listChanged;
+      if (record.reason === "VIDEO_CHANGED") return record.skipTranscriptCache ? t.creatorChanged : t.listChanged;
       return t.failed(errorCopy((record.reason ?? "BACKGROUND_FAILED") as ErrorCode, undefined, lang).cause);
   }
 }

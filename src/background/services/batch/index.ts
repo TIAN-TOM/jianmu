@@ -195,13 +195,14 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
       run.halt.abort();
       return;
     }
-    const { official, verdict, unavailable, failure } = outcome;
+    const { official, display, verdict, unavailable, failure } = outcome;
     emit(run, {
       type: "triage.item",
       step,
       video: item.videoKey,
       done,
       ...(official ? { official } : {}),
+      ...(display ? { display } : {}),
       ...(verdict ? { verdict } : {}),
       ...(unavailable ? { unavailable } : {}),
       ...(failure ? { failure: { code: failure.code, ...(failure.said ? { said: failure.said } : {}) } } : {}),
@@ -249,7 +250,8 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
     const currentItems = new Map(latest.list.items.map((item) => [item.videoKey, item]));
     if (todo.some((item) => {
       const now = currentItems.get(item.videoKey);
-      return !now || now.available === false || !sameListedVideo(item, now) || official[item.videoKey]?.fingerprint !== latest.official[item.videoKey]?.fingerprint;
+      return !now || now.available === false || !sameListedVideo(item, now) || official[item.videoKey]?.fingerprint !== latest.official[item.videoKey]?.fingerprint ||
+        official[item.videoKey]?.skipTranscriptCache !== latest.official[item.videoKey]?.skipTranscriptCache;
     })) return refuse(run, "TRIAGE_LIST_CHANGED");
     Object.assign(run, { total: todo.length, skipped: list.items.length - todo.length });
     emit(run, { type: "triage.started", step: "verdict", total: run.total, skipped: run.skipped, joined: false });

@@ -17,7 +17,7 @@ import { assembleImported, createImports } from "./imports.ts";
 import { createLight, type JoinableRead, type ReadingGuides } from "./light.ts";
 import { createMismatchMemory, timelineMismatch } from "./memory.ts";
 import { createOfficials, PLATFORM_RETRY_MS, type OfficialRead } from "./official.ts";
-import { readFromSite, type ReadGuides, type SiteAccess } from "./read.ts";
+import { readFromSite, sameVideo, type ReadGuides, type SiteAccess } from "./read.ts";
 import {
   chaptersView,
   createTranscriptWriter,
@@ -377,9 +377,9 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
   // 只读缓存：缓存和内存里记着的那份，导入的文件不拿来组装，一个请求都不发。官方总结的占位只接还在路上的回填。
   async function cacheOnly(video: VideoKey, lang: string, version?: string): Promise<TranscriptReply> {
     const cached = await cache.load(video);
-    if (hasTranscript(cached, lang) && (!version || cached.info.mediaVersion === version)) return ok(viewOf(video, await officials.settled(video, cached), true));
+    if (hasTranscript(cached, lang) && (!version || (cached.info.mediaVersion === version && sameVideo(cached.info, video)))) return ok(viewOf(video, await officials.settled(video, cached), true));
     const remembered = memory.get(video, lang);
-    return remembered && (!version || remembered.info.mediaVersion === version) ? ok(viewOf(video, await officials.settled(video, remembered), false, { subtitleMismatch: true })) : fail("NOT_CACHED");
+    return remembered && (!version || (remembered.info.mediaVersion === version && sameVideo(remembered.info, video))) ? ok(viewOf(video, await officials.settled(video, remembered), false, { subtitleMismatch: true })) : fail("NOT_CACHED");
   }
 
   const service: TranscriptService = {

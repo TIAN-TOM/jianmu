@@ -298,3 +298,13 @@ test("看不了的视频按原因换说法：付费内容不读，其余是视�
   assert.equal(describe("UNPLAYABLE", "something-else", "zh"), describe("UNPLAYABLE", undefined, "zh"));
   assert.equal(describe("NETWORK", "paid", "zh"), describe("NETWORK", undefined, "zh"), "别的码不认这几个说明");
 });
+
+test("速览只看指定媒体版本时，还要核对缓存中视频信息的 BV 和分 P，不能只看仓库键和 CID", async () => {
+  for (const wrong of [OTHER_REF, { ...REF, segment: 2 }]) {
+    const info = { ...sampleInfo(REF), ref: wrong };
+    const h = harness({ seed: [cachedRow(ZH, { info })] });
+    const found = await h.service.get(REF, { mode: "cache-only", expectedMediaVersion: info.mediaVersion });
+    assert.deepEqual(found, { ok: false, code: "NOT_CACHED" });
+    assert.deepEqual(h.site.calls, []);
+  }
+});

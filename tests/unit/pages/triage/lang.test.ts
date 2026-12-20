@@ -90,3 +90,15 @@ test("选繁体时状态行和确认是繁体", async () => {
   assert.equal(officialRecordText(undefined, SNAPSHOT.list?.items[0] as never, "zh-Hant"), "尚未取得官方總結");
   assert.equal(triageTextOf("zh-Hant"), TRIAGE_HANT);
 });
+
+test("同一视频的缓存作者不符和列表本身已变，分别指向再次获取总结和重读列表", () => {
+  const item = SNAPSHOT.list!.items[0]!;
+  const changed = { status: "failed", reason: "VIDEO_CHANGED" };
+  for (const lang of ["zh", "zh-Hant", "en"] as const) {
+    const { record } = triageTextOf(lang);
+    assert.equal(officialRecordText(changed, item, lang), record.listChanged);
+    assert.equal(officialRecordText({ ...changed, skipTranscriptCache: true }, item, lang), record.creatorChanged);
+    assert.equal(officialRecordText({ ...changed, reason: "TRIAGE_LIST_CHANGED", skipTranscriptCache: true }, item, lang), record.listChanged);
+    assert.notEqual(record.listChanged, record.creatorChanged);
+  }
+});

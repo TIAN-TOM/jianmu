@@ -58,6 +58,15 @@ export interface TriageSnapshot {
   readonly running: TriageStep | null;
 }
 
+/** 本轮已核实的空白栏位，只给对应的速览列表显示，不存进稍后再看或送去写结论。 */
+export interface TriageDisplay {
+  readonly listAt: number;
+  readonly mediaVersion: string;
+  readonly channelId: string;
+  readonly title?: string;
+  readonly ownerName?: string;
+}
+
 export type TriageOut =
   /** 读状态和订阅之间任务已结束，页面可重新读取本机结果。 */
   | { readonly type: "triage.idle" }
@@ -73,6 +82,7 @@ export type TriageOut =
       readonly video: VideoKey;
       readonly done: number;
       readonly official?: OfficialRecord;
+      readonly display?: TriageDisplay;
       readonly verdict?: TriageVerdict;
       readonly unavailable?: true;
       readonly failure?: BatchFailure;
