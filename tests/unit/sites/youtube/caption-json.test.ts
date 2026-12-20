@@ -35,7 +35,14 @@ test("读不懂、时间倒着走、超出上限：整份不用，返回 null，
   assert.equal(parse({ events: [{ tStartMs: (PANEL_LIMITS.seconds + 1) * 1000, segs: [{ utf8: "x" }] }] }), null);
 });
 
-test("每句照上限截断", () => {
-  const long = "x".repeat(PANEL_LIMITS.cueText + 10);
-  assert.equal(parse({ events: [{ tStartMs: 0, segs: [{ utf8: long }] }] })?.[0]?.text.length, PANEL_LIMITS.cueText);
+test("超长一句按原时间分段，保留全文且仍受总字数和条数限制", () => {
+  const long = "x".repeat(PANEL_LIMITS.cueText - 1) + "🧭 the end";
+  const body = { events: [{ tStartMs: 4000, segs: [{ utf8: long }] }] };
+  const rows = parse(body);
+  assert.ok(rows);
+  assert.equal(rows.map((row) => row.text).join(""), long);
+  assert.ok(rows.every((row) => row.start === 4 && row.text.length <= PANEL_LIMITS.cueText));
+  assert.equal(rows[1]?.text, "🧭 the end");
+  assert.equal(parse(body, { ...PANEL_LIMITS, totalText: PANEL_LIMITS.cueText }), null);
+  assert.equal(parse(body, { ...PANEL_LIMITS, cues: 1 }), null);
 });

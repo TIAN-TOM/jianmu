@@ -24,7 +24,7 @@ export const TUBE_VIDEOS = Object.freeze({
   jmTube00004: { layout: "modern", title: "样例新面板没章节", author: "样例频道", channel: "@sample.channel", label: "", lines: ["plain modern line one", "plain modern line two"] },
   jmTube00005: { layout: "modern", title: "样例新面板没有默认轨", author: "样例频道", channel: "@sample.channel", label: "", lines: ["unmarked line one", "unmarked line two"] },
   jmTube00006: { layout: "modern", title: "样例自动生成的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["auto line one", "auto line two"] },
-  jmTube00007: { layout: "modern", emptyPlayerTracks: true, title: "样例卡片上生成的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["card line one", "card line two"] },
+  jmTube00007: { layout: "modern", emptyPlayerTracks: true, missingTitle: true, title: "样例卡片上生成的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["card line one", "card line two"] },
   jmTube00008: { layout: "modern", lateEntry: true, title: "样例入口晚出来的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["late line one", "late line two"] },
   jmTube00009: { layout: "modern", playerOnly: true, title: "样例只有播放器字幕的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["player line one", "player line two", "player line three"] },
   jmTube00010: { layout: "modern", noCaptions: true, lateEntry: true, title: "样例没有字幕的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: [] },
@@ -197,7 +197,7 @@ function classicPageHtml(id) {
  * 旧面板和新式面板的空壳都关着留在页面上。段落的时间、给读屏的一句和正文各占一块。
  * 入口晚出来的视频起初简介里没有入口，页面上的 e2eShowEntryLater(毫秒) 过这么久再放上去。
  * 只有播放器字幕的视频页面上没有入口也没有文字稿面板的空壳（只留一个不带标记的关着的面板），播放器上多一个字幕按钮。
- * @param {string} id @param {{ layout: string, lateEntry?: boolean, playerOnly?: boolean, noCaptions?: boolean, emptyPlayerTracks?: boolean, title: string, author: string, channel: string, lines: readonly string[] }} video
+ * @param {string} id @param {{ layout: string, lateEntry?: boolean, playerOnly?: boolean, noCaptions?: boolean, emptyPlayerTracks?: boolean, missingTitle?: boolean, title: string, author: string, channel: string, lines: readonly string[] }} video
  */
 function modernPageHtml(id, video) {
   const chapters = video.layout === "chapters";
@@ -236,7 +236,12 @@ function modernPageHtml(id, video) {
       <div id="primary">
         <div class="html5-video-player" id="movie_player"><video class="html5-main-video" muted autoplay loop src="${QUIET_MEDIA_PATH}"></video>${video.playerOnly ? '<button class="ytp-subtitles-button ytp-button" aria-pressed="false" id="e2e-captions"></button>' : ""}</div>
         <ytd-watch-metadata>
-          <h1>${video.title}</h1>
+          <h1>${video.missingTitle ? "" : video.title}</h1>
+          ${video.missingTitle ? `<div itemscope itemtype="https://schema.org/VideoObject">
+            <link itemprop="url" href="${tubeWatchPage(id)}">
+            <meta itemprop="videoId" content="${id}">
+            <meta itemprop="name" content="${video.title}">
+          </div>` : ""}
           <ytd-channel-name><a href="/${video.channel}">${video.author}</a></ytd-channel-name>
           <div id="description-inline-expander">样例简介</div>
         </ytd-watch-metadata>

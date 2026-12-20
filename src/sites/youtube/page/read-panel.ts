@@ -5,11 +5,11 @@ import { repeat } from "../../../core/concurrency.ts";
 import type { VideoRef } from "../../../core/video-ref.ts";
 import { advertising, captionButton, ENTRY, LANGUAGE_LABEL, MAIN_VIDEO, openPanelOf, PANELS, searching, SEGMENTS, SEGMENT_TEXT, SEGMENT_TIME, transcriptShell, videoOnPage } from "./panel-dom.ts";
 import {
+  appendCue,
   END_SLACK_SEC,
   PANEL_LIMITS,
   type PanelCue,
   type PanelCurrent,
-  type PanelInfo,
   type PanelRequest,
   type PanelSnapshot,
   type PanelState,
@@ -17,12 +17,9 @@ import {
   type PlayerTracks,
 } from "./panel-types.ts";
 import { squash } from "./values.ts";
+import { mediaDuration, pageInfo } from "./video-info.ts";
 
-// 观看页的标题、作者和简介。
-const TITLE = "ytd-watch-metadata h1";
-const AUTHOR = "ytd-watch-metadata ytd-channel-name a";
 const METADATA = "ytd-watch-metadata";
-const DESCRIPTION = "ytd-watch-metadata #description-inline-expander";
 
 const TIME = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/;
 // 段落签名的校验和：32 位 FNV-1a。只用来看出变没变，不防伪造。
@@ -82,18 +79,18 @@ function checksumOf(texts: readonly string[]): string {
   return hash.toString(16);
 }
 
-/** 一段的时间和文字。时间认不出的段落不要。 */
+/** 一段的时间和文字，读不全时交给调用方等页面补齐。 */
 function cueOf(segment: Element): PanelCue | null {
   const timeNode = segment.querySelector(SEGMENT_TIME);
   const textNode = segment.querySelector(SEGMENT_TEXT);
   const time = squash(timeNode?.textContent);
   const whole = squash(segment.textContent);
   // 新式面板没有这两个类名：时间是开头那一截，剩下的是文字。
-  const leading = time || (/^(\d{1,2}(?::\d{2}){1,2})\b/.exec(whole)?.[1] ?? "");
+  const leading = time || (/^(\d{1,2}(?::\d{2}){1,2})(?![\d:])/.exec(whole)?.[1] ?? "");
   const start = parseTimestamp(leading);
   if (start === null) return null;
   const text = textNode ? squash(textNode.textContent) : squash(whole.slice(whole.indexOf(leading) + leading.length));
-  return text ? { start, text: clip(text, PANEL_LIMITS.cueText) } : null;
+  return text ? { start, text } : null;
 }
 
 export function createPanelReader({
@@ -125,6 +122,7 @@ export function createPanelReader({
   let reopenedFor = "";
   /** 上次看段落时搜索框里有没有字：搜索滤空、清掉搜索词恢复的段落都不是页面新取来的。 */
   let wasSearching = false;
+  let lastLabel = "";
   let stamp = 0;
   /** 上次看到的段落签名，比它变了才算段落变了。 */
   let lastContent = "";
@@ -136,12 +134,14 @@ export function createPanelReader({
 
   const videoNow = (): string => videoOnPage(document, currentRef());
 
-  /** 段落的签名：段数、语言菜单的名字和全部段落文字的校验和。按钮这些别的控件不在里面。 */
+  const labelOf = (panel: Element | null): string => clip(squash(panel?.querySelector(LANGUAGE_LABEL)?.textContent), PANEL_LIMITS.label);
+
+  /** 只看段落判断归属。换视频后语言菜单可能先更新，旧正文仍然属于原视频。 */
   const contentOf = (panel: Element | null): string => {
     const segments = panel ? Array.from(panel.querySelectorAll(SEGMENTS)) : [];
     if (segments.length === 0) return "";
     const texts = segments.map((segment) => squash(segment.textContent));
-    return [String(segments.length), squash(document.querySelector(LANGUAGE_LABEL)?.textContent), checksumOf(texts)].join("\n");
+    return [String(segments.length), checksumOf(texts)].join("\n");
   };
 
   // 面板有变化时看段落本身变没变：变了才判这些字幕属于谁。只看打开着的那个面板，关上了段落就算没了。
@@ -157,15 +157,19 @@ export function createPanelReader({
     wasExpanded = open;
     const filtering = searching(panel);
     const afterSearch = filtering || wasSearching;
+    const label = labelOf(panel);
+    const controlsChanged = wasSearching !== filtering || lastLabel !== label;
     wasSearching = filtering;
+    lastLabel = label;
     const previous = lastContent;
     const content = contentOf(panel);
-    // 换成的新面板里还是同一份内容：归属照旧。
+    if (content === previous && !controlsChanged) return;
+    stamp += 1;
+    lastChangeTime = now();
+    // 只改了搜索词或语言菜单：让旧快照失效，不改变正文归属。
     if (content === previous) return;
     if (replaced) fresh = true;
     lastContent = content;
-    stamp += 1;
-    lastChangeTime = now();
     if (!content) {
       // 搜索把段落滤空了不算面板清空：清掉搜索词以后回来的还是原来那份。
       if (!filtering) {
@@ -206,6 +210,7 @@ export function createPanelReader({
     // 接上时就在的内容记下来但不认；关着的面板里留着的段落也记下，之后原样打开时同样认不出。
     const { panel: open } = openPanelOf(panels);
     lastContent = contentOf(open);
+    lastLabel = labelOf(open);
     fresh = lastContent === "";
     wasExpanded = open !== null;
     lastOpen = open;
@@ -218,20 +223,8 @@ export function createPanelReader({
   attached = true;
   const stopAttach = every(ATTACH_MS, attach);
 
-  function info(videoId: string): PanelInfo {
-    const video = videoId && !advertising(document) ? document.querySelector<HTMLVideoElement>(MAIN_VIDEO) : null;
-    const duration = video && Number.isFinite(video.duration) && video.duration > 0 && video.duration <= PANEL_LIMITS.seconds ? video.duration : 0;
-    const title = squash(document.querySelector(TITLE)?.textContent);
-    const author = squash(document.querySelector(AUTHOR)?.textContent);
-    const channel = channelId();
-    return {
-      title: clip(title, PANEL_LIMITS.title),
-      author: clip(author, PANEL_LIMITS.author),
-      channelId: channel && channel.length <= PANEL_LIMITS.channelId ? channel : null,
-      description: clip((document.querySelector(DESCRIPTION)?.textContent ?? "").trim(), PANEL_LIMITS.description),
-      durationSec: duration,
-    };
-  }
+  const mainVideo = (videoId: string): HTMLVideoElement | null =>
+    videoId && !advertising(document) ? document.querySelector<HTMLVideoElement>(MAIN_VIDEO) : null;
 
   function closedState(panels: readonly Element[]): "loading" | "closed" | "no-entry" {
     // 观看页的标题区都还没出来时只是没加载完，不说没有入口。
@@ -264,8 +257,14 @@ export function createPanelReader({
     if (segments.length === 0 || segments.length > PANEL_LIMITS.cues) return { state: "loading", cues: [] };
     if (owner === null) return { state: "reopen", cues: [] };
     if (!videoId || owner !== videoId) return { state: "stale", cues: [] };
-    const cues = segments.flatMap((segment) => cueOf(segment) ?? []);
-    if (cues.length === 0) return { state: "loading", cues: [] };
+    const cues: PanelCue[] = [];
+    let total = 0;
+    for (const segment of segments) {
+      const cue = cueOf(segment);
+      if (!cue) return { state: "loading", cues: [] };
+      total += cue.text.length;
+      if (total > PANEL_LIMITS.totalText || !appendCue(cues, cue, PANEL_LIMITS)) return { state: "loading", cues: [] };
+    }
     return { state: "ready", cues };
   }
 
@@ -296,12 +295,11 @@ export function createPanelReader({
         await sleep(SETTLE_MS / 2);
         continue;
       }
-      const details = info(videoId);
+      const details = pageInfo(document, videoId, channelId(), mainVideo(videoId));
       const usable = videoId === asked && state === "ready" && plausible(cues, details.durationSec);
       const shown: PanelState = state === "ready" && !usable ? "stale" : state;
       const ready = shown === "ready";
-      const label = clip(squash(document.querySelector(LANGUAGE_LABEL)?.textContent), PANEL_LIMITS.label);
-      return { videoId, state: shown, stamp, label, cues: ready ? cues : [], info: details, player: ready ? playerTracks() : null };
+      return { videoId, state: shown, stamp, label: lastLabel, cues: ready ? cues : [], info: details, player: ready ? playerTracks() : null };
     }
   }
 
@@ -313,7 +311,8 @@ export function createPanelReader({
       if (request?.type === "youtube.panel") return snapshot(videoId);
       if (request?.type === "youtube.current") {
         changed();
-        return Promise.resolve({ videoId: videoNow(), stamp, label: clip(squash(document.querySelector(LANGUAGE_LABEL)?.textContent), PANEL_LIMITS.label) });
+        const current = videoNow();
+        return Promise.resolve({ videoId: current, stamp, label: lastLabel, durationSec: mediaDuration(mainVideo(current)) });
       }
       if (request?.type === "youtube.tracks") return Promise.resolve(tracksForCard(videoId));
       return null;

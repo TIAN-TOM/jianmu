@@ -53,7 +53,7 @@ export const readCaughtCaptions: PlayerFallback = async ({ videoId, durationSec,
   const { caption } = reply;
   if (!caption) return malformed("player-reply");
   // 接住的不是要读的这个视频：一律不用。
-  if (caption.videoId !== videoId) return fail("VIDEO_CHANGED");
+  if (caption.videoId !== videoId || (reply.player && reply.player.videoId !== videoId)) return fail("VIDEO_CHANGED");
   const lines = parseCaptionJson(caption.text, PANEL_LIMITS);
   if (!lines) return malformed("player-captions");
   const last = lines.at(-1);

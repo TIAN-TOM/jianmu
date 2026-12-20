@@ -96,6 +96,24 @@ test("播放器的轨对不上：来源未确认，语言按正文认，不猜",
   assert.equal(trackOfCaption({ ...TRACKS, tracks: [...TRACKS.tracks, ...TRACKS.tracks] }, caption() as never), null, "对上不止一条");
 });
 
+test("播放器的轨道表和接住的字幕明确指向不同视频：放弃这份字幕", async () => {
+  const response = await readCaughtCaptions({
+    videoId: ID, durationSec: 120, ask: async () => ({ ok: true, answer: caught({}, { ...TRACKS, videoId: OTHER }) }),
+  });
+  assert.deepEqual(response, { ok: false, code: "VIDEO_CHANGED" });
+});
+
+test("播放器字幕交回前再用刚加载的时长核对；来源语言和正文冲突时标为未确认", async () => {
+  const text = JSON.stringify({ events: [{ tStartMs: 200_000, segs: [{ utf8: "这是一句中文字幕" }] }] });
+  const { track, cues } = await readAll({
+    panel: noEntry({ info: { ...INFO, durationSec: 0 } }), captions: caught({ text }),
+    current: { videoId: ID, stamp: 0, label: "", durationSec: 120 },
+  });
+  assert.equal(track?.kind, "unconfirmed");
+  assert.equal(track?.lang, "zh");
+  assert.equal(cues?.ok, false);
+});
+
 test("没接住、开着没接住、在播广告、视频换了、回答不对：各有各的结果，正文一句都不交", async () => {
   const table = [
     [{ outcome: "not-caught", caption: null, player: null }, { ok: false, code: "UNAVAILABLE", detail: "player-none" }],

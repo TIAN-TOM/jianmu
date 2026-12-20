@@ -53,6 +53,63 @@ test("单 P 标题缺失时用分 P 名，分 P 时长缺失时只在单 P 视�
   assert.equal(value(parseVideoInfo(parts, { ...REF, segment: 2 })).durationSec, 0, "不能按整片时长误判短分 P 字幕残缺");
 });
 
+test("当前分 P 时长缺失，向本页已确认视频身份的播放器补一次，其他分 P 不动", async () => {
+  const fake = site(() => json(200, viewEnvelope({ duration: 900, pages: [{ page: 1, cid: 111, duration: 600 }, { page: 2, cid: 222 }] })));
+  const ctx = siteCtx(fake);
+  const asked: unknown[] = [];
+  ctx.page = { ask: async (message) => {
+    asked.push(message);
+    return { ok: true, value: { status: "playing", atSec: 40, durationSec: 300.5 } };
+  } };
+  const info = value(await readVideoInfo(createBiliHttp(), { ...REF, segment: 2 }, ctx));
+  assert.deepEqual(asked, [{ type: "player.getState", req: { video: `bilibili:${BVID}:p2` } }]);
+  assert.equal(info.durationSec, 300.5);
+  assert.deepEqual(info.segments?.map((part) => part.durationSec), [600, 300.5]);
+  assert.deepEqual(fake.requests.map((request) => request.endpoint), [NAV_URL, VIEW_URL]);
+});
+
+test("播放器说换片、正在播广告、时长不可信或页面断开时，保留已核对的视频信息，不猜时长", async () => {
+  for (const reply of [
+    { ok: false, code: "VIDEO_CHANGED" },
+    { ok: true, value: { status: "ad", atSec: 2, durationSec: 15 } },
+    { ok: true, value: { status: "paused", atSec: 200, durationSec: 90 } },
+    { ok: true, value: { status: "playing", atSec: 0, durationSec: "200" } },
+    { ok: true, value: { status: "playing", atSec: 0, durationSec: Number.POSITIVE_INFINITY } },
+    null,
+  ]) {
+    const fake = site(() => json(200, viewEnvelope({ duration: 0, pages: [] })));
+    const ctx = siteCtx(fake);
+    ctx.page = { ask: () => reply ? Promise.resolve(reply) : Promise.reject(new Error("页面已关闭")) };
+    const info = value(await readVideoInfo(createBiliHttp(), REF, ctx));
+    assert.equal(info.durationSec, 0);
+    assert.equal(info.mediaVersion, "2002");
+  }
+});
+
+test("已有时长、付费或视频归属不符，均不另问页面", async () => {
+  for (const extra of [{}, { rights: { pay: 1 } }, { bvid: "BV1Sample999" }]) {
+    const fake = site(() => json(200, viewEnvelope(extra)));
+    const ctx = siteCtx(fake);
+    let calls = 0;
+    ctx.page = { ask: async () => { calls += 1; return null; } };
+    await readVideoInfo(createBiliHttp(), REF, ctx);
+    assert.equal(calls, 0);
+  }
+});
+
+test("等待播放器补时长时取消：即使页面仍回了数据也不继续", async () => {
+  const fake = site(() => json(200, viewEnvelope({ duration: 0, pages: [] })));
+  const controller = new AbortController();
+  const ctx = siteCtx(fake, undefined, controller.signal);
+  ctx.page = { ask: async (_req, signal) => {
+    controller.abort();
+    assert.equal(signal.aborted, true);
+    return { ok: true, value: { status: "paused", atSec: 0, durationSec: 10 } };
+  } };
+  const result = failure(await readVideoInfo(createBiliHttp(), REF, ctx));
+  assert.equal(result.detail, "aborted");
+});
+
 test("媒体编号只认正整数或其十进制写法，不能把坏数据凑成另一个编号", () => {
   for (const cid of [true, [2002], -2, 1.7, "2e3", Number.MAX_SAFE_INTEGER + 1]) {
     assert.equal(failure(parseVideoInfo(viewData({ pages: [{ page: 1, cid }] }), REF)).code, "MALFORMED");

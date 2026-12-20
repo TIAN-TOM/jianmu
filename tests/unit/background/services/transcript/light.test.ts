@@ -86,6 +86,7 @@ test("没缓存时问视频信息和官方总结，再列一次字幕轨：不�
   assert.equal(result.official?.summary, "官方摘要");
   assert.equal("transcript" in result, false);
   assert.deepEqual(await h.rows(), [], "不新建字幕缓存条目");
+  assert.deepEqual(h.ctxTabs, [TAB], "只有卡片发起时，缺失时长可向卡片所在的播放页核对");
 });
 
 test("没缓存时带回本机已有的概览和结论", async () => {
@@ -641,6 +642,7 @@ test("后台为「打开就出结论」问时长（不带标签页）：只问�
   const h = rig({ site: noTracks });
   const reply = guides(await h.service.light(REF));
   assert.deepEqual(methods(h), ["readOfficialSummary", "readVideoInfo"]);
+  assert.deepEqual(h.ctxTabs, [undefined]);
   assert.equal(reply.transcriptError, undefined);
 });
 

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { VideoRef } from "../../../../src/core/video-ref.ts";
-import type { PanelSnapshot, PlayerTracks } from "../../../../src/sites/youtube/page/panel-types.ts";
+import { PANEL_LIMITS, type PanelSnapshot, type PlayerTracks } from "../../../../src/sites/youtube/page/panel-types.ts";
 import { createPanelReader, parseTimestamp } from "../../../../src/sites/youtube/page/read-panel.ts";
 
 const ID = "jmSample0001";
@@ -100,7 +100,7 @@ function world(href = `https://www.youtube.com/watch?v=${ID}`) {
   const fill = (panel: FakeNode, segments: FakeNode[], label = "English (auto-generated)") => {
     panel.attributes.set("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED");
     panel.lists.set(SEGMENTS, segments);
-    document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode(label));
+    panel.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode(label));
     observers.get(panel)?.();
     clock += 1000;
   };
@@ -165,6 +165,105 @@ test("读到面板时才问一次播放器上的字幕轨列表，原样放进�
   assert.equal(asked, 1);
 });
 
+const META_TITLE = "ytd-watch-metadata h1";
+const META_AUTHOR = "ytd-watch-metadata ytd-channel-name a";
+const META_DESCRIPTION = "ytd-watch-metadata #description-inline-expander";
+const OBJECTS = '[itemscope][itemtype$="/VideoObject"]';
+const watch = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+
+function meta(node: FakeNode, selector: string, content: string, attribute = "content"): void {
+  const tag = new FakeNode();
+  tag.attributes.set(attribute, content);
+  node.found.set(selector, tag);
+}
+
+function withBackup() {
+  const w = world();
+  const extra = new FakeNode();
+  w.document.lists.set(OBJECTS, [extra]);
+  meta(extra, ':scope > link[itemprop="url"]', watch(ID), "href");
+  meta(extra, ':scope > meta[itemprop="videoId"]', ID);
+  meta(extra, ':scope > meta[itemprop="name"]', "自造的标题");
+  meta(extra, ':scope > [itemprop="author"] [itemprop="name"]', "自造频道");
+  meta(extra, ':scope > meta[itemprop="channelId"]', "UCsample0000000000000001");
+  meta(extra, ':scope > meta[itemprop="description"]', "备注中已有的简介");
+  meta(extra, ':scope > meta[itemprop="duration"]', "PT2M0S");
+  return { ...w, extra };
+}
+
+test("观看页的标题、作者、简介和时长还没显示：同一视频的页面标记可以补齐", async () => {
+  const w = withBackup();
+  w.document.found.delete(META_TITLE);
+  w.document.found.delete(META_AUTHOR);
+  w.document.found.delete(META_DESCRIPTION);
+  w.video.duration = Number.NaN;
+  const { info } = await w.ask(w.makeReader());
+  assert.deepEqual(info, { title: "自造的标题", author: "自造频道", description: "备注中已有的简介", channelId: "UCsample0000000000000001", durationSec: 120 });
+});
+
+test("视频编号、链接、标题、作者、频道或时长不符：不采纳冲突的补充信息，保留看得见的内容", async () => {
+  for (const conflict of [
+    (extra: FakeNode) => meta(extra, ':scope > meta[itemprop="videoId"]', OTHER),
+    (extra: FakeNode) => meta(extra, ':scope > link[itemprop="url"]', watch(OTHER), "href"),
+    (extra: FakeNode) => meta(extra, ':scope > link[itemprop="url"]', "https://example.test/watch?v=" + ID, "href"),
+    (extra: FakeNode) => meta(extra, ':scope > meta[itemprop="name"]', "上一条视频"),
+    (extra: FakeNode) => meta(extra, ':scope > [itemprop="author"] [itemprop="name"]', "另一个频道"),
+    (extra: FakeNode) => meta(extra, ':scope > meta[itemprop="channelId"]', "UCsample0000000000000002"),
+    (extra: FakeNode) => meta(extra, ':scope > meta[itemprop="duration"]', "PT1H3M"),
+  ]) {
+    const w = withBackup();
+    w.document.found.delete(META_DESCRIPTION);
+    conflict(w.extra);
+    const { info } = await w.ask(w.makeReader());
+    assert.deepEqual(info, { title: "自造的标题", author: "自造频道", description: "", channelId: "UCsample0000000000000001", durationSec: 120 });
+  }
+});
+
+test("站内换视频、广告或直播：不把上一个视频的资料或不确定的时长拿来判断", async () => {
+  const w = withBackup();
+  w.document.found.delete(META_TITLE);
+  w.video.duration = Number.POSITIVE_INFINITY;
+  const reader = w.makeReader();
+  assert.equal((await w.ask(reader)).info.durationSec, 0);
+  w.video.duration = 15;
+  w.document.found.set("ytd-watch-flexy .html5-video-player", Object.assign(new FakeNode(), { classList: { contains: (name: string) => name === "ad-showing" } }));
+  assert.equal((await w.ask(reader)).info.durationSec, 0);
+  w.go(OTHER);
+  assert.equal((await w.ask(reader, OTHER)).info.title, "");
+});
+
+test("没有结构化条目时，页头标题仅在链接确实指向当前视频时可用", async () => {
+  const w = world();
+  w.document.found.delete(META_TITLE);
+  meta(w.document, 'head meta[property="og:title"]', "页头标题");
+  const reader = w.makeReader();
+  assert.equal((await w.ask(reader)).info.title, "");
+  meta(w.document, 'head meta[property="og:url"]', watch(ID));
+  assert.equal((await w.ask(reader)).info.title, "页头标题");
+  w.go(OTHER);
+  assert.equal((await w.ask(reader, OTHER)).info.title, "");
+});
+
+test("两个备用标题冲突、同一编号有多个结构化条目或时长不合理时不选一个猜", async () => {
+  const w = withBackup();
+  w.document.found.delete(META_TITLE);
+  const reader = w.makeReader();
+  meta(w.document, 'head meta[property="og:url"]', watch(ID));
+  meta(w.document, 'head meta[property="og:title"]', "不同的标题");
+  assert.equal((await w.ask(reader)).info.title, "");
+  w.document.found.delete('head meta[property="og:title"]');
+  w.document.lists.set(OBJECTS, [w.extra, w.extra]);
+  assert.equal((await w.ask(reader)).info.title, "");
+  w.document.lists.set(OBJECTS, [w.extra]);
+  w.video.duration = Number.NaN;
+  for (const duration of ["PT25H", "0:10", "PT-1M", "PT", "PT0S"]) {
+    meta(w.extra, ':scope > meta[itemprop="duration"]', duration);
+    assert.equal((await w.ask(reader)).info.durationSec, 0);
+  }
+  meta(w.extra, ':scope > meta[itemprop="duration"]', "PT1H3M4.5S");
+  assert.equal((await w.ask(reader)).info.durationSec, 3784.5);
+});
+
 test("后台只问字幕轨：有文字稿面板时即使播放器轨道表是空的也不报没有字幕，不打开面板", async () => {
   const w = world();
   const player: PlayerTracks = { videoId: ID, tracks: [], defaultIndex: null, hasDefault: null, playable: true };
@@ -216,15 +315,41 @@ test("只问字幕轨时遇到无标识的文字稿面板：只看入口和结�
   assert.deepEqual(await reader.handle({ type: "youtube.tracks", req: { videoId: ID } }), { videoId: ID, player, noEntry: false });
 });
 
-test("新式段落没有类名：时间是开头那一截，剩下的是文字；时间认不出的段落不要", async () => {
+test("新式段落没有类名：时间是开头那一截，剩下的是文字", async () => {
   const w = world();
   const panel = w.addPanel();
   const reader = w.makeReader();
-  w.fill(panel, [new FakeNode("0:01 新式的第一句"), new FakeNode("没有时间的一段"), new FakeNode("1:02 新式的第二句")]);
+  w.fill(panel, [new FakeNode("0:01 新式的第一句"), new FakeNode("1:02 新式的第二句")]);
   assert.deepEqual((await w.ask(reader)).cues, [
     { start: 1, text: "新式的第一句" },
     { start: 62, text: "新式的第二句" },
   ]);
+});
+
+test("中间一段没有时间或正文，不能把剩余段落说成全文；页面补齐后可以读取", async () => {
+  const w = world();
+  const panel = w.addPanel();
+  const reader = w.makeReader();
+  for (const broken of [new FakeNode("没有时间的一段"), classic("0:03", "   "), classic("0:77", "无效时间")]) {
+    w.fill(panel, [classic("0:00", "第一句"), broken, classic("0:05", "第三句")]);
+    const snapshot = await w.ask(reader);
+    assert.notEqual(snapshot.state, "ready");
+    assert.deepEqual(snapshot.cues, []);
+  }
+  w.fill(panel, [classic("0:00", "第一句"), classic("0:03", "第二句"), classic("0:05", "第三句")]);
+  assert.equal((await w.ask(reader)).cues.length, 3);
+});
+
+test("面板里一段特别长：保留整段正文和同一个起点，不把表情拆坏", async () => {
+  const w = world();
+  const panel = w.addPanel();
+  const reader = w.makeReader();
+  const long = "甲".repeat(PANEL_LIMITS.cueText - 1) + "🏔结尾";
+  w.fill(panel, [classic("0:02", long)]);
+  const { cues } = await w.ask(reader);
+  assert.equal(cues.map((cue) => cue.text).join(""), long);
+  assert.ok(cues.every((cue) => cue.start === 2 && cue.text.length <= PANEL_LIMITS.cueText));
+  assert.equal(cues[1]?.text, "🏔结尾");
 });
 
 test("面板没展开报 closed，页面上连入口都没有报 no-entry", async () => {
@@ -281,9 +406,36 @@ test("换了视频以后面板里只有语言菜单这类别的东西变了：�
   w.fill(panel, [classic("0:00", "上一个视频的一句")]);
   w.go(OTHER);
   // 页面改了语言菜单的名字，面板有变化，段落还是上一个视频的。
-  w.document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode("English"));
   w.fill(panel, [classic("0:00", "上一个视频的一句")], "English");
   assert.equal((await w.ask(reader, OTHER)).state, "stale");
+});
+
+test("关了再开但仅语言菜单变化：原视频的相同段落仍不能归到新视频", async () => {
+  const w = world();
+  const panel = w.addPanel();
+  const reader = w.makeReader();
+  const old = [classic("0:00", "Original text")];
+  w.document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode("English"));
+  w.fill(panel, old, "English");
+  w.go(OTHER);
+  w.close(panel);
+  w.document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode("Deutsch"));
+  w.fill(panel, old, "Deutsch");
+  assert.equal((await w.ask(reader, OTHER)).state, "stale");
+});
+
+test("只使用打开的面板内的语言菜单；搜索框刚输入但列表还没动，也要让后台知道快照过期", async () => {
+  const w = world();
+  const panel = w.addPanel();
+  const reader = w.makeReader();
+  w.document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode("Deutsch"));
+  const lines = [classic("0:00", "Original text")];
+  w.fill(panel, lines, "English");
+  const snapshot = await w.ask(reader);
+  assert.equal(snapshot.label, "English");
+  search(w, panel, "text", lines);
+  const current = await reader.handle({ type: "youtube.current", req: { videoId: ID } });
+  assert.ok(current && "stamp" in current && current.stamp > snapshot.stamp);
 });
 
 test("播广告时不拿视频元素的时长：那是广告的", async () => {
