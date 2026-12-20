@@ -1,5 +1,4 @@
-// 翻译端口两个方向的消息，整理字幕（补标点、改同音错字）也走这条。侧边栏连着端口发起，后台分批请求模型，每批回来就推给页面；
-// 页面关掉端口只退订自己，订阅的页面都走了才停下还没开始的批次。
+// 翻译和整理共用端口。卡片每轮单独连接，只能处理本机已有的当前字幕。
 import type { ErrorCode } from "../../core/errors.ts";
 import type { TextTarget, TranscriptRef } from "../../core/notes/records.ts";
 import type { TaskView } from "../../core/tasks.ts";
@@ -12,7 +11,21 @@ export type TranslateIn =
   /** 翻译这个视频现在的字幕。fromSec：从这一秒往后的先译，前面的随后补齐。 */
   /** storedOnly：只交回本机已经存着的，不请求模型（打开视频时取之前整理好的结果）。 */
   /** tabId：视频所在的标签页，它换了视频或关掉时停下。 */
-  | { readonly type: "translate.start"; readonly video: VideoKey; readonly fromSec?: number; readonly purpose?: TextPurpose; readonly storedOnly?: true; readonly tabId?: number }
+  | {
+      readonly type: "translate.start";
+      readonly video: VideoKey;
+      readonly fromSec?: number;
+      readonly purpose?: TextPurpose;
+      readonly storedOnly?: true;
+      /** 只有侧边栏能带。卡片一律按发送方取。 */
+      readonly tabId?: number;
+      /** 以下只给卡片：读取和确认都要带正在看的字幕指纹，确认还要带目标与待处理段数。 */
+      readonly fingerprint?: string;
+      readonly target?: TextTarget;
+      readonly pending?: number;
+      /** 仅主动请求可带本页仍保留的分段编号，不能附正文或补发这些段落。 */
+      readonly retained?: readonly string[];
+    }
   /** 停掉这个页面发起或接上的翻译。 */
   | { readonly type: "translate.stop" };
 
@@ -29,6 +42,8 @@ export type TranslateOut =
       readonly type: "translate.started";
       readonly task: TaskView;
       readonly joined: boolean;
+      /** 卡片上的停止只交给本标签页发起的任务，原端口断开后允许同一标签页重新接手。 */
+      readonly canStop?: boolean;
       readonly transcript: TranscriptRef;
       readonly target: TextTarget;
       readonly pending: number;
@@ -52,6 +67,10 @@ export type TranslateOut =
       readonly state: "completed" | "failed" | "canceled";
       readonly totalBatches: number;
       readonly failedBatches: number;
+      /** 卡片读完本机结果后，在这里拿到确认所需的目标、指纹和最多还要处理的段数。 */
+      readonly target?: TextTarget;
+      readonly fingerprint?: string;
+      readonly pending?: number;
       /** 全部失败时的原因。 */
       readonly failure?: TranslateFailure;
       readonly saveFailed?: true;

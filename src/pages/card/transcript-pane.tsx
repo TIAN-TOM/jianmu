@@ -1,18 +1,21 @@
 // 查看字幕不会自动操作视频页。查本机、手动读取、导入及失效处理见 reader.ts。
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { describe } from "../../core/errors.ts";
-import { splitMatches, textMatcher } from "../../core/highlight.ts";
+import { splitMatches } from "../../core/highlight.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { TranscriptSegment } from "../../core/transcript/segment.ts";
 import { parseVideoKey } from "../../core/video-ref.ts";
-import type { TranscriptView } from "../../shared/messages/transcript.ts";
+import type { TranscriptMode, TranscriptView } from "../../shared/messages/transcript.ts";
 import { captionsInPage } from "../../sites/rules.ts";
 import { downloadFile } from "../shared/download.ts";
 import { sharedText } from "../shared/text.ts";
 import { Icon } from "../shared/ui/icon.tsx";
 import { uiLang } from "../shared/ui-lang.ts";
-import { activeIndex, copyTextOf, srtOf } from "../sidepanel/reading.ts";
+import { activeIndex, copyTextOf, srtOf, transcriptRows } from "../sidepanel/reading.ts";
 import { safeFileName, trackLabel } from "../sidepanel/files.ts";
+import { LanguageBar, LanguagePicker, type LanguageSetup } from "./language-bar.tsx";
+import { languageText } from "./language-text.ts";
+import type { Lines as ResultLines } from "./languages.ts";
 import { readerText } from "./reader-text.ts";
 import type { Reader, ReaderSource } from "./reader.ts";
 import { cardText } from "./text.ts";
@@ -20,7 +23,7 @@ import { cardText } from "./text.ts";
 // 长视频只挂当前这一页。搜索、导出和播放位置都使用完整列表。
 const PAGE_SIZE = 80;
 
-interface Props {
+interface Props extends LanguageSetup {
   readonly reader: Reader;
   readonly source: ReaderSource;
   readonly active: boolean;
@@ -54,7 +57,7 @@ function ImportButton({ reader }: Pick<Props, "reader">) {
   const t = readerText();
   return (
     <>
-      <button type="button" class="reader-button" title={t.importHint} disabled={reader.changing.value || reader.reading.value}
+      <button type="button" class="reader-button" title={t.importHint} disabled={reader.sourceBusy()}
         onClick={(event) => { if (event.isTrusted) file.current?.click(); }}>
         <Icon name="upload" />{t.importFile}
       </button>
@@ -67,23 +70,30 @@ function ImportButton({ reader }: Pick<Props, "reader">) {
   );
 }
 
-function FileTools({ reader, view, onCopy }: { reader: Reader; view: TranscriptView; onCopy: (text: string) => void }) {
+interface Shown {
+  readonly mode: TranscriptMode;
+  readonly translated: ResultLines;
+  readonly tidied: ResultLines;
+}
+
+function FileTools({ reader, view, onCopy, shown }: { reader: Reader; view: TranscriptView; onCopy: (text: string) => void; shown: Shown }) {
   const t = readerText();
   const [confirm, setConfirm] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
   const { transcript, info, video } = view;
   const { segments, cues } = transcript;
+  const filesLabel = transcript.fileName ? languageText().imported : languageText().files;
   const close = () => { if (menu.current) menu.current.open = false; };
   return (
     <details class="reader-file-tools" ref={menu} onToggle={(event) => { if (!event.currentTarget.open) setConfirm(false); }}>
-      <summary aria-label={t.tools} title={t.tools}><Icon name="download" /></summary>
+      <summary aria-label={filesLabel} title={filesLabel}><Icon name="files" /></summary>
       <div class="reader-file-actions">
-        <button type="button" class="reader-button" onClick={(event) => { if (!event.isTrusted) return; close(); onCopy(copyTextOf(segments, "original", {})); }}>
+        <button type="button" class="reader-button" onClick={(event) => { if (!event.isTrusted) return; close(); onCopy(copyTextOf(segments, shown.mode, shown.translated, shown.tidied)); }}>
           <Icon name="copy" />{t.copyAll}
         </button>
         <button type="button" class="reader-button" onClick={(event) => {
           if (!event.isTrusted) return;
-          downloadFile(`${safeFileName(info.title, video)}.srt`, [srtOf(segments, cues, info.durationSec, "original", {})], "text/plain;charset=utf-8");
+          downloadFile(`${safeFileName(info.title, video)}.srt`, [srtOf(segments, cues, info.durationSec, shown.mode, shown.translated, shown.tidied)], "text/plain;charset=utf-8");
           close();
         }}><Icon name="download" />{t.srt}</button>
         {transcript.fileName ? (
@@ -91,18 +101,22 @@ function FileTools({ reader, view, onCopy }: { reader: Reader; view: TranscriptV
             <div class="reader-confirm">
               <p>{t.confirmRemove}</p>
               <button type="button" class="reader-button" onClick={() => setConfirm(false)}>{cardText().cancel}</button>
-              <button type="button" class="reader-button" disabled={reader.changing.value} onClick={(event) => {
+              <button type="button" class="reader-button" disabled={reader.sourceBusy()} onClick={(event) => {
                 if (event.isTrusted) void reader.changeFile(null);
               }}>{t.remove}</button>
             </div>
-          ) : <button type="button" class="reader-button" onClick={() => setConfirm(true)}>{t.removeImport}</button>
+          ) : <button type="button" class="reader-button" disabled={reader.sourceBusy()} onClick={() => setConfirm(true)}>{t.removeImport}</button>
         ) : <ImportButton reader={reader} />}
       </div>
     </details>
   );
 }
 
-function Lines({ reader, view, source, active, onSeek, onAsk, onNote }: Props & { view: TranscriptView }) {
+function marked(text: string, query: string) {
+  return query ? splitMatches(text, query).map((part, key) => part.hit ? <mark key={key}>{part.text}</mark> : part.text) : text;
+}
+
+function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, setup, openSettings }: Props & { view: TranscriptView }) {
   const t = readerText();
   const { transcript, tracks, video } = view;
   const { segments } = transcript;
@@ -120,11 +134,15 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote }: Props & 
   const requested = reader.sourceAt.value;
   const [located, setLocated] = useState(-1);
   const needle = query.trim();
-  const found = useMemo(() => {
-    if (!needle) return segments;
-    const matches = textMatcher(needle);
-    return segments.filter((row) => matches(row.text));
-  }, [needle, segments]);
+  const languages = reader.languages;
+  const display = languages.mode.value;
+  const mode = display === "tidy" ? "original" : display;
+  const translated = languages.translate.lines.value;
+  const tidied = languages.tidy.lines.value;
+  const shown = { mode, translated, tidied: display === "tidy" ? tidied : {} };
+  const busy = reader.reading.value || reader.changing.value;
+  const found = useMemo(() => transcriptRows(segments, mode, translated, tidied, display === "tidy", needle),
+    [segments, mode, display, translated, tidied, needle]);
   const total = Math.ceil(found.length / PAGE_SIZE);
   const part = follow && !needle && current >= 0 ? Math.floor(current / PAGE_SIZE) : Math.min(page, Math.max(0, total - 1));
   const rows = found.slice(part * PAGE_SIZE, (part + 1) * PAGE_SIZE);
@@ -172,20 +190,24 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote }: Props & 
     if (area.top < top || area.bottom > bounds.bottom) {
       body.scrollTop += area.top - top - Math.max(0, (bounds.bottom - top - area.height) / 3);
     }
-  }, [active, follow, current, needle]);
+  }, [active, follow, current, needle, display, translated, tidied]);
   useEffect(() => {
     if (!active) return;
     const node = list.current?.closest<HTMLElement>(".card-body");
     if (!node) return;
     const key = (event: KeyboardEvent) => {
+      if (event.target instanceof Element && event.target.closest("input, textarea, select")) return;
       if (event.key === "PageDown" || event.key === "PageUp" || event.key === "Home" || event.key === "End" || event.key.startsWith("Arrow")) browse();
     };
-    node.addEventListener("wheel", browse, { passive: true });
-    node.addEventListener("touchstart", browse, { passive: true });
+    const scroll = (event: Event) => {
+      if (!(event.target instanceof Element) || !event.target.closest(".reader-transcript-head")) browse();
+    };
+    node.addEventListener("wheel", scroll, { passive: true });
+    node.addEventListener("touchstart", scroll, { passive: true });
     node.addEventListener("keydown", key);
     return () => {
-      node.removeEventListener("wheel", browse);
-      node.removeEventListener("touchstart", browse);
+      node.removeEventListener("wheel", scroll);
+      node.removeEventListener("touchstart", scroll);
       node.removeEventListener("keydown", key);
     };
   }, [active, follow, part]);
@@ -222,7 +244,7 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote }: Props & 
       <div class="reader-transcript-head" ref={toolbar}>
         <div class="reader-source">
           {switchable ? (
-            <select class="reader-track" aria-label={t.track} value={transcript.trackId} disabled={reader.reading.value || reader.changing.value}
+            <select class="reader-track" aria-label={t.track} value={transcript.trackId} disabled={reader.sourceBusy()}
               onChange={(event) => {
                 const track = tracks.find((item) => item.trackId === event.currentTarget.value);
                 if (track && event.isTrusted) void reader.read(track.lang);
@@ -235,19 +257,28 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote }: Props & 
               if (current < 0) { setCopied(t.positionUnknown); return; }
               setTools(null); setQuery(""); setLocated(-1); setFollow(true); setPage(Math.floor(current / PAGE_SIZE));
           }}><Icon name="target" /></button>
-          <FileTools reader={reader} view={view} onCopy={copy} />
+          <FileTools reader={reader} view={view} onCopy={copy} shown={shown} />
         </div>
-        <div class="reader-search" role="search">
-          <Icon name="search" />
-          <input type="search" aria-label={t.search} placeholder={t.search} value={query} autoComplete="off"
-            onInput={(event) => { setQuery(event.currentTarget.value); changePage(0); }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !event.isComposing && query) {
-                event.preventDefault(); event.stopPropagation(); setQuery(""); changePage(0);
-              }
-            }} />
-          {needle ? <span role="status">{t.results(found.length)}</span> : null}
+        <div class="reader-filter">
+          <div class="reader-search" role="search">
+            <Icon name="search" />
+            <input type="search" aria-label={t.search} placeholder={languageText().find} value={query} autoComplete="off"
+              onInput={(event) => { setQuery(event.currentTarget.value); changePage(0); }}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && !event.isComposing && query) {
+                  event.preventDefault(); event.stopPropagation(); setQuery(""); changePage(0);
+                }
+              }} />
+          </div>
+          <LanguagePicker model={languages} busy={busy} onChoose={() => {
+            setManual(""); setCopied(""); setTools(null);
+            const menu = toolbar.current?.querySelector("details");
+            if (menu) menu.open = false;
+          }} />
         </div>
+        {needle ? <span class="reader-matches" role="status">{t.results(found.length)}</span> : null}
+        <LanguageBar model={languages} active={active} at={segments[current]?.start} busy={busy}
+          ready={ready} setup={setup} openSettings={openSettings} />
         {copied ? <p class="reader-feedback" role="status">{copied}</p> : null}
         {manual ? (
           <div class="reader-manual">
@@ -261,22 +292,27 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote }: Props & 
       {view.refreshMismatched ? <p class="card-note" role="status">{t.originalKept}</p> : null}
       {needle && found.length === 0 ? <p class="card-note">{t.noMatches}</p> : null}
       <ol class="reader-lines" ref={list}>
-        {rows.map((segment) => {
+        {rows.map(({ segment, main, sub, extra }) => {
+          const text = [main, sub, ...extra].filter(Boolean).join("\n");
           const time = formatDuration(segment.start);
           const open = tools === segment.id;
           return (
             <li key={segment.id} data-located={segment === segments[located] ? "" : undefined} aria-current={segment === segments[current] ? "true" : undefined}>
               <button type="button" class="reader-time" aria-label={sharedText().jumpTo(time)} onClick={() => onSeek(segment.start)}>{time}</button>
-              <span class="reader-line">{needle ? splitMatches(segment.text, needle).map((s) => s.hit ? <mark>{s.text}</mark> : s.text) : segment.text}</span>
+              <span class="reader-line">
+                {marked(main, needle)}
+                {sub && <span class="reader-line-extra">{marked(sub, needle)}</span>}
+                {extra.map((line) => <span class="reader-line-extra" key={line}>{marked(line, needle)}</span>)}
+              </span>
               <button type="button" class="reader-dot" aria-expanded={open} aria-label={`${t.tools} ${time}`} title={t.tools}
                 onClick={() => { browse(); setTools(open ? null : segment.id); }}>
                 <Icon name="chevron" />
               </button>
               {open ? (
                 <div class="reader-line-actions">
-                  <button type="button" class="reader-button" aria-label={t.copyLine(time)} onClick={(event) => { if (event.isTrusted) void copy(segment.text); }}><Icon name="copy" />{t.copy}</button>
-                  <button type="button" class="reader-button" aria-label={t.askLine(time)} onClick={() => onAsk(segment.text)}><Icon name="message" />{t.ask}</button>
-                  <button type="button" class="reader-button" aria-label={t.saveLine(time)} onClick={() => onNote(segment.start, segment.text)}><Icon name="note" />{t.save}</button>
+                  <button type="button" class="reader-button" aria-label={t.copyLine(time)} onClick={(event) => { if (event.isTrusted) void copy(text); }}><Icon name="copy" />{t.copy}</button>
+                  <button type="button" class="reader-button" aria-label={t.askLine(time)} onClick={() => onAsk(text)}><Icon name="message" />{t.ask}</button>
+                  <button type="button" class="reader-button" aria-label={t.saveLine(time)} onClick={() => onNote(segment.start, text)}><Icon name="note" />{t.save}</button>
                 </div>
               ) : null}
             </li>

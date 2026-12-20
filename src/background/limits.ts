@@ -18,7 +18,7 @@ export function createRateLimit({ limit, windowMs, now }: RateLimitDeps): () => 
   };
 }
 
-// 卡片发起的概览、重新生成、补失败块、用官方总结写结论和提问，合起来每分钟最多 3 次。正常用的人在卡片上点一次「生成概览」要等几十秒到几分钟，
+// 卡片发起的概览、重新生成、补失败块、用官方总结写结论、提问、翻译和整理字幕，合起来每分钟最多 3 次。正常用的人在卡片上点一次「生成概览」要等几十秒到几分钟，
 // 一分钟里连开三个视频已经很多；卡片被劫持时用户每点一下视频就是一个新视频的概览，这里把它压住。
 export const CARD_GENERATE_LIMIT = 3;
 export const CARD_GENERATE_WINDOW_MS = 60_000;

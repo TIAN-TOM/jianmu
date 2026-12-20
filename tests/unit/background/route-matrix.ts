@@ -52,7 +52,7 @@ export const ROUTE_MATRIX: readonly MatrixRow[] = [
   ...row(["verdict.fromOfficial"], { ...PANEL_ONLY, card: true, content: [], beforeEnable: false }),
   ...row(["qa.ask", "qa.history"], { ...PAGES, card: true, content: [], beforeEnable: false }),
   ...row(["qa.delete", "explain.selection"], { ...PAGES, card: false, content: [], beforeEnable: false }),
-  ...row(["translate"], { ...PANEL_ONLY, card: false, content: [], beforeEnable: false }, true),
+  ...row(["translate"], { ...PANEL_ONLY, card: true, content: [], beforeEnable: false }, true),
   ...row(["notes.save", "notes.list", "notes.update"], { ...PAGES, card: true, content: [], beforeEnable: false }),
   ...row(["notes.delete"], { ...PAGES, card: false, content: [], beforeEnable: false }),
   ...row(["notes.saveAtTime"], { ...NO_PAGES, card: false, content: BOTH, beforeEnable: false }),

@@ -5,6 +5,7 @@ import { cardPanelText } from "../shared/card-panel-text.ts";
 import { uiLang } from "../shared/ui-lang.ts";
 import { CardAnswer, CardAskBox } from "./ask-view.tsx";
 import type { AskState } from "./ask.ts";
+import { LanguageProgress } from "./language-bar.tsx";
 import type { CardActions } from "./card.tsx";
 import type { Reader, ReaderSource, Section } from "./reader.ts";
 import { readerText } from "./reader-text.ts";
@@ -121,9 +122,10 @@ export function ReaderPanes({ reader, source, actions, view, ready, setup, ask, 
   return (
     <>
       <ReaderNav active={active} onChange={reader.show} />
+      {active !== "transcript" ? <LanguageProgress model={reader.languages} /> : null}
       <Pane name="overview" active={active}>{children}</Pane>
       <Pane name="transcript" active={active}>
-        <TranscriptPane reader={reader} source={source} active={active === "transcript"}
+        <TranscriptPane ready={ready} setup={setup} openSettings={actions.openSettings} reader={reader} source={source} active={active === "transcript"}
           onSeek={actions.seek} onAsk={onAsk} onNote={onNote} />
       </Pane>
       <Pane name="questions" active={active}>

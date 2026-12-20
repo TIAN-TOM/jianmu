@@ -11,7 +11,7 @@ import { ANTHROPIC, OPENAI, SKIPPED_VIDEO, VIDEOS } from "./fixtures.mjs";
 /**
  * 一次模型请求。video 是视频的编号（fixtures 里 VIDEOS 的键），认不出时是空串。
  * @typedef {{ host: string, path: string, cookie: string, unexpected: boolean, at: number, answeredAt?: number, aborted?: true, abortedAt?: number,
- *   provider: string, kind: "analysis" | "verdict" | "qa" | "tidy" | "frame" | "probe" | "models" | "test" | "", video: string, held?: true, image?: true,
+ *   provider: string, kind: "analysis" | "verdict" | "qa" | "translate" | "tidy" | "frame" | "probe" | "models" | "test" | "", video: string, held?: true, image?: true,
  *   frame?: { title: string, context: string } }} ModelCall
  * frame 是解释画面时提示词里的视频标题和前后字幕。
  */
@@ -61,12 +61,13 @@ const PLAIN_REPLIES = { probe: "红色", frame: "模拟服务的画面解释：�
 /** 设置页「测试连接」按语言发的那句话 → 模型照着回的词。 @type {Readonly<Record<string, string>>} */
 const TEST_PROMPTS = { "回复两个字：可用": "可用", "回覆兩個字：可用": "可用", "Reply with one word: OK": "OK" };
 
-/** @param {string} prompt @returns {"analysis" | "verdict" | "qa" | "tidy" | "frame" | "probe" | "test" | ""} */
+/** @param {string} prompt @returns {"analysis" | "verdict" | "qa" | "translate" | "tidy" | "frame" | "probe" | "test" | ""} */
 function kindOf(prompt) {
   if (Object.hasOwn(TEST_PROMPTS, prompt.trim())) return "test";
   if (prompt.includes("这张小图是什么颜色")) return "probe";
   if (prompt.includes("这一帧的时间：")) return "frame";
   if (prompt.includes("你在整理视频字幕")) return "tidy";
+  if (prompt.includes("你在给视频字幕做翻译")) return "translate";
   if (prompt.includes("用户的问题：")) return "qa";
   if (prompt.includes("各章：")) return "verdict";
   if (/本次范围：\d+:\d{2}/.test(prompt) && prompt.includes("这一段的字幕：")) return "analysis";
@@ -76,12 +77,12 @@ function kindOf(prompt) {
 /**
  * 概览块的章节和金句放在本块起点那一秒，结论按提示词的格式写（粗筛样例里有 3 星和 1 星），问答引用字幕第一句的时间点。
  * 整理字幕给每一条末尾补个句号。
- * @param {"analysis" | "verdict" | "qa" | "tidy"} kind @param {string} prompt
+ * @param {"analysis" | "verdict" | "qa" | "translate" | "tidy"} kind @param {string} prompt
  */
 function resultOf(kind, prompt) {
-  if (kind === "tidy") {
+  if (kind === "tidy" || kind === "translate") {
     const input = JSON.parse(prompt.slice(prompt.lastIndexOf('{"segments":[')));
-    return { segments: input.segments.map((/** @type {{ id: string, text: string }} */ item) => ({ id: item.id, text: `${item.text}。` })) };
+    return { segments: input.segments.map((/** @type {{ id: string, text: string }} */ item) => ({ id: item.id, text: kind === "tidy" ? `${item.text}。` : "A line from the sample video." })) };
   }
   if (kind === "verdict") {
     // 重点章节标第一章：照提示词的要求抄它开头的时间点。标题译名一律给空串，侧边栏顶上照旧是原标题，测试按原标题认视频；显示译名的样子在页面测试里核对。
@@ -220,7 +221,7 @@ export function createModelServices({ record }) {
         return undefined;
       }
       serial += 1;
-      const text = (call.kind === "test" ? TEST_PROMPTS[prompt.trim()] : PLAIN_REPLIES[call.kind]) ?? JSON.stringify(resultOf(/** @type {"analysis" | "verdict" | "qa" | "tidy"} */ (call.kind), prompt));
+      const text = (call.kind === "test" ? TEST_PROMPTS[prompt.trim()] : PLAIN_REPLIES[call.kind]) ?? JSON.stringify(resultOf(/** @type {"analysis" | "verdict" | "qa" | "translate" | "tidy"} */ (call.kind), prompt));
       send(res, 200, completion(protocol, body?.model ?? service.model, text, serial));
       call.answeredAt = Date.now();
       return undefined;
