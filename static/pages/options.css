@@ -528,6 +528,11 @@ details.field[open] {
   margin-top: var(--space-2);
 }
 
+.image-probe {
+  margin-top: var(--space-2);
+  align-items: center;
+}
+
 .feature-label {
   color: var(--text-muted);
 }
