@@ -224,3 +224,30 @@ test("同一视频的另一张卡片导入时，未打开字幕页签也只查�
   assert.deepEqual(fake.ports, []);
   stop();
 });
+
+test("文件确认与付费确认相互独立。打开文件预览撤销原字幕的发送确认，处理中不更换字幕", async () => {
+  const value = source();
+  const { reader, fake } = await setup(value);
+  const model = reader.languages;
+  model.choose("translated");
+  const fingerprint = value.transcript.ref.fingerprint;
+  fake.ports[0]!.push({ type: "translate.done", state: "completed", totalBatches: 0, failedBatches: 0, target: "en", pending: 1, fingerprint });
+  model.arm(true, 1000);
+  assert.ok(model.armed.peek());
+  await reader.changeFile(file(), details);
+  const review = reader.importPreview.peek();
+  assert.ok(review);
+  assert.equal(model.armed.peek(), null);
+  model.confirm(true, undefined, 1600);
+  assert.equal(fake.ports.length, 1);
+  reader.cancelImport();
+  model.arm(true, 2000);
+  model.confirm(true, undefined, 2600);
+  assert.equal(fake.ports.length, 2);
+  await reader.confirmImport(review);
+  await reader.changeFile(file(), details);
+  await reader.changeFile(null);
+  assert.equal(reader.importPreview.peek(), null);
+  assert.deepEqual(fake.sent, []);
+  assert.equal(reader.sourceBusy(), true);
+});

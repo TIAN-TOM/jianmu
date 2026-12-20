@@ -8,7 +8,7 @@ import type { PageApi } from "../shared/api.ts";
 import { downloadFile } from "../shared/download.ts";
 import { learningExport } from "../sidepanel/files.ts";
 import { createCardLanguages } from "./languages.ts";
-import { createFileImport } from "./import-preview.ts";
+import { createFileImport, type VideoDetails } from "./import-preview.ts";
 import { createCardNotes, readAllCardNotes } from "./notes-pane-model.ts";
 import { creatorSections, lineOrigin } from "./reader-evidence.ts";
 import type { CardView } from "./view.ts";
@@ -99,13 +99,17 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
     canStart: () => alive && section.peek() === "transcript" && !reading.peek() && !languages.running(),
     refresh: () => { clearTranscript(); return local(); },
   });
-  const { changing, fileError, importPreview, changeFile, confirmImport, cancelImport } = files;
+  const { changing, fileError, importPreview, confirmImport, cancelImport } = files;
+  function changeFile(file: File | null, card?: VideoDetails) {
+    languages.disarm();
+    return files.changeFile(file, card);
+  }
 
   const origin = computed(() => lineOrigin(video, transcript.value));
   const creator = computed(() => changing.value || (reading.value && !readError.value)
     ? [] : creatorSections(video, transcript.value ?? readError.value, readError.value));
 
-  // 处理中的任务保留原来的字幕源和停止入口。文件确认期间不允许另起读取。
+  // 处理中的任务保留原来的字幕源和停止入口。文件确认期间停用隐藏的选轨控件。
   const sourceBusy = () => changing.value || reading.value || !!languages.running() || !!importPreview.value;
 
   function show(next: Section) {
@@ -214,9 +218,11 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
       show("transcript");
     },
     read(lang?: string) {
-      if (!alive || sourceBusy()) return;
-      visited = true;
+      if (!alive || reading.peek() || changing.peek() || languages.running()) return;
+      // 即使从其他入口重新读取，也不能沿用旧文件或旧语言的确认。
       cancelImport();
+      languages.disarm();
+      visited = true;
       fileError.value = "";
       return load({ video, mode: "read", ...(lang ? { lang } : {}) });
     },
