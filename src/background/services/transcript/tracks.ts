@@ -3,7 +3,7 @@
 // 一次读取的所有下载共用一份总预算（点名语言时重新列轨后的那轮也算在内），从第一次下载开始算，
 // 到点中止这次读取的环境，剩不到 1 秒就不再开始新的一条。
 import { fail, type Failure } from "../../../core/errors.ts";
-import { baseLang } from "../../../core/transcript/language.ts";
+import { baseLang, guessSubtitleLanguage } from "../../../core/transcript/language.ts";
 import { subtitleTimelineMismatch } from "../../../core/transcript/mismatch.ts";
 import type { CaptionTrack, Cue, SiteCtx, SiteResult, SiteService, VideoInfo } from "../../../sites/types.ts";
 import type { Timers } from "../../tasks.ts";
@@ -86,9 +86,25 @@ export type Downloaded =
   | { readonly ok: true; readonly track: CaptionTrack; readonly cues: readonly Cue[] }
   | { readonly ok: false; readonly failure: Failure; readonly relist: boolean };
 
-/** 用另一份字幕纠正时间轴，至少要有真实时间，空文件和时间全是零的占位数据都不算。 */
-export function fitsTimeline(cues: readonly Cue[], durationSec: number): boolean {
-  return cues.some((cue) => cue.start > 0 || cue.duration > 0) && !subtitleTimelineMismatch(cues, durationSec);
+/** 自动换掉有正文的字幕比首次选轨更保守。只剩开头或末尾、字数骤减、文字和语种矛盾时留着原文和警告。 */
+export function canReplaceMismatch(original: readonly Cue[], cues: readonly Cue[], durationSec: number, lang: string): boolean {
+  const first = cues[0];
+  if (!first || (cues.at(-1)?.start ?? 0) <= first.start || !(durationSec > 0)) return false;
+  let last = 0;
+  let chars = 0;
+  for (const cue of cues) {
+    last = Math.max(last, cue.start + cue.duration);
+    chars += cue.text.trim().length;
+  }
+  // 至少跨过片长的三分之一，片尾只留五秒误差。原字幕越界部分不计入可对照的字数。
+  if (last - first.start < durationSec / 3 || last > durationSec + 5) return false;
+  const originalChars = original.reduce((sum, cue) => sum + (cue.start <= durationSec ? cue.text.trim().length : 0), 0);
+  if (chars < originalChars / 2) return false;
+  // 只凭文字能区分的是中文、日文、韩文和其他文字，不能据此分辨两种拉丁字母语言。
+  const code = baseLang(lang);
+  const detected = baseLang(guessSubtitleLanguage(cues.slice(0, 80)));
+  const cjk = ["zh", "ja", "ko"];
+  return code === detected || (!cjk.includes(code) && !cjk.includes(detected));
 }
 
 export async function downloadFirst({ site, info, candidates, ctx, budget }: DownloadInput): Promise<Downloaded> {
@@ -109,7 +125,7 @@ export async function downloadFirst({ site, info, candidates, ctx, budget }: Dow
       if (mismatch) return mismatch;
       continue;
     }
-    if (mismatch) return fitsTimeline(result.value, info.durationSec) ? { ok: true, track, cues: result.value } : mismatch;
+    if (mismatch) return canReplaceMismatch(mismatch.cues, result.value, info.durationSec, track.lang) ? { ok: true, track, cues: result.value } : mismatch;
     if (!result.value.length) continue;
     const found = { ok: true as const, track, cues: result.value };
     if (!subtitleTimelineMismatch(result.value, info.durationSec)) return found;

@@ -13,7 +13,7 @@ import type { Cue, OfficialSummary, SiteCtx, SiteResult, VideoInfo } from "../..
 import { errorLabel, type Log } from "../../log.ts";
 import type { Timers } from "../../tasks.ts";
 import type { ReadGuides } from "./read.ts";
-import { fitsTimeline } from "./tracks.ts";
+import { canReplaceMismatch } from "./tracks.ts";
 import { recordOf, type CachedTranscript, type StoredOfficial, type TranscriptRecord, type TranscriptWriter } from "./write.ts";
 
 /** 官方总结附带的 AI 字幕当不当字幕用：视频没有字幕轨，或者字幕列表、字幕文件读不成时拿它兜底。 */
@@ -217,7 +217,7 @@ export function createOfficials({ writer, guard, timers, log, captionsFallback, 
       const ref = record.transcript.ref;
       if (ref.kind === "imported" || ref.kind === "official-ai" || baseLang(ref.lang) !== baseLang(OFFICIAL_CAPTIONS_LANG)) return null;
       const read = await pending;
-      return fitsTimeline(read.cues, record.info.durationSec) ? fromCues(video, read, record) : null;
+      return canReplaceMismatch(record.transcript.cues, read.cues, record.info.durationSec, ref.lang) ? fromCues(video, read, record) : null;
     },
 
     refresh(video, record, read) {

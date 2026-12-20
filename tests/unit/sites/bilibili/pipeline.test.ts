@@ -339,6 +339,35 @@ test("核对同语种备用轨时被限流：立刻停下，连已有的官方�
   assert.deepEqual(await h.rows(), []);
 });
 
+test("不能只看最后一秒：片头、片尾的残片，语言与标注冲突的字幕，或明显更少的正文不能纠错", async () => {
+  const original = [
+    { from: 0, to: 4, content: "这份字幕前半段还有一段能用的讲解。".repeat(12) },
+    { from: 850, to: 855, content: "超出片长" },
+  ];
+  const pair = (start: number, end: number, content: string) => [
+    { from: start, to: start + 1, content },
+    { from: end - 1, to: end, content },
+  ];
+  for (const backup of [
+    pair(0, 5, "片头残片".repeat(50)),
+    pair(115, 119, "片尾残片".repeat(50)),
+    pair(0, 1, "缺时间轴".repeat(50)).map((cue) => ({ ...cue, to: 119 })),
+    pair(1, 118, "Wrong language. ".repeat(18)),
+    pair(1, 118, "太短"),
+    pair(1, 145, "仍然超过时长".repeat(40)),
+  ]) {
+    const h = rig({
+      tracks: () => [ZH_HANS, track("zh-CN", "cn.json")],
+      file: (request) => json(200, { body: fileName(request) === "zh.json" ? original : backup }),
+      summary: () => summaryEnvelope(backup.map(({ from, to, content }) => ({ start_timestamp: from, end_timestamp: to, content }))),
+    }, { fallback: true });
+    const result = view(await h.service.get(REF, { mode: "full" }));
+    assert.equal(result.transcript.ref.lang, "zh-Hans");
+    assert.equal(result.subtitleMismatch, true);
+    assert.deepEqual(await h.rows(), []);
+  }
+});
+
 test("官方总结和字幕一起请求：带签名和 bvid/cid/up_mid，结果跟着字幕缓存存", async () => {
   const h = rig({ summary: () => summaryEnvelope() });
   const result = view(await h.service.get(REF, { mode: "full" }));
