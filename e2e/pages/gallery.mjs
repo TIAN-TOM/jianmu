@@ -32,11 +32,11 @@ test("组件样张：有重点和没重点两种章节显示", async ({ open }) 
       id,
     );
   const withKeys = await read("rail-key");
-  assert.equal(withKeys.heading, "章节 4，重点 2");
+  assert.equal(withKeys.heading, "共 4 章，2 章是重点");
   assert.deepEqual(withKeys.spoken, ["重点", "重点"]);
   assert.deepEqual(withKeys.keyRows, ["1", "3"]);
   const plain = await read("rail-plain");
-  assert.equal(plain.heading, "章节 4");
+  assert.equal(plain.heading, "共 4 章");
   assert.deepEqual([plain.spoken, plain.keyRows], [[], []]);
   assert.deepEqual(plain.names, withKeys.names, "章节名原样，不因为是重点改写");
 });

@@ -25,7 +25,7 @@ export const SHARED_ZH = {
     titles: "收起摘要",
     label: "章节",
     key: "重点",
-    heading: (count: number, keyCount: number) => (keyCount > 0 ? `章节 ${count}，重点 ${keyCount}` : `章节 ${count}`),
+    heading: (count: number, keyCount: number) => (keyCount > 0 && keyCount < count ? `共 ${count} 章，${keyCount} 章是重点` : `共 ${count} 章`),
     total: (time: string) => `全长 ${time}`,
   },
 

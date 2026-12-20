@@ -1620,7 +1620,7 @@ test("侧边栏：已有概览但服务没配好时只给一次设置入口，�
         await panel.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}).then(() => true)`);
         await waitIn(panel, "重载后没记住密钥", `${buttons}.includes("重新填写密钥")`);
         await panel.evaluate(`chrome.storage.session.set(${JSON.stringify(stored.session)}).then(() => true)`);
-        await waitIn(panel, "填好密钥后可补缺和重新生成", `${buttons}.includes("补上缺的部分") && ${buttons}.includes("重新生成")`);
+        await waitIn(panel, "填好密钥后可补缺和重新生成", `${buttons}.includes("补上缺的部分") && ${buttons}.includes("重新生成概览")`);
       } finally {
         await from.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify(before)}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
       }

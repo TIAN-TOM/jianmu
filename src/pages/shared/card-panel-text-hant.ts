@@ -5,7 +5,7 @@ export const CARD_PANEL_HANT: CardPanelText = {
   openSettings: "打開設定",
   overview: {
     generate: "生成概覽",
-    regenerate: "重新生成",
+    regenerate: "重新生成概覽",
     retryFailed: "補上缺的部分",
     failedParts: "部分內容生成失敗。只要重試失敗的部分即可。",
     writingVerdict: "正在擷取核心結論…",

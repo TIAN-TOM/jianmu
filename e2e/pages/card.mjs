@@ -709,7 +709,7 @@ test("卡片：长内容的更多菜单不挤动页签，Esc 和再点入口都�
   const opened = await read();
   assert.equal(opened[1], "true");
   assert.equal(opened[2], closed[2], "菜单能放得下时保持原高度");
-  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["重新生成会再次使用 API 额度", "B 站官方总结", "导出学习笔记", "打开侧边栏", "设置"]);
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["重新生成概览会再次使用 API 额度", "B 站官方总结", "导出学习笔记", "打开侧边栏", "设置"]);
   await page.evaluate(`(document.getElementById("card-regenerate").focus(), document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))`);
   await page.waitFor("高度恢复", `document.getElementById("card").offsetHeight === ${closed[2]} && !document.getElementById("card-tools")`);
   assert.deepEqual(await read(), closed);

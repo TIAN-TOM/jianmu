@@ -41,9 +41,9 @@ test("英文表里没有中文：档位的键是数据里的中文词，只看�
 });
 
 test("共用组件的纯逻辑：缺省中文，传 en 写英文", () => {
-  assert.equal(chapterHeading(6, 2, "en"), "6 chapters, 2 key");
+  assert.equal(chapterHeading(6, 2, "en"), "6 chapters, 2 highlighted");
   assert.equal(chapterHeading(1, 0, "en"), "1 chapter");
-  assert.equal(chapterHeading(6, 2, "zh"), "章节 6，重点 2");
+  assert.equal(chapterHeading(6, 2, "zh"), "共 6 章，2 章是重点");
   assert.equal(verdictName("推荐看", "en"), "Watch in full");
   assert.equal(verdictName("值得看完整视频", "en"), "Watch in full", "旧版改了名的按新名字显示");
   assert.equal(verdictName("看概览就够", "en"), "Summary is enough");
@@ -114,7 +114,7 @@ test("选繁体时侧边栏和共用组件拿到繁体那份，不回落到简�
   assert.equal(frameText("zh-Hant").button, "解釋畫面");
   assert.equal(youtubeText("zh-Hant").toSettings, "到設定頁啟用");
   assert.match(openReadHint("zh-Hant"), /^點選「讀取字幕」後，簡幕會開啟並讀取轉錄稿/);
-  assert.equal(chapterHeading(6, 2, "zh-Hant"), "章節 6，重點 2");
+  assert.equal(chapterHeading(6, 2, "zh-Hant"), "共 6 章，2 章是重點");
   assert.equal(activationCopy(false, "zh-Hant").confirm, "啟用簡幕");
   assert.equal(playerFailureText("NO_VIDEO", "zh-Hant"), "頁面上找不到影片。");
   assert.equal(noteStored(PANEL_HANT.notes.saved), true, "繁体界面下存上的笔记也认");

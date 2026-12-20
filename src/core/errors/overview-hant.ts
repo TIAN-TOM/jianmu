@@ -17,7 +17,7 @@ export const OVERVIEW_ERROR_TEXT_HANT: Readonly<Record<OverviewErrorCode, ErrorC
   FAILED_CHUNKS_MISMATCH: {
     cause: "簡幕無法確認這份概覽是否符合目前的字幕和輸出語言。",
     impact: "無法只重試失敗的部分，這次沒有使用 API 額度。",
-    next: "若要更新整份概覽，請點選「重新生成」。",
+    next: "若要全部重做，請點選「重新生成概覽」。",
   },
   NO_OFFICIAL_SUMMARY: {
     cause: "這部影片沒有官方總結。",

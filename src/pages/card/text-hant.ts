@@ -37,7 +37,7 @@ export const CARD_HANT: CardText = {
   regenerateNote: "會再次使用 API 額度",
   regenerateCost: "重新生成概覽會再次使用 API 額度。",
   regenerateConfirm: "確認重新生成",
-  regenerateTooSoon: "每部影片在卡片中每 10 分鐘只能重新產生一次概覽。這次沒有使用 API 額度，請稍後再試。",
+  regenerateTooSoon: "同一部影片每 10 分鐘只能在卡片上重新生成一次概覽。這次沒有使用 API 額度，請稍後再試。",
   regenerateKept: "無法生成新的核心結論，已保留原本的概覽。",
   regenerateStopped: "已停止生成，原本的概覽不變。",
   cancel: "取消",
@@ -47,7 +47,7 @@ export const CARD_HANT: CardText = {
 
   noCaptions: "這部影片沒有可用的字幕。你可以在「字幕」中匯入字幕檔。",
   needLogin: "登入 B 站後就能讀取字幕。也可以自行匯入字幕檔。",
-  notRead: "請先在「字幕」中點選「讀取字幕」，再產生概覽。",
+  notRead: "請先在「字幕」中點選「讀取字幕」，再生成概覽。",
   notVideo: "這裡不是影片播放頁。",
   loading: "正在讀取這部影片的總結…",
   loadTimeout: "讀取影片總結逾時，請重試。",

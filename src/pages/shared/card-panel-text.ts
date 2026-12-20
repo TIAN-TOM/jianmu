@@ -7,7 +7,7 @@ const CARD_PANEL_ZH = {
   openSettings: "打开设置",
   overview: {
     generate: "生成概览",
-    regenerate: "重新生成",
+    regenerate: "重新生成概览",
     retryFailed: "补上缺的部分",
     failedParts: "部分内容生成失败。可以只重试失败的部分。",
     writingVerdict: "正在提炼核心结论…",
@@ -28,7 +28,7 @@ const CARD_PANEL_EN: CardPanelText = {
   openSettings: "Open settings",
   overview: {
     generate: "Generate overview",
-    regenerate: "Regenerate",
+    regenerate: "Regenerate overview",
     retryFailed: "Redo failed parts",
     failedParts: "Some parts couldn’t be generated. You can retry just those parts.",
     writingVerdict: "Writing the key takeaway…",

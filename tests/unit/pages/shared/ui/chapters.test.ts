@@ -15,8 +15,10 @@ test("标题和摘要都能命中，保留原下标和原文字，搜索不改�
 });
 
 test("有重点时小标题写重点几章，没有重点时只写章节数", () => {
-  assert.equal(chapterHeading(6, 2, "zh"), "章节 6，重点 2");
-  assert.equal(chapterHeading(6, 0, "zh"), "章节 6");
+  assert.equal(chapterHeading(6, 2, "zh"), "共 6 章，2 章是重点");
+  assert.equal(chapterHeading(6, 0, "zh"), "共 6 章");
+  assert.equal(chapterHeading(1, 1, "en"), "1 chapter");
+  assert.equal(chapterHeading(6, 6, "zh"), "共 6 章");
 });
 
 test("重点按整秒匹配，每一章对应一个标记；没有字段、空数组、坏值都按没有重点", () => {

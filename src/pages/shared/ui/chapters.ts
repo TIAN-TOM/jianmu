@@ -95,7 +95,7 @@ export function totalLengthText(time: string, lang: UiLang): string {
   return sharedTextOf(lang).chapters.total(time);
 }
 
-/** 「章节 6，重点 2」，没有重点时只写「章节 6」。 */
+/** 仅部分章节被标为重点时，同时说明重点章数。 */
 export function chapterHeading(count: number, keyCount: number, lang: UiLang): string {
   return sharedTextOf(lang).chapters.heading(count, keyCount);
 }

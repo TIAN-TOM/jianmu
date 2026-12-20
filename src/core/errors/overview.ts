@@ -26,7 +26,7 @@ export const OVERVIEW_ERROR_TEXT: Readonly<Record<OverviewErrorCode, ErrorCopy>>
   FAILED_CHUNKS_MISMATCH: {
     cause: "简幕无法确认这份概览是否与当前字幕和输出语言匹配。",
     impact: "无法只重试失败的部分，这次没有使用 API 额度。",
-    next: "如需更新整份概览，请点击「重新生成」。",
+    next: "要全部重做，请点击「重新生成概览」。",
   },
   NO_OFFICIAL_SUMMARY: {
     cause: "这个视频没有官方总结。",
@@ -56,7 +56,7 @@ export const OVERVIEW_ERROR_TEXT_EN: Readonly<Record<OverviewErrorCode, ErrorCop
   FAILED_CHUNKS_MISMATCH: {
     cause: "Jianmu couldn’t confirm that this overview matches the current subtitles and output language.",
     impact: "Jianmu can't fill in just the failed parts, and no API credit was used.",
-    next: "Click “Regenerate” to generate the whole overview.",
+    next: "Select “Regenerate overview” to start over.",
   },
   NO_OFFICIAL_SUMMARY: {
     cause: "This video has no official summary.",

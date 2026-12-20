@@ -23,7 +23,7 @@ export const SHARED_HANT: SharedText = {
     titles: "收合摘要",
     label: "章節",
     key: "重點",
-    heading: (count, keyCount) => (keyCount > 0 ? `章節 ${count}，重點 ${keyCount}` : `章節 ${count}`),
+    heading: (count, keyCount) => (keyCount > 0 && keyCount < count ? `共 ${count} 章，${keyCount} 章是重點` : `共 ${count} 章`),
     total: (time) => `全長 ${time}`,
   },
 
