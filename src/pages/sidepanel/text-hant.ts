@@ -40,6 +40,7 @@ export const PANEL_HANT: PanelText = {
   },
 
   notices: {
+    dismiss: "關閉提示",
     connect: "正在等候影片頁面連線。若已載入，請重新整理。",
     reloadPage: "重新整理",
     switchedToStudy: "已切到精讀",

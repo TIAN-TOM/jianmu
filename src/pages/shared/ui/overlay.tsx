@@ -94,10 +94,12 @@ export interface SheetProps {
   readonly open: boolean;
   readonly title: string;
   readonly onClose: () => void;
+  /** 滚到正文末尾时也能看到和关闭的反馈。 */
+  readonly feedback?: ComponentChildren;
   readonly children: ComponentChildren;
 }
 
-export function Sheet({ open, title, onClose, children }: SheetProps) {
+export function Sheet({ open, title, onClose, feedback, children }: SheetProps) {
   const id = useId();
   const modal = useModal(open, onClose);
   const { view, ref } = useLeavingContent(open, title, children);
@@ -123,6 +125,7 @@ export function Sheet({ open, title, onClose, children }: SheetProps) {
           </h2>
           <IconButton icon="close" label={sharedText().close} onClick={onClose} />
         </header>
+        {feedback}
         <div class="overlay-content">{view.children}</div>
       </div>
     </dialog>

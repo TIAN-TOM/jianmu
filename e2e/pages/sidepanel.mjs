@@ -1,4 +1,4 @@
-import { ACCENT_THEMES } from "../../src/shared/settings-schema.ts";
+import { ACCENT_THEMES, UI_FONT_SCALES } from "../../src/shared/settings-schema.ts";
 // 侧边栏：确认启用前只有启用说明；没有视频时说明怎么用；视频页上读不到字幕、读到字幕，速读和精读、问答抽屉、笔记层的主要状态；
 // 打开时按时长定模式，主动切换记住频道，设置页清掉以后回到按时长；换了字幕以后，依据旧字幕的结论和问答标出来；
 // 同一个视频换到另一个标签页时重读本机的概览和问答。
@@ -21,7 +21,7 @@ import { PANEL_HANT } from "../../src/pages/sidepanel/text-hant.ts";
 import { SHARED_HANT } from "../../src/pages/shared/text-hant.ts";
 import { sharedTextOf } from "../../src/pages/shared/text.ts";
 import { CARD_PANEL_HANT } from "../../src/pages/shared/card-panel-text-hant.ts";
-import { scenario, until } from "./harness.mjs";
+import { PANEL_WIDTHS, scenario, until } from "./harness.mjs";
 
 const test = scenario(import.meta.url);
 const LAUNCHER = "pages/gallery.html";
@@ -198,6 +198,69 @@ test("侧边栏：没登录时也读到视频信息，长视频进速读；字�
 });
 
 const pressAtFocus = (page, key) => page.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)}, bubbles: true, cancelable: true }))`);
+
+// 给已有文件控件一份读不出字幕的 SRT，触发实际导入失败，不打开系统文件选择器。
+const importInvalid = (panel) => panel.evaluate(`(() => {
+  const input = document.querySelector('input[type=file][accept*=".srt"]');
+  const transfer = new DataTransfer();
+  transfer.items.add(new File(["no timestamps"], "sample.srt", { type: "text/plain" }));
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+})()`);
+
+test("侧边栏：长提示能用键盘读完。问答或笔记打开时只在上层显示，关提示后焦点留在原来的输入框", async (ctx) => {
+  await withVideo(ctx, async (panel) => {
+    const size = await panel.evaluate("[innerWidth, innerHeight]");
+    await waitIn(panel, "有导入控件", '!!document.querySelector(\'input[type=file][accept*=".srt"]\')');
+    const before = await setLanguage(panel, "en");
+    try {
+      await waitIn(panel, "英文界面", 'document.documentElement.lang === "en"');
+      await panel.setReducedMotion(true);
+      await panel.setWidth(Math.min(...PANEL_WIDTHS), Math.max(...PANEL_WIDTHS));
+      await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: Math.max(...UI_FONT_SCALES) });
+      const expected = errorCopy("UNSUPPORTED_FILE", "NO_CUES", "en").cause;
+      for (const [open, dialog, input] of [
+        [".mode-row .icon-button", ".layer[open]", ".layer[open] input"],
+        [".dock .icon-button", ".sheet[open]", ".sheet[open] .qa-form input"],
+      ]) {
+        await panel.evaluate('document.querySelector(".ask-entry input").focus({ preventScroll: true }), true');
+        await importInvalid(panel);
+        await waitIn(panel, "长消息不计时并能滚动", `(() => {
+          const text = document.querySelector(".panel-top .notice[data-pinned] .notice-text");
+          return text?.textContent.startsWith(${JSON.stringify(expected)}) && text.tabIndex === 0 && text.scrollHeight > text.clientHeight;
+        })()`);
+        assert.ok(await panel.evaluate('document.activeElement.matches(".ask-entry input")'), "消息没有抢焦点");
+        assert.equal(await panel.evaluate('document.querySelector(".notice-slot").getAttribute("aria-live")'), "polite");
+        await panel.evaluate('document.querySelector(".notice-text").focus(), true');
+        await panel.press("End");
+        await waitIn(panel, "正文能滚到底", '(() => { const n = document.querySelector(".notice-text"); return n.scrollTop + n.clientHeight >= n.scrollHeight - 1; })()');
+        await tap(panel, open);
+        await waitIn(panel, "上层接过提示", `document.querySelector("${dialog} .layer-toast[data-pinned] .notice-text")?.tabIndex === 0 && !!document.querySelector("${input}")`);
+        assert.equal(await panel.evaluate('document.querySelectorAll(\'[data-id^="toast-"]\').length'), 1);
+        assert.equal(await panel.evaluate(`document.querySelector("${dialog} .layer-status").getAttribute("aria-live")`), "off", "同一条提示不重播");
+        const geometry = await panel.evaluate(`(() => {
+          const box = document.querySelector("${dialog} .layer-toast");
+          const text = box.querySelector(".notice-text");
+          return { focus: text.tabIndex, height: box.clientHeight, viewport: innerHeight, overflow: text.scrollWidth - text.clientWidth };
+        })()`);
+        assert.equal(geometry.focus, 0, JSON.stringify(geometry));
+        assert.ok(geometry.height < geometry.viewport / 2 && geometry.overflow <= 1, JSON.stringify(geometry));
+        await panel.evaluate(`document.querySelector("${input}").focus(), document.querySelector("${dialog} .layer-toast .icon-button").focus(), true`);
+        assert.equal((await panel.focused())?.label, "Dismiss notification");
+        assert.equal(await pressAtFocus(panel, "Escape"), false);
+        await waitIn(panel, "仅收起消息，焦点回到同一层", `!document.querySelector(".layer-toast") && document.activeElement.matches("${input}")`);
+        await tap(panel, dialog + " .overlay-head .icon-button");
+        await waitIn(panel, "弹层已关", `!document.querySelector("${dialog}")`);
+      }
+    } finally {
+      await panel.setReducedMotion(false);
+      await panel.setWidth(...size);
+      await restoreSettings(panel, before);
+    }
+  });
+});
+
 const typeSearch = (page, text) => page.call(`(value) => {
   const input = document.querySelector(".search-row input");
   input.value = value;
@@ -258,6 +321,43 @@ test("侧边栏：登录以后长视频进速读，还没有概览时下面接�
     await waitIn(panel, "筛选后当前句不在列表里", '!document.querySelector(".cue") && !!document.querySelector(".follow-pill[data-shown]")');
     await tap(panel, ".follow-pill");
     await waitIn(panel, "退出搜索，焦点和跟随回到当前句", `!document.querySelector("${search}, .follow-pill[data-shown]") && document.activeElement.matches(".cue[data-active] .cue-time")`);
+  });
+});
+
+test("侧边栏：鼠标悬停或焦点还在短提示上时不收走，离开后才接着倒计时", async (ctx) => {
+  await withVideo(ctx, async (panel) => {
+    await waitIn(panel, "字幕列表", '!!document.querySelector(".cue")');
+    // 复用的无头侧边栏可能仍报 hidden。只在此用例模拟可见性变化，结束后还给浏览器。
+    const visibility = (value) => panel.call(`(state) => {
+      if (state) Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+      else delete document.visibilityState;
+      document.dispatchEvent(new Event("visibilitychange"));
+      return true;
+    }`, value);
+    const beyondFourSeconds = () => panel.evaluate("new Promise(done => setTimeout(() => done(true), 4200))");
+    const current = 'document.querySelector(\'.notice[data-id^="toast-"]\')';
+    try {
+      await visibility("visible");
+      await panel.evaluate(recordClipboard);
+      await tap(panel, ".toolbar [aria-label='更多字幕操作']");
+      assert.ok(await clickText(panel, ".menu-item", "复制全部字幕"));
+      await waitIn(panel, "出现可关闭的短提示", `${current}?.querySelector(".notice-text").textContent === "已复制全部字幕"`);
+      await panel.evaluate(`${current}.dispatchEvent(new MouseEvent("mouseenter"))`);
+      await beyondFourSeconds();
+      assert.ok(await panel.evaluate(`!!${current}`), "悬停期间不关闭");
+      await panel.evaluate(`${current}.querySelector(".icon-button").focus(), ${current}.dispatchEvent(new MouseEvent("mouseleave"))`);
+      await beyondFourSeconds();
+      assert.ok(await panel.evaluate(`${current}?.contains(document.activeElement)`), "鼠标移开后键盘仍能操作");
+      await visibility("hidden");
+      await panel.evaluate('document.querySelector(".ask-entry input").focus(), true');
+      await beyondFourSeconds();
+      assert.ok(await panel.evaluate(`!!${current}`), "隐藏期间不关闭");
+      await visibility("visible");
+      await waitIn(panel, "短提示自动收起", `!${current}`);
+      assert.ok(await panel.evaluate('document.activeElement.matches(".ask-entry input")'), "收起时不抢焦点");
+    } finally {
+      await visibility(null);
+    }
   });
 });
 
@@ -1222,12 +1322,26 @@ test("侧边栏：问答的「⋯」菜单里「复制回答」复制回答，�
       [button.textContent, button.getAttribute("aria-label"), button.parentElement.textContent])`);
     assert.deepEqual(stamps, [["0:02", "跳到 0:02", "0:02，"]], "仅已核对的时间可点，后面的逗号一起换行");
     assert.equal(await panel.evaluate(textOf(".qa-entry .qa-answer")), "页面测试的回答 0:02，依据在 0:01-0:03。");
+    // 模拟一份很长的记录，操作列表末尾的问答。反馈不能被留在滚动区开头。
+    await panel.evaluate(`(() => {
+      const area = (${qaSheet}).querySelector(".overlay-content");
+      area.querySelector(".qa-list").style.paddingBlockStart = "150vh";
+      area.scrollTop = area.scrollHeight;
+      return true;
+    })()`);
     await tap(panel, ".qa-entry .menu-anchor button");
     assert.ok(await clickText(panel, ".menu-item", "复制回答"));
     await waitIn(panel, "复制了回答", `${copiedTexts}.length === 1`);
     assert.equal((await panel.evaluate(copiedTexts))[0], answer, "时间点带回方括号，和存着的回答一字不差");
     await waitIn(panel, "说已复制", copiedSaid);
     assert.equal(await panel.evaluate(`(${qaSheet}).querySelector(".layer-toast")?.textContent`), "已复制", "抽屉盖住了顶上那一行，在抽屉里说");
+    const visible = await panel.evaluate(`(() => {
+      const dialog = ${qaSheet};
+      const area = dialog.querySelector(".overlay-content");
+      const message = dialog.querySelector(".layer-toast").getBoundingClientRect();
+      return area.scrollTop > 0 && message.top >= dialog.querySelector("header").getBoundingClientRect().bottom && message.bottom <= area.getBoundingClientRect().top + 1;
+    })()`);
+    assert.ok(visible, "反馈在标题和滚动区之间，用户仍在阅读原来的位置");
 
     await tap(panel, ".qa-entry .menu-anchor button");
     await waitIn(panel, "删除带着提醒", `[...document.querySelectorAll(".menu-item")].some((item) => item.textContent.includes("删除") && item.textContent.includes("删除后无法恢复"))`);
@@ -2107,8 +2221,11 @@ test("侧边栏：主动切到精读立刻换、说一声记住了、旁边给�
     // 再切一次，这次点「清除偏好」：模式留在精读，这个 UP 主不记。
     assert.ok(await clickText(panel, ".mode", "精读"));
     await waitIn(panel, "说记住了", `${textOf(".notice-text")}.includes("以后默认用「精读」")`);
-    assert.ok(await clickText(panel, ".notice .notice-action", "清除偏好"));
+    await panel.evaluate('document.querySelector(\'.mode[aria-checked="true"]\').focus(), document.querySelector(".notice .notice-action").focus(), true');
+    assert.equal((await panel.focused())?.text, "清除偏好");
+    await panel.pressEnter();
     await waitIn(panel, "说不记了", `${textOf(".notice-text")} === "已清除这个 UP 主的阅读偏好"`);
+    assert.ok(await panel.evaluate('document.activeElement.matches(\'.mode[aria-checked="true"]\')'), "撤销后焦点回到原来的模式按钮");
     assert.deepEqual(await panel.evaluate(modes), STUDY, "眼下的模式不变");
   });
   await withVideo(ctx, async (panel) => {

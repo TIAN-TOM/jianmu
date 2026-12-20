@@ -16,7 +16,7 @@ import { Dock } from "../shared/ui/dock.tsx";
 import { Menu, type MenuItem } from "../shared/ui/menu.tsx";
 import { ModeSwitch } from "../shared/ui/mode-switch.tsx";
 import { PersonalRating } from "../shared/ui/personal-rating.tsx";
-import { Notice } from "../shared/ui/notice.tsx";
+import { LayerToast, PanelNotice } from "./toast-view.tsx";
 import { pickNotice, type NoticeEntry } from "../shared/ui/notice.ts";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { StateBlock } from "../shared/ui/state-block.tsx";
@@ -129,7 +129,7 @@ function PanelTop({ panel, lines }: { readonly panel: Panel; readonly lines: rea
   return (
     <div class="panel-top" ref={ref}>
       <ModeRow panel={panel} />
-      <Notice notices={lines} />
+      <PanelNotice panel={panel} lines={lines} />
     </div>
   );
 }
@@ -212,14 +212,12 @@ const AUTO_SWITCHED = "auto-switched";
 
 function notices(panel: Panel): (NoticeEntry | null)[] {
   const { tabId } = panel.follow.target.value;
-  const toast = panel.toast.value;
   const unreachable = panel.player.suggestReload.value || (panel.player.connected.value !== true && tabId !== null && panel.activation.unreachableTabs.value.includes(tabId));
   const config = panel.config.state.value;
   const now = panel.transcript.state.value;
   const p = panelText();
   const t = p.notices;
   return [
-    toast ? { id: `toast-${toast.id}`, priority: 0, text: toast.text, tone: "accent", ...(toast.action ? { action: toast.action } : {}) } : null,
     unreachable && tabId !== null
       ? {
           id: "connect",
@@ -262,26 +260,10 @@ function notices(panel: Panel): (NoticeEntry | null)[] {
 
 /** 「已切到精读」只在看得见、点得到时计时：显示的正是这一行，侧边栏在前台，没被抽屉、层或划词解释盖住。 */
 function UndoClock({ panel, shown }: { readonly panel: Panel; readonly shown: boolean }) {
-  const counting = shown && panel.pageVisible.value && !panel.qaOpen.value && !panel.notesOpen.value && panel.qa.explain.value.phase === "idle";
+  const counting = shown && !panel.toast.value && panel.pageVisible.value && !panel.qaOpen.value && !panel.notesOpen.value && panel.qa.explain.value.phase === "idle";
   useEffect(() => panel.undoLine.setCounting(counting), [counting]);
   useEffect(() => () => panel.undoLine.setCounting(false), []);
   return null;
-}
-
-/** 抽屉和笔记层盖住了顶上那一行提示：同一句话在层里再说一遍，带着同一个按钮（比如「不记」），层里也收得回。 */
-function LayerToast({ panel, shown }: { readonly panel: Panel; readonly shown: boolean }) {
-  const toast = panel.toast.value;
-  if (!shown || !toast) return null;
-  return (
-    <span class="layer-toast" role="status">
-      <span>{toast.text}</span>
-      {toast.action ? (
-        <Button variant="text" onClick={toast.action.run}>
-          {toast.action.label}
-        </Button>
-      ) : null}
-    </span>
-  );
 }
 
 function BilibiliNoVideo(_props: { readonly panel: Panel }) {
@@ -338,7 +320,7 @@ export function App({ panel }: { readonly panel: Panel }) {
   if (!video) {
     return (
       <main key="no-video" class="panel panel-gate">
-        <Notice notices={[panel.toast.value ? { id: "toast", priority: 0, text: panel.toast.value.text, tone: "accent" } : null, FEATURE_KEEP_CONSENT ? carriedNotice(panel) : null]} />
+        <PanelNotice panel={panel} lines={[FEATURE_KEEP_CONSENT ? carriedNotice(panel) : null]} />
         {FEATURE_KEEP_CONSENT ? carriedList(panel) : null}
         <StartHere panel={panel} />
       </main>
@@ -358,16 +340,19 @@ export function App({ panel }: { readonly panel: Panel }) {
         {mode === "study" ? <StudyView panel={panel} /> : <SkimView panel={panel} />}
       </section>
       <Toolbar panel={panel} />
-      <Sheet open={panel.qaOpen.value} title={panelText().qa.title} onClose={() => (panel.qaOpen.value = false)}>
-        {/* 抽屉盖住了顶上那一行提示：复制了、删掉了在抽屉里说。 */}
-        <LayerToast panel={panel} shown={panel.qaOpen.value} />
+      <Sheet
+        open={panel.qaOpen.value}
+        title={panelText().qa.title}
+        onClose={() => (panel.qaOpen.value = false)}
+        feedback={<LayerToast panel={panel} shown={panel.qaOpen.value && !panel.notesOpen.value} />}
+      >
         <QaTab panel={panel} />
       </Sheet>
       <Layer
         open={panel.notesOpen.value}
         title={panelText().head.notes}
         onClose={() => (panel.notesOpen.value = false)}
-        actions={panel.notesOpen.value && panel.toast.value ? <LayerToast panel={panel} shown /> : null}
+        actions={panel.notesOpen.value ? <LayerToast panel={panel} shown /> : null}
       >
         {panel.notesOpen.value ? <NotesTab panel={panel} /> : null}
       </Layer>

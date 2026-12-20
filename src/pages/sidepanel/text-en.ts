@@ -41,6 +41,7 @@ export const PANEL_EN: PanelText = {
   },
 
   notices: {
+    dismiss: "Dismiss notification",
     connect: "Waiting for the video page. Refresh it if it’s already loaded.",
     reloadPage: "Refresh",
     switchedToStudy: "Switched to Study",
