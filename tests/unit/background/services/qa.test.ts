@@ -90,7 +90,7 @@ test("卡片提问：登记换到一次性令牌，凭令牌开始，用一次�
     cues: [{ start: 0, duration: 60, text: "字幕原句" }],
     handler: () => chatReply(JSON.stringify({ answer: "结论 【0:00|字幕原句】" })),
   });
-  const card = senders.card();
+  const card = senders.cardFor(FIRST);
   const started = await bg.send<{ readonly task: TaskView; readonly joined: boolean; readonly token?: string }>("task.start", { kind: "qa", video: FIRST, question: "卡片上的问题" }, card);
   assert.ok(started.ok && started.value.token, JSON.stringify(started));
   const token = started.value.token;

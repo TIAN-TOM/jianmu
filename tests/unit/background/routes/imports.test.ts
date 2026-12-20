@@ -6,7 +6,7 @@ import { createApp } from "../../../../src/background/app.ts";
 import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { SETTINGS_STORAGE_KEY } from "../../../../src/shared/names.ts";
-import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, tubeUrl, type FakeChromeOptions } from "../../../helpers/chrome.ts";
+import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, TUBE_ORIGIN, tubeUrl, type FakeChromeOptions } from "../../../helpers/chrome.ts";
 import { failed, fakeSiteService, type SiteScript } from "../../../helpers/fake-site-service.ts";
 import { SAMPLE_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
@@ -100,10 +100,10 @@ test("导入和移除做成了才告诉各页面这个视频的字幕换了，�
 for (const platform of ["bilibili", "youtube"] as const) {
   test(`${platform}：移除导入的字幕以后，平台字幕读到、写进本机时再告诉各页面一次，卡片这时重读才比得出旧字幕`, async () => {
     const video = platform === "bilibili" ? VIDEO : videoKey({ platform, videoId: "tube-sample" });
-    const { fake, send } = appOn({}, {}, platform);
+    const { fake, send } = appOn({}, { grantedOrigins: [`${TUBE_ORIGIN}/*`] }, platform);
     const changed = () => fake.calls.broadcasts.filter((message) => (message as { type?: string }).type === "transcript.changed").length;
     const fingerprint = async (): Promise<string | undefined> =>
-      ((await send("transcript.get", { video, mode: "light" }, senders.card())) as { ok: true; value: { transcriptFingerprint?: string } }).value.transcriptFingerprint;
+      ((await send("transcript.get", { video, mode: "light" }, senders.cardFor(video))) as { ok: true; value: { transcriptFingerprint?: string } }).value.transcriptFingerprint;
 
     const platformRead = (await send("transcript.get", { video, mode: "full" })) as { ok: true; value: { transcript: { ref: { fingerprint: string } } } };
     const original = platformRead.value.transcript.ref.fingerprint;

@@ -4,7 +4,7 @@ import type { ModelServiceFetch } from "../../src/background/ai.ts";
 import type { AppDeps } from "../../src/background/app.ts";
 import type { AnyPortSpec } from "../../src/background/router.ts";
 import type { MessageSender } from "../../src/background/senders.ts";
-import type { VideoRef } from "../../src/core/video-ref.ts";
+import { parseVideoKey, type VideoKey, type VideoRef } from "../../src/core/video-ref.ts";
 import { createLocks } from "../../src/platform/locks.ts";
 import { PAGE_PATHS, SETTINGS_STORAGE_KEY } from "../../src/shared/names.ts";
 import { ACTIVATION_CONFIRMED, activationStatus } from "../../src/shared/settings-schema.ts";
@@ -542,13 +542,20 @@ export const senders = {
   triage: (tabId = 12): MessageSender => senders.page(PAGE_PATHS.triage, tabId),
   otherPage: (tabId = 13): MessageSender => senders.page("pages/unknown.html", tabId),
   /** 嵌在播放页里的卡片。 */
-  card: (tabId = 21, path: string = PAGE_PATHS.card): MessageSender => ({
+  card: (tabId = 21, path: string = PAGE_PATHS.card, url: string = watchUrl()): MessageSender => ({
     id: EXTENSION_ID,
     origin: EXTENSION_ORIGIN,
     url: extensionUrl(path),
-    tab: { id: tabId, windowId: 2, url: watchUrl(), pendingUrl: watchUrl() },
+    tab: { id: tabId, windowId: 2, url, pendingUrl: url },
     frameId: 7,
   }),
+  /** 和真实浏览器一样，按卡片实际打开的视频构造标签页。 */
+  cardFor: (video: VideoKey, tabId = 21): MessageSender => {
+    const ref = parseVideoKey(video);
+    if (!ref || (ref.segment ?? 1) !== 1) throw new Error("测试站点只支持第一段");
+    const url = ref.platform === "youtube" ? tubeUrl(ref.videoId) : watchUrl(ref.videoId);
+    return senders.card(tabId, PAGE_PATHS.card, url);
+  },
   /** 视频页里的内容脚本。 */
   content: (url: string = watchUrl(), tabId = 31): MessageSender => ({
     id: EXTENSION_ID,

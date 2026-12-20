@@ -137,10 +137,11 @@ export function sessionRoutes({ sessions, channels, playbackLimits, panels, over
       senders: ["panel", "card"],
       idempotent: true,
       validate: isGetRequest,
-      async handler(req, { sender }) {
+      async handler(req, { sender, cardVideo }) {
         const tabId = sender.kind === "card" ? sender.tabId : (req as { tabId: number }).tabId;
         if (tabId === undefined) return fail("FORBIDDEN");
-        return ok({ session: await sessions.get(tabId) });
+        const session = await sessions.get(tabId);
+        return ok({ session: sender.kind === "card" && session?.video !== cardVideo ? null : session });
       },
     },
     "session.describe": {
@@ -172,10 +173,10 @@ export function sessionRoutes({ sessions, channels, playbackLimits, panels, over
       senders: ["card"],
       idempotent: true,
       validate: isEmptyRequest,
-      async handler(_req, { sender }) {
+      async handler(_req, { sender, cardVideo }) {
         if (sender.tabId === undefined) return fail("FORBIDDEN");
         const session = await sessions.get(sender.tabId);
-        if (!session) return fail("SESSION_NOT_FOUND");
+        if (!session || session.video !== cardVideo) return fail("SESSION_NOT_FOUND");
         const result = await overview.get(session.video);
         if (!result.ok) return result;
         const chapters = (result.value.overview?.analysis.chapters ?? []).map(({ timestampSeconds, title }) => ({
