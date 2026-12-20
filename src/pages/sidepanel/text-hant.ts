@@ -124,6 +124,8 @@ export const PANEL_HANT: PanelText = {
       documentary: { label: "紀實脈絡", first: "時代背景", second: "人物經歷", third: "轉折與影響" },
     },
     sections: { limits: "條件與更正", points: "核心重點", examples: "例子與對照", context: "相關內容" },
+    reviewVerdict: "回看結論",
+    backToReading: "回到剛才",
     readingTime: "閱讀時間",
     shortRead: "30 秒",
     mediumRead: "3 分鐘",

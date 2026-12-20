@@ -213,6 +213,58 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+/* 回看结论和返回共用模式栏的空位。窄栏大字下只留图标，不挤动模式和笔记。 */
+.verdict-slot {
+  flex: 1;
+  min-width: 24px;
+  margin-inline: calc(4px - var(--space-2));
+  container-type: inline-size;
+}
+
+.verdict-jump {
+  display: block;
+  margin-left: auto;
+  min-width: min(100%, var(--hit));
+  min-height: var(--hit);
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: 0 var(--space-1);
+  color: var(--accent-text);
+  background: transparent;
+  font-size: var(--fs-meta);
+  cursor: pointer;
+  transition: var(--tint);
+  animation: appear var(--dur-fast) var(--ease);
+}
+
+.verdict-jump:hover {
+  background: var(--bg-hover);
+}
+
+.verdict-slot:has([hidden]),
+.verdict-jump .icon {
+  display: none;
+}
+
+@container (width < 5.5rem) {
+  .verdict-jump {
+    padding: 0;
+  }
+
+  .verdict-jump span {
+    display: none;
+  }
+
+  .verdict-jump .icon {
+    display: block;
+    margin: auto;
+  }
+
+  .verdict-jump .icon[data-icon="chevron"] {
+    transform: rotate(180deg);
+  }
+}
+
 /* 问答抽屉和侧边栏同一个底。 */
 .panel .sheet {
   background: var(--panel-bg);

@@ -1329,14 +1329,14 @@ test("侧边栏：先读结论和收获，评分依据可展开。连读各章�
   }
 });
 
-test("侧边栏：连续读到中段仍能搜索，关闭搜索回到阅读处，切到重点从第一条开始", async (ctx) => {
+test("侧边栏：连读中途回看结论或搜索后能回到原处，切到重点从第一条开始", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const chapters = Array.from({ length: 60 }, (_, index) => ({
     title: `步骤 ${index + 1}`,
     timestampSeconds: index * 20,
     summary: index === 42 ? "检查执行计划。" : "记录几次测量的结果，再计算中位数。",
   }));
-  const verdict = { verdict: 4, summary: "测量要做对照。", keyStarts: [20, 840] };
+  const verdict = { verdict: 4, summary: "测量要做对照。", reason: "几次测量要保证条件一致。", keyStarts: [20, 840] };
   const overview = { schemaVersion: 1, videoKey: VIDEO, snapshot: { title: FIRST_TITLE, author: "" }, analysis: { chapters, keyQuotes: [], verdict }, updatedAt: 1 };
   try {
     await editDatabase(from, { overviews: [overview] });
@@ -1344,6 +1344,8 @@ test("侧边栏：连续读到中段仍能搜索，关闭搜索回到阅读处�
       await panel.setReducedMotion(true);
       await panel.setWidth(320, 650);
       await waitIn(panel, "全部章节出现", 'document.querySelectorAll(".ai-overview .chapter").length === 60');
+      const jump = 'document.querySelector(".verdict-jump")';
+      assert.ok(await panel.evaluate(`!${jump}?.offsetWidth`), "结论在眼前，不显示回看入口");
       await panel.click(".chapter-digest-toggle");
       await waitIn(panel, "连读", 'document.querySelectorAll(".chapter-summary").length === 60');
       const place = 'document.querySelector(\'.ai-overview .chapter[data-index="22"]\')';
@@ -1357,6 +1359,23 @@ test("侧边栏：连续读到中段仍能搜索，关闭搜索回到阅读处�
         const [x, y] = await panel.evaluate(`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
         await panel.clickAt(x, y);
       };
+      await waitIn(panel, "结论滚出视口后能回看", `${jump}?.offsetWidth && ${jump}.textContent === "回看结论"`);
+      await clickHere(".verdict-jump");
+      const atVerdict = `${jump}.textContent === "回到刚才" && Math.abs(document.querySelector(".verdict").getBoundingClientRect().top - document.querySelector(".panel-top").getBoundingClientRect().bottom - 8) < 2`;
+      await waitIn(panel, "回看结论，焦点留在返回按钮", `${atVerdict} && document.activeElement === ${jump}`);
+      await panel.pressEnter();
+      await waitIn(panel, "回车返回原章原位置，保留连读和焦点", `Math.abs(${place}.getBoundingClientRect().top - ${before}) < 2 &&
+        ${jump}.textContent === "回看结论" && document.activeElement === ${jump} && document.querySelectorAll(".chapter-summary").length === 60`);
+      await panel.pressEnter();
+      await waitIn(panel, "再次回看", atVerdict);
+      await tap(panel, ".verdict-why summary");
+      await waitIn(panel, "展开评分依据", 'document.querySelector(".verdict-why").open');
+      await clickHere(".verdict-jump");
+      await waitIn(panel, "结论变高仍返回原章原位置", `Math.abs(${place}.getBoundingClientRect().top - ${before}) < 2`);
+      await clickHere(".verdict-jump");
+      await waitIn(panel, "回看后主动滚到别处", atVerdict);
+      await panel.evaluate(`${place}.scrollIntoView({ block: "center" }), true`);
+      await waitIn(panel, "手动滚动清掉回程", `${jump}.textContent === "回看结论" && ${pinned}`);
       await clickHere(".chapter-search-toggle");
       await waitIn(panel, "不需回到开头就能搜索", 'document.activeElement.matches(".chapter-search input")');
       await panel.evaluate('(() => { const box = document.activeElement; box.value = "计划"; box.dispatchEvent(new Event("input", { bubbles: true })); })()');
@@ -1375,6 +1394,30 @@ test("侧边栏：连续读到中段仍能搜索，关闭搜索回到阅读处�
       })()`);
       await panel.setWidth(320, 420);
       assert.notEqual(await panel.evaluate(`getComputedStyle(${toolbar}).position`), "sticky", "矮窗口让出阅读空间");
+
+      // 矮窗口没有吸顶目录。英文、大字和红黑主题给回看按钮留下的空间最少。
+      await clickHere(".chapter-all-filter");
+      const settings = await setLanguage(panel, "en");
+      try {
+        await waitIn(panel, "切到英文", 'document.documentElement.lang === "en"');
+        await panel.setWidth(300, 420);
+        await panel.setAppearance({ accentTheme: "redblack", themeMode: "light", uiFontScale: 125 });
+        await panel.evaluate(`${place}.scrollIntoView({ block: "center" }), true`);
+        await waitIn(panel, "窄栏显示回看入口", `${jump}.offsetWidth && ${jump}.getAttribute("aria-label") === "Conclusion"`);
+        const y = await panel.evaluate("scrollY");
+        const fits = `(() => {
+          const box = ${jump}.getBoundingClientRect();
+          return box.width >= 24 && box.left >= document.querySelector(".modes").getBoundingClientRect().right &&
+            box.right <= document.querySelector(".mode-row .icon-button").getBoundingClientRect().left;
+        })()`;
+        assert.ok(await panel.evaluate(fits), "不挡模式和笔记");
+        await clickHere(".verdict-jump");
+        await waitIn(panel, "窄栏可以返回", `${jump}.getAttribute("aria-label") === "Go back" && ${fits}`);
+        await clickHere(".verdict-jump");
+        await waitIn(panel, "矮窗口回到原位", `Math.abs(scrollY - ${y}) < 2`);
+      } finally {
+        await restoreSettings(panel, settings);
+      }
     });
   } finally {
     await editDatabase(from, {}, { overviews: [VIDEO] });

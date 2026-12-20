@@ -26,6 +26,7 @@ import { NotesTab } from "./notes-tab.tsx";
 import type { Panel } from "./panel.ts";
 import { askReason, canSend, QaTab } from "./qa-tab.tsx";
 import { activeIndex } from "./reading.ts";
+import { VerdictJump } from "./verdict-jump.tsx";
 import { SkimView } from "./skim.tsx";
 import { useStickyHeight } from "./sticky.ts";
 import { StudyView } from "./study.tsx";
@@ -116,6 +117,7 @@ function ModeRow({ panel }: { readonly panel: Panel }) {
   return (
     <div class="mode-row">
       <ModeSwitch value={panel.mode.view.value.mode} onChange={(mode) => void panel.chooseMode(mode)} />
+      {panel.mode.view.value.mode === "skim" ? <VerdictJump key={panel.follow.target.value.video} panel={panel} /> : null}
       <IconButton icon="note" label={panelText().head.notes} onClick={() => (panel.notesOpen.value = true)} />
     </div>
   );

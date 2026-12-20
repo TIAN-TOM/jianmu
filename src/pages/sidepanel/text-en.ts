@@ -129,6 +129,8 @@ export const PANEL_EN: PanelText = {
       documentary: { label: "Documentary", first: "Background", second: "Personal accounts", third: "Turning points and impact" },
     },
     sections: { limits: "Conditions and corrections", points: "Key points", examples: "Examples and comparisons", context: "Related details" },
+    reviewVerdict: "Conclusion",
+    backToReading: "Go back",
     readingTime: "Reading time",
     shortRead: "30 sec",
     mediumRead: "3 min",
