@@ -147,6 +147,39 @@ test("读评论：页面上不是问的那个视频时不交评论", async () =>
   assert.equal(reader.handle({ type: "youtube.panel", req: { videoId: ID } }), null);
 });
 
+test("评论区或某条评论另标了其他视频：不读正文，也不滚动加载", async () => {
+  for (const scope of ["section", "thread"] as const) {
+    const old = thread("不应读取", "7");
+    old.querySelector = () => assert.fail("归属冲突时不应读正文");
+    const page = fakePage({ threads: [old] });
+    (scope === "section" ? page.section : old).attributes.set("video-id", OTHER);
+    const reader = createCommentReader({ document: page.document, currentRef: () => REF });
+    const loader = createCommentLoader({ document: page.document, currentRef: () => REF, ...clock() });
+    const result = await reader.handle({ type: "youtube.comments", req: { videoId: ID } });
+    assert.deepEqual(result, { videoId: "", readCount: 0, comments: [] });
+    const loaded = await loader.handle({ type: "youtube.loadComments", req: { videoId: ID } });
+    assert.equal(loaded?.outcome, "video-changed");
+    assert.equal(page.section.scrolled, 0);
+    reader.stop();
+  }
+});
+
+test("接入时地址和观看页还没有同步：不能把遗留节点归到新视频，新节点到齐后恢复", async () => {
+  const old = thread("上个视频", "7");
+  const page = fakePage({ threads: [old] });
+  page.shell.attributes.set("video-id", OTHER);
+  const reader = createCommentReader({ document: page.document, currentRef: () => REF });
+  const read = () => reader.handle({ type: "youtube.comments", req: { videoId: ID } });
+  page.shell.attributes.set("video-id", ID);
+  assert.deepEqual(await read(), { videoId: "", readCount: 0, comments: [] });
+  const fresh = thread("当前视频", "10");
+  fresh.attributes.set("video-id", ID);
+  page.section.attributes.set("video-id", ID);
+  page.section.lists.set("ytd-comment-thread-renderer", [fresh]);
+  assert.equal((await read())?.comments[0]?.text, "当前视频");
+  reader.stop();
+});
+
 test("站内换视频后，旧评论还在或和新评论混在一起，都不交给新视频", async () => {
   const old = thread("旧评论", "5");
   const fresh = thread("新评论", "6");

@@ -3,9 +3,10 @@
 import { clipSiteComments, COMMENT_BATCH_LIMIT, type CommentBatch } from "../../core/comment-text.ts";
 import type { SiteCtx, SiteResult, TopComment, VideoInfo } from "../types.ts";
 import { REPLY_URL, type BiliHttp } from "./http.ts";
-import { readVideoInfo } from "./video-info.ts";
+import { platformId, readVideoInfo } from "./video-info.ts";
 
 interface RawReply {
+  readonly oid?: unknown;
   readonly rpid?: unknown;
   readonly like?: unknown;
   readonly invisible?: unknown;
@@ -25,12 +26,11 @@ export const COMMENT_MAX_CHARS = 1000;
 const HOT_ORDER = "3";
 const VIDEO_KIND = "1";
 
-function parseReply(raw: RawReply | null, pinned: boolean): { id: string; comment: TopComment } | null {
-  if (raw?.invisible === true) return null;
-  const text = typeof raw?.content?.message === "string" ? raw.content.message.trim() : "";
+function parseReply(raw: RawReply, pinned: boolean): TopComment | null {
+  const text = typeof raw.content?.message === "string" ? raw.content.message.trim() : "";
   if (!text) return null;
-  const likes = Number(raw?.like);
-  return { id: String(raw?.rpid ?? ""), comment: { text, likes: Number.isFinite(likes) && likes > 0 ? Math.floor(likes) : 0, pinned } };
+  const likes = typeof raw.like === "number" || typeof raw.like === "string" ? Number(raw.like) : 0;
+  return { text, likes: Number.isFinite(likes) && likes > 0 ? Math.floor(likes) : 0, pinned };
 }
 
 function listOf(value: unknown): readonly (RawReply | null)[] {
@@ -38,7 +38,7 @@ function listOf(value: unknown): readonly (RawReply | null)[] {
 }
 
 /** 置顶的排前面，同一条在两处都出现时只留置顶那份，最多交出 COMMENT_LIMIT 条。 */
-export function parseTopComments(data: unknown): SiteResult<CommentBatch> {
+export function parseTopComments(data: unknown, videoNumber?: string): SiteResult<CommentBatch> {
   if (typeof data !== "object" || data === null) return { ok: false, code: "MALFORMED", reach: "item", detail: "no-reply-data" };
   const page = data as ReplyPage;
   if (page.replies === undefined && page.top_replies === undefined) {
@@ -49,15 +49,19 @@ export function parseTopComments(data: unknown): SiteResult<CommentBatch> {
   }
   const seen = new Set<string>();
   const comments: TopComment[] = [];
-  const parsed = [
-    ...listOf(page.top_replies).map((raw) => parseReply(raw, true)),
-    ...listOf(page.replies).map((raw) => parseReply(raw, false)),
-  ];
-  for (const entry of parsed) {
-    if (!entry || comments.length >= COMMENT_LIMIT) continue;
-    if (entry.id && seen.has(entry.id)) continue;
-    if (entry.id) seen.add(entry.id);
-    comments.push(entry.comment);
+  for (const [rows, pinned] of [[listOf(page.top_replies), true], [listOf(page.replies), false]] as const) {
+    for (const raw of rows) {
+      if (comments.length >= COMMENT_LIMIT) break;
+      if (!raw || raw.invisible === true) continue;
+      // 只用平台另带的视频编号复核归属，不把它随评论交出去。冲突时整批跳过，不另读一遍。
+      if (videoNumber && raw.oid !== undefined && platformId(raw.oid) !== videoNumber) return { ok: false, code: "VIDEO_CHANGED" };
+      const id = typeof raw.rpid === "number" || typeof raw.rpid === "string" ? String(raw.rpid) : "";
+      if (id && seen.has(id)) continue;
+      const entry = parseReply(raw, pinned);
+      if (!entry) continue;
+      if (id) seen.add(id);
+      comments.push(entry);
+    }
   }
   return { ok: true, value: clipSiteComments(comments, COMMENT_MAX_CHARS) };
 }
@@ -76,7 +80,7 @@ export async function readTopComments(http: BiliHttp, info: VideoInfo, ctx: Site
   if (!siteRef) return { ok: false, code: "MALFORMED", reach: "item", detail: "no-video-number" };
   const params = { oid: siteRef, type: VIDEO_KIND, mode: HOT_ORDER };
   const data = await http.getData({ url: REPLY_URL, params }, ctx);
-  return data.ok ? parseTopComments(data.value) : data;
+  return data.ok ? parseTopComments(data.value, siteRef) : data;
 }
 
 /** 给站点服务的那一项。 */

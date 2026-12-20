@@ -8,7 +8,7 @@ import type { CommentRequest, LoadOutcome, LoadReply } from "./comment-types.ts"
 import { advertising, captionButton, ENTRY, expanded, openPanelOf, PANEL_CLOSE, PANELS, searching, SEGMENTS, shellVideoId, TABS, usableCaptionButton, videoOnPage } from "./panel-dom.ts";
 import type { CloseTranscriptOutcome, OpenTranscriptOutcome, PlayerTracks } from "./panel-types.ts";
 import { askPlayerTracks } from "./player-tracks.ts";
-import { COMMENT_SECTION, loadedComments } from "./read-comments.ts";
+import { COMMENT_SECTION, commentsMatch, loadedComments } from "./read-comments.ts";
 
 // 点了以后最多等这么久看面板开没开、段落出没出来，每隔这么久看一次。
 const OPEN_WAIT_MS = 6000;
@@ -229,7 +229,7 @@ export interface CommentLoader {
  */
 export function createCommentLoader({ document, currentRef, now = Date.now, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }: CommentLoaderDeps): CommentLoader {
   const view = document.defaultView;
-  const onPage = (videoId: string): boolean => videoOnPage(document, currentRef()) === videoId;
+  const onPage = (videoId: string): boolean => videoId !== "" && videoOnPage(document, currentRef()) === videoId && commentsMatch(document, videoId);
   const editing = (): boolean => document.activeElement?.matches(EDITABLE) === true;
 
   let active: { readonly videoId: string; readonly loadId?: string } | null = null;
