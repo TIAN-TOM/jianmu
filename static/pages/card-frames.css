@@ -1,0 +1,111 @@
+/* 卡片上的画面解释。收起时只占一行，展开后的正文随卡片滚动。 */
+.card-frames {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card-frame-toggle,
+.card-frame-older {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  max-width: 100%;
+  min-height: 1.875rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--text);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-tight);
+  text-align: start;
+  cursor: pointer;
+}
+
+.card-frame-toggle > svg:first-child {
+  color: var(--accent-text-strong);
+}
+
+.card-frame-toggle[aria-expanded="true"],
+.card-frame-toggle:hover {
+  border-color: var(--accent-text);
+  background: var(--bg-subtle);
+  color: var(--accent-text-strong);
+}
+
+.card-frames [aria-expanded="true"] > .icon[data-icon="chevron"] {
+  transform: rotate(180deg);
+}
+
+.card-frame-body,
+.card-frame-confirm,
+.card-frame-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.card-frame-body {
+  padding-top: var(--space-2);
+}
+
+.card-frame-confirm {
+  border-inline-start: 2px solid var(--border-strong);
+  padding-inline-start: var(--space-3);
+  line-height: var(--lh-snug);
+}
+
+.card-frame-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-meta);
+}
+
+.card-frame-actions:empty {
+  display: none;
+}
+
+.card-frame-send,
+.card-frame-stop,
+.card-frame-retry {
+  margin-inline-start: auto;
+}
+
+.card-frame-result {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.card-frame-result + .card-frame-result {
+  margin-top: var(--space-3);
+}
+
+.card-frame-explanation {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text);
+  line-height: var(--lh-body);
+  font-size: var(--fs-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card-frame-older {
+  padding-inline: 0;
+  justify-self: start;
+  color: var(--accent-text-strong);
+  background: transparent;
+  border-color: transparent;
+}
+
+.card-frame-older:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
