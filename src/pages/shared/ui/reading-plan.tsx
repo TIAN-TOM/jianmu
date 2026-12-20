@@ -35,6 +35,7 @@ export function selectReading({
   const profile = plan.profile ? t.profiles[plan.profile] : null;
   return {
     target: time,
+    seconds: plan.seconds,
     indices: plan.indices,
     section: (index) => {
       const name = plan.sections.get(index);

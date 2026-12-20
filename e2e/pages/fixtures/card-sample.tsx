@@ -28,6 +28,7 @@ const params = new URLSearchParams(location.search);
 const rating = params.get("verdict") ?? "3";
 const longCourse = params.get("course") === "long";
 const full = location.hash === "#full";
+const timed = params.get("reading") === "timed";
 // 自动生成还没有完成第一段，没有章节或结论。
 const starting = location.hash === "#starting";
 // 收起的一行：#collapsed 只有名字（没读过）；#collapsed-glance 有结论、也知道播到哪，写当前章；
@@ -79,7 +80,11 @@ const view = signal<CardView>({
     })),
   },
   analysis: starting || officialOnly || keyCleared || noOverview || location.hash === "#collapsed" ? null : {
-    chapters: Array.from({ length: location.hash === "#verdict-only" ? 0 : longCourse ? 120 : 16 }, (_, index) => ({ title: `样例章节 ${index + 1}：${LONG}`, timestampSeconds: index * (longCourse ? 120 : 90) })),
+    chapters: Array.from({ length: location.hash === "#verdict-only" ? 0 : longCourse ? 120 : 16 }, (_, index) => ({
+      title: `样例章节 ${index + 1}：${LONG}`, timestampSeconds: index * (longCourse ? 120 : 90),
+      ...(timed ? { summary: `这是第 ${index + 1} 章的摘要。` + LONG.repeat(2) } : {}),
+    })),
+    ...(timed ? { keyQuotes: [{ timestampSeconds: 95, quote: "这一句来自已保存的概览。" }] } : {}),
     ...(params.get("course") === "cut" ? { truncatedRanges: [{ startSeconds: 30, endSeconds: 90 }] } : {}),
     // 重点是第 2 章和第 11 章：一个时间四位、一个五位，章节名要和别的章对齐。
     ...(chaptersOnly ? {} : {

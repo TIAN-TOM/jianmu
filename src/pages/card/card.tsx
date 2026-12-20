@@ -6,7 +6,7 @@ import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/re
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { OfficialSummaryView } from "../../shared/messages/transcript.ts";
-import { keyChapterStarts, type VerdictRating } from "../../core/ai/verdict.ts";
+import type { VerdictRating } from "../../core/ai/verdict.ts";
 import { cardPanelText } from "../shared/card-panel-text.ts";
 import { OfficialBody } from "./official-body.tsx";
 import { Collapse } from "../shared/ui/collapse.tsx";
@@ -16,7 +16,9 @@ import { ServiceSaid } from "../shared/ui/notice.tsx";
 import { CoverageLine, StaleTranscriptLine, VerdictBlock, VerdictLabel } from "../shared/ui/verdict-block.tsx";
 import { bandOf, staleOverviewMarks, type BasisSource } from "../shared/ui/verdict.ts";
 import { ScrollBody } from "./scroll-body.tsx";
-import { CardChapters } from "./chapters.tsx";
+import { CardReading, type ReadingContext } from "./reading.tsx";
+import { ReadingPicker } from "../shared/ui/reading-picker.tsx";
+import type { ReadingTime } from "../sidepanel/reading-time.ts";
 import { partialChapters } from "../shared/ui/chapters.ts";
 import { chaptersInOrder, hasOverview, type CardView, type TaskProgress } from "./model.ts";
 import { canWriteFromOfficial } from "./official-verdict.ts";
@@ -42,6 +44,7 @@ function basisOf(analysis: LearningAnalysis): BasisSource | null {
 
 function Overview({
   analysis,
+  context,
   rating,
   chapterNow,
   partial,
@@ -53,6 +56,7 @@ function Overview({
   onSeek,
 }: {
   readonly analysis: LearningAnalysis;
+  readonly context: ReadingContext;
   readonly rating?: ComponentChildren;
   readonly chapterNow: number | null;
   readonly partial: boolean;
@@ -70,7 +74,6 @@ function Overview({
   // 卡片上等过它（先是「正在写结论」）：写好了进来时淡一下，标记有「有结果了」那一下。
   const waited = useRef(false);
   if (pending) waited.current = true;
-  const chapters = chaptersInOrder(analysis);
   const t = cardText();
   return (
     <section class="card-block" id="card-overview" aria-label={t.overview}>
@@ -79,8 +82,8 @@ function Overview({
       ) : rating ? <div class="rating-row">{rating}</div> : null}
       {CardComments && comments && summary && !pending ? <CardComments view={comments} open={commentsOpen} onToggle={onToggleComments} /> : null}
       {!pending ? <CoverageLine analysis={analysis} /> : null}
-      {stale.chapters && chapters.length ? <StaleTranscriptLine /> : null}
-      {chapters.length ? <CardChapters chapters={chapters} current={chapterNow} keyStarts={keyChapterStarts(analysis)} partial={partial} onSeek={onSeek} onSource={onSource} /> : null}
+      {stale.chapters && analysis.chapters?.length ? <StaleTranscriptLine /> : null}
+      <CardReading analysis={analysis} context={context} partial={partial} current={chapterNow} onSeek={onSeek} onSource={onSource} />
     </section>
   );
 }
@@ -195,7 +198,16 @@ export function Card({
 }) {
   const reader = useMemo(() => source ? createReader(source, () => uiLang.peek()) : null, [source]);
   useLayoutEffect(() => reader?.listen(), [reader]);
+  const [readingTime, setReadingTime] = useState<ReadingTime>(0);
+  useLayoutEffect(() => {
+    const body = document.getElementById("card-body");
+    if (body) body.scrollTop = 0;
+  }, [readingTime]);
   const moreButton = useRef<HTMLButtonElement>(null);
+  const seeSource = useMemo(() => (at: number) => {
+    reader?.showSource(at);
+    document.getElementById("tab-transcript")?.focus({ preventScroll: true });
+  }, [reader]);
   const regenerateButton = useRef<HTMLButtonElement>(null);
   const officialClose = useRef<HTMLButtonElement>(null);
   const revealOfficial = useRef(false);
@@ -273,6 +285,14 @@ export function Card({
     if (view.officialOpen) moreButton.current?.focus();
     actions.toggleOfficial();
   };
+  const canChooseTime = !task && !view.verdictPending && !!analysis?.chapters?.some((item) => Number.isFinite(item.timestampSeconds) && trimmedOrEmpty(item.summary));
+  const chooseTime = (time: ReadingTime) => {
+    reader?.show("overview");
+    if (time === 600 && view.transcriptBasis?.chapters) reader?.prepareExcerpts();
+    setReadingTime(time);
+    if (moreOpen) actions.toggleMore();
+    moreButton.current?.focus({ preventScroll: true });
+  };
   const overview = (
     <>
       {showStart ? (
@@ -301,6 +321,7 @@ export function Card({
       {analysis ? (
         <Overview
           analysis={analysis}
+          context={{ reader, title: view.title, time: canChooseTime ? readingTime : 0, basis: view.transcriptBasis?.chapters ?? null, showAll: () => chooseTime(0) }}
           rating={rating}
           chapterNow={view.chapterNow}
           partial={partialChapters(analysis, view.failedParts, Boolean(task))}
@@ -308,10 +329,7 @@ export function Card({
           pending={Boolean(view.verdictPending || task)}
           commentsOpen={view.commentsOpen}
           onToggleComments={actions.toggleComments}
-          onSource={(at) => {
-            reader?.showSource(at);
-            document.getElementById("tab-transcript")?.focus({ preventScroll: true });
-          }}
+          onSource={seeSource}
           onSeek={actions.seek}
         />
       ) : null}
@@ -367,6 +385,7 @@ export function Card({
               <RegenerateConfirm onConfirm={actions.regenerate} onCancel={actions.askRegenerate} />
             ) : (
               <>
+                {canChooseTime ? <ReadingPicker time={readingTime} choose={chooseTime} /> : null}
                 {canRedo && !view.holdActions ? (
                   <button type="button" id="card-regenerate" ref={regenerateButton} onClick={actions.askRegenerate}>
                     <Icon name="refresh" />

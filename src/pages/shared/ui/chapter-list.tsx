@@ -27,6 +27,7 @@ export interface ChapterItem {
 
 interface ReadingSelection {
   readonly target: number;
+  readonly seconds: number;
   readonly indices: readonly number[];
   readonly section: (index: number) => string | undefined;
   readonly mode: string;
@@ -37,6 +38,7 @@ interface ReadingSelection {
 export interface ChapterListProps {
   /** 速读按时间选出的原始下标。搜索时暂时显示全部范围。 */
   readonly reading?: ReadingSelection | undefined;
+  readonly readingHeader?: ComponentChildren;
   readonly chapters: readonly ChapterItem[];
   readonly keyStarts?: readonly number[] | undefined;
   /** 每一章旁边多写的一句小字（比如评论区的标记），和章节一一对应；没有的是 null。 */
@@ -59,7 +61,7 @@ export interface ChapterListProps {
   readonly heading?: boolean;
 }
 
-export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, partial = false, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
+export function ChapterList({ reading, readingHeader, chapters, keyStarts, notes, totalSec, partial = false, expanded = [], onToggle, onSeek, focusIndex = null, currentIndex, onHover, renderDetail, heading = true }: ChapterListProps) {
   const id = useId();
   const t = sharedText();
   const [onlyKeys, setOnlyKeys] = useState(false);
@@ -136,7 +138,7 @@ export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, par
               <Button variant="text" onClick={closeSearch}>{t.close}</Button>
             </div>
           ) : timed ? (
-            <span class="reading-estimate" role="status"><span class="reading-mode">{timed.mode} · </span>{timed.caption}</span>
+            readingHeader ?? <span class="reading-estimate" role="status"><span class="reading-mode">{timed.mode} · </span>{timed.caption}</span>
           ) : canFilter ? (
             <div class="chapter-range" role="group" aria-label={t.chapters.label}>
               <button type="button" class="chapter-all-filter" aria-pressed={!filtered} aria-controls={`${id}-list`} onClick={() => chooseRange(false)}>
