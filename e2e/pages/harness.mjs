@@ -223,6 +223,7 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
   /** 每个测试一个上下文：打开的页面在测试结束时都关掉。 */
   function context() {
     const opened = [];
+    const sizes = new Map();
 
     // 按目标认会话：同一个地址前一个测试可能也开过。刚建的目标先停在空白页上等调试器，要等到真正的页面加载完。
     async function attach(url, targetId) {
@@ -254,6 +255,12 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
 
     /** 接上实际视频页里的扩展卡片。鼠标从顶层页面点进去，检查真实手势和框架的权限策略。 */
     async function inPageCard(host) {
+      // 打开过真实侧边栏后，模拟视口可能比无头窗口宽，框内坐标会落到侧边栏上。
+      await cdp.send("Page.bringToFront", {}, host.sessionId);
+      const { windowId, bounds } = await cdp.send("Browser.getWindowForTarget", {}, host.sessionId);
+      if (!sizes.has(windowId)) sizes.set(windowId, { width: bounds.width, height: bounds.height });
+      const viewport = await host.evaluate("({ width: innerWidth, height: innerHeight })");
+      await cdp.send("Browser.setWindowBounds", { windowId, bounds: { width: viewport.width + 480, height: viewport.height + 100 } });
       const hostUrl = await host.evaluate("location.href");
       const attached = new Map();
       const card = await until("当前播放页的卡片", async () => {
@@ -271,6 +278,10 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
         }
         return null;
       });
+      // 框内版面与顶层窗口会分别提交给浏览器。第一下点击要等二者都画完，不能靠补点重试。
+      await Promise.all([host, card].map((view) => view.evaluate(
+        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+      )));
       return {
         ...card,
         async click(selector) {
@@ -296,10 +307,19 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
               return { x, y, width:innerWidth, height:innerHeight };
             }`, selector);
             if (!inner || Math.abs(outer.height - inner.height) > 1 || Math.abs(outer.width - inner.width) > 1) return null;
+            const hit = await host.call(
+              "(x, y) => document.elementFromPoint(x, y)?.id",
+              outer.x + inner.x, outer.y + inner.y,
+            );
+            if (hit !== INJECTED.cardFrame) return null;
             const next = JSON.stringify({outer, inner});
             const ready = previous === next;
             previous = next;
-            return ready ? { x: outer.x + inner.x, y: outer.y + inner.y } : null;
+            // 合成器可能还在显示上一帧。鼠标要真的移到目标上，且内外两层坐标保持稳定，再按下。
+            const x = outer.x + inner.x, y = outer.y + inner.y;
+            await host.moveTo(x, y);
+            if (!ready || !await card.call('sel => document.querySelector(sel)?.matches(":hover")', selector)) return null;
+            return { x, y };
           });
           await host.clickAt(point.x, point.y);
         },
@@ -324,6 +344,8 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
     }
 
     async function close() {
+      for (const [windowId, bounds] of sizes) await cdp.send("Browser.setWindowBounds", { windowId, bounds }).catch(() => {});
+      sizes.clear();
       for (const targetId of opened.splice(0)) await cdp.send("Target.closeTarget", { targetId }).catch(() => {});
     }
 

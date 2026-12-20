@@ -125,6 +125,8 @@ function prepareOutput(features) {
   rmSync(OUT, { recursive: true, force: true });
   mkdirSync(OUT, { recursive: true });
   if (existsSync(join(ROOT, "static"))) cpSync(join(ROOT, "static"), OUT, { recursive: true });
+  // 卡片的画面解释只在开关打开时加载这份独立样式；关闭时连样式也不随包分发。
+  if (!features.frameExplain) rmSync(join(OUT, "pages", "card-frames.css"), { force: true });
   writeManifest(features);
   writeLicenses();
 }

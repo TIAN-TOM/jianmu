@@ -95,7 +95,11 @@ const realRoutes = (): Readonly<Record<string, AnyRoute>> =>
     playerNotePolish: () => assert.fail(),
     batch: { handle: async () => assert.fail(), leave: () => assert.fail(), state: async () => assert.fail() },
     frame: {
-      service: { admit: () => assert.fail(), start: () => assert.fail(), recent: () => assert.fail(), settled: async () => assert.fail() },
+      checkCard: async () => assert.fail(),
+      service: {
+        admit: () => assert.fail(), start: () => assert.fail(), recent: () => assert.fail(), settled: async () => assert.fail(),
+        canStop: () => assert.fail(), stop: () => assert.fail(),
+      },
       images: { known: async () => assert.fail(), probe: async () => assert.fail(), ensure: async () => assert.fail() },
     },
   });

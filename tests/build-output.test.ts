@@ -424,7 +424,8 @@ test("构建标识带上开关取值：只换开关重新构建，标识跟着�
 const FRAME_SHARED = ["current-frame", "解释当前画面", "FRAME_PROTECTED", "AI_IMAGE_UNSUPPORTED", "画面解释", "frame.changed"];
 const FRAME_MARKERS: Readonly<Record<string, readonly string[]>> = {
   "build/content/bilibili.js": ["requestVideoFrameCallback", "convertToBlob", "player.captureFrame", "解释当前画面", "frame.explainHere", "src/content/frame", "画面受保护", "Explain this frame", "Frame is protected"],
-  "build/background.js": [...FRAME_SHARED, "prompts/study/frame-explain.md", "study/frame-explain.md", "frame.explain", "src/background/image-support", "src/background/services/frame-explain"],
+  "build/background.js": [...FRAME_SHARED, "prompts/study/frame-explain.md", "study/frame-explain.md", "frame.explain", "frame.cardExplain", "frame.cardRecent", "frame.cardCancel", "src/background/image-support", "src/background/services/frame-explain"],
+  "build/pages/card.js": ["frame.cardRecent", "frame.changed", "frame.cardExplain", "frame.cardCancel", "card-frames.css", "Explain a frame", "傳送畫面", "发送画面"],
   "build/pages/sidepanel.js": [...FRAME_SHARED, "frame.recent", "解释画面", "模型正在分析画面", "Explain this frame"],
   "build/pages/options.js": [...FRAME_SHARED, "ai.probeImage", "测试识图能力", "Frame explanation", "Check image support"],
 };
