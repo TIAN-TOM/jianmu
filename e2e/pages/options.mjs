@@ -224,20 +224,32 @@ test("设置页：画面解释的检测按钮和模型框留有间距，窄屏�
   await page.evaluate('document.querySelector("#featureModels").open = true');
   await clickButton(page, "检测能不能看图", "#featureModels");
   await page.waitFor("检测结果显示在按钮下", 'document.querySelector("[data-status-at=probe]")?.dataset.tone === "ok"');
+  const measure = () => page.evaluate(`(() => {
+    const probe = document.querySelector("[data-status-at=probe]");
+    const hint = probe.parentElement.querySelector(".field-hint").getBoundingClientRect();
+    const button = probe.parentElement.querySelector("button").getBoundingClientRect();
+    const input = document.querySelector("#featureModel-frame").getBoundingClientRect();
+    return {
+      above: Math.min(button.top, hint.top) - input.bottom,
+      below: probe.getBoundingClientRect().top - button.bottom,
+      gap: button.left - hint.right,
+      wrap: button.top - hint.bottom,
+    };
+  })()`);
   for (const width of [900, 320]) {
     await page.setWidth(width);
-    const layout = await page.evaluate(`(() => {
-      const probe = document.querySelector("[data-status-at=probe]");
-      const hint = probe.parentElement.querySelector(".field-hint").getBoundingClientRect();
-      const button = probe.parentElement.querySelector("button").getBoundingClientRect();
-      const input = document.querySelector("#featureModel-frame").getBoundingClientRect();
-      return { above: Math.min(button.top, hint.top) - input.bottom, below: probe.getBoundingClientRect().top - button.bottom,
-        gap: button.left - hint.right, wrap: button.top - hint.bottom };
-    })()`);
+    const layout = await measure();
     assert.ok(layout.above >= 8 && layout.below >= 8, JSON.stringify(layout));
-    assert.ok((width === 900 ? layout.gap : layout.wrap) >= 8, JSON.stringify(layout));
+    // 同一窗口宽度下，各平台字体能排下的字数不同。窄屏能放在一行时也要留足间距。
+    assert.ok(layout.gap >= 8 || (width === 320 && layout.wrap >= 8), JSON.stringify(layout));
     assert.equal(await page.overflowsX(), false);
   }
+  // 只给检测行留一个按钮的宽度，确保覆盖换行后的间距。
+  await page.evaluate(`(() => {
+    const row = document.querySelector("#featureModels .image-probe");
+    row.style.maxWidth = row.querySelector("button").offsetWidth + "px";
+  })()`);
+  assert.ok((await measure()).wrap >= 8, "换行后说明和按钮不挤在一起");
 });
 
 /** 密钥框下面那行说明。 */
