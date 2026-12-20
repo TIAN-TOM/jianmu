@@ -2,10 +2,9 @@
 import type { ClearGuard } from "../../core/clear-guard.ts";
 import { fail, ok, type ErrorCode, type Result } from "../../core/errors.ts";
 import type { TextTarget } from "../../core/notes/records.ts";
-import { isOutputLang, resolveOutputLang } from "../../core/output-lang.ts";
+import { isOutputLang } from "../../core/output-lang.ts";
 import type { TaskView } from "../../core/tasks.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
-import type { SettingsStore } from "../../platform/settings-store.ts";
 import type { TranslateIn, TranslateOut } from "../../shared/messages/translate.ts";
 import type { AiWiring } from "../ai.ts";
 import type { CardLimits } from "../limits.ts";
@@ -18,8 +17,6 @@ import { hasOnly, isBoundedSeconds, isId, isPlainObject, isVideoKey, refOf } fro
 
 export interface CardTranslateDeps {
   readonly ai: Pick<AiWiring, "configCheck">;
-  readonly settings: Pick<SettingsStore, "loadPublic">;
-  readonly uiLanguage: () => string;
   readonly transcript: Pick<TranscriptService, "get" | "generation">;
   readonly clearGuard: ClearGuard;
   readonly cardLimits: Pick<CardLimits, "admitGenerate">;
@@ -54,6 +51,9 @@ function bindCard(deps: CardTranslateDeps, port: Handle, tabId: number, message:
   const generation = deps.transcript.generation(ref);
   let target = message.target;
   let invalid: ErrorCode | null = null;
+  // 同一轮常有多批同时发起。只合并仍在核对的同类请求，不缓存已经通过的结论。
+  const inFlight = new Map<boolean, Promise<Result<Source>>>();
+  let revision = 0;
 
   function changed(): ErrorCode | null {
     if (deps.clearGuard.clearedSince(port.since, "cache")) return "LOCAL_DATA_CLEARED";
@@ -63,15 +63,16 @@ function bindCard(deps: CardTranslateDeps, port: Handle, tabId: number, message:
 
   async function source(paid: boolean): Promise<Result<Source>> {
     try {
-      const denied = changed() ?? await port.checkCard!(video);
+      const denied = changed();
       if (denied) return fail(denied);
+      const before = await port.checkCard!(video);
+      if (!before.ok) return before;
       const reply = await deps.transcript.get(ref, { mode: "local" });
       if (!reply.ok) return fail(reply.code === "NOT_CACHED" ? "NO_TRANSCRIPT" : reply.code);
       const view = reply.value;
       if (view.video !== video || view.transcript.ref.video !== video || view.transcript.ref.fingerprint !== fingerprint) return fail("VIDEO_CHANGED");
       // 支持手动重新读取和切换字幕轨。这两种切换未必会改变导入代数，因此也要核对本机当前正文的指纹。
-      const expected = message.purpose === "tidy" ? "tidy"
-        : targetOf(view.transcript.ref.lang, resolveOutputLang((await deps.settings.loadPublic()).language, deps.uiLanguage()));
+      const expected = message.purpose === "tidy" ? "tidy" : targetOf(view.transcript.ref.lang, before.value);
       if (target && target !== expected) return fail("SETTINGS_STALE");
       target = expected;
       if (paid) {
@@ -79,7 +80,10 @@ function bindCard(deps: CardTranslateDeps, port: Handle, tabId: number, message:
         if (config.needsConsent) return fail("NO_DATA_CONSENT");
         if (!config.ready || config.missing === "locked") return fail("NO_AI_CONFIG");
       }
-      const stale = await port.checkCard!(video) ?? changed();
+      const after = await port.checkCard!(video);
+      if (!after.ok) return after;
+      if (target !== "tidy" && targetOf(view.transcript.ref.lang, after.value) !== target) return fail("SETTINGS_STALE");
+      const stale = changed();
       return stale ? fail(stale) : ok({ view, generation, target });
     } catch {
       return fail("BACKGROUND_FAILED");
@@ -93,10 +97,22 @@ function bindCard(deps: CardTranslateDeps, port: Handle, tabId: number, message:
     admit: deps.cardLimits.admitGenerate,
     current: () => !changed(),
     invalidate: (code) => { invalid ??= code; },
-    async check(paid) {
-      const result = await source(paid);
-      if (!result.ok) invalid ??= result.code;
-      return changed();
+    async check(paid, mode) {
+      if (mode === "refresh") {
+        revision++;
+        inFlight.clear();
+      }
+      for (;;) {
+        const since = revision;
+        const request = inFlight.get(paid) ?? source(paid);
+        inFlight.set(paid, request);
+        const result = await request;
+        // 收到设置或权限变更后，不能再用之前读到的授权放行。
+        if (since !== revision) continue;
+        if (inFlight.get(paid) === request) inFlight.delete(paid);
+        if (!result.ok) invalid ??= result.code;
+        return changed();
+      }
     },
   };
 }

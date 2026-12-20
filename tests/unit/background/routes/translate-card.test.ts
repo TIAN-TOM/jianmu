@@ -447,3 +447,30 @@ test("权限核对时清过缓存，旧端口不再使用同指纹的新字幕",
   assert.deepEqual(await final(port), { type: "translate.refused", failure: { code: "LOCAL_DATA_CLEARED" } });
   assert.deepEqual(bg.ai.sent, []);
 });
+
+test("撤销卡片开关时单独核对，不能借用更改之前已查过开关、还在等待标签页的核对", async (t) => {
+  const bg = background(hangUntilAborted);
+  const fp = await bg.prepare();
+  const owner = bg.begin(pay(fp));
+  assert.ok(await until(() => !!bg.ai.posts()[0] && events(owner).some((e) => e.type === "translate.started")));
+  const held = deferred();
+  const get = t.mock.method(bg.fake.chrome.tabs, "get", async (id: number) => {
+    await held.promise;
+    return { id, url: watchUrl(SAMPLE_ID) };
+  });
+  const change = (patch: Record<string, unknown>) => {
+    const oldValue = structuredClone(bg.fake.local.data[SETTINGS_STORAGE_KEY]);
+    bg.change(patch);
+    return bg.app.onStorageChanged({ [SETTINGS_STORAGE_KEY]: { oldValue, newValue: bg.fake.local.data[SETTINGS_STORAGE_KEY] } }, "local");
+  };
+  const first = change({});
+  assert.ok(await until(() => get.mock.callCount() > 0));
+  const second = change({ inPageCard: false });
+  try {
+    assert.ok(await until(() => !!bg.ai.posts()[0]?.signal.aborted), "撤销开关后，首次核对返回前就应该取消任务");
+  } finally {
+    held.resolve();
+    await Promise.all([first, second]);
+  }
+  assert.equal(bg.ai.posts().length, 1);
+});

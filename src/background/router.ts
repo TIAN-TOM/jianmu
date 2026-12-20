@@ -2,11 +2,13 @@
 // 过启用闸门、这时才按地址认内容脚本的站点和视频、卡片开关、处理。闸门之前不读任何网页地址。
 // 端口走同一套发送方核对和启用闸门；连上以后启用失效就断开，会发起工作的消息每条再查一次启用。
 import type { ClearEpoch, ClearGuard } from "../core/clear-guard.ts";
-import { fail, type ErrorCode, type Failure, type Result } from "../core/errors.ts";
+import { fail, ok, type ErrorCode, type Failure, type Result } from "../core/errors.ts";
+import { resolveOutputLang, type OutputLang } from "../core/output-lang.ts";
 import type { Platform, VideoKey } from "../core/video-ref.ts";
 import { isRecord } from "../shared/guards.ts";
 import { jsonCopy, type PortLike } from "../platform/messaging.ts";
-import { isSettingsError } from "../platform/settings-store.ts";
+import { isSettingsError, type SettingsStore } from "../platform/settings-store.ts";
+import { activationStatus } from "../shared/settings-schema.ts";
 import { isQuotaError } from "../platform/storage.ts";
 import { CONTENT_SENDERS, type Api, type PageName, type PortEvent, type PortMessage, type PortName, type PortNotice, type RouteName, type SenderKind } from "../shared/messages.ts";
 import type { FrameRouteName } from "../shared/messages/frame.ts";
@@ -68,7 +70,7 @@ export interface PortHandle<Out = unknown> {
   readonly since?: ClearEpoch | undefined;
   readonly id: string;
   /** 仅卡片可用。按连接时的发送方和实时标签页地址重新核对。 */
-  readonly checkCard?: (video: VideoKey) => Promise<ErrorCode | null>;
+  readonly checkCard?: (video: VideoKey) => Promise<Result<OutputLang>>;
   post(message: Out): void;
   close(): void;
 }
@@ -113,7 +115,11 @@ export interface RouterDeps {
   readonly enabled: () => Promise<boolean>;
   /** 播放页卡片的开关。 */
   readonly cardEnabled: () => Promise<boolean>;
-  readonly cardUrl?: (tabId: number) => Promise<string | null>;
+  readonly cardPort?: {
+    readonly settings: SettingsStore["loadPublic"];
+    readonly uiLanguage: () => string;
+    readonly currentUrl: (tabId: number) => Promise<string | null>;
+  };
   /** 要用户另外授权的站现在授权了没有；撤了权，那个站上残留的内容脚本发来的请求一律不放行。 */
   readonly siteGranted?: (platform: Platform) => Promise<boolean>;
   /** 叫撤了权的站上残留的内容脚本整套撤下：后台刚醒时不知道哪些页面开着，靠它们自己发来的消息找到。 */
@@ -191,20 +197,22 @@ export function createRouter(deps: RouterDeps): Router {
     }
   }
 
-  async function checkCard(sender: MessageSender | undefined, ctx: SenderCtx, video: VideoKey): Promise<ErrorCode | null> {
-    const denied = await gate();
-    if (denied) return denied;
-    if (!sender || ctx.tabId === undefined || ctx.kind !== "card") return "FORBIDDEN";
-    if (!(await deps.cardEnabled())) return "CARD_DISABLED";
-    if (!sender.tab?.url) return "NOT_ENABLED";
+  async function checkCard(sender: MessageSender | undefined, ctx: SenderCtx, video: VideoKey): Promise<Result<OutputLang>> {
+    const access = deps.cardPort;
+    if (!access || !sender || ctx.tabId === undefined || ctx.kind !== "card") return fail("FORBIDDEN");
+    // 一份不含密钥的设置同时核对启用、卡片开关和语言，避免三个读取拿到不同版本。
+    const settings = await access.settings();
+    if (activationStatus(settings).state !== "current") return fail("NOT_ENABLED");
+    if (!settings.inPageCard) return fail("CARD_DISABLED");
+    if (!sender.tab?.url) return fail("NOT_ENABLED");
     const connected = senders.cardTarget(sender);
-    if (!connected || connected.video !== video) return "VIDEO_CHANGED";
-    if (connected.optional && !(await deps.siteGranted?.(connected.platform))) return "NOT_ENABLED";
+    if (!connected || connected.video !== video) return fail("VIDEO_CHANGED");
+    if (connected.optional && !(await deps.siteGranted?.(connected.platform))) return fail("NOT_ENABLED");
     // 端口的发送方只反映连接那一刻。换页、标签页消失或正在跳转时，都不能继续。
-    const url = await deps.cardUrl?.(ctx.tabId);
-    if (!url) return "VIDEO_CHANGED";
+    const url = await access.currentUrl(ctx.tabId);
+    if (!url) return fail("VIDEO_CHANGED");
     const current = senders.cardTarget({ frameId: ctx.frameId, tab: { id: ctx.tabId, url } });
-    return current?.video === video ? null : "VIDEO_CHANGED";
+    return current?.video === video ? ok(resolveOutputLang(settings.language, access.uiLanguage())) : fail("VIDEO_CHANGED");
   }
 
   function connect(port: PortLike): void {

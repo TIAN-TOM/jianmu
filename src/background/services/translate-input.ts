@@ -25,7 +25,7 @@ export interface CardTranslation {
   readonly snapshot: () => Promise<Result<TranscriptSnapshot & { readonly target: TextTarget }>>;
   readonly current: () => boolean;
   /** 确认前的本机读取不检查模型配置。计费发送前和交回在途结果前都再核对。 */
-  readonly check: (paid: boolean) => Promise<ErrorCode | null>;
+  readonly check: (paid: boolean, mode?: "refresh") => Promise<ErrorCode | null>;
   readonly invalidate: (reason: ErrorCode) => void;
   readonly admit: () => boolean;
 }

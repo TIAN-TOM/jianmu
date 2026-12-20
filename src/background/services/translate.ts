@@ -464,7 +464,7 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     },
     async recheckCards() {
       await Promise.all([...sessions.values()].map(async (session) => {
-        if (session.cardOwner && await session.cardOwner.check(true) && sessions.get(session.taskId) === session) {
+        if (session.cardOwner && await session.cardOwner.check(true, "refresh") && sessions.get(session.taskId) === session) {
           deps.tasks.cancel(session.taskId, VIDEO_LEFT);
         }
       }));
