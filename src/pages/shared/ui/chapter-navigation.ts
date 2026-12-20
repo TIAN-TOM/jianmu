@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 type Place = { index?: string; top: number };
 
-function readingPlace(head: HTMLElement | null): Place | null {
+export function readingPlace(head: HTMLElement | null): Place | null {
   if (!head || getComputedStyle(head).position !== "sticky") return null;
   const root = head.parentElement;
   const bar = head.getBoundingClientRect();

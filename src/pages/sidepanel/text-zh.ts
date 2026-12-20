@@ -140,6 +140,8 @@ export const PANEL_ZH = {
       documentary: { label: "纪实脉络", first: "时代背景", second: "人物经历", third: "转折与影响" },
     },
     sections: { limits: "条件与更正", points: "核心要点", examples: "例子与对照", context: "相关内容" },
+    reviewVerdict: "回看结论",
+    backToReading: "回到刚才",
     readingTime: "阅读时间",
     shortRead: "30 秒",
     mediumRead: "3 分钟",
