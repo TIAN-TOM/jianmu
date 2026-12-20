@@ -478,6 +478,125 @@
   }
 }
 
+/* 概览里的阅读时长和摘录。 */
+.card-tools .reading-time {
+  padding: var(--space-2);
+  gap: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.card-tools .reading-options {
+  width: 100%;
+  flex-basis: 100%;
+  padding: 2px;
+}
+
+.card-tools .reading-options button {
+  min-height: 1.875rem;
+  overflow-wrap: anywhere;
+}
+
+.card-tools .reading-options button[aria-pressed="true"]:hover {
+  background: var(--accent);
+}
+
+.card-short-read .card-full-read {
+  width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  margin-inline-start: calc(-1 * var(--space-2));
+}
+
+.card-short-read .chapters-head[data-timed] {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.card-time-details {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-time-details > span {
+  white-space: nowrap;
+}
+
+.card-time-details > span:first-child {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+
+@media (max-width: 350px) {
+  .card-short-read .reading-estimate {
+    grid-area: 2 / 1 / 3 / -1;
+    padding-bottom: var(--space-1);
+  }
+  .card-time-details {
+    justify-content: flex-start;
+  }
+}
+
+:lang(en) .card-short-read .reading-estimate {
+  grid-area: 2 / 1 / 3 / -1;
+}
+
+:lang(en) .card-time-details {
+  justify-content: flex-start;
+}
+
+.card-short-read .chapters-head[data-timed] .chapter-tools {
+  grid-column: 3;
+}
+
+.card-short-read .chapter-list[data-reading="30"] .chapter {
+  padding: 0;
+}
+
+.card-short-read .chapter-list[data-reading="30"] .chapter:not([aria-current]) {
+  background: transparent;
+}
+
+.card .chapter-list[data-reading] > .chapter > .card-excerpt {
+  margin-inline-start: var(--space-10);
+}
+
+.card .reading-estimate {
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+.card-excerpt {
+  color: var(--text);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.card-excerpt .reader-row {
+  margin-top: var(--space-1);
+}
+
+.card-excerpt .reader-button:first-child {
+  padding-inline-start: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.card .chapter-detail .card-excerpt {
+  margin-inline-start: 0;
+}
+
+@media (max-width: 340px) {
+  .card-tools .reading-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* 搜索和显示方式共用第二行，选轨和文件菜单保留在第一行。 */
 .reader-filter {
   display: grid;

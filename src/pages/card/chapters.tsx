@@ -1,8 +1,10 @@
 // 概览和章节共用卡片正文的滚动区，章序留在目录下沿。切换章节时只滚卡片内部。
-import type { RefObject } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ChapterList, type ChapterItem } from "../shared/ui/chapter-list.tsx";
+import { ChapterList, type ChapterItem, type ChapterListProps } from "../shared/ui/chapter-list.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
+import { formatDuration } from "../../core/transcript/seconds.ts";
+import { readingText } from "../shared/reading-text.ts";
 import { cardRows } from "./rows.ts";
 import { readerText } from "./reader-text.ts";
 import { cardText } from "./text.ts";
@@ -34,7 +36,8 @@ function showCurrent(list: HTMLElement, manual: boolean): void {
 }
 
 // 高亮行离开可见区后，原地用章名代替进度条。只更新这一行，翻目录时不用逐帧重绘所有章节。
-function ChapterProgress({ box, index, title, total }: {
+function ChapterProgress({ box, index, title, total, resume }: {
+  readonly resume: () => void;
   readonly box: RefObject<HTMLDivElement>;
   readonly index: number;
   readonly title: string;
@@ -57,7 +60,7 @@ function ChapterProgress({ box, index, title, total }: {
   const position = `${index + 1}/${total}`;
   const label = cardText().toChapter(position, title);
   return (
-    <button ref={button} type="button" class="card-to-current" title={label} aria-label={label} aria-controls="card-chapters" onClick={() => box.current && showCurrent(box.current, true)}>
+    <button ref={button} type="button" class="card-to-current" title={label} aria-label={label} aria-controls="card-chapters" onClick={resume}>
       {outside === index && title ? (
         <span class="card-current-title" aria-hidden="true"><Icon name="play" />{title}</span>
       ) : (
@@ -69,7 +72,10 @@ function ChapterProgress({ box, index, title, total }: {
   );
 }
 
-export function CardChapters({ chapters, current, keyStarts, partial, onSeek, onSource }: {
+export function CardChapters({ chapters, current, keyStarts, partial, onSeek, onSource, reading, showAll, excerpts }: {
+  readonly reading: ChapterListProps["reading"];
+  readonly showAll: () => void;
+  readonly excerpts: (index: number) => ComponentChildren;
   readonly chapters: readonly ChapterItem[];
   readonly current: number | null;
   readonly keyStarts: readonly number[];
@@ -77,37 +83,102 @@ export function CardChapters({ chapters, current, keyStarts, partial, onSeek, on
   readonly onSeek: (atSec: number) => void;
   readonly onSource: (at: number) => void;
 }) {
-  const [expanded, setExpanded] = useState<number[]>([]);
+  const [opened, setOpened] = useState<Record<number, number[]>>({});
+  const [revision, setRevision] = useState(0);
+  const target = reading?.target ?? 0;
+  const held = useRef(false);
+  const expanded = opened[target] ?? [];
   const longList = cardRows(chapters, false).length < chapters.length;
   const box = useRef<HTMLDivElement>(null);
+  const resume = () => {
+    const list = box.current;
+    held.current = false;
+    if (!list) return;
+    if (list.querySelector('.chapter[aria-current="true"]')) showCurrent(list, true);
+    // 当前一章被搜索或重点筛选藏起来时先恢复目录，否则按钮按下去没有去处。
+    else setRevision((key) => key + 1);
+  };
+  useLayoutEffect(() => {
+    const body = box.current?.closest<HTMLElement>(".card-body");
+    if (!body) return;
+    // 只对用户的阅读动作暂停跟随。滚动条本身也可能因换章、字体或高度变化而移动。
+    const hold = () => { held.current = true; };
+    const input = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest(".card-to-current")) return;
+      hold();
+    };
+    const key = (event: KeyboardEvent) => {
+      if (["PageUp", "PageDown", "ArrowDown", "ArrowUp", "Home", "End", " "].includes(event.key)) hold();
+    };
+    body.addEventListener("wheel", hold, { passive: true });
+    body.addEventListener("touchmove", hold, { passive: true });
+    body.addEventListener("pointerdown", input);
+    body.addEventListener("keydown", key);
+    return () => {
+      body.removeEventListener("wheel", hold);
+      body.removeEventListener("touchmove", hold);
+      body.removeEventListener("pointerdown", input);
+      body.removeEventListener("keydown", key);
+    };
+  }, [longList, target]);
+  useLayoutEffect(() => {
+    held.current = target !== 0;
+  }, [target]);
   useLayoutEffect(() => {
     const list = box.current;
     const row = list?.querySelector<HTMLElement>('.chapter[aria-current="true"]');
     const body = list?.closest<HTMLElement>(".card-body");
-    if (!list || !row || !body) return;
+    if (!list || !row || !body || target) return;
     // 换章后定位一次。用户翻到别处，章序已经改成返回入口时，调整宽度不把人拉回去。
     let first = true;
     const observer = new ResizeObserver(() => {
-      if (first || !body.querySelector(".card-current-title")) showCurrent(list, false);
+      if (!held.current && (first || !body.querySelector(".card-current-title"))) showCurrent(list, false);
       first = false;
     });
     observer.observe(list);
     observer.observe(row);
     observer.observe(body);
     return () => observer.disconnect();
-  }, [current, longList, chapters.length]);
+  }, [current, longList, chapters.length, target, revision]);
   const hasSummaries = chapters.some((chapter) => chapter.summary);
+  const t = readingText();
+  const words = readerText();
+  const preset = target === 30 ? t.shortRead : target === 180 ? t.mediumRead : t.deepRead;
+  const meta = reading ? (
+    <>
+      <button type="button" class="reader-button card-full-read" onClick={showAll}>
+        <Icon name="back" />{words.showAll}
+      </button>
+      <span class="reading-estimate" role="status">
+        <span class="sr-only">{preset} · {reading.mode} · {reading.caption}</span>
+        <span aria-hidden="true" class="card-time-details">
+          <span>{preset}</span>
+          <span>{words.estimate(formatDuration(reading.seconds))}</span>
+          <span>{reading.indices.length ? words.readCount(reading.indices.length, chapters.length) : t.selection(0, chapters.length)}</span>
+        </span>
+      </span>
+    </>
+  ) : null;
   const list = (
-    <ChapterList chapters={chapters} currentIndex={current} keyStarts={keyStarts} partial={partial} heading={hasSummaries || longList} onSeek={onSeek}
+    <ChapterList key={revision} reading={reading} readingHeader={meta} chapters={chapters} currentIndex={current} keyStarts={keyStarts} partial={partial} heading={hasSummaries || longList} onSeek={onSeek}
       expanded={expanded}
-      onToggle={(index) => setExpanded((open) => open.includes(index) ? open.filter((id) => id !== index) : [...open, index])}
-      renderDetail={(chapter) => (
-        <button type="button" class="reader-button reader-view-source" onClick={() => onSource(chapter.startSec)}>
-          <Icon name="transcript" />{readerText().seeSource}
-        </button>
+      onToggle={(index) => {
+        held.current = true;
+        setOpened((prior) => ({ ...prior, [target]: expanded.includes(index) ? expanded.filter((id) => id !== index) : [...expanded, index] }));
+      }}
+      renderDetail={(chapter, index) => (
+        <>
+          {/* 展开时保留选读的字幕原文。概览摘录由下方的本章列表提供，不显示两次。 */}
+          {reading?.excerpt(index, true)}
+          {excerpts(index)}
+          <button type="button" class="reader-button reader-view-source" onClick={() => onSource(chapter.startSec)}>
+            {words.chapterSource}
+          </button>
+        </>
       )}
     />
   );
+  if (reading) return <div ref={box} class="card-short-read">{list}</div>;
   if (!longList) return <div ref={box}>{list}</div>;
   const playing = current !== null ? chapters[current] : undefined;
   return (
@@ -115,7 +186,7 @@ export function CardChapters({ chapters, current, keyStarts, partial, onSeek, on
       <div class="card-chapters" id="card-chapters" ref={box}>{list}</div>
       <div class="card-chapter-count">
         {playing && current !== null ? (
-          <ChapterProgress box={box} index={current} title={playing.title} total={chapters.length} />
+          <ChapterProgress box={box} resume={resume} index={current} title={playing.title} total={chapters.length} />
         ) : cardText().chapterCount(chapters.length)}
       </div>
     </div>

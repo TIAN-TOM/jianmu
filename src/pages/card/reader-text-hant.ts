@@ -3,6 +3,12 @@ import type { ReaderText } from "./reader-text.ts";
 export const READER_HANT: ReaderText = {
   tabs: { overview: "概覽", transcript: "字幕", questions: "問答", notes: "筆記" },
   label: "影片內容",
+  showAll: "回到目錄",
+  chapterSource: "本章字幕",
+  estimate: (time) => `約 ${time}`,
+  readCount: (n, total) => `${n}/${total} 章`,
+  excerptAt: (time) => `在字幕裡查看 ${time} 這一段`,
+  otherExcerpts: (n) => `概覽摘錄（${n}）`,
   load: "讀取字幕",
   importFile: "匯入字幕",
   importHint: "支援 SRT 和 VTT 檔案。",

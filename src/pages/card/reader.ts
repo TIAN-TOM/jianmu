@@ -228,6 +228,11 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
         if (current()) exporting.value = false;
       }
     },
+    prepareExcerpts() {
+      if (visited || !alive || changing.peek() || reading.peek() || transcript.peek()) return;
+      visited = true;
+      void local();
+    },
     showSource(atSec: number) {
       sourceAt.value = atSec;
       show("transcript");

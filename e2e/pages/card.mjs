@@ -1342,3 +1342,99 @@ test("卡片：短内容反复展开时，过渡中的高度不能让末尾提�
     await page.waitFor("短卡片高度恢复", `document.querySelector(".card-sheet[data-settled]") && document.getElementById("card").offsetHeight === ${height} && !document.querySelector(".card-end")`);
   }
 });
+
+test("卡片：在更多里选阅读时间，各档仍按本片时间跳转，恢复完整目录时保留展开的章节", async ({ open }) => {
+  const page = await open(`${SAMPLE}?reading=timed#follow`);
+  await page.setWidth(300, CARD_HEIGHT.max);
+  await page.setReducedMotion(true);
+  await page.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 125 });
+  const heading = '.chapter[data-index="1"] .chapter-toggle';
+  await page.waitFor("可选读的概览", '!!document.querySelector(".chapter-range")');
+  await page.click(heading);
+  await page.waitFor("概览摘录", 'document.querySelector(".card-excerpt")?.innerText.includes("这一句来自已保存的概览")');
+  assert.equal(await page.evaluate('document.querySelector(".card-excerpt .reading-source-label").innerText'), "概览摘录");
+  await page.click("#tab-questions");
+  for (const [i, target] of [30, 180, 600].entries()) {
+    await page.click("#card-more-actions");
+    await page.waitFor("四个阅读档位", 'document.querySelectorAll(".reading-options button").length === 4');
+    const fits = await page.evaluate(`[...document.querySelectorAll(".reading-options button")].every((button) => {
+      const area = button.getBoundingClientRect();
+      return area.left >= 0 && area.right <= innerWidth && area.height >= 24 && button.scrollWidth <= button.clientWidth;
+    })`);
+    assert.ok(fits);
+    await page.click(`.reading-options button:nth-child(${i + 1})`);
+    await page.waitFor("限时目录", `document.querySelector(".chapter-list")?.dataset.reading === "${target}" && !document.querySelector(".card-to-current")`);
+    assert.equal(await page.evaluate('document.querySelector("#tab-overview").getAttribute("aria-selected")'), "true");
+    assert.equal(await page.evaluate('document.getElementById("card-more-actions").getAttribute("aria-expanded")'), "false");
+    assert.ok(await page.evaluate('document.querySelector(".reading-estimate")?.innerText.includes("约")'));
+    if (target === 30) {
+      assert.ok(await page.evaluate('document.querySelectorAll(".chapter-list .chapter").length <= 2'));
+      const readingLayout = () => page.evaluate('[...document.querySelectorAll(".chapter-list .chapter")].map((n) => n.offsetHeight)');
+      const before = await readingLayout();
+      const first = await page.evaluate('document.querySelector(".chapter-list .chapter")?.dataset.index');
+      if (first !== undefined) {
+        await page.evaluate(`window.playChapter(${Number(first)})`);
+        await page.waitFor("限时版保留当前章高亮", '!!document.querySelector(".chapter-list .chapter[aria-current]")');
+        assert.deepEqual(await readingLayout(), before, "限时版里换章不改变行高");
+      }
+    }
+    if (target === 600) {
+      const index = await page.evaluate('Number(document.querySelector(".chapter-list .chapter").dataset.index)');
+      await page.click(".chapter-list .chapter .chapter-time");
+      assert.equal(await page.evaluate("window.__seeked"), index * 90);
+    }
+  }
+  await page.click(".card-full-read");
+  await page.waitFor("恢复完整目录", 'document.querySelectorAll(".chapter-list .chapter").length === 16 && !document.querySelector(".reading-estimate")');
+  assert.equal(await page.evaluate(`document.querySelector('${heading}').getAttribute("aria-expanded")`), "true");
+  await page.click(".card-excerpt .reader-button:last-child");
+  await page.waitFor("摘录在草稿里", 'document.querySelector(".card-notes-input")?.value === "这一句来自已保存的概览。"');
+  assert.ok(await page.evaluate('document.querySelector(".card-notes-position")?.innerText.includes("1:35")'));
+  assert.equal(await page.overflowsX(), false);
+});
+
+test("卡片：手动翻阅时换章只改高亮，点回当前章后才恢复跟随", async ({ open }) => {
+  const page = await open(`${SAMPLE}#follow`);
+  await page.setWidth(NARROWEST, CARD_HEIGHT.max);
+  await page.setReducedMotion(true);
+  await page.evaluate("window.playChapter(0)");
+  await page.waitFor("完整目录", '!!document.querySelector(".card-to-current")');
+  await page.wheel(142, 440, 176);
+  await page.waitFor("手动开始翻阅", 'document.getElementById("card-body").scrollTop > 0');
+  const offset = () => page.evaluate('document.getElementById("card-body").scrollTop');
+  const before = await offset();
+  await page.evaluate("window.playChapter(15)");
+  await page.waitFor("末章已有高亮", 'document.querySelector(".chapter[aria-current]")?.dataset.index === "15"');
+  await page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+  assert.equal(await offset(), before, "自动换章不抢走阅读位置");
+  await page.click(".card-to-current");
+  await page.waitFor("手动回到末章", `document.getElementById("card-body").scrollTop > ${before}`);
+  await page.evaluate("window.playChapter(0)");
+  await page.waitFor("回拖到开头后继续跟随", 'document.getElementById("card-body").scrollTop === 0');
+  assert.equal(await page.evaluate("window.scrollY"), 0);
+});
+
+test("卡片：十分钟档展开章节时保留本机字幕摘录、时间和笔记入口，已有概览摘录只显示一次", async ({ open }) => {
+  const page = await open(`${SAMPLE}?reading=timed&excerpt=1#follow`);
+  await page.setWidth(368, CARD_HEIGHT.max);
+  await page.setReducedMotion(true);
+  await page.waitFor("已有摘要", '!!document.querySelector(".chapter-range")');
+  await page.click("#card-more-actions");
+  await page.waitFor("阅读时间", '!!document.querySelector(".reading-options button")');
+  await page.click(".reading-options button:nth-child(3)");
+  const line = '.chapter[data-index="0"]';
+  const quote = '.chapter[data-index="1"]';
+  const excerpts = (selector) => page.call(`sel => [...document.querySelectorAll(sel + " .card-excerpt")].map(node => node.innerText)`, selector);
+  await page.waitFor("已核对的字幕摘录", `document.querySelector('${line} .card-excerpt')?.innerText.includes("字幕原文")`);
+  const before = await excerpts(line);
+  assert.equal(before.length, 1);
+  assert.match(before[0], /0:12/);
+  await page.click(line + " .chapter-toggle");
+  await page.waitFor("章节已展开", `document.querySelector('${line} .chapter-toggle')?.getAttribute("aria-expanded") === "true"`);
+  assert.deepEqual(await excerpts(line), before);
+  await page.click(quote + " .chapter-toggle");
+  await page.waitFor("相邻章节展开", `document.querySelector('${quote} .chapter-toggle')?.getAttribute("aria-expanded") === "true"`);
+  assert.equal((await excerpts(quote)).length, 1);
+  await page.click(line + " .card-excerpt .reader-button:last-child");
+  await page.waitFor("时间和正文进入笔记", 'document.querySelector(".card-notes-input")?.value.includes("检查头部") && document.querySelector(".card-notes-position")?.innerText.includes("0:12")');
+});
