@@ -1,3 +1,4 @@
+import { Writing } from "../shared/ui/writing.tsx";
 import { AnswerText, Stamp } from "../shared/ui/time-links.tsx";
 import {unlockPanel} from "./unlock.ts";
 import {keyText} from "../shared/key-text.ts";
@@ -124,7 +125,7 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
             <div class="qa-question">
               <span>{item.question}</span>
             </div>
-            <p class="qa-answer">{cardPanelText().ask.answering}</p>
+            <p class="qa-answer"><Writing text={cardPanelText().ask.answering} /></p>
           </li>
         ))}
         {exit.rows.map((row) => (

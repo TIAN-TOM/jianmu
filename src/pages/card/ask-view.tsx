@@ -1,5 +1,6 @@
 // 卡片底部的提问：按回车或点框里的发送图标发出；上面摆这一次的问题和回答，回答里落在送给模型的范围内的时间点能点着跳。
 // 正在答时可以停止；规则在 ask.ts。
+import { Writing } from "../shared/ui/writing.tsx";
 import { AnswerText } from "../shared/ui/time-links.tsx";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { cardPanelText } from "../shared/card-panel-text.ts";
@@ -54,7 +55,7 @@ export function CardAskBox({
       {state.phase === "done" ? <Answer state={state} onSeek={onSeek} /> : null}
       {asking ? (
         <div class="card-asking" role="status">
-          <span>{state.canceling ? t.stopping : shared.ask.answering}</span>
+          <Writing text={state.canceling ? t.stopping : shared.ask.answering} active={!state.canceling} />
           <button type="button" class="button" data-variant="text" disabled={state.canceling} onClick={onCancel}>
             {t.stop}
           </button>

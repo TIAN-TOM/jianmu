@@ -1,3 +1,4 @@
+import { Writing } from "../shared/ui/writing.tsx";
 import { Stamp } from "../shared/ui/time-links.tsx";
 import {unlockPanel} from "./unlock.ts";
 import {keyText} from "../shared/key-text.ts";
@@ -265,7 +266,7 @@ function Verdict({
   if (verdictTask) {
     return (
       <div class="progress-row" role="status">
-        <span>{cardPanelText().overview.writingVerdict}</span>
+        <Writing text={cardPanelText().overview.writingVerdict} />
         <Button variant="text" onClick={() => void panel.overview.cancel(verdictTask.id)}>
           {p.stop}
         </Button>
@@ -398,7 +399,7 @@ export function SkimView({ panel }: { readonly panel: Panel }) {
       {!running && analysis ? <CoverageLine analysis={analysis} /> : null}
       {running ? (
         <div class="progress-row" role="status">
-          <span>{running.total > 0 ? t.generating(running.done, running.total) : running.message || t.generatingPlain}</span>
+          <Writing text={running.total > 0 ? t.generating(running.done, running.total) : running.message || t.generatingPlain} />
           <Button variant="text" onClick={() => void panel.overview.cancel(running.id)}>
             {t.stopGenerating}
           </Button>

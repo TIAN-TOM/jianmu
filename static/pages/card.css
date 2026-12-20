@@ -585,6 +585,7 @@ body {
 }
 
 .card-progress {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -592,8 +593,19 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
-.card-track {
-  flex: 0 0 4rem;
+/* 只用真实的分块数画进度，等首段时让字和笔画告诉用户任务仍在跑。 */
+.card-progress .card-track {
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 0;
+  background: var(--border);
+}
+
+@media (forced-colors: none) {
+  .card-progress .card-track {
+    outline: none;
+  }
 }
 
 .card-progress-text {
