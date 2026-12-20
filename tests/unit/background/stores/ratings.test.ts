@@ -7,7 +7,7 @@ import { createSenders } from "../../../../src/background/senders.ts";
 import { createRatingsStore } from "../../../../src/background/stores/ratings.ts";
 import { createClearGuard } from "../../../../src/core/clear-guard.ts";
 import { RATINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY } from "../../../../src/shared/names.ts";
-import { EXTENSION_ID, extensionUrl, senders } from "../../../helpers/chrome.ts";
+import { createFakeChrome, EXTENSION_ID, extensionUrl, senders } from "../../../helpers/chrome.ts";
 import { deferred, nextTurn } from "../../../helpers/deferred.ts";
 import { memoryStorage } from "../../../helpers/memory-storage.ts";
 import { SAMPLE_VIDEO_KEY as video } from "../../../helpers/sample-videos.ts";
@@ -34,7 +34,7 @@ function setup() {
     clearEpoch: guard.epoch,
     routes: ratingRoutes({ ratings, messenger: { toPages: async () => {} } }),
     ports: {},
-    senders: createSenders({ extensionId: EXTENSION_ID, extensionUrl, rules: [] }),
+    senders: createSenders({ extensionId: EXTENSION_ID, extensionUrl, rules: createFakeChrome().siteRules }),
     enabled,
     cardEnabled: async () => { checking.resolve(); await card.promise; return true; },
     contentTabs: createContentTabs(),

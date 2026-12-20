@@ -6,7 +6,7 @@ import { CARD_GENERATE_WINDOW_MS, createCardLimits, createRateLimit } from "../.
 import type { TaskView } from "../../../../src/core/tasks.ts";
 import { videoKey, type VideoKey } from "../../../../src/core/video-ref.ts";
 import { SETTINGS_STORAGE_KEY } from "../../../../src/shared/names.ts";
-import { CONFIRMED, createFakeChrome, senders } from "../../../helpers/chrome.ts";
+import { CONFIRMED, createFakeChrome, senders, TUBE_ORIGIN } from "../../../helpers/chrome.ts";
 import { SAMPLE_VIDEO_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
 const tubeVideo = (index: number): VideoKey => videoKey({ platform: "youtube", videoId: `tube-${index}` });
@@ -14,9 +14,9 @@ const tubeVideo = (index: number): VideoKey => videoKey({ platform: "youtube", v
 type Started = { ok: true; value: { task: TaskView; joined: boolean; token?: string } } | { ok: false; code: string };
 
 function appOn(local: Record<string, unknown> = { [SETTINGS_STORAGE_KEY]: CONFIRMED }) {
-  const fake = createFakeChrome({ local, prompts: { "skim/chapters.md": "概览提示词", "skim/verdict.md": "结论提示词" } });
+  const fake = createFakeChrome({ local, grantedOrigins: [`${TUBE_ORIGIN}/*`], prompts: { "skim/chapters.md": "概览提示词", "skim/verdict.md": "结论提示词" } });
   const app = createApp(fake.deps({ warn() {}, error() {} }));
-  const start = (video: VideoKey, sender = senders.card()) =>
+  const start = (video: VideoKey, sender = senders.cardFor(video)) =>
     app.dispatch({ type: "task.start", req: { kind: "overview", video } }, sender) as Promise<Started>;
   return { fake, app, start };
 }
@@ -54,7 +54,7 @@ test("用官方总结写结论能登记，取定结论那项的配置；卡片�
   assert.ok(again.ok && again.value.joined && again.value.task.id === panel.value.task.id, "同一视频再点一次接上同一个任务");
   const card = (await app.dispatch({ type: "task.start", req: { kind: "verdict", video: VIDEO } }, senders.card())) as Started;
   assert.ok(card.ok && card.value.joined && !("token" in card.value), "卡片接上侧边栏在跑的同一个任务，不换令牌");
-  const other = (await app.dispatch({ type: "task.start", req: { kind: "verdict", video: tubeVideo(1) } }, senders.card())) as Started;
+  const other = (await app.dispatch({ type: "task.start", req: { kind: "verdict", video: tubeVideo(1) } }, senders.cardFor(tubeVideo(1)))) as Started;
   assert.ok(other.ok && !other.value.joined && other.value.task.origin === "card" && typeof other.value.token === "string", JSON.stringify(other));
   assert.deepEqual(await app.dispatch({ type: "task.start", req: { kind: "explain", video: VIDEO, selection: "选中的字" } }, senders.card()), { ok: false, code: "FORBIDDEN" }, "卡片不能划词解释");
 });
@@ -77,7 +77,7 @@ test("卡片发起的生成每分钟最多 3 次：同一视频已在生成不�
 
 test("卡片的生成概览和用官方总结写结论共用每分钟 3 次：两次概览加一次写结论以后，哪一种都登记不了", async () => {
   const { app, start } = appOn();
-  const verdict = (video: VideoKey) => app.dispatch({ type: "task.start", req: { kind: "verdict", video } }, senders.card()) as Promise<Started>;
+  const verdict = (video: VideoKey) => app.dispatch({ type: "task.start", req: { kind: "verdict", video } }, senders.cardFor(video)) as Promise<Started>;
   assert.equal((await start(tubeVideo(1))).ok, true);
   assert.equal((await start(tubeVideo(2))).ok, true);
   assert.equal((await verdict(tubeVideo(3))).ok, true);

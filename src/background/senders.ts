@@ -1,6 +1,6 @@
 // 认发送方，分两段。启用闸门之前的 authenticate 只看扩展编号、来源、扩展页面自己的路径和标签页、窗口、框架编号，
 // 不读网页地址；内容脚本在哪个站、看的哪个视频，过了闸门才由 resolveSite 按标签页地址认。
-import type { Platform, VideoRef } from "../core/video-ref.ts";
+import { videoKeyOrNull, type Platform, type VideoKey, type VideoRef } from "../core/video-ref.ts";
 import { isTabId } from "../shared/guards.ts";
 import type { PageName } from "../shared/messages.ts";
 import { PAGE_PATHS } from "../shared/names.ts";
@@ -27,6 +27,7 @@ export interface SiteSenderCtx extends SenderCtx {
 export interface MessageSender {
   readonly id?: string;
   readonly origin?: string;
+  readonly documentLifecycle?: string;
   readonly url?: string;
   readonly frameId?: number;
   readonly tab?: {
@@ -48,6 +49,8 @@ export interface Senders {
   readonly authenticate: (sender: MessageSender | undefined) => SenderCtx | null;
   /** 只在过了启用闸门、路由确实要站点或视频时调。认不出是哪个站的视频页时是 null。 */
   readonly resolveSite: (ctx: SenderCtx, sender: MessageSender) => SiteSenderCtx | null;
+  /** 只在启用后核对卡片所属的顶层视频。卡片自己的地址不能证明它嵌在哪个视频里。 */
+  readonly cardTarget: (sender: MessageSender) => { video: VideoKey; platform: Platform; optional: boolean } | null;
   /** 内容脚本在不在要用户另外授权的站上（不管是不是视频页），在的话是哪个站。只在过了启用闸门之后调。 */
   readonly optionalSite: (ctx: SenderCtx, sender: MessageSender) => Platform | null;
 }
@@ -114,6 +117,21 @@ export function createSenders({ extensionId, extensionUrl, rules }: SenderDeps):
       for (const rule of rules) {
         const video = rule.parseWatchUrl(url);
         if (video && video.platform === rule.platform) return { ...ctx, kind: "content", site: rule.platform, video };
+      }
+      return null;
+    },
+    cardTarget(sender) {
+      const tab = sender.tab;
+      if (!tab || !isTabId(tab.id) || !tab.url || !Number.isInteger(sender.frameId) || Number(sender.frameId) < 1) return null;
+      if (sender.documentLifecycle !== undefined && sender.documentLifecycle !== "active") return null;
+      for (const rule of rules) {
+        const ref = rule.parseWatchUrl(tab.url);
+        if (!ref || ref.platform !== rule.platform) continue;
+        const video = videoKeyOrNull(ref);
+        if (!video) return null;
+        // 页面正在跳到别的视频时不把上一条的资料交给仍然活着的框架。
+        if (tab.pendingUrl && tab.pendingUrl !== tab.url && videoKeyOrNull(rule.parseWatchUrl(tab.pendingUrl)) !== video) return null;
+        return { video, platform: rule.platform, optional: rule.optionalPermission };
       }
       return null;
     },

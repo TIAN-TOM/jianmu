@@ -5,7 +5,7 @@ import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { RATINGS_STORAGE_KEY, SETTINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY } from "../../../../src/shared/names.ts";
 import { exportOver } from "../../../helpers/backup-port.ts";
-import { CONFIRMED, createFakeChrome, SAMPLE_VIDEO_ID, senders, tubeUrl, watchUrl } from "../../../helpers/chrome.ts";
+import { CONFIRMED, createFakeChrome, SAMPLE_VIDEO_ID, senders, TUBE_ORIGIN, tubeUrl, watchUrl } from "../../../helpers/chrome.ts";
 import { SAMPLE_VIDEO_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
 const OTHER_ID = "BV1Sample002";
@@ -17,7 +17,7 @@ const panel = senders.panel();
 
 function appOn(confirmed = true) {
   const urlTabs: Record<number, string> = {};
-  const fake = createFakeChrome({ urlTabs, local: confirmed ? { [SETTINGS_STORAGE_KEY]: CONFIRMED } : {} });
+  const fake = createFakeChrome({ urlTabs, grantedOrigins: [`${TUBE_ORIGIN}/*`], local: confirmed ? { [SETTINGS_STORAGE_KEY]: CONFIRMED } : {} });
   const app = createApp(fake.deps({ warn() {}, error() {} }));
   const send = (type: string, req: unknown, sender: MessageSender) => app.dispatch({ type, req }, sender);
   const open = (tab = 21, other = false) => {
@@ -108,7 +108,7 @@ test("卡片打分后侧边栏能读到，换视频后过期的确认写不进�
   await open(21, true);
   assert.deepEqual(await send("ratings.set", { ...current, stars: 1 }, card), { ok: false, code: "VIDEO_CHANGED" });
   assert.equal(JSON.stringify(fake.local.data[RATINGS_STORAGE_KEY]), stored);
-  assert.deepEqual(await send("ratings.get", { ...current, video: OTHER }, card), { ok: true, value: { stars: null, adjustment: 0.3, channelMatch: true, kindMatch: true } });
+  assert.deepEqual(await send("ratings.get", { ...current, video: OTHER }, senders.cardFor(OTHER)), { ok: true, value: { stars: null, adjustment: 0.3, channelMatch: true, kindMatch: true } });
   assert.deepEqual(fake.calls.fetches, []);
   assert.deepEqual(fake.calls.tabMessages, []);
 });
@@ -121,8 +121,8 @@ test("未播放时可以打分。标签页地址已经换了，旧会话不能�
   await open();
   urlTabs[21] = watchUrl(OTHER_ID);
   assert.deepEqual(await send("ratings.set", { ...request, stars: 2 }, card), { ok: false, code: "VIDEO_CHANGED" });
-  assert.deepEqual(await send("ratings.get", { video: OTHER, channelId: "8888", kind: "course" }, card), { ok: true, value: { stars: null, adjustment: 0.3, channelMatch: true, kindMatch: true } });
-  assert.deepEqual(await send("ratings.get", { video: OTHER, kind: null }, card), { ok: true, value: { stars: null, adjustment: 0, channelMatch: false, kindMatch: false } });
+  assert.deepEqual(await send("ratings.get", { video: OTHER, channelId: "8888", kind: "course" }, senders.cardFor(OTHER)), { ok: true, value: { stars: null, adjustment: 0.3, channelMatch: true, kindMatch: true } });
+  assert.deepEqual(await send("ratings.get", { video: OTHER, kind: null }, senders.cardFor(OTHER)), { ok: true, value: { stars: null, adjustment: 0, channelMatch: false, kindMatch: false } });
 });
 
 test("两个标签页同时写不丢，改分和撤销只影响自己的记录。设置页能只清空评分", async () => {
@@ -155,9 +155,9 @@ test("YouTube 频道名和 B 站编号即便写法相同，也只按相同平台
   const tube = videoKey({ platform: "youtube", videoId: "tube-sample" });
   urlTabs[21] = tubeUrl("tube-sample");
   const another = { channelId: request.channelId, video: tube, kind: "course" };
-  assert.deepEqual(await send("ratings.get", another, card), { ok: true, value: { stars: null, adjustment: 0.1, channelMatch: false, kindMatch: true } });
-  assert.ok((await send("ratings.set", { ...another, stars: 2 }, card)).ok);
-  assert.deepEqual(await send("ratings.get", another, card), { ok: true, value: { stars: 2, adjustment: 0.1, channelMatch: false, kindMatch: true } });
+  assert.deepEqual(await send("ratings.get", another, senders.cardFor(tube)), { ok: true, value: { stars: null, adjustment: 0.1, channelMatch: false, kindMatch: true } });
+  assert.ok((await send("ratings.set", { ...another, stars: 2 }, senders.cardFor(tube))).ok);
+  assert.deepEqual(await send("ratings.get", another, senders.cardFor(tube)), { ok: true, value: { stars: 2, adjustment: 0.1, channelMatch: false, kindMatch: true } });
 });
 
 test("评分和偏好不进备份。清缓存或删除笔记保留，撤销最后一条和清除全部都移除本机键", async () => {

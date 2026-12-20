@@ -3,7 +3,8 @@
 // 端口走同一套发送方核对和启用闸门；连上以后启用失效就断开，会发起工作的消息每条再查一次启用。
 import type { ClearEpoch, ClearGuard } from "../core/clear-guard.ts";
 import { fail, type ErrorCode, type Failure, type Result } from "../core/errors.ts";
-import type { Platform } from "../core/video-ref.ts";
+import type { Platform, VideoKey } from "../core/video-ref.ts";
+import { isRecord } from "../shared/guards.ts";
 import { jsonCopy, type PortLike } from "../platform/messaging.ts";
 import { isSettingsError } from "../platform/settings-store.ts";
 import { isQuotaError } from "../platform/storage.ts";
@@ -28,6 +29,8 @@ export interface HandlerCtx {
   /** 后台收到请求时的清除代数。 */
   readonly since?: ClearEpoch | undefined;
   readonly sender: SenderCtx | SiteSenderCtx;
+  /** 卡片过了启用、站点和视频核对以后才有，不能由网页指定。 */
+  readonly cardVideo?: VideoKey;
   /** 要手势的路由：分发时已经同步发起了打开侧边栏，这里是它的结果。 */
   readonly panelOpened?: Promise<boolean>;
 }
@@ -308,8 +311,24 @@ export function createRouter(deps: RouterDeps): Router {
         resolved = site;
       }
       if (ctx.kind === "card" && !(await deps.cardEnabled())) return fail("CARD_DISABLED");
+      let cardVideo: VideoKey | undefined;
+      if (ctx.kind === "card" && route.beforeEnable !== true) {
+        // 撤权后浏览器可能不再提供顶层地址。没有地址或无法核实授权时均不读资料。
+        if (!sender.tab?.url) return fail("NOT_ENABLED");
+        const target = senders.cardTarget(sender);
+        if (!target) return fail("VIDEO_CHANGED");
+        if (target.optional && !(await deps.siteGranted?.(target.platform))) {
+          if (ctx.tabId !== undefined) void deps.retireSite?.(ctx.tabId, target.platform).catch(() => undefined);
+          return fail("NOT_ENABLED");
+        }
+        // 卡片的非空请求必须带本片编号。唯一例外是停止任务，处理处按任务所属视频核对。
+        if (!isRecord(req) || (type !== "task.cancel" && Object.keys(req).length && req["video"] !== target.video)) return fail("VIDEO_CHANGED");
+        cardVideo = target.video;
+      }
       if (route.beforeEnable !== true && revision !== route.clearRevision?.()) return fail("LOCAL_DATA_CLEARED");
-      return await route.handler(req as never, panelOpened ? { sender: resolved, since, panelOpened } : { sender: resolved, since });
+      return await route.handler(req as never, {
+        sender: resolved, since, ...(cardVideo ? { cardVideo } : {}), ...(panelOpened ? { panelOpened } : {}),
+      });
     } catch (error) {
       return failureOf(type, error);
     }

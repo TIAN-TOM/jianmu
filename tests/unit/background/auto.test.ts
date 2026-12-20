@@ -236,7 +236,7 @@ test("自动生成在跑时侧边栏点「生成概览」：接上同一个任�
   const started = await ask("task.start", { kind: "overview", video: LONG });
   assert.ok(started.ok);
   assert.deepEqual([started.value.joined, started.value.task.id], [true, running[0].id]);
-  const card = await ask("task.start", { kind: "overview", video: LONG }, senders.card());
+  const card = await ask("task.start", { kind: "overview", video: LONG }, senders.cardFor(LONG, 3));
   assert.equal(card.value?.joined, true, "卡片也接上它");
 
   release();

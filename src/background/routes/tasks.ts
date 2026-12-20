@@ -2,6 +2,8 @@
 // 同一个问题连点两下接上同一个任务。卡片只能登记概览、写结论和问答，新起的要过每分钟 3 次的限频，凭一次性令牌开始；
 // 接上已经在跑的同一个任务不算一次。卡片开关在分发时已经查过。
 import { fail, ok, type Result } from "../../core/errors.ts";
+import type { TaskView } from "../../core/tasks.ts";
+import type { VideoKey } from "../../core/video-ref.ts";
 import type { StartableTaskKind, TaskApi, TaskCancelRequest, TaskStartRequest } from "../../shared/messages/tasks.ts";
 import type { FeatureSlotId } from "../../shared/settings-schema.ts";
 import type { AiWiring } from "../ai.ts";
@@ -57,6 +59,11 @@ function isCancelRequest(req: unknown): req is TaskCancelRequest {
   return isPlainObject(req) && hasOnly(req, ["taskId"]) && isId(req.taskId);
 }
 
+// 卡片能停止本片正在跟进的概览和回看建议，不代停侧边栏或其他视频的提问。
+const visibleInCard = (task: TaskView, video?: VideoKey): boolean =>
+  video !== undefined && task.video === video &&
+  (task.kind === "overview" || task.kind === "verdict" || (task.kind === "qa" && task.origin === "card"));
+
 export function taskRoutes({ tasks, cardLimits, ai }: TaskRouteDeps): Pick<Routes, keyof TaskApi> {
   return {
     "task.list": {
@@ -64,7 +71,10 @@ export function taskRoutes({ tasks, cardLimits, ai }: TaskRouteDeps): Pick<Route
       pages: ["options", "triage"],
       idempotent: true,
       validate: isEmptyRequest,
-      handler: async () => ok({ tasks: tasks.list() }),
+      handler: async (_req, { sender, cardVideo }) => {
+        const all = tasks.list();
+        return ok({ tasks: sender.kind === "card" ? all.filter((task) => visibleInCard(task, cardVideo)) : all });
+      },
     },
     "task.start": {
       senders: ["panel", "page", "card"],
@@ -91,7 +101,10 @@ export function taskRoutes({ tasks, cardLimits, ai }: TaskRouteDeps): Pick<Route
       senders: ["panel", "page", "card"],
       pages: ["options", "triage"],
       validate: isCancelRequest,
-      async handler(req) {
+      async handler(req, { sender, cardVideo }) {
+        if (sender.kind === "card" && !tasks.list().some((task) => task.id === req.taskId && visibleInCard(task, cardVideo))) {
+          return fail("TASK_NOT_FOUND");
+        }
         const task = tasks.cancel(req.taskId);
         return task ? ok({ task }) : fail("TASK_NOT_FOUND");
       },

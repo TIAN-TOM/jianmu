@@ -108,7 +108,7 @@ test("侧边栏凭登记的任务号开始生成；别的视频登记的任务�
 
 test("卡片只认登记时换到的一次性令牌：用过一次就作废，不收任务号；凭令牌也能重新生成", async () => {
   const { ask, register, ai } = appOn();
-  const card = senders.card();
+  const card = senders.cardFor(KEY);
   const first = await register(card);
   assert.ok(first.token);
   assert.equal((await ask("overview.start", { video: KEY, taskId: first.id }, card)).code, "FORBIDDEN");
@@ -127,7 +127,7 @@ test("卡片只认登记时换到的一次性令牌：用过一次就作废，�
 
 test("卡片对同一个视频重新生成十分钟一次：第二次认领下任务、按太频繁收尾，不发请求；别的视频、过了十分钟照常；侧边栏不受限", async () => {
   const { ask, register, ai, fake } = appOn();
-  const card = senders.card();
+  const card = senders.cardFor(KEY);
   const fresh = async (video = KEY) => ask("overview.start", { video, token: (await register(card, video)).token, fresh: true }, card) as Promise<{ ok: boolean; code?: string; detail?: string }>;
   assert.equal((await fresh()).ok, true);
   const sent = ai.posts().length;
@@ -144,7 +144,7 @@ test("卡片对同一个视频重新生成十分钟一次：第二次认领下�
 
 test("卡片补失败块：只认登记时换到的令牌，不收任务号；侧边栏不收令牌；令牌用一次就作废", async () => {
   const { ask, register } = appOn();
-  const card = senders.card();
+  const card = senders.cardFor(KEY);
   for (const req of [{ video: KEY, taskId: "t", token: "k" }, { video: KEY, token: "" }, { video: KEY, token: "k", extra: 1 }]) {
     assert.equal((await ask("overview.retryFailed", req, card)).code, "INVALID_REQUEST", JSON.stringify(req));
   }

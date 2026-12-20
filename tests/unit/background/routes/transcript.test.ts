@@ -6,7 +6,7 @@ import { createApp } from "../../../../src/background/app.ts";
 import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY } from "../../../../src/shared/names.ts";
-import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, type FakeChromeOptions } from "../../../helpers/chrome.ts";
+import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, TUBE_ORIGIN, type FakeChromeOptions } from "../../../helpers/chrome.ts";
 import { failed, fakeSiteService, type SiteScript } from "../../../helpers/fake-site-service.ts";
 import { SAMPLE_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
@@ -81,7 +81,7 @@ test("卡片只能用轻量读取：问视频信息和官方总结、列一次�
   }
   assert.equal(site.calls.length, 0);
 
-  const reply = (await send("transcript.get", { video: VIDEO, mode: "light" }, senders.card())) as { ok: true; value: Record<string, unknown> };
+  const reply = (await send("transcript.get", { video: VIDEO, mode: "light" }, senders.cardFor(VIDEO))) as { ok: true; value: Record<string, unknown> };
   assert.equal(reply.ok, true);
   assert.equal(reply.value["mode"], "light");
   assert.equal(reply.value["hasTranscript"], false);
@@ -92,13 +92,13 @@ test("卡片只能用轻量读取：问视频信息和官方总结、列一次�
 test("YouTube 卡片的轻量读取本机没有字幕时只问卡片自己所在的标签页；侧边栏和扩展页面的轻量读取不问页面", async () => {
   const fakeSite = fakeSiteService({ noCaptions: () => true });
   const tube = { ...fakeSite.service, rules: { ...fakeSite.service.rules, platform: "youtube" as const, captions: "page" as const } };
-  const fake = createFakeChrome({ local: { [SETTINGS_STORAGE_KEY]: CONFIRMED }, site: tube });
+  const fake = createFakeChrome({ local: { [SETTINGS_STORAGE_KEY]: CONFIRMED }, site: tube, grantedOrigins: [`${TUBE_ORIGIN}/*`] });
   const app = createApp(fake.deps({ warn() {}, error() {} }));
   const video = videoKey({ platform: "youtube", videoId: "tube-sample" });
   const light = async (sender: MessageSender) =>
     ((await app.dispatch({ type: "transcript.get", req: { video, mode: "light" } }, sender)) as { ok: true; value: { transcriptError?: string } }).value.transcriptError;
 
-  assert.equal(await light(senders.card(TAB)), "NO_CAPTIONS");
+  assert.equal(await light(senders.cardFor(video, TAB)), "NO_CAPTIONS");
   assert.deepEqual(fakeSite.calls.map((call) => call.method), ["knownNoCaptions"]);
   assert.deepEqual(fake.calls.siteCtxTabs, [TAB]);
 
