@@ -17,7 +17,7 @@ export const SHARED_HANT: SharedText = {
     empty: "沒有符合的章節",
     all: (count) => `全部 ${count}`,
     highlights: (count) => `重點 ${count}`,
-    original: "原片",
+    watchTime: (minutes, seconds) => minutes === 0 ? `原片 ${seconds} 秒` : seconds === 0 ? `原片 ${minutes} 分鐘` : `原片 ${minutes}分${seconds}秒`,
     footage: (time) => `重點章節在原片中共 ${time}`,
     digest: "展開摘要",
     titles: "收合摘要",

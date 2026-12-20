@@ -43,8 +43,20 @@
   background: var(--mark);
 }
 
+.reader-nav:lang(en) {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+
 .reader-nav:lang(en) button {
   font-size: clamp(0.76rem, 4.25vw, var(--fs-ui));
+}
+
+/* 英文标题在浏览器放大默认字号后可能比按钮宽。四个入口分成两排，保留字号和点击范围。 */
+@container (max-width: 12.5rem) {
+  .reader-nav:lang(en) button {
+    flex-basis: 50%;
+  }
 }
 
 .reader-pane:not([hidden]) {

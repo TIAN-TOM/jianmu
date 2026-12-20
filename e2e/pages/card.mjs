@@ -1004,6 +1004,36 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
   }
 });
 
+test("卡片：浏览器放大默认字号时，英文页签能在窄栏里排成两行，不重叠", async ({ open }) => {
+  const options = await open(PAGE_PATHS.options);
+  const page = await open(SAMPLE);
+  await page.setReducedMotion(true);
+  try {
+    await setLanguage(options, "en");
+    await page.waitFor("英文页签", 'document.documentElement.lang === "en"');
+    await page.setWidth(280, CARD_HEIGHT.max);
+    // 相当于浏览器的默认字号为 19.2px，且扩展选用 125%。
+    await page.evaluate('document.documentElement.style.setProperty("font-size", "24px")');
+    const measure = () => page.evaluate(`[...document.querySelectorAll('.reader-nav [role="tab"]')].map(b => {
+      const area = b.getBoundingClientRect();
+      const label = document.createRange();
+      label.selectNodeContents(b);
+      const text = label.getBoundingClientRect();
+      return { top: area.top, fits: text.left >= area.left && text.right <= area.right && b.clientHeight >= 24 };
+    })`);
+    const compact = await measure();
+    assert.equal(compact.length, 4);
+    assert.ok(compact.every(button => button.fits));
+    assert.equal(new Set(compact.map(button => button.top)).size, 2);
+    await page.setWidth(400, CARD_HEIGHT.max);
+    const wide = await measure();
+    assert.ok(wide.every(button => button.fits));
+    assert.equal(new Set(wide.map(button => button.top)).size, 1);
+  } finally {
+    await setLanguage(options, "zh");
+  }
+});
+
 test("卡片：中英繁窄栏页签都能点，方向键只移动焦点，更多里可以打开侧边栏", async ({ open }) => {
   const options = await open(PAGE_PATHS.options);
   const page = await open(SAMPLE);

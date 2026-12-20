@@ -1,7 +1,21 @@
 // 章节列表的重点规则、章节小标题。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { sharedTextOf } from "../../../../../src/pages/shared/text.ts";
 import { chapterHeading, chapterMatches, keyDuration, keyFlags, keyStartSet } from "../../../../../src/pages/shared/ui/chapters.ts";
+
+test("重点时长带原片单位，区别于时间点和阅读时间，不把不足一分钟的片段四舍五入", () => {
+  const zh = sharedTextOf("zh").chapters;
+  const hant = sharedTextOf("zh-Hant").chapters;
+  const en = sharedTextOf("en").chapters;
+  assert.equal(zh.watchTime(0, 55), "原片 55 秒");
+  assert.equal(zh.watchTime(18, 13), "原片 18分13秒");
+  assert.equal(zh.watchTime(60, 0), "原片 60 分钟");
+  assert.equal(hant.watchTime(2, 0), "原片 2 分鐘");
+  assert.equal(en.watchTime(0, 1), "1s of video");
+  assert.equal(en.watchTime(1, 0), "1m of video");
+  assert.equal(en.watchTime(18, 13), "18m 13s of video");
+});
 
 test("标题和摘要都能命中，保留原下标和原文字，搜索不改变目录", () => {
   const chapters = [{ title: "简介" }, { title: "SQL 讲堂" }, { title: "补充", summary: "İstanbul 的 Sql 示例" }];

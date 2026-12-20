@@ -19,7 +19,7 @@ export const SHARED_ZH = {
     empty: "没有匹配的章节",
     all: (count: number) => `全部 ${count}`,
     highlights: (count: number) => `重点 ${count}`,
-    original: "原片",
+    watchTime: (minutes: number, seconds: number) => minutes === 0 ? `原片 ${seconds} 秒` : seconds === 0 ? `原片 ${minutes} 分钟` : `原片 ${minutes}分${seconds}秒`,
     footage: (time: string) => `重点章节在原片中共 ${time}`,
     digest: "展开摘要",
     titles: "收起摘要",
