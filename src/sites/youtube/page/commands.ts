@@ -5,7 +5,7 @@ import type { VideoRef } from "../../../core/video-ref.ts";
 import { askPlayerCaption } from "./caption-ask.ts";
 import type { CaptionOutcome, CaptionReply, CaptionRequest, PlayerCaption } from "./caption-types.ts";
 import type { CommentRequest, LoadOutcome, LoadReply } from "./comment-types.ts";
-import { advertising, ENTRY, expanded, openPanelOf, PANEL_CLOSE, PANELS, PLAYER, searching, SEGMENTS, shellVideoId, TABS, videoOnPage } from "./panel-dom.ts";
+import { advertising, captionButton, ENTRY, expanded, openPanelOf, PANEL_CLOSE, PANELS, searching, SEGMENTS, shellVideoId, TABS, usableCaptionButton, videoOnPage } from "./panel-dom.ts";
 import type { CloseTranscriptOutcome, OpenTranscriptOutcome, PlayerTracks } from "./panel-types.ts";
 import { askPlayerTracks } from "./player-tracks.ts";
 import { COMMENT_SECTION, loadedComments } from "./read-comments.ts";
@@ -113,8 +113,6 @@ export function createPanelOpener({ document, currentRef, now = Date.now, sleep 
   };
 }
 
-// 播放器上的字幕按钮：按类名在播放器里找，开没开看它标着的按下状态，标着不可用或者认不出状态就不点。
-const CAPTIONS_BUTTON = ".ytp-subtitles-button";
 // 点开字幕以后最多等这么久看小桥接没接住，每隔这么久看一次。
 export const CAPTION_WAIT_MS = 6000;
 const CAPTION_POLL_MS = 200;
@@ -155,8 +153,6 @@ export function createCaptionToggle({
   const reply = (outcome: CaptionOutcome, found: PlayerCaption | null = null): CaptionReply =>
     found ? { outcome: "caught", caption: found, player: tracks() } : { outcome, caption: null, player: null };
   const pressed = (button: Element): string | null => button.getAttribute("aria-pressed");
-  const usable = (button: Element): boolean =>
-    button.getAttribute("aria-disabled") !== "true" && !button.hasAttribute("disabled") && (pressed(button) === "true" || pressed(button) === "false");
 
   // 关上这次点开的字幕。没在播广告时当场就点，在播就等它播完再看一遍按钮和视频。
   async function closeAfter(button: HTMLElement, videoId: string): Promise<void> {
@@ -165,7 +161,7 @@ export function createCaptionToggle({
       if (now() - begun >= CLOSE_AD_WAIT_MS) return;
       await sleep(CLOSE_AD_POLL_MS);
     }
-    if (button.isConnected && usable(button) && pressed(button) === "true" && onPage(videoId)) button.click();
+    if (button.isConnected && usableCaptionButton(button) && pressed(button) === "true" && onPage(videoId)) button.click();
   }
 
   async function read(videoId: string): Promise<CaptionReply> {
@@ -173,8 +169,8 @@ export function createCaptionToggle({
     const ready = caption(videoId);
     if (ready) return reply("caught", ready);
     if (advertising(document)) return reply("ad");
-    const button = document.querySelector<HTMLElement>(`${PLAYER} ${CAPTIONS_BUTTON}`);
-    if (!button || !usable(button)) return reply("no-button");
+    const button = captionButton(document);
+    if (!button) return reply("no-button");
     if (pressed(button) === "true") return reply("on-missed");
     button.click();
     const begun = now();

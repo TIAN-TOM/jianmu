@@ -3,7 +3,7 @@
 // 就有的内容认不出是谁的，要用户刷新视频页再开。读到的时间不超过视频时长，超过的整份不用；播广告时不拿时长。
 import { repeat } from "../../../core/concurrency.ts";
 import type { VideoRef } from "../../../core/video-ref.ts";
-import { advertising, ENTRY, LANGUAGE_LABEL, MAIN_VIDEO, openPanelOf, PANELS, searching, SEGMENTS, SEGMENT_TEXT, SEGMENT_TIME, transcriptShell, videoOnPage } from "./panel-dom.ts";
+import { advertising, captionButton, ENTRY, LANGUAGE_LABEL, MAIN_VIDEO, openPanelOf, PANELS, searching, SEGMENTS, SEGMENT_TEXT, SEGMENT_TIME, transcriptShell, videoOnPage } from "./panel-dom.ts";
 import {
   END_SLACK_SEC,
   PANEL_LIMITS,
@@ -233,14 +233,29 @@ export function createPanelReader({
     };
   }
 
+  function closedState(panels: readonly Element[]): "loading" | "closed" | "no-entry" {
+    // 观看页的标题区都还没出来时只是没加载完，不说没有入口。
+    if (!document.querySelector(METADATA)) return "loading";
+    return document.querySelector(ENTRY) || panels.some(transcriptShell) ? "closed" : "no-entry";
+  }
+
+  // 列表为空还不能排除文字稿和播放器字幕。只看入口和面板结构，不读段落文字，也不点任何按钮。
+  function tracksForCard(asked: string): PanelTracks {
+    const player = playerTracks();
+    const videoId = videoNow();
+    if (videoId === "" || videoId !== asked || player?.videoId !== asked || !player.playable || player.tracks.length > 0) {
+      return { videoId, player, noEntry: false };
+    }
+    const panels = panelsNow();
+    const noEntry = !advertising(document) && !openPanelOf(panels).panel && closedState(panels) === "no-entry" &&
+      !(FEATURE_YOUTUBE_CAPTION_CATCH && captionButton(document));
+    return { videoId, player, noEntry };
+  }
+
   function stateOf(videoId: string): { readonly state: PanelState; readonly cues: PanelCue[] } {
     const panels = panelsNow();
     const { panel, chapters } = openPanelOf(panels);
-    if (!panel) {
-      // 观看页的标题区都还没出来时只是没加载完，不说没有入口。
-      if (!document.querySelector(METADATA)) return { state: "loading", cues: [] };
-      return { state: document.querySelector(ENTRY) || panels.some(transcriptShell) ? "closed" : "no-entry", cues: [] };
-    }
+    if (!panel) return { state: closedState(panels), cues: [] };
     if (chapters) return { state: "chapters", cues: [] };
     // 文字稿上方的搜索框里有字：只显示了一部分，滤空了也一样。
     if (searching(panel)) return { state: "filtered", cues: [] };
@@ -300,7 +315,7 @@ export function createPanelReader({
         changed();
         return Promise.resolve({ videoId: videoNow(), stamp, label: clip(squash(document.querySelector(LANGUAGE_LABEL)?.textContent), PANEL_LIMITS.label) });
       }
-      if (request?.type === "youtube.tracks") return Promise.resolve({ videoId: videoNow(), player: playerTracks() });
+      if (request?.type === "youtube.tracks") return Promise.resolve(tracksForCard(videoId));
       return null;
     },
     stop() {

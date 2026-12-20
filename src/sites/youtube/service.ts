@@ -297,14 +297,15 @@ export function createYoutubeService({ askTimeoutMs = ASK_TIMEOUT_MS, caughtCapt
       return failure ?? { ok: true, value: [trackOfPanel(snapshot)] };
     },
 
-    // 页面现在是这个视频、播放器拿到的是这个视频能正常播的完整数据、字幕轨列表是空的，才算确定没有字幕。
+    // 页面和播放器都认得这个视频，且页面没有入口、播放器能正常播又没有字幕，两边对得上才报没有字幕。
     async knownNoCaptions(ref, ctx) {
       if (!ctx.page) return false;
       const asked = await ask(ctx.page, { type: "youtube.tracks", req: { videoId: ref.videoId } }, ctx.signal, Math.min(askTimeoutMs, TRACKS_TIMEOUT_MS));
       if (!asked.ok) return false;
       const answer = panelTracksOf(asked.answer);
       const player = answer?.player;
-      return answer?.videoId === ref.videoId && player?.videoId === ref.videoId && player.playable === true && player.tracks.length === 0;
+      return answer?.videoId === ref.videoId && answer.noEntry && player?.videoId === ref.videoId &&
+        player.playable === true && player.tracks.length === 0 && player.hasDefault !== true;
     },
 
     async readCaptions(info, track, ctx) {

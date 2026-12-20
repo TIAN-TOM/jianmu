@@ -42,6 +42,17 @@ export function advertising(document: Document): boolean {
   return player !== null && AD_CLASSES.some((name) => player.classList.contains(name));
 }
 
+/** 卡片判断有没有字幕、用户要求读播放器字幕时，按同一套规则认字幕开关。 */
+export function usableCaptionButton(button: Element): boolean {
+  const pressed = button.getAttribute("aria-pressed");
+  return button.getAttribute("aria-disabled") !== "true" && !button.hasAttribute("disabled") && (pressed === "true" || pressed === "false");
+}
+
+export function captionButton(document: Document): HTMLElement | null {
+  const button = document.querySelector<HTMLElement>(`${PLAYER} .ytp-subtitles-button`);
+  return button && usableCaptionButton(button) ? button : null;
+}
+
 /** 面板上方的搜索框里有字：只显示了一部分段落。 */
 export const searching = (panel: Element | null): boolean =>
   panel !== null && Array.from(panel.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(SEARCH_BOXES)).some((box) => box.value.trim() !== "");

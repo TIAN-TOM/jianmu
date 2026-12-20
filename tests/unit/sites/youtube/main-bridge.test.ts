@@ -84,6 +84,12 @@ test("播放器说这个视频播不了（要登录、还没开播这些）时�
   assert.deepEqual(blank, { videoId: ID, tracks: [], defaultIndex: null, hasDefault: null, playable: true });
 });
 
+test("播放器带了字幕信息但格式变了：当作没读到，不把它说成空列表", () => {
+  for (const captions of [{}, null, { playerCaptionsTracklistRenderer: { captionTracks: false } }]) {
+    assert.equal(readPlayerTracks(pageWith({ ...RESPONSE, captions }) as unknown as Document), null);
+  }
+});
+
 test("一问一答：内容脚本问完当场拿到核对过的列表；没有小桥是 null", () => {
   const page = pageWith(RESPONSE);
   assert.equal(askPlayerTracks(page, TOKEN), null);

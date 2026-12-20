@@ -70,6 +70,8 @@ export interface PlayerTracks {
 export interface PanelTracks {
   readonly videoId: string;
   readonly player: PlayerTracks | null;
+  /** 页面已就绪，而且找不到文字稿入口、面板或可用的字幕开关。 */
+  readonly noEntry: boolean;
 }
 
 export interface PanelCurrent {
@@ -174,7 +176,7 @@ export function panelTracksOf(value: unknown): PanelTracks | null {
   if (!isRecord(value)) return null;
   const { videoId } = value;
   if (typeof videoId !== "string" || (videoId !== "" && !VIDEO_ID.test(videoId))) return null;
-  return { videoId, player: playerTracksOf(value.player) };
+  return { videoId, player: playerTracksOf(value.player), noEntry: value.noEntry === true };
 }
 
 export function panelCurrentOf(value: unknown): PanelCurrent | null {
