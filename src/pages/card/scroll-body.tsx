@@ -44,16 +44,18 @@ export function ScrollBody({ children, id = "card-body", label }: {
     >
       <div class="card-flow" ref={flow}>{children}</div>
       {scrollable ? (
-        <div class="card-end" title={t.scrollPage}>
-          <span>{t.reachedEnd}</span>
-          <button type="button" onClick={() => {
-            const node = body.current;
-            if (!node) return;
-            node.scrollTop = 0;
-            node.focus({ preventScroll: true });
-          }}>
-            <Icon name="chevron" />{t.backToTop}
-          </button>
+        <div class="card-end-slot">
+          <div class="card-end" title={t.scrollPage}>
+            <span>{t.reachedEnd}</span>
+            <button type="button" onClick={() => {
+              const node = body.current;
+              if (!node) return;
+              node.scrollTop = 0;
+              node.focus({ preventScroll: true });
+            }}>
+              <Icon name="chevron" />{t.backToTop}
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

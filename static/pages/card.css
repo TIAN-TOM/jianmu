@@ -667,9 +667,16 @@ body:has(.card[data-collapsed="false"] .reader-pane:not([hidden]) .card-body[dat
   padding-inline: 4px;
 }
 
-/* 展开过渡中先不让末尾提示撑高内容，否则短卡片会在「放得下」和「放不下」之间反复切换。 */
-.card-sheet:not([data-settled]) .card-end {
-  display: none;
+/* 末尾提示跟着正文滚动，但不参与卡片定高。展开时就保留它的滚动距离，避免刚到底又多出一截。 */
+.card-end-slot {
+  display: flow-root;
+  height: 0;
+}
+
+.card-end-slot::after {
+  content: "";
+  display: block;
+  height: var(--card-pad);
 }
 
 .card-end {

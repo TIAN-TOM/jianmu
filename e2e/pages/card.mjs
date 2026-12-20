@@ -1359,6 +1359,49 @@ test("卡片：无需滚动时不显示末尾提示，文字变长再缩短时�
   await page.waitFor("内容变短后提示消失", fits);
 });
 
+test("卡片：展开还没结束就滚到最后，过渡结束后能直接看到回顶按钮", async ({ open }) => {
+  const page = await open(`${SAMPLE}#follow`, { width: 348 });
+  await page.setWidth(348, CARD_HEIGHT.max);
+  await page.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 125 });
+  await page.setReducedMotion(false);
+  await page.waitFor("长目录", 'document.querySelector("#card-body[data-scrollable]")');
+  await page.click("#card-toggle");
+  await page.waitFor("收起", '!document.getElementById("card-body")');
+
+  // 精确停在展开末段，不依赖机器帧率或系统字体。此时正文高度已接近最终值。
+  await page.evaluate('document.getElementById("card-sheet").style.transitionDuration = "5s"');
+  await page.click("#card-toggle");
+  const opening = 'document.getElementById("card-sheet").getAnimations().find(a => a.transitionProperty === "grid-template-rows")';
+  await page.waitFor("正在展开", `Boolean(${opening})`);
+  await page.evaluate(`(() => {
+    const animation = ${opening};
+    animation.pause();
+    animation.currentTime = animation.effect.getTiming().duration - 1;
+    return true;
+  })()`);
+  await page.waitFor("正文已可滚动", 'document.querySelector("#card-body[data-scrollable]")?.clientHeight > 300');
+  await page.wheel(110, 340, 8000);
+  await page.waitFor("第一次就已滚到最后", 'document.querySelector("#card-body[data-end]")');
+  assert.equal(await page.evaluate('document.getElementById("card-sheet").hasAttribute("data-settled")'), false);
+  await page.evaluate(`(${opening}.finish(), true)`);
+  await page.waitFor("展开完毕", 'document.querySelector("#card-sheet[data-settled]")');
+  const end = await page.evaluate(`(() => {
+    const body = document.getElementById("card-body");
+    const region = body.getBoundingClientRect();
+    const button = body.querySelector(".card-end button");
+    const rect = button.getBoundingClientRect();
+    return {
+      gap: body.scrollHeight - body.clientHeight - body.scrollTop,
+      visible: rect.height > 0 && rect.top >= region.top && rect.bottom <= region.bottom,
+      hit: button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2)),
+    };
+  })()`);
+  assert.ok(end.gap <= 1 && end.visible && end.hit, JSON.stringify(end));
+  await page.click(".card-end button");
+  await page.waitFor("回到顶部", 'document.getElementById("card-body").scrollTop === 0');
+});
+
+
 test("卡片：短内容反复展开时，过渡中的高度不能让末尾提示反过来撑开卡片", async ({ open }) => {
   const page = await open(`${SAMPLE}#official`, { width: 360 });
   await page.setReducedMotion(false);
