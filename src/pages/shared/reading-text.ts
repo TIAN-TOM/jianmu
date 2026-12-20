@@ -35,7 +35,7 @@ export const READING_ZH = {
     const sec = seconds % 60;
     return ["约", min ? `${min} 分` : "", sec ? `${sec} 秒` : ""].filter(Boolean).join(" ");
   },
-  selection: (count: number, total: number) => count ? `选读 ${count}/${total} 章` : "只看结论",
+  selection: (count: number, total: number) => count ? `共 ${total} 章，选读 ${count} 章` : "只看结论",
   timingHint: "阅读时间按结论、章节、金句和字幕摘录的字数估算，不含回看视频和手动展开的原文。切换阅读时间不消耗 API 额度。",
 };
 

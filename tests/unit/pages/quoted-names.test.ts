@@ -7,6 +7,9 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { contentText } from "../../../src/content/text.ts";
 import { frameIcon } from "../../../src/content/frame-icon.ts";
+import { evidenceText } from "../../../src/pages/card/evidence-text.ts";
+import { notesPaneText } from "../../../src/pages/card/notes-pane-text.ts";
+import { readerText } from "../../../src/pages/card/reader-text.ts";
 import { CARD_EN } from "../../../src/pages/card/text-en.ts";
 import { CARD_HANT } from "../../../src/pages/card/text-hant.ts";
 import { frameText as optionsFrameText } from "../../../src/pages/options/frame-text.ts";
@@ -16,6 +19,7 @@ import { youtubeText as optionsYoutubeText } from "../../../src/pages/options/yo
 import { cardPanelTextOf } from "../../../src/pages/shared/card-panel-text.ts";
 import { SHARED_EN } from "../../../src/pages/shared/text-en.ts";
 import { SHARED_HANT } from "../../../src/pages/shared/text-hant.ts";
+import { setUiLanguage, uiLang } from "../../../src/pages/shared/ui-lang.ts";
 import { frameText as panelFrameText } from "../../../src/pages/sidepanel/frame-text.ts";
 import { PANEL_EN } from "../../../src/pages/sidepanel/text-en.ts";
 import { PANEL_HANT } from "../../../src/pages/sidepanel/text-hant.ts";
@@ -27,6 +31,17 @@ import { stripComments } from "../../helpers/strip-comments.ts";
 
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const SRC = join(ROOT, "src");
+
+// 卡片的字幕、来源和笔记文案跟随界面语言，通过页面实际使用的入口取得。
+function cardTables(lang: "en" | "zh-Hant") {
+  const previous = uiLang.peek();
+  try {
+    setUiLanguage(lang, lang);
+    return [readerText(), evidenceText(), notesPaneText()];
+  } finally {
+    setUiLanguage(previous, previous);
+  }
+}
 
 /** 视频网站自己界面上的名字：不是简幕的按钮，界面文案表里没有。 */
 const SITE_NAMES: Readonly<Record<string, string>> = {
@@ -63,6 +78,7 @@ function labels(): Set<string> {
     OPTIONS_EN,
     PANEL_EN,
     CARD_EN,
+    ...cardTables("en"),
     TRIAGE_EN,
     contentText("en"),
     frameIcon("en").title,
@@ -127,6 +143,7 @@ function labelsHant(): Set<string> {
     OPTIONS_HANT,
     PANEL_HANT,
     CARD_HANT,
+    ...cardTables("zh-Hant"),
     TRIAGE_HANT,
     contentText("zh-Hant"),
     frameIcon("zh-Hant").title,

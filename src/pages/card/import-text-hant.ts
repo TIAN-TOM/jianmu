@@ -5,7 +5,7 @@ export const IMPORT_HANT: ImportText = {
   replaceTitle: "要取代已匯入的字幕嗎？",
   checkTitle: "這是這部影片的字幕嗎？",
   overrun: "字幕時間超過影片長度。",
-  undercoverage: "字幕很早就結束了，可能不完整。",
+  undercoverage: "字幕比影片提早很多就結束了，內容可能不完整。",
   previous: "現有字幕",
   next: "新字幕",
   selected: "所選檔案",

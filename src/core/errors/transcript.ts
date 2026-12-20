@@ -25,10 +25,10 @@ export const TRANSCRIPT_ERROR_TEXT: Readonly<Record<TranscriptErrorCode, ErrorCo
     next: "换回原来的语言，或者稍后再试。",
   },
   UNSUPPORTED_FILE: { cause: "只支持 .srt 和 .vtt 格式的字幕文件。", impact: NOT_IMPORTED, next: OTHER_FILE },
-  IMPORT_CHANGED: { cause: "字幕刚刚变了。", impact: "这次操作已取消。", next: "请核对当前字幕后再试。" },
+  IMPORT_CHANGED: { cause: "字幕已更改。", impact: "这次操作已取消。", next: "请核对当前字幕后再试。" },
   IMPORT_UNREADABLE: {
     cause: "简幕读不出之前导入的字幕。", impact: "这次没有更换字幕。",
-    next: "从侧边栏重新导入会覆盖这份旧字幕，请先确认电脑上还有原文件。",
+    next: "从侧边栏重新导入会覆盖原有字幕，请先确认电脑上还保留着原文件。",
   },
   CACHE_WRITE_FAILED: {
     cause: "未能清除缓存中的旧字幕，浏览器存储空间可能已满。",
@@ -65,10 +65,10 @@ export const TRANSCRIPT_ERROR_TEXT_EN: Readonly<Record<TranscriptErrorCode, Erro
     next: "Switch back to the original language, or try again later.",
   },
   UNSUPPORTED_FILE: { cause: "Only .srt and .vtt subtitle files are supported.", impact: NOT_IMPORTED_EN, next: OTHER_FILE_EN },
-  IMPORT_CHANGED: { cause: "The subtitles just changed.", impact: "Jianmu canceled this action.", next: "Check the current subtitles and try again." },
+  IMPORT_CHANGED: { cause: "The subtitles have changed.", impact: "This action was cancelled.", next: "Check the current subtitles and try again." },
   IMPORT_UNREADABLE: {
     cause: "Jianmu couldn’t read the subtitles you imported earlier.", impact: "Nothing was replaced.",
-    next: "Importing from the side panel will overwrite them, so first check that you still have the original file.",
+    next: "Importing again from the side panel will overwrite the old subtitles. First check that the original file is still on your computer.",
   },
   CACHE_WRITE_FAILED: {
     cause: "Jianmu couldn't remove the old subtitles from the cache. The browser's storage may be full.",
