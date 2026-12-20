@@ -97,6 +97,30 @@ test("请求出口报失败时照实交回，不另外再试", async () => {
   assert.equal(requests.length, 1);
 });
 
+test("平台返回的评论另带视频编号时逐条核对，不把别的视频的评论或点赞数纳入本批", async () => {
+  for (const oid of [9999, "9999", [1001], "1e3"]) {
+    const stale = reply(3, "另一条视频的评论", 1000, { oid });
+    Object.defineProperty(stale, "content", { get: () => assert.fail("编号不对时不读正文") });
+    const { http, requests } = fakeHttp({ ok: true, value: {
+      top_replies: [reply(1, "当前视频的置顶", 20, { oid: 1001 })],
+      replies: [reply(2, "当前视频的评论", 10, { oid: "1001" }), stale],
+    } });
+    assert.equal(failure(await readTopComments(http, INFO, CTX)).code, "VIDEO_CHANGED");
+    assert.equal(requests.length, 1, "不重读");
+  }
+});
+
+test("置顶和热评都属于当前视频时正常读取，重复项和首批上限外的正文不再读取", async () => {
+  const top = reply(1, "当前视频置顶", 15, { oid: "1001" });
+  const ignored = (rpid: number) => Object.defineProperty(reply(rpid, "不读", 0, { oid: 1001 }), "content", { get: () => assert.fail("不应读取正文") });
+  const replies = Array.from({ length: COMMENT_LIMIT - 1 }, (_, i) => reply(i + 2, `当前视频评论 ${i}`, 5, { oid: 1001 }));
+  const { http } = fakeHttp({ ok: true, value: { top_replies: [top], replies: [ignored(1), ...replies, ignored(100)] } });
+  const batch = value(await readTopComments(http, INFO, CTX));
+  assert.equal(batch.readCount, COMMENT_LIMIT);
+  assert.deepEqual(batch.comments[0], { text: "当前视频置顶", likes: 15, pinned: true });
+  assert.deepEqual(Object.keys(batch.comments[1] ?? {}).sort(), ["likes", "pinned", "text"]);
+});
+
 test("视频信息里没有 av 号时先读视频信息；视频信息读不成（比如付费）就不读评论", async () => {
   const { http, requests } = fakeHttp({ ok: false, code: "UNPLAYABLE", detail: "paid" });
   const { siteRef: _dropped, ...withoutNumber } = INFO;

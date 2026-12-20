@@ -16,6 +16,21 @@ const PINNED_BADGE = "#pinned-comment-badge";
 // 站点发出的站内导航开始事件，和 page.ts 监听的结束事件配对。
 const NAVIGATING = "yt-navigate-start";
 
+/** 页面可另标评论区或单条评论所属的视频。只记节点归属，不读取正文。读到相互矛盾的标记时整批跳过。 */
+export function commentsMatch(document: Document, videoId: string, owners?: WeakMap<Element, string>): boolean {
+  const section = document.querySelector(COMMENT_SECTION);
+  if (!section) return true;
+  const declared = section.getAttribute("video-id") ?? videoId;
+  let matches = declared === videoId;
+  for (const thread of Array.from(section.querySelectorAll(THREADS))) {
+    const source = thread.getAttribute("video-id") ?? declared;
+    const owner = owners?.get(thread);
+    if (owner === undefined) owners?.set(thread, source);
+    if (source !== videoId || (owner !== undefined && owner !== videoId)) matches = false;
+  }
+  return matches;
+}
+
 /** 页面上已经加载出来的顶层评论，最多 COMMENT_LIMITS.count 条。 */
 export function loadedComments(document: Document): PageComment[] {
   const section = document.querySelector(COMMENT_SECTION);
@@ -49,17 +64,10 @@ export function createCommentReader({ document, currentRef }: CommentReaderDeps)
   // 只记节点首次所属的视频，不看正文，节点释放后也不再保留归属。
   const owners = new WeakMap<Element, string>();
   let current = currentRef()?.videoId;
-  const remember = (videoId: string): boolean => {
-    let matches = true;
-    for (const thread of document.querySelector(COMMENT_SECTION)?.querySelectorAll(THREADS) ?? []) {
-      const owner = owners.get(thread);
-      if (owner === undefined) owners.set(thread, videoId);
-      else if (owner !== videoId) matches = false;
-    }
-    return matches;
-  };
+  const remember = (videoId: string): boolean => commentsMatch(document, videoId, owners);
   const leaving = (): void => { if (current) remember(current); };
-  leaving();
+  // 站内跳转到一半才接入，地址已经变了，页面上的旧节点不能认作新视频的。
+  if (current) remember(videoOnPage(document, currentRef()));
   document.addEventListener(NAVIGATING, leaving, true);
   return {
     videoChanged: () => { current = currentRef()?.videoId; },
@@ -74,7 +82,7 @@ export function createCommentReader({ document, currentRef }: CommentReaderDeps)
       }
       // 页面上不是问的那个视频时不交评论，免得把上一个视频的评论算到这一个头上。
       // 加载判断仍看原来的页面。即使全被过滤掉，也不应再滚到评论区。
-      const batch = videoId === request.req.videoId ? loadedComments(document) : [];
+      const batch = videoId && videoId === request.req.videoId ? loadedComments(document) : [];
       return Promise.resolve({ videoId, ...clipSiteComments(batch, COMMENT_LIMITS.text) });
     },
   };
