@@ -2,12 +2,11 @@
  * 判断是钢笔蓝的星；重点章节、选中的模式、存过笔记的那句用荧光笔划下半截。 */
 
 :root[data-accent-theme="marker"] {
-  --hit: 2rem;
   /* 页边栏：时间戳那一列的宽度和它与正文的间隔，章节数那一行跟正文左边对齐 */
   --margin-col: 2.5rem;
-  --margin-gap: 0.75rem;
+  --margin-gap: 0.625rem;
   /* 荧光笔只划下半截，换行的每一段都划 */
-  --highlight-stroke: linear-gradient(transparent 38%, var(--highlight) 38%, var(--highlight) 94%, transparent 94%);
+  --highlight-stroke: linear-gradient(transparent 54%, var(--highlight) 54%, var(--highlight) 93%, transparent 93%);
 }
 
 /* ---------- 头部和模式切换 ---------- */

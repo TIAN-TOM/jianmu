@@ -1,7 +1,8 @@
 // 设置的结构和规则：默认值、规整、校验、按功能选模型。读写存储在设置仓库里，这里不碰 chrome.*。
 // 协议和地址只写在 core/ai/provider/endpoint.ts，这里按 id 补给界面用的内容，依赖方向是这里导入那边。
 import { ANALYSIS_CHUNK_CHARS, ANALYSIS_SINGLE_CHARS } from "../core/ai/chunking.ts";
-import { ACCENT_THEMES, type AccentTheme } from "./accent-themes.ts";
+import type { AccentTheme } from "./accent-themes.ts";
+import { DEFAULT_THEME, themeId } from "./theme-ids.ts";
 import {
   CUSTOM_PRESET_ID,
   DEFAULT_PRESET as DEFAULT_ENDPOINT,
@@ -206,7 +207,7 @@ export const DEFAULTS: NormalizedSettings = Object.freeze({
   featureEfforts: normalizeFeatureEfforts(undefined),
   analysisChunkMode: "auto",
   uiFontScale: UI_FONT_SCALES[0],
-  accentTheme: "marker",
+  accentTheme: DEFAULT_THEME,
   themeMode: THEME_MODES.SYSTEM,
   language: "auto",
   inPageCard: true,
@@ -244,7 +245,7 @@ const positiveInteger = (value: unknown): number =>
   typeof value === "number" && Number.isInteger(value) && value > 0 ? value : 0;
 
 export function normalizeAccentTheme(value: unknown): AccentTheme {
-  return isKeyOf(ACCENT_THEMES, value) ? value : DEFAULTS.accentTheme;
+  return themeId(value) ?? DEFAULTS.accentTheme;
 }
 
 /** 取整、限在范围里；不是数字就用默认的 10 分钟。 */

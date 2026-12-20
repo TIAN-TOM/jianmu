@@ -38,7 +38,6 @@ const timeColumn = (times: readonly (number | null)[]): string => `--time-ch:${M
 function TimeCell({ atSec, onSeek }: { readonly atSec: number | null; readonly onSeek: (atSec: number) => void }) {
   return (
     <>
-      <span class="key-play" aria-hidden="true" />
       {validTime(atSec) ? (
         <button type="button" class="chapter-time" aria-label={sharedText().jumpTo(formatDuration(atSec))} onClick={() => onSeek(atSec)}>
           {formatDuration(atSec)}

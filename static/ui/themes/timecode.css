@@ -1,10 +1,6 @@
 /* 时间码（timecode）的版面：头部铺页面底色，判断是星级，章节名下面一条按时长画的时长条，
  * 模式切换是分段控件，精读顶上一条按章节时长分段的进度条。红色只给播放头和当前句的时间码。 */
 
-:root[data-accent-theme="timecode"] {
-  --hit: 2rem;
-}
-
 /* ---------- 头部和模式切换 ---------- */
 
 :root[data-accent-theme="timecode"] .panel-head {
@@ -78,7 +74,13 @@
 :root[data-accent-theme="timecode"] .chapter-time {
   --chapter-time-min: 2.875rem;
   padding: 0;
-  color: var(--text-muted);
+  color: var(--text);
+  font-weight: var(--fw-medium);
+}
+
+:root[data-accent-theme="timecode"] button.chapter-time:is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 :root[data-accent-theme="timecode"] .chapter-toggle,
@@ -89,6 +91,7 @@
 
 :root[data-accent-theme="timecode"] .chapter-span {
   display: block;
+  height: 2px;
   border-radius: 2px;
   background: var(--length-bar);
 }

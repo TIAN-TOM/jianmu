@@ -355,7 +355,7 @@ body {
 
 /* ---------- 精读的当前章节 ----------
  * 同一份标记里带着各套主题要用的部分：判断档（.chapter-bar-verdict）、「第几章，共几章，几点开始」那一行（.chapter-bar-place）、
- * 按章节时长分段的进度条（.chapter-strip）、播放进度条（.chapter-progress），这里默认都不显示，由主题的版面规则挑。 */
+ * 按章节时长分段的进度条（.chapter-strip），这里默认都不显示，由主题的版面规则挑。 */
 
 .chapter-bar {
   position: sticky;
@@ -401,8 +401,7 @@ body {
 
 .chapter-bar-verdict,
 .chapter-bar-place,
-.chapter-strip,
-.chapter-progress {
+.chapter-strip {
   display: none;
 }
 

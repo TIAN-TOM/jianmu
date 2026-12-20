@@ -1,6 +1,5 @@
 // 章节列表：时间是单独的按钮（跳到这一章），章节名展开要点和字幕。重点章节读屏在章节名前读一次「重点」。
-// 重点画出来的样子由主题样式表定：同一份标记里带着各套主题要用的钩子（时间前的小播放键、章节名后的「重点」标签、
-// 章节名下面按时长画的时长条），样式表决定这一套显示哪个，都不进读屏。
+// 重点共用同一个标记。时间码主题还按章节时长画线，线条不进读屏。
 // 展开的内容由页面给；不给就只是一行时间加章节名。展开收起有高度过渡，收着的章节不算内容。
 import type { ComponentChildren } from "preact";
 import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -192,11 +191,6 @@ export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, par
               <span class="chapter-label">
                 {key ? <span class="sr-only">{`${t.chapters.key} `}</span> : null}
                 <span class="chapter-name">{match ? highlighted(match.title) : chapter.title}</span>
-                {key ? (
-                  <span class="key-tag" aria-hidden="true">
-                    {t.chapters.key}
-                  </span>
-                ) : null}
                 {notes?.[index] ? <span class="chapter-note">{notes[index]}</span> : null}
               </span>
               <span class="chapter-span" aria-hidden="true" style={`--share:${(shares[index] ?? 0).toFixed(4)}`} />
@@ -214,9 +208,6 @@ export function ChapterList({ reading, chapters, keyStarts, notes, totalSec, par
             >
               {section ? <h3 class="reading-section">{section}</h3> : null}
               <div class="chapter-row">
-                <span class="key-play" aria-hidden="true">
-                  {key ? <Icon name="play" /> : null}
-                </span>
                 <button type="button" class="chapter-time" aria-label={t.jumpTo(time)} onClick={onSeek ? () => onSeek(chapter.startSec) : undefined}>
                   {time}
                 </button>

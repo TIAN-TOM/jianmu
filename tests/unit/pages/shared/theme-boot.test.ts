@@ -57,15 +57,24 @@ test("缓存的键名和合法取值与设置模块一致", () => {
   assert.deepEqual([...FONT_SCALES], [...UI_FONT_SCALES]);
 });
 
+test("粉蓝和红黑在首帧与正式读取时迁到同一套主题，保留明暗和字号", () => {
+  for (const [old, next] of [["pinkblue", "marker"], ["redblack", "timecode"]] as const) {
+    const saved = { accentTheme: old, themeMode: "dark", uiFontScale: 125 };
+    const expected = { ...saved, accentTheme: next };
+    assert.deepEqual(readCache(memoryLocalStorage({ [CACHE_KEY]: JSON.stringify(saved) })), expected);
+    assert.equal(landedFromStorage(saved, false).dataset.accentTheme, next);
+  }
+});
+
 test("applyAppearance 落地外观时把主题、明暗和字号记进页面的 localStorage，旧色板记成映射后的主题", () => {
   const localStorage = memoryLocalStorage();
   const { root } = fakePage({ localStorage });
-  // 认不出的主题名（比如别的版本留下的色板）按设置模块规整成五套之一，缓存里记规整后的值。
+  // 认不出的主题名（比如别的版本留下的色板）按设置模块规整成三套之一，缓存里记规整后的值。
   // 语言选项跟着一起记，界面语言的启动读它（ui-lang.ts），首帧脚本不管。
   applyAppearance({ accentTheme: "amber", themeMode: "dark", uiFontScale: 118 }, root);
   assert.deepEqual(cachedIn(localStorage), { accentTheme: "marker", themeMode: "dark", uiFontScale: 112, language: "auto" });
-  applyAppearance({ accentTheme: "redblack", themeMode: "light", uiFontScale: 125, language: "en" }, root);
-  assert.deepEqual(cachedIn(localStorage), { accentTheme: "redblack", themeMode: "light", uiFontScale: 125, language: "en" });
+  applyAppearance({ accentTheme: "timecode", themeMode: "light", uiFontScale: 125, language: "en" }, root);
+  assert.deepEqual(cachedIn(localStorage), { accentTheme: "timecode", themeMode: "light", uiFontScale: 125, language: "en" });
 
   // 「跟随系统」记原值，不记解析结果：下次打开时系统可能已经换了明暗
   applyAppearance({ themeMode: "system" }, root);
@@ -84,8 +93,8 @@ test("卡片所在页面的明暗：首帧脚本和页面读地址的写法一�
 
   // 设置是深色、系统也是深色，页面是浅色：卡片第一帧就是浅色，主题和字号照缓存。
   const { root } = fakePage();
-  applyCache({ accentTheme: "redblack", themeMode: "dark", uiFontScale: 125 }, root, true, "light");
-  assert.deepEqual({ ...root.dataset }, { accentTheme: "redblack", themeMode: "light" });
+  applyCache({ accentTheme: "timecode", themeMode: "dark", uiFontScale: 125 }, root, true, "light");
+  assert.deepEqual({ ...root.dataset }, { accentTheme: "timecode", themeMode: "light" });
   assert.equal(root.style.values["--ui-font-zoom"], "1.25");
   // 没有缓存也按页面的明暗画。
   const bare = fakePage().root;
@@ -96,7 +105,7 @@ test("卡片所在页面的明暗：首帧脚本和页面读地址的写法一�
 test("缓存只写扩展自己的页面；存储写不进去时照样落地外观，不抛错", () => {
   // 万一这段代码被带进别人的网页：那边的 localStorage 不能碰
   const foreign = memoryLocalStorage();
-  applyAppearance({ accentTheme: "pinkblue" }, fakePage({ protocol: "https:", localStorage: foreign }).root);
+  applyAppearance({ accentTheme: "band" }, fakePage({ protocol: "https:", localStorage: foreign }).root);
   assert.equal(foreign.values.size, 0);
 
   const broken = fakePage({
@@ -107,13 +116,13 @@ test("缓存只写扩展自己的页面；存储写不进去时照样落地外�
       },
     },
   }).root;
-  assert.doesNotThrow(() => applyAppearance({ accentTheme: "pinkblue" }, broken));
-  assert.equal(broken.dataset.accentTheme, "pinkblue");
+  assert.doesNotThrow(() => applyAppearance({ accentTheme: "band" }, broken));
+  assert.equal(broken.dataset.accentTheme, "band");
 
   // 根节点没有所在页面（单元测试里的桩）时什么都不写
   const bare = { dataset: {} as Record<string, string | undefined> };
-  assert.doesNotThrow(() => applyAppearance({ accentTheme: "redblack" }, bare));
-  assert.equal(bare.dataset.accentTheme, "redblack");
+  assert.doesNotThrow(() => applyAppearance({ accentTheme: "timecode" }, bare));
+  assert.equal(bare.dataset.accentTheme, "timecode");
 });
 
 test("每种主题、明暗、字号：首帧按缓存写下的，和读回存储后落的一模一样", () => {
@@ -151,12 +160,12 @@ test("缓存没有、损坏、读存储抛错时只写默认主题；不合法�
     {},
   );
 
-  // 只认五套主题、三种明暗、三档字号；别的主题名、大小写不对、字符串字号都不认
+  // 只认三套主题、三种明暗、三档字号；别的主题名、大小写不对、字符串字号都不认
   const partial = readCache(storageWith(JSON.stringify({ accentTheme: "pink", themeMode: "dark", uiFontScale: "112" })));
   assert.deepEqual(partial, { themeMode: "dark" });
   const odd = readCache(storageWith(JSON.stringify({ accentTheme: "__proto__", themeMode: "Dark", uiFontScale: 140 })));
   assert.deepEqual(odd, {});
-  const nested = readCache(storageWith('{"__proto__": {"accentTheme": "redblack"}, "uiFontScale": 125}'));
+  const nested = readCache(storageWith('{"__proto__": {"accentTheme": "timecode"}, "uiFontScale": 125}'));
   assert.deepEqual(nested, { uiFontScale: 125 });
 
   // 早先版本的三套主题名不认：缓存里存着旧值时写默认主题
@@ -176,10 +185,10 @@ test("缓存没有、损坏、读存储抛错时只写默认主题；不合法�
 
 test("在页面里真的跑一遍：同步写好 <html>，读不了存储时按默认画、不抛错", () => {
   const localStorage = memoryLocalStorage({
-    [CACHE_KEY]: JSON.stringify({ accentTheme: "pinkblue", themeMode: "system", uiFontScale: 125 }),
+    [CACHE_KEY]: JSON.stringify({ accentTheme: "band", themeMode: "system", uiFontScale: 125 }),
   });
   assert.deepEqual(runBootInPage({ localStorage, prefersDark: true }), {
-    dataset: { accentTheme: "pinkblue", themeMode: "dark" },
+    dataset: { accentTheme: "band", themeMode: "dark" },
     zoom: "1.25",
   });
   assert.equal(runBootInPage({ localStorage, prefersDark: false }).dataset.themeMode, "light");

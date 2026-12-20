@@ -1056,25 +1056,39 @@ test("设置页：繁体下数据说明的条目、勾选框、校验提示和�
   assert.deepEqual(leftover, []);
 });
 
-test("设置页：外观里的五个主题卡片一样高，单选圆点、色块和文字都对着卡片正中；English 和两列的窄宽度下也一样", async ({ open }) => {
+test("设置页：三套主题用相同的章节样张，窄窗口单列显示，点预览也能切换", async ({ open }) => {
   const page = await freshOptions(open);
   await enable(page);
-  const layout = `[...document.querySelectorAll(".theme-option")].map((card) => {
-    const box = card.getBoundingClientRect();
-    const offset = (node) => { const r = node.getBoundingClientRect(); return Math.abs(r.top + r.height / 2 - (box.top + box.height / 2)); };
-    return { height: Math.round(box.height), offset: Math.max(offset(card.querySelector("input")), offset(card.querySelector(".theme-swatch")), offset(card.querySelector(".theme-text"))) };
-  })`;
-  for (const language of ["zh", "en"]) {
+  await page.setReducedMotion(true);
+  for (const language of ["zh", "zh-Hant", "en"]) {
     await fill(page, "#language", language);
     await page.waitFor("界面换了语言", `document.documentElement.lang.startsWith(${JSON.stringify(language)})`);
-    for (const width of [WIDTH, 600]) {
+    for (const width of [WIDTH, 600, 320]) {
       await page.setWidth(width);
-      const cards = await page.evaluate(layout);
-      assert.equal(cards.length, 5);
-      assert.equal(new Set(cards.map((card) => card.height)).size, 1, `${language} ${width}：${JSON.stringify(cards)}`);
-      for (const card of cards) assert.ok(card.offset <= 1, `${language} ${width}：${JSON.stringify(cards)}`);
+      const cards = await page.evaluate(`[...document.querySelectorAll(".theme-option")].map((card) => {
+        const { width, height, top } = card.getBoundingClientRect();
+        const thumbnail = card.querySelector(".theme-swatch");
+        const text = card.querySelector(".theme-text").getBoundingClientRect();
+        const sample = thumbnail.getBoundingClientRect();
+        return { top, height, hidden: thumbnail.getAttribute("aria-hidden"), labels: [...thumbnail.querySelectorAll("span")].map(s => s.textContent),
+          fits: card.scrollWidth <= width && text.width > 0 && sample.width > 0 && (text.left >= sample.right || text.top >= sample.bottom) };
+      })`);
+      assert.equal(cards.length, 3);
+      assert.equal(new Set(cards.map((card) => card.top)).size, width <= 600 ? 3 : 1);
+      if (width > 600) assert.equal(new Set(cards.map((card) => card.height)).size, 1);
+      for (const card of cards) {
+        assert.deepEqual(card.labels, ["0:00", "1:30"]);
+        assert.equal(card.hidden, "true");
+        assert.ok(card.fits, `${language} ${width}：${JSON.stringify(cards)}`);
+      }
     }
   }
+  for (const id of ["timecode", "band", "marker"]) {
+    await page.click(`[data-theme="${id}"] .theme-swatch`);
+    await page.waitFor("整页切换到所选主题", `document.documentElement.dataset.accentTheme === "${id}" && document.querySelector('[name="accentTheme"]:checked')?.value === "${id}"`);
+  }
+  await fill(page, "#language", "zh");
+  await page.waitFor("恢复中文", `document.documentElement.lang === "zh-CN"`);
 });
 
 test("设置页：English 下数据说明的条目、勾选框和校验提示都是英文，打开时生成概览列出的说明也是英文；整页可见文字里没有汉字，语言下拉里的「简体中文」「繁體中文」除外", async ({ open }) => {

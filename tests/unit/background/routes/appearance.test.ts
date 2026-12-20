@@ -20,11 +20,11 @@ test("外观读取同时带回播放页总结卡片的开关和语言选项，�
     value: { accentTheme: "marker", inPageCard: true, language: "auto" },
   });
 
-  const off = appOn({ local: { [SETTINGS_STORAGE_KEY]: { accentTheme: "redblack", inPageCard: false, language: "en" } } });
+  const off = appOn({ local: { [SETTINGS_STORAGE_KEY]: { accentTheme: "timecode", inPageCard: false, language: "en" } } });
   for (const sender of [senders.content(), senders.content(tubeUrl()), senders.panel(), senders.triage()]) {
     assert.deepEqual(await off.app.dispatch({ type: "appearance.get", req: {} }, sender), {
       ok: true,
-      value: { accentTheme: "redblack", inPageCard: false, language: "en" },
+      value: { accentTheme: "timecode", inPageCard: false, language: "en" },
     });
   }
 
@@ -48,12 +48,12 @@ test("设置变更广播给播放页时带上卡片开关，关掉后已打开�
   const { app, fake } = appOn({ local: { [SETTINGS_STORAGE_KEY]: CONFIRMED }, openTabs: [1] });
 
   await app.onStorageChanged(
-    { [SETTINGS_STORAGE_KEY]: { oldValue: CONFIRMED, newValue: { ...CONFIRMED, accentTheme: "pinkblue", inPageCard: false } } },
+    { [SETTINGS_STORAGE_KEY]: { oldValue: CONFIRMED, newValue: { ...CONFIRMED, accentTheme: "band", inPageCard: false } } },
     "local",
   );
 
   assert.deepEqual(fake.calls.tabMessages, [
-    { tabId: 1, message: { type: "appearance.changed", accentTheme: "pinkblue", inPageCard: false, language: "auto" } },
+    { tabId: 1, message: { type: "appearance.changed", accentTheme: "band", inPageCard: false, language: "auto" } },
   ]);
 });
 
@@ -71,7 +71,7 @@ test("确认启用之后，发过消息的内容脚本和按清单匹配规则�
   await app.dispatch({ type: "appearance.get", req: {} }, senders.content(undefined, 31));
   await app.dispatch({ type: "appearance.get", req: {} }, senders.content(tubeUrl(), 32));
 
-  await app.onStorageChanged({ [SETTINGS_STORAGE_KEY]: { oldValue: CONFIRMED, newValue: { ...CONFIRMED, accentTheme: "redblack" } } }, "local");
+  await app.onStorageChanged({ [SETTINGS_STORAGE_KEY]: { oldValue: CONFIRMED, newValue: { ...CONFIRMED, accentTheme: "timecode" } } }, "local");
 
   assert.deepEqual(fake.calls.tabMessages.map(({ tabId }) => tabId).sort(), [1, 31, 32]);
 });
@@ -81,7 +81,7 @@ test("确认前设置变了不查标签页、不广播给内容脚本，从没�
     const { app, fake } = appOn({ local: { [SETTINGS_STORAGE_KEY]: stamp }, openTabs: [1] });
     await app.dispatch({ type: "appearance.get", req: {} }, senders.content(undefined, 31));
 
-    await app.onStorageChanged({ [SETTINGS_STORAGE_KEY]: { oldValue: stamp, newValue: { ...stamp, accentTheme: "redblack", inPageCard: false } } }, "local");
+    await app.onStorageChanged({ [SETTINGS_STORAGE_KEY]: { oldValue: stamp, newValue: { ...stamp, accentTheme: "timecode", inPageCard: false } } }, "local");
 
     assert.deepEqual(fake.calls.tabQueries, [], JSON.stringify(stamp));
     assert.deepEqual(fake.calls.tabMessages, [], JSON.stringify(stamp));
@@ -99,8 +99,8 @@ test("外观、卡片开关和语言选项都没变、不是本机存储区、�
   assert.equal(changed(CONFIRMED, { ...CONFIRMED, language: "zh-TW" }), null);
   // 从简体换成繁体要广播，带上繁体这个选项。
   assert.deepEqual(changed({ ...CONFIRMED, language: "zh" }, { ...CONFIRMED, language: "zh-Hant" }), { type: "appearance.changed", accentTheme: "marker", inPageCard: true, language: "zh-Hant" });
-  assert.equal(changed(CONFIRMED, { ...CONFIRMED, accentTheme: "redblack" }, "session"), null);
-  assert.equal(changed(CONFIRMED, { ...CONFIRMED, accentTheme: "redblack" }, "local", "jianmu_triage"), null);
+  assert.equal(changed(CONFIRMED, { ...CONFIRMED, accentTheme: "timecode" }, "session"), null);
+  assert.equal(changed(CONFIRMED, { ...CONFIRMED, accentTheme: "timecode" }, "local", "jianmu_triage"), null);
   assert.deepEqual(changed(CONFIRMED, { ...CONFIRMED, accentTheme: "unknown-theme", inPageCard: false }), {
     type: "appearance.changed",
     accentTheme: "marker",

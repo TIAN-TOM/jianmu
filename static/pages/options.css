@@ -565,18 +565,24 @@ details.field[open] {
   font-variant-numeric: tabular-nums;
 }
 
+/* 三张预览都画同一对时间和章节，方便比较各自的重点标记。 */
+#appearance {
+  container-type: inline-size;
+}
+
 .theme-picker {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
-  grid-auto-rows: 1fr;
-  gap: var(--space-2);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 
 .theme-option {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  align-items: start;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -588,73 +594,96 @@ details.field[open] {
 }
 
 .theme-option input {
-  margin-block: 0;
+  grid-row: 2;
+  margin: 0.25rem 0 0;
 }
 
 .theme-option:has(input:checked) {
   border-color: var(--accent);
-  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: color-mix(in oklab, var(--accent) 5%, var(--card));
 }
 
 .theme-swatch {
-  position: relative;
-  box-sizing: border-box;
-  overflow: hidden;
-  flex: none;
-  width: 2.125rem;
-  height: 1.875rem;
-  border: 1px solid var(--border);
+  --sample-paper: var(--sample-light);
+  --sample-ink: var(--sample-text);
+  --sample-accent: var(--sample-accent-light);
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 var(--space-2);
+  padding: 0.5rem 0.625rem;
+  align-items: center;
+  background: var(--sample-paper);
+  color: var(--sample-accent);
+  font-size: var(--fs-caption);
+  font-variant-numeric: tabular-nums;
   border-radius: var(--radius-sm);
-  background: var(--preview-light);
+  border: 1px solid var(--border);
+  line-height: 1.65;
 }
 
 :root[data-theme-mode="dark"] .theme-swatch {
-  background: var(--preview-dark);
+  --sample-paper: var(--sample-night);
+  --sample-ink: var(--sample-chalk);
+  --sample-accent: var(--sample-accent-dark);
 }
 
-.theme-swatch::before,
-.theme-swatch::after {
-  content: "";
-  position: absolute;
-  inset: 26% 16% auto;
-  height: 9%;
-  border-radius: 1px;
-  background: var(--preview-accent);
+.theme-swatch i {
+  height: 0.25rem;
+  border-radius: 2px;
+  background: var(--sample-ink);
 }
 
-.theme-swatch::after {
-  inset: 56% 32% auto 16%;
-  background: var(--text-muted);
+.theme-swatch i:last-child {
+  width: 68%;
 }
 
-[data-theme="marker"] .theme-swatch::after {
-  box-shadow: 0 2px var(--l-hl);
+[data-theme="marker"] .theme-swatch i:last-child {
+  box-shadow: 0 0.1875rem var(--highlight);
 }
 
-[data-theme="timecode"] .theme-swatch::before {
-  inset: 14% auto 14% 18%;
-  height: auto;
-  width: 2px;
-  z-index: 1;
+[data-theme="timecode"] .theme-swatch i {
+  box-shadow: 0 0.3rem 0 -1px var(--sample-accent);
 }
 
-[data-theme="band"] .theme-swatch::before {
-  top: 12%;
-  height: 28%;
-}
-
-[data-theme="redblack"] .theme-swatch::before {
-  inset: auto 32% 0 0;
+[data-theme="band"] .theme-swatch i:last-child {
+  border-inline-start: 0.25rem solid var(--ok);
+  background: color-mix(in oklab, var(--sample-ink) 56%, transparent);
+  padding-block: 0.125rem;
 }
 
 .theme-text {
-  display: flex;
-  flex-direction: column;
-  text-wrap: balance;
+  display: grid;
+  gap: var(--space-1);
 }
 
 .theme-name {
   font-weight: var(--fw-semibold);
+}
+
+@container (max-width: 35rem) {
+  .theme-picker {
+    grid-template-columns: 1fr;
+  }
+
+  .theme-option {
+    grid-template-columns: auto minmax(5rem, 31%) minmax(0, 1fr);
+    grid-template-rows: auto;
+    align-items: center;
+    padding: var(--space-2);
+  }
+
+  .theme-option input,
+  .theme-swatch {
+    grid-area: auto;
+    margin: 0;
+  }
+
+  .theme-swatch {
+    padding-inline: var(--space-1);
+    column-gap: var(--space-1);
+  }
 }
 
 .consent {

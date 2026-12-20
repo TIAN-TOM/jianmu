@@ -38,7 +38,7 @@ const PATH: Look = { ...PINNED, display: "inline", background: "rgba(0, 0, 0, 0)
 const LABEL: Look = { ...PINNED, display: "inline", background: "rgba(0, 0, 0, 0)" };
 const REST = PINNED.background;
 const hexRgb = (hex: string): string => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16)).join(", ");
-// 额外覆盖半透明背景的边界：五套主题的标志色按 0.92 的不透明度叠到视频上。
+// 额外覆盖半透明背景的边界：三套主题的标志色按 0.92 的不透明度叠到视频上。
 const LIT = Object.entries(ACCENT_SWATCHES).map(([theme, { fill, ink }]) => ({ theme, color: `rgb(${hexRgb(ink)})`, background: `rgba(${hexRgb(fill)}, 0.92)` }));
 
 test("颜色：不透明度和最坏情况的对比度；认不出的格式、超出范围的分量按看不见", () => {
@@ -63,7 +63,7 @@ test("颜色：不透明度和最坏情况的对比度；认不出的格式、�
   assert.equal(alphaOf("rgba(0, 0, 0, 2)"), 0, "不透明度超过 1");
 });
 
-test("钉死的样子照常放行：按钮平时的底色、五套主题亮起来、浮层、图标、线条、挂着的提示文字", () => {
+test("钉死的样子照常放行：按钮平时的底色、三套主题亮起来、浮层、图标、线条、挂着的提示文字", () => {
   assert.equal(keepsLook(PINNED, "button"), true);
   assert.equal(keepsLook(PATH, "path", REST), true, "平时的线条");
   for (const { theme, color, background } of LIT) {
