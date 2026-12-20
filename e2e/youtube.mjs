@@ -491,6 +491,7 @@ async function modernFlow(launcher, panel, worker, windowId) {
   console.log("✓ 新式面板有两条轨、没有默认轨：标来源未确认；播放器数据里的字幕地址没人去读");
 
   await lateEntryFlow(launcher, panel, worker, windowId);
+  await cardReadFlow(launcher, panel, worker, windowId);
   await cardGenerateFlow(launcher, panel, worker, windowId);
   for (const id of ["jmTube00009", "jmTube00011", "jmTube00012"]) {
     await caughtCaptionsFlow(launcher, panel, worker, windowId, id);
@@ -513,6 +514,53 @@ async function lateEntryFlow(launcher, panel, worker, windowId) {
   console.log("✓ 入口晚出来：点读取时简介里还没有入口，简幕等它出来再点开，读到了，没报找不到文字稿");
 }
 
+async function clickCard(page, card, id) {
+  // 标签页到了前台卡片才开始展开，框架跟着卡片报的高度变高，卡片的视口和画出来的那一块又比页面上的框架晚一两帧：
+  // 没跟上的那一截按下去落在页面上，卡片收不到。等过渡走完、卡片的视口和框架一样大、
+  // 按钮整个露在视口里、按钮中心点到的就是它，并且连着两次量到的都一样，再点。
+  let previous = "";
+  const { frame, button } = await until(`按钮 ${id} 停在卡片框架里`, async () => {
+    const at = await evaluate(page, `(() => { const node = document.getElementById(${JSON.stringify(INJECTED.cardFrame)}); if (!node) return null; node.scrollIntoView({ block: "start" }); const box = node.getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: box.height }; })()`);
+    const spot = await evaluate(
+      card,
+      `(() => { const node = document.getElementById(${JSON.stringify(id)}); if (!node) return null; const box = node.getBoundingClientRect(); const x = box.left + box.width / 2; const y = box.top + box.height / 2; return { x, y, top: box.top, bottom: box.bottom, viewWidth: innerWidth, viewHeight: innerHeight, moving: document.getAnimations().some((item) => item.playState === "running" && item.effect?.getComputedTiming()?.endTime !== Infinity), hit: document.elementFromPoint(x, y)?.closest("button") === node }; })()`,
+    );
+    const now = JSON.stringify({ at, spot });
+    const steady = now === previous;
+    previous = now;
+    if (!at || !spot || spot.moving || !spot.hit || !steady) return null;
+    const fits = Math.abs(spot.viewWidth - at.width) < 1 && Math.abs(spot.viewHeight - at.height) < 1 && spot.top >= 0 && spot.bottom <= spot.viewHeight;
+    return fits ? { frame: at, button: spot } : null;
+  });
+  await mouseClick(page, frame.x + button.x, frame.y + button.y);
+  return { frame, button };
+}
+
+/** 同一个视频先打开字幕页签，只查本机，用户亲自点读取才展开站点的文字稿。 */
+async function cardReadFlow(launcher, panel, worker, windowId) {
+  const id = "jmTube00013";
+  const page = await openWatch(launcher, panel, worker, windowId, id);
+  const card = await until("观看页的阅读卡片", () => cardOf(tubeWatchPage(id)));
+  await openCard(card, await evaluate(launcher, "Boolean(chrome.sidePanel.onOpened && chrome.sidePanel.onClosed)"));
+  await cdp.send("Page.bringToFront", {}, page);
+  const { windowId: browserWindow, bounds } = await cdp.send("Browser.getWindowForTarget", {}, page);
+  await cdp.send("Browser.setWindowBounds", { windowId: browserWindow, bounds: { width: 1700, height: 1000 } });
+  const before = mock.requests.length;
+  await clickCard(page, card, "tab-transcript");
+  await until("本机没有字幕，等待手动读取", () => evaluate(card, '!!document.getElementById("read-subtitles")'));
+  if (await evaluate(page, 'document.body.hasAttribute("data-e2e-panel-closed") || document.getElementById("e2e-open-panel")?.getAttribute("visibility") !== "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"')) throw new Error("打开字幕页签时就动了站点的面板");
+  if (mock.requests.slice(before).some((r) => r.path === TUBE_CAPTION_PATH || r.path === TUBE_TRACK_ADDRESS)) throw new Error("未经点击就请求字幕");
+  await clickCard(page, card, "read-subtitles");
+  await until("卡片读完本片文字稿", async () => (await textOf(card, ".reader-line")).includes(TUBE_VIDEOS[id].lines.at(-1)));
+  await until("读完关闭站点的文字稿", () => evaluate(page, 'document.body.hasAttribute("data-e2e-panel-closed")'));
+  await clickCard(page, card, "tab-questions");
+  await clickCard(page, card, "tab-transcript");
+  await until("返回字幕页签仍能看到本片原话", async () => (await textOf(card, ".reader-line")).includes(TUBE_VIDEOS[id].lines[0]));
+  if (mock.requests.slice(before).some((r) => r.kind && r.kind !== "models")) throw new Error("只读字幕和切换页签却发了模型请求");
+  await cdp.send("Browser.setWindowBounds", { windowId: browserWindow, bounds: { width: bounds.width, height: bounds.height } });
+  console.log("✓ 卡片只读本机，点读取才打开 YouTube 文字稿，读完自动收起，切换页签保留原文且没有模型请求");
+}
+
 /** 卡片上点「生成概览」：本机还没有字幕，简幕经这个视频页替用户点开文字稿读完、关上，再生成，结论摆在卡片上。 */
 async function cardGenerateFlow(launcher, panel, worker, windowId) {
   const CARD_ID = "jmTube00007";
@@ -525,24 +573,7 @@ async function cardGenerateFlow(launcher, panel, worker, windowId) {
   // 侧边栏占掉一大块，无头窗口里剩下的视口太窄、卡片被挤扁：把窗口真的拉大（模拟视口尺寸时点击进不了卡片框架），做完再还原。
   const { windowId: browserWindow, bounds } = await cdp.send("Browser.getWindowForTarget", {}, page);
   await cdp.send("Browser.setWindowBounds", { windowId: browserWindow, bounds: { width: 1700, height: 1000 } });
-  // 标签页到了前台卡片才开始展开，框架跟着卡片报的高度变高，卡片的视口和画出来的那一块又比页面上的框架晚一两帧：
-  // 没跟上的那一截按下去落在页面上，卡片收不到。等过渡走完、卡片的视口和框架一样大、
-  // 按钮整个露在视口里、按钮中心点到的就是它，并且连着两次量到的都一样，再点。
-  let previous = "";
-  const { frame, button } = await until("「生成概览」停在卡片框架里", async () => {
-    const at = await evaluate(page, `(() => { const node = document.getElementById(${JSON.stringify(INJECTED.cardFrame)}); if (!node) return null; node.scrollIntoView({ block: "start" }); const box = node.getBoundingClientRect(); return { x: box.left, y: box.top, width: box.width, height: box.height }; })()`);
-    const spot = await evaluate(
-      card,
-      `(() => { const node = document.getElementById("card-generate"); if (!node) return null; const box = node.getBoundingClientRect(); const x = box.left + box.width / 2; const y = box.top + box.height / 2; return { x, y, top: box.top, bottom: box.bottom, viewWidth: innerWidth, viewHeight: innerHeight, moving: document.getAnimations().some((item) => item.playState === "running"), hit: document.elementFromPoint(x, y)?.closest("#card-generate") === node }; })()`,
-    );
-    const now = JSON.stringify({ at, spot });
-    const steady = now === previous;
-    previous = now;
-    if (!at || !spot || spot.moving || !spot.hit || !steady) return null;
-    const fits = Math.abs(spot.viewWidth - at.width) < 1 && Math.abs(spot.viewHeight - at.height) < 1 && spot.top >= 0 && spot.bottom <= spot.viewHeight;
-    return fits ? { frame: at, button: spot } : null;
-  });
-  await mouseClick(page, frame.x + button.x, frame.y + button.y);
+  const { frame, button } = await clickCard(page, card, "card-generate");
   const video = videoKey({ platform: "youtube", videoId: CARD_ID });
   await until("卡片上摆出结论", async () => (await cardText(card)).includes("模拟服务写的核心结论")).catch(async (error) => {
     const panelState = await evaluate(page, `document.getElementById("e2e-open-panel")?.getAttribute("visibility") ?? ""`);

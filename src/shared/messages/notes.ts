@@ -3,6 +3,9 @@ import type { NoteRecord } from "../../core/notes/records.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
 import type { EmptyRequest } from "./core.ts";
 
+/** 去掉首尾空白后的正文上限，卡片预检与后台保存使用同一个值。 */
+export const NOTE_TEXT_MAX = 3000;
+
 /** 给页面看的一条笔记：链接按视频和时间现拼；润色还在跑的带标记，后台重启后就没有这个标记了。 */
 export interface NoteItemView extends NoteRecord {
   readonly url: string;
@@ -12,7 +15,7 @@ export interface NoteItemView extends NoteRecord {
 export interface NoteSaveRequest {
   readonly video: VideoKey;
   readonly atSec: number;
-  /** 已经整理好的正文，不再过模型。 */
+  /** 已经整理好的正文，不再过模型。卡片必须提供非空正文。 */
   readonly text?: string;
 }
 
@@ -34,7 +37,7 @@ export interface NoteListRequest {
   readonly id?:string;
   readonly query?:string;
   readonly after?: [number,string];
-  /** 不带时列出全部笔记。 */
+  /** 不带时列出全部笔记。卡片必须指定本片。 */
   readonly video?: VideoKey;
 }
 
@@ -50,6 +53,8 @@ export interface NoteListView {
 export interface NoteUpdateRequest {
   readonly id: string;
   readonly text: string;
+  /** 仅卡片必填，写入时还要核对原笔记属于这个视频。 */
+  readonly video?: VideoKey;
 }
 
 export interface NoteUpdateView {

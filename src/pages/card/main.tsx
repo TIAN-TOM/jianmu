@@ -3,6 +3,8 @@
 import { isRecord } from "../../shared/guards.ts";
 import { effect, signal } from "@preact/signals";
 import { render } from "preact";
+import { useMemo } from "preact/hooks";
+import type { VideoKey } from "../../core/video-ref.ts";
 import type { ContentReply } from "../../shared/messages/content.ts";
 import { CARD_TONE, INJECTED } from "../../shared/names.ts";
 import { watchRefOf } from "../../sites/rules.ts";
@@ -56,6 +58,11 @@ function start(root: HTMLElement, api: PageApi): void {
   let hostMode: ResolvedThemeMode | null = hostModeOf(location.hash);
   const appearance = watchAppearance({ ...pageAppearanceSources(api), hostMode: () => hostMode }, document.documentElement);
   const config = createConfigWatch({ api, enabled: signal(true), storageChanged: chrome.storage.onChanged });
+  const position = (tabId: number, video: VideoKey) =>
+    chrome.tabs.sendMessage(tabId, { type: "player.getState", req: { video } }, { frameId: 0 }).then(
+      (reply: ContentReply<"player.getState"> | undefined) => (reply?.ok && reply.value.status !== "ad" ? reply.value.atSec : null),
+      () => null,
+    );
   const model = createCardModel({
     api,
     config: config.state,
@@ -67,11 +74,7 @@ function start(root: HTMLElement, api: PageApi): void {
       void chrome.tabs.sendMessage(tabId, { type: "player.seek", req: { video, atSec } }, { frameId: 0 }).catch(() => undefined);
     },
     // 问本页的内容脚本现在播到哪里，没连上、在播广告、视频换了都当不知道。
-    position: (tabId, video) =>
-      chrome.tabs.sendMessage(tabId, { type: "player.getState", req: { video } }, { frameId: 0 }).then(
-        (reply: ContentReply<"player.getState"> | undefined) => (reply?.ok && reply.value.status !== "ad" ? reply.value.atSec : null),
-        () => null,
-      ),
+    position,
     lang: () => uiLang.value,
     // 卡片框架跟着所在的标签页显隐：后台打开的标签页第一次切到前台才读。
     page: {
@@ -163,10 +166,14 @@ function start(root: HTMLElement, api: PageApi): void {
   function App() {
     const view = model.view.value;
     const video = model.currentVideo();
+    const tab = model.tabId();
+    const source = useMemo(() => video && tab !== null && view.visible ? {
+      api, video, position: () => position(tab, video), onTranscript: model.transcriptReady,
+    } : null, [video, tab, view.visible]);
     const rating = video && view.visible && !view.collapsed && (view.phase === "loaded" || view.phase === "failed")
       ? <PersonalRating key={video} api={api} video={video} channel={view.channelId} title={view.title} original={view.analysis?.verdict?.verdict} />
       : null;
-    return <Card view={view} rating={rating} aiReady={model.aiReady.value} setupHint={cardSetupHint(config.state.value, uiLang.value)} actions={actions} ask={model.ask.state.value} />;
+    return <Card key={video ?? ""} source={source} view={view} rating={rating} aiReady={model.aiReady.value} setupHint={cardSetupHint(config.state.value, uiLang.value)} actions={actions} ask={model.ask.state.value} />;
   }
   render(<App />, root);
 

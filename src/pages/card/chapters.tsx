@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ChapterList, type ChapterItem } from "../shared/ui/chapter-list.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
 import { cardRows } from "./rows.ts";
+import { readerText } from "./reader-text.ts";
 import { cardText } from "./text.ts";
 
 // scrollIntoView 会连同外面的播放页一起移动，手动算出要滚动的距离。
@@ -12,6 +13,11 @@ function revealChapter(box: HTMLElement, row: HTMLElement, footer: number): void
   const item = row.getBoundingClientRect();
   if (area.height <= 0 || item.height <= 0) return;
   if (item.top >= area.top && item.bottom <= area.bottom - footer) return;
+  // 回拖到片头时，第一章和摘要都放得下就一起露出来。
+  if (row.dataset.index === "0" && item.bottom + box.scrollTop <= area.bottom - footer + 1) {
+    box.scrollTop = 0;
+    return;
+  }
   // 当前章不在可见区时把它移到中间，给后面几章留出位置。过高的标题先露出开头。
   box.scrollTop += item.top - area.top - Math.max(0, (area.height - footer - item.height) / 2);
 }
@@ -63,13 +69,15 @@ function ChapterProgress({ box, index, title, total }: {
   );
 }
 
-export function CardChapters({ chapters, current, keyStarts, partial, onSeek }: {
+export function CardChapters({ chapters, current, keyStarts, partial, onSeek, onSource }: {
   readonly chapters: readonly ChapterItem[];
   readonly current: number | null;
   readonly keyStarts: readonly number[];
   readonly partial: boolean;
   readonly onSeek: (atSec: number) => void;
+  readonly onSource: (at: number) => void;
 }) {
+  const [expanded, setExpanded] = useState<number[]>([]);
   const longList = cardRows(chapters, false).length < chapters.length;
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -88,7 +96,18 @@ export function CardChapters({ chapters, current, keyStarts, partial, onSeek }: 
     observer.observe(body);
     return () => observer.disconnect();
   }, [current, longList, chapters.length]);
-  const list = <ChapterList chapters={chapters} currentIndex={current} keyStarts={keyStarts} partial={partial} heading={false} onSeek={onSeek} />;
+  const hasSummaries = chapters.some((chapter) => chapter.summary);
+  const list = (
+    <ChapterList chapters={chapters} currentIndex={current} keyStarts={keyStarts} partial={partial} heading={hasSummaries || longList} onSeek={onSeek}
+      expanded={expanded}
+      onToggle={(index) => setExpanded((open) => open.includes(index) ? open.filter((id) => id !== index) : [...open, index])}
+      renderDetail={(chapter) => (
+        <button type="button" class="reader-button reader-view-source" onClick={() => onSource(chapter.startSec)}>
+          <Icon name="transcript" />{readerText().seeSource}
+        </button>
+      )}
+    />
+  );
   if (!longList) return <div ref={box}>{list}</div>;
   const playing = current !== null ? chapters[current] : undefined;
   return (

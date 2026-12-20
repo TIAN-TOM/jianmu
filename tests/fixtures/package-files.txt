@@ -13,6 +13,8 @@ icons/icon-16.png
 icons/icon-32.png
 icons/icon-48.png
 manifest.json
+pages/card-notes.css
+pages/card-reader.css
 pages/card.css
 pages/card.html
 pages/card.js

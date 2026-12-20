@@ -8,14 +8,14 @@ import { fixedInSettings } from "../../core/errors/settings-codes.ts";
 import type { LearningAnalysis, OverviewTranscriptBasis } from "../../core/notes/records.ts";
 import type { TaskKind, TaskView } from "../../core/tasks.ts";
 import { parseVideoKey, videoKeyOrNull, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
-import type { GuidesFailure } from "../../shared/messages/transcript.ts";
+import type { GuidesFailure, TranscriptView } from "../../shared/messages/transcript.ts";
 import { captionsInPage } from "../../sites/rules.ts";
 import type { PageApi } from "../shared/api.ts";
 import type { ConfigState } from "../shared/config.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
 import { createCardAsk } from "./ask.ts";
 import { createFold } from "./fold.ts";
-import { INITIAL, type CardView, type TaskProgress, type Tone } from "./view.ts";
+import { INITIAL, transcriptPatch, type CardView, type TaskProgress, type Tone } from "./view.ts";
 import { canWriteFromOfficial, writeFromOfficial } from "./official-verdict.ts";
 import { chaptersInOrder, hasOverview } from "./rows.ts";
 import { createGlance } from "./glance.ts";
@@ -83,14 +83,14 @@ export function createCardModel(deps: CardDeps) {
   let saved: LearningAnalysis | null = null;
   let savedBasis: OverviewTranscriptBasis | null = null;
   // 本机这份概览里没生成出来的分块数：有就摆「补上缺的部分」。
-  let savedFailures = 0;
+  let savedFailures: readonly unknown[] = [];
   // 「重新生成」的确认摆出来够久了才认。
   let confirmArmed = false;
   let disarm: (() => void) | null = null;
   const keep = (analysis: LearningAnalysis | null, basis: OverviewTranscriptBasis | null | undefined, failures: readonly unknown[] | undefined): void => {
-    [saved, savedBasis, savedFailures] = [analysis, basis ?? null, failures?.length ?? 0];
+    [saved, savedBasis, savedFailures] = [analysis, basis ?? null, failures ?? []];
   };
-  const shownSaved = (): Pick<CardView, "analysis" | "transcriptBasis" | "failedParts"> => ({ analysis: saved, transcriptBasis: savedBasis, failedParts: savedFailures });
+  const shownSaved = (): Pick<CardView, "analysis" | "transcriptBasis" | "failedParts" | "failedRanges"> => ({ analysis: saved, transcriptBasis: savedBasis, failedParts: savedFailures.length, failedRanges: savedFailures });
   const settled = new Set<string>();
   // 标签页到过前台：后台打开的标签页第一次切到前台才读。
   let seen = deps.page?.visible() ?? true;
@@ -145,11 +145,11 @@ export function createCardModel(deps: CardDeps) {
     loadedTicket = -1;
     saved = null;
     savedBasis = null;
-    savedFailures = 0;
+    savedFailures = [];
     actionHold.reset();
     glance.say("");
     ask.reset();
-    patch({ phase, title: "", channelId: null, official: null, analysis: null, transcriptBasis: null, failedParts: 0, more: "closed", transcriptFingerprint: null, verdictPending: false, noCaptions: false, notRead: false, canAsk: false, task: null, settingsError: false, notice: null, showAll: false, officialOpen: false, commentsOpen: false, holdActions: false });
+    patch({ phase, title: "", author: "", durationSec: 0, failedRanges: [], channelId: null, official: null, analysis: null, transcriptBasis: null, failedParts: 0, more: "closed", transcriptFingerprint: null, verdictPending: false, noCaptions: false, notRead: false, canAsk: false, task: null, settingsError: false, notice: null, showAll: false, officialOpen: false, commentsOpen: false, holdActions: false });
   }
 
   function syncVideo(url: string): void {
@@ -209,7 +209,7 @@ export function createCardModel(deps: CardDeps) {
     const blocked = hasOverview(saved) ? "" : needLogin ? t().needLogin : notRead ? t().notRead : noCaptions ? t().noCaptions : "";
     patch({
       phase: "loaded",
-      title: value.info.title,
+      title: value.info.title, author: value.info.author, durationSec: value.info.durationSec,
       channelId: value.info.channel?.channelId ?? null,
       official: value.official ?? null,
       noCaptions,
@@ -277,7 +277,7 @@ export function createCardModel(deps: CardDeps) {
     // 花的是用户的额度：卡片嵌在别人的页面里，只认真实点击。
     if (!trusted || !visible.peek() || !video || aiReady.peek() === false) return;
     const v = view.peek();
-    if (v.task || v.phase !== "loaded" || v.noCaptions || v.notRead || hasOverview(saved) !== (how !== "new") || (how === "retry" && savedFailures === 0) || (how === "fresh" && !(v.more === "confirm" && confirmArmed))) return;
+    if (v.task || v.phase !== "loaded" || v.noCaptions || v.notRead || hasOverview(saved) !== (how !== "new") || (how === "retry" && savedFailures.length === 0) || (how === "fresh" && !(v.more === "confirm" && confirmArmed))) return;
     const asked = ticket;
     const current = video;
     patch({ task: { id: "", external: false, auto: false, canceling: false, done: 0, total: 0, message: "" }, more: "closed", settingsError: false, ...notice("") });
@@ -411,6 +411,12 @@ export function createCardModel(deps: CardDeps) {
   return {
     view,
     currentVideo: () => video,
+    // 用户在本片的字幕页签里主动完成了一次读取。无需为更新入口再访问一次站点。
+    transcriptReady(result: TranscriptView): void {
+      if (!video || result.video !== video || result.transcript.ref.video !== video) return;
+      patch(transcriptPatch(view.peek(), result));
+      actionHold.show();
+    },
     aiReady,
     visible,
     async start(): Promise<void> {

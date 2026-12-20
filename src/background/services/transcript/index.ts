@@ -275,9 +275,9 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
 
   // 命中缓存：过了重问时间的官方总结在后台重问，这次先交缓存里的；只有占位（上次先交了字幕）要等，
   // 它多半就是还在路上的那次，不等的话页面会说成没有官方总结。
-  // 用户导入的字幕只用本机的：官方总结不向平台重问，占位只接还在路上的那次回填。
-  async function fromCache(ref: VideoRef, video: VideoKey, cached: TranscriptRecord): Promise<TranscriptReply> {
-    if (cached.transcript.ref.kind === "imported") return ok(viewOf(video, await officials.settled(video, cached), true));
+  // 只读本机或使用导入的字幕时不向平台重问，占位只接还在路上的那次回填。
+  async function fromCache(ref: VideoRef, video: VideoKey, cached: TranscriptRecord, local = false): Promise<TranscriptReply> {
+    if (local || cached.transcript.ref.kind === "imported") return ok(viewOf(video, await officials.settled(video, cached), true));
     const site = deps.sites.service(ref.platform);
     const ask = site?.readOfficialSummary?.bind(site);
     const refreshing = ask ? officials.refresh(video, cached, (info) => ask(info, deps.sites.ctx(ref.platform, { signal: new AbortController().signal }))) : null;
@@ -340,7 +340,7 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
     if (!fresh && hasTranscript(cached, lang)) {
       // 只看本机时不重试平台字幕。
       const retried = !local && platformRetryDue(cached, lang) ? await retryPlatform(ref, video, cached, start, tabId) : null;
-      return retried ?? fromCache(ref, video, cached);
+      return retried ?? fromCache(ref, video, cached, local);
     }
     const remembered = fresh ? null : memory.get(video, lang);
     if (remembered) return ok(viewOf(video, remembered, false, { subtitleMismatch: true }));

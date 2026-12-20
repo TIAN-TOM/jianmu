@@ -7,10 +7,14 @@ export function hasOverview(analysis: LearningAnalysis | null): boolean {
 }
 
 /** 章节按开始时间排好：收起那一行写「第几章」用，和侧边栏精读顶上那一条同一个顺序。 */
-export function chaptersInOrder(analysis: LearningAnalysis | null): readonly { readonly startSec: number; readonly title: string }[] {
+export function chaptersInOrder(analysis: LearningAnalysis | null): readonly { readonly startSec: number; readonly title: string; readonly summary?: string }[] {
   return (analysis?.chapters ?? [])
     .filter((chapter) => Number.isFinite(chapter.timestampSeconds))
-    .map((chapter) => ({ startSec: chapter.timestampSeconds, title: typeof chapter.title === "string" ? chapter.title.trim() : "" }))
+    .map((chapter) => ({
+      startSec: chapter.timestampSeconds,
+      title: typeof chapter.title === "string" ? chapter.title.trim() : "",
+      ...(typeof chapter.summary === "string" && chapter.summary.trim() ? { summary: chapter.summary.trim() } : {}),
+    }))
     .sort((a, b) => a.startSec - b.startSec);
 }
 

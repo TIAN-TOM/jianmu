@@ -102,7 +102,9 @@ test("卡片提问：登记换到一次性令牌，凭令牌开始，用一次�
   const entry = answerOf(await bg.send<QaAnswerView>("qa.ask", { video: FIRST, token }, card));
   assert.equal(entry.question, "卡片上的问题");
   assert.equal(codeOf(await bg.send("qa.ask", { video: FIRST, token }, card)), "TASK_NOT_FOUND", "令牌用一次就作废");
-  assert.equal(codeOf(await bg.send("qa.history", { video: FIRST }, card)), "FORBIDDEN");
+  const history = await bg.send<QaHistoryView>("qa.history", { video: FIRST }, card);
+  assert.ok(history.ok && history.value.entries.some((item) => item.id === entry.id));
+  assert.equal(codeOf(await bg.send("qa.history", { video: SECOND }, card)), "VIDEO_CHANGED");
   assert.equal(codeOf(await bg.send("explain.selection", { video: FIRST, taskId: "t" }, card)), "FORBIDDEN");
 });
 

@@ -15,7 +15,7 @@ import type { KeepAlive } from "../../platform/keepalive.ts";
 import { isQuotaError } from "../../platform/storage.ts";
 import type { Broadcast } from "../../shared/messages.ts";
 import type { EmptyRequest } from "../../shared/messages/core.ts";
-import type { NoteItemView, NoteListView, NoteSaveView, NoteUpdateView } from "../../shared/messages/notes.ts";
+import { NOTE_TEXT_MAX, type NoteItemView, type NoteListView, type NoteSaveView, type NoteUpdateView } from "../../shared/messages/notes.ts";
 import { noteSnapshot } from "../stores/import-guard.ts";
 import type { TranscriptReply, TranscriptView } from "../../shared/messages/transcript.ts";
 import { taskKeepAliveMs, type AiWiring } from "../ai.ts";
@@ -26,7 +26,6 @@ import type { TranscriptService } from "./transcript/index.ts";
 import { captionsInPage } from "../../sites/rules.ts";
 
 export const NOTE_PROMPT = "study/note-polish.md";
-export const NOTE_TEXT_MAX = 3000;
 const POLISH_MAX_TOKENS = 512;
 
 export interface NoteInput {
@@ -58,8 +57,8 @@ export interface NotesServiceDeps {
 
 export interface NotesService {
   save(input: NoteInput, options?: NoteSaveOptions): Promise<Result<NoteSaveView>>;
-  list(video?: VideoKey, after?: [number, string], query?: string, id?: string): Promise<Result<NoteListView>>;
-  update(id: string, text: string, since?: ClearEpoch): Promise<Result<NoteUpdateView>>;
+  list(video?: VideoKey, after?: [number, string], query?: string, id?: string, since?: ClearEpoch): Promise<Result<NoteListView>>;
+  update(id: string, text: string, since?: ClearEpoch, expectedVideo?: VideoKey): Promise<Result<NoteUpdateView>>;
   remove(id: string, since?: ClearEpoch): Promise<Result<EmptyRequest>>;
 }
 
@@ -230,11 +229,13 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
       return ok(limited ? { note: item, polishLimited: true } : { note: item });
     },
 
-    async list(video, after, query = "", id) {
-      const matches = noteMatcher(query);
+    async list(video, after, query = "", id, since) {
+      const matchText = noteMatcher(query);
+      const matches = (note: NoteRecord) => (!video || note.video === video) && (!id || note.id === id) && matchText(note);
       if (deps.notes.page) {
         const before = noteSnapshot(deps.guard);
         const page = await deps.notes.page({ video, after, id });
+        if (deps.guard.clearedSince(since, "notes")) return fail("LOCAL_DATA_CLEARED");
         return ok({
           notes: page.rows.filter(matches).map(shown),
           after: page.after,
@@ -244,10 +245,11 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
         });
       }
       const notes = video === undefined ? await deps.notes.all() : await deps.notes.byVideo(video);
-      return ok({ notes: notes.filter((note) => (!id || note.id === id) && matches(note)).map(shown) });
+      if (deps.guard.clearedSince(since, "notes")) return fail("LOCAL_DATA_CLEARED");
+      return ok({ notes: notes.filter(matches).map(shown) });
     },
 
-    async update(id, input, since = deps.guard.epoch()) {
+    async update(id, input, since = deps.guard.epoch(), expectedVideo) {
       const text = input.trim();
       if (!text) return fail("EMPTY_NOTE");
       if (text.length > NOTE_TEXT_MAX) return fail("NOTE_TOO_LONG");
@@ -256,7 +258,8 @@ export function createNotesService(deps: NotesServiceDeps): NotesService {
         outcome = await deps.notes.update<{ readonly note: NoteRecord | null }>(
           (current) => {
             const target = current.find((note) => note.id === id);
-            if (!target) return { result: { note: null } };
+            // 卡片提供的编号不能用来改别的视频。排队期间同一编号的归属也可能因恢复而改变。
+            if (!target || (expectedVideo !== undefined && target.video !== expectedVideo)) return { result: { note: null } };
             // 用户改过的正文不再是模型写的，不再记润色的依据。
             const { derived: _derived, ...rest } = target;
             const updated: NoteRecord = { ...rest, text, updatedAt: deps.now() };

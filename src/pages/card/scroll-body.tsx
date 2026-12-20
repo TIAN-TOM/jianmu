@@ -6,7 +6,9 @@ import { cardText } from "./text.ts";
 
 const reachedEnd = (node: HTMLElement): boolean => node.scrollTop > 0 && node.scrollHeight - node.clientHeight - node.scrollTop <= 1;
 
-export function ScrollBody({ children }: { readonly children: ComponentChildren }) {
+export function ScrollBody({ children, id = "card-body", label }: {
+  readonly children: ComponentChildren; readonly id?: string; readonly label?: string;
+}) {
   const body = useRef<HTMLDivElement>(null);
   const flow = useRef<HTMLDivElement>(null);
   const [scrollable, setScrollable] = useState(false);
@@ -32,9 +34,9 @@ export function ScrollBody({ children }: { readonly children: ComponentChildren 
   const t = cardText();
   return (
     <div
-      class="card-body" id="card-body" ref={body}
+      class="card-body" id={id} ref={body}
       data-scrollable={scrollable ? "" : undefined} data-end={atEnd ? "" : undefined}
-      tabIndex={scrollable ? 0 : -1} role="region" aria-label={t.title}
+      tabIndex={scrollable ? 0 : -1} role="region" aria-label={label ?? t.title}
       onScroll={(event) => {
         const node = event.currentTarget;
         setAtEnd(scrollable && reachedEnd(node));

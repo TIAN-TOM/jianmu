@@ -1,6 +1,6 @@
 // 卡片的状态长什么样，和刚插进页面时的初始值。状态怎么变在 model.ts。
 import type { LearningAnalysis, OverviewTranscriptBasis } from "../../core/notes/records.ts";
-import type { OfficialSummaryView } from "../../shared/messages/transcript.ts";
+import type { OfficialSummaryView, TranscriptView } from "../../shared/messages/transcript.ts";
 
 export type Tone = "" | "warn" | "error";
 
@@ -23,6 +23,8 @@ export interface CardView {
   readonly collapsed: boolean;
   readonly phase: "waiting" | "not-video" | "loading" | "loaded" | "failed";
   readonly title: string;
+  readonly author?: string;
+  readonly durationSec?: number;
   readonly channelId?: string | null;
   readonly official: OfficialSummaryView | null;
   readonly analysis: LearningAnalysis | null;
@@ -30,6 +32,7 @@ export interface CardView {
   readonly transcriptBasis: OverviewTranscriptBasis | null;
   /** 本机这份概览里没生成出来的分块数。 */
   readonly failedParts: number;
+  readonly failedRanges?: readonly unknown[];
   /** 头部操作区收着、展开，或正在确认重新生成。 */
   readonly more: "closed" | "actions" | "confirm";
   /** 本机有字幕时，现在用的那份的指纹：和上面的对不上就标「基于旧字幕」。 */
@@ -90,3 +93,15 @@ export const INITIAL: CardView = {
   chapterNow: null,
   headNote: "",
 };
+
+/** 主动读到字幕后只消除和字幕有关的阻塞，保留生成和保存失败等独立提示。 */
+export function transcriptPatch(before: CardView, result: TranscriptView): Partial<CardView> {
+  const blocked = before.needLogin || before.noCaptions || before.notRead || before.phase === "failed";
+  return {
+    phase: "loaded", canAsk: true, notRead: false, needLogin: false, noCaptions: false,
+    title: result.info.title || before.title, author: result.info.author || before.author || "",
+    durationSec: result.info.durationSec || before.durationSec || 0, official: result.official ?? before.official,
+    transcriptFingerprint: result.transcript.ref.fingerprint,
+    ...(blocked ? { notice: null } : {}),
+  };
+}

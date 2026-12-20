@@ -3,7 +3,7 @@
 // 只断言 DOM 文字和属性，不截图比像素。
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PAGE_PATHS } from "../../src/shared/names.ts";
+import { INJECTED, PAGE_PATHS } from "../../src/shared/names.ts";
 import { ACCENT_THEMES, UI_FONT_SCALES } from "../../src/shared/settings-schema.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -252,6 +252,65 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
       return page;
     }
 
+    /** 接上实际视频页里的扩展卡片。鼠标从顶层页面点进去，检查真实手势和框架的权限策略。 */
+    async function inPageCard(host) {
+      const hostUrl = await host.evaluate("location.href");
+      const attached = new Map();
+      const card = await until("当前播放页的卡片", async () => {
+        const { targetInfos } = await cdp.send("Target.getTargets");
+        for (const info of targetInfos) {
+          if (info.type !== "iframe" || !info.url.includes(`/${PAGE_PATHS.card}`)) continue;
+          if (!attached.has(info.targetId)) {
+            const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: info.targetId, flatten: true });
+            await cdp.send("Runtime.runIfWaitingForDebugger", {}, sessionId).catch(() => {});
+            attached.set(info.targetId, pageHandle(sessionId, info.targetId));
+          }
+          const frame = attached.get(info.targetId);
+          const url = await frame.evaluate("chrome.tabs.getCurrent().then(tab => tab.url)").catch(() => "");
+          if (url === hostUrl) return frame;
+        }
+        return null;
+      });
+      return {
+        ...card,
+        async click(selector) {
+          let previous = "";
+          const point = await until(`卡片内 ${selector} 的位置稳定`, async () => {
+            const outer = await host.call(`id => {
+              const frame = document.getElementById(id);
+              frame.scrollIntoView({ block: "nearest", inline: "nearest" });
+              const r = frame.getBoundingClientRect();
+              return {x:r.x, y:r.y, width:r.width, height:r.height};
+            }`, INJECTED.cardFrame);
+            const inner = await card.call(`sel => {
+              const n = document.querySelector(sel);
+              if (!n || !n.getClientRects().length || n.disabled) return null;
+              const b = n.closest(".card-body");
+              const r = n.getBoundingClientRect();
+              const x = r.x + r.width / 2;
+              const y = r.y + r.height / 2;
+              if (!n.contains(document.elementFromPoint(x,y))) {
+                if (b) b.scrollTop += r.top - b.getBoundingClientRect().top - b.clientHeight/2;
+                return null;
+              }
+              return { x, y, width:innerWidth, height:innerHeight };
+            }`, selector);
+            if (!inner || Math.abs(outer.height - inner.height) > 1 || Math.abs(outer.width - inner.width) > 1) return null;
+            const next = JSON.stringify({outer, inner});
+            const ready = previous === next;
+            previous = next;
+            return ready ? { x: outer.x + inner.x, y: outer.y + inner.y } : null;
+          });
+          await host.clickAt(point.x, point.y);
+        },
+        async chooseFile(selector, file) {
+          const { root } = await cdp.send("DOM.getDocument", {}, card.sessionId);
+          const { nodeId } = await cdp.send("DOM.querySelector", { nodeId: root.nodeId, selector }, card.sessionId);
+          await cdp.send("DOM.setFileInputFiles", { nodeId, files: [file] }, card.sessionId);
+        },
+      };
+    }
+
     /** 在一个扩展页面里带用户手势打开真实的侧边栏，按地址接上它。 */
     async function openSidePanel(from) {
       await from.evaluate("chrome.tabs.getCurrent().then((tab) => chrome.sidePanel.open({ windowId: tab.windowId })).then(() => true)", { userGesture: true });
@@ -270,7 +329,7 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
 
     // 装上的扩展在磁盘上的目录：改这里的页面文件、不重新加载扩展，就是「旧后台、新页面」。
     // requests 是模拟服务器收到的全部请求，模型请求带 kind（问答是 "qa"）。
-    return { open, openPage, openSidePanel, close, extensionId, extensionDir, requests };
+    return { open, openPage, inPageCard, openSidePanel, close, extensionId, extensionDir, requests };
   }
 
   return { context };

@@ -275,6 +275,43 @@ test("新存和编辑过的笔记都不再带版本号和内容来源", async ()
   assert.deepEqual(await h.notes.update(first.note.id, "  "), { ok: false, code: "EMPTY_NOTE" });
 });
 
+test("卡片排队等待编辑时，前一笔写入把同编号笔记换到了别的分段：按写入当时的归属拒绝", async () => {
+  const h = notesHarness({ notes: [note("same-id")] });
+  const pause = deferred();
+  const restoring = h.noteStore.update(async () => {
+    await pause.promise;
+    return { put: [note("same-id", { video: SECOND_PART, text: "新归属" })] };
+  });
+  const editing = h.notes.update("same-id", "原卡片的修改", h.guard.epoch(), VIDEO);
+  pause.resolve();
+  await restoring;
+  assert.deepEqual(await editing, { ok: false, code: "NOTE_NOT_FOUND" });
+  assert.equal((await h.noteDriver.get("same-id"))?.text, "新归属");
+  assert.deepEqual(h.broadcasts, [], "拒绝的编辑不发更新通知");
+});
+
+test("卡片分页读取期间清除笔记或全部资料，不能返回旧记录；清缓存仍能读本片笔记", async () => {
+  for (const scope of ["notes", "all", "cache"] as const) {
+    const h = notesHarness();
+    const pause = deferred();
+    h.noteStore.page = async () => {
+      await pause.promise;
+      const items = [note("current"), note("other", { video: SECOND_PART })];
+      return { rows: items.map((row) => h.noteStore.view(row)), skipped: 0 };
+    };
+    const pending = h.notes.list(VIDEO, undefined, "", undefined, h.guard.epoch());
+    await h.guard.clear(scope, () => undefined);
+    pause.resolve();
+    const result = await pending;
+    if (scope === "cache") {
+      assert.ok(result.ok);
+      assert.deepEqual(result.value.notes.map((item) => item.id), ["current"]);
+    } else {
+      assert.deepEqual(result, { ok: false, code: "LOCAL_DATA_CLEARED" });
+    }
+  }
+});
+
 test("本视频笔记按视频键精确关联，分 P 之间互相隔离", async () => {
   const h = notesHarness({
     notes: [note("p1", { video: VIDEO, text: "第一 P", createdAt: 1000 }), note("p2", { video: SECOND_PART, text: "第二 P", createdAt: 1001 })],

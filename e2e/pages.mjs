@@ -36,6 +36,7 @@ const SCENARIOS = [
   "e2e/pages/card.mjs",
   "e2e/pages/frame.mjs",
   "e2e/pages/usage.mjs",
+  "e2e/pages/reader.mjs",
   "e2e/pages/stale.mjs",
 ];
 
