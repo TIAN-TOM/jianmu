@@ -2,11 +2,11 @@
 // 没缓存时问视频信息和官方总结；卡片自己来读、又登录着时再列一次字幕轨，只看有没有：不读字幕文件，也不新建缓存条目。
 // 后台为「打开就出结论」问时长也走这里，那时不列：被跳过的短视频不多发一次请求。
 // 列表空着、官方总结也不会附带字幕兜底，才告诉卡片没有字幕，不摆「生成概览」；列不成、拿不准时照旧摆。
-// 问到的只记在内存里（最近 10 个），同一个视频再读不再问、不再列；用户随后完整读取时，有定论的官方总结（连同附带的字幕）
+// 问到的只记在内存里（最近 10 个），空列表只记到下次重试时间；用户随后完整读取时，有定论的官方总结（连同附带的字幕）
 // 也接着用，列到的字幕轨读取实现自己记着，不再列一次。
 // 同一个视频的完整读取已经在路上就并进去，最多等 4 秒；等不到就用它已经读到的视频信息和官方总结，不再多问一遍。
 // 字幕要用户点了读取才读的站（YouTube）只看本机，也不并进完整读取；本机没有字幕时，再问一句卡片所在的页面：
-// 播放器上已有的字幕轨列表确定是空的，才告诉卡片没有字幕。不点、不发请求、不动播放器。
+// 播放器列表为空、页面也没有字幕入口，才告诉卡片没有字幕。不点、不发请求、不动播放器。
 import type { ClearGuard } from "../../../core/clear-guard.ts";
 import { withTimeout } from "../../../core/concurrency.ts";
 import { fail, ok, trimFailure, type Failure } from "../../../core/errors.ts";
@@ -29,7 +29,7 @@ import { errorLabel, type Log } from "../../log.ts";
 import type { OverviewStore } from "../../stores/overviews.ts";
 import { overviewView } from "../overview/view.ts";
 import type { Timers } from "../../tasks.ts";
-import { needsRetry, settledWithoutCaptions, type OfficialRead, type Officials, type RememberedOfficial } from "./official.ts";
+import { needsRetry, PLATFORM_RETRY_MS, settledWithoutCaptions, type OfficialRead, type Officials, type RememberedOfficial } from "./official.ts";
 import { sameVideo, type SiteAccess } from "./read.ts";
 import { failureOf } from "./tracks.ts";
 import { hasTranscript, infoView, officialView, type TranscriptCache, type TranscriptRecord } from "./write.ts";
@@ -88,8 +88,10 @@ export interface Light {
   forget(): void;
 }
 
-/** 列字幕轨看到的：none 列表是空的，some 有字幕轨。 */
-type Listed = "none" | "some";
+interface Listed {
+  readonly empty: boolean;
+  readonly checkedAt: number;
+}
 
 interface Memo {
   readonly info: VideoInfo;
@@ -224,7 +226,7 @@ export function createLight(deps: LightDeps): Light {
     try {
       const listed = await site.listCaptionTracks(info, ctx);
       if (!listed.ok) return undefined;
-      return listed.value.length === 0 ? "none" : "some";
+      return { empty: listed.value.length === 0, checkedAt: timers.now() };
     } catch (error) {
       log.warn("卡片列字幕轨失败", errorLabel(error));
       return undefined;
@@ -241,6 +243,9 @@ export function createLight(deps: LightDeps): Light {
         ? success(video, reply.value.info, reply.value.official, { hasTranscript: true, fromCache: true, transcriptFingerprint: reply.value.transcript.ref.fingerprint })
         : failure(video, reply);
     }
+    // 刚上传的视频可能晚些才有字幕。到重试时间后再展开卡片，连同视频版本、官方总结一起重新核对，不设轮询。
+    const previous = memo.get(video)?.tracks;
+    if (forCard && previous?.empty && timers.now() - previous.checkedAt >= PLATFORM_RETRY_MS) memo.delete(video);
     // 缓存里没有字幕但还有视频信息和官方总结（字幕被作废了）：一样接着用。
     const known: Memo | undefined =
       memo.get(video) ?? (cached ? { info: cached.info, official: cached.official ? { record: cached.official, cues: [] } : undefined } : undefined);
@@ -270,7 +275,7 @@ export function createLight(deps: LightDeps): Light {
     if (forCard && !tracks && !cached && site && !needLogin && (await importedOf(video)) === null) tracks = await listedOf(site, asking, ctxOf());
     if (!guard.clearedSince(since, "cache") && started === epoch) remember(video, { info, official, tracks });
     // 列表空着，官方总结也不会附带字幕兜底：完整读取同样读不到字幕。
-    const noCaptions = tracks === "none" && (!deps.captionsFallback || !official || settledWithoutCaptions(official));
+    const noCaptions = tracks?.empty && (!deps.captionsFallback || !official || settledWithoutCaptions(official));
     // 官方总结说要登录：没登录，字幕也读不到，告诉卡片，不摆「生成概览」。
     const transcriptError = needLogin ? "NEED_LOGIN" : noCaptions ? "NO_CAPTIONS" : undefined;
     return success(video, infoView(info), official ? officialView(official.record) : undefined, { hasTranscript: false, fromCache: false, ...(transcriptError ? { transcriptError } : {}) });

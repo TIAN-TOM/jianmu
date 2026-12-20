@@ -284,13 +284,13 @@ test("小桥交回的字幕轨列表按不可信输入核对：不对就当没�
 });
 
 // ============================================================
-// 卡片问有没有字幕：只问页面播放器上已有的字幕轨列表
+// 卡片问有没有字幕：只核对播放器上已有的字幕轨和页面上的入口，不读正文
 // ============================================================
 
-const tracksAnswer = (player: unknown, videoId = ID): unknown => ({ videoId, player });
+const tracksAnswer = (player: unknown, videoId = ID): unknown => ({ videoId, player, noEntry: true });
 const playableNone = (): PlayerTracks => playerOf([], null, { playable: true });
 
-test("卡片问有没有字幕：页面是这个视频、播放器能正常播、字幕轨列表是空的，才算确定没有字幕；只问一句，不读面板", async () => {
+test("卡片问有没有字幕：页面没有入口、播放器能正常播且字幕轨为空，才算确定没有字幕；只问一句，不读正文", async () => {
   const service = createYoutubeService();
   const { ctx, asked } = ctxWith(() => tracksAnswer(playableNone()));
   assert.equal(await service.knownNoCaptions?.(REF, ctx), true);
@@ -300,6 +300,10 @@ test("卡片问有没有字幕：页面是这个视频、播放器能正常播�
 test("卡片问有没有字幕：有字幕轨、视频对不上、播放器没说能播、回答不对、没问到字幕轨，都当判断不了", async () => {
   const service = createYoutubeService();
   const answers: unknown[] = [
+    { videoId: ID, player: playableNone(), noEntry: false },
+    { videoId: ID, player: playableNone(), noEntry: "true" },
+    { videoId: ID, player: playableNone() },
+    tracksAnswer({ ...playableNone(), hasDefault: true }),
     tracksAnswer(playerOf([AUTO_EN], null, { playable: true })),
     tracksAnswer(playableNone(), OTHER),
     tracksAnswer(playableNone(), ""),

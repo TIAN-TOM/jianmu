@@ -598,6 +598,17 @@ async function noCaptionsFlow(launcher, panel, worker, windowId) {
   if (panelState !== "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN") throw new Error(`页面上的面板被动过：${panelState}`);
   if (mock.requests.slice(before).some((entry) => entry.host === TUBE_HOST && !["/watch", "/favicon.ico", QUIET_MEDIA_PATH].includes(entry.path))) throw new Error("卡片判断有没有字幕时向 YouTube 发了请求");
   console.log("✓ 确实没有字幕的视频：卡片展开就说没有字幕，不摆「生成概览」，页面上什么都没点、没发请求");
+  // 仍是同一视频，页面后来才给出另外一条路。重新展开只核对入口，别替用户点开文字稿。
+  const toggle = () => evaluate(card, `(document.getElementById("card-toggle").click(), true)`);
+  await toggle();
+  await until("卡片收起", async () => (await cardCollapsed(card)) === "true");
+  await evaluate(page, "e2eShowEntryLater(0)");
+  await until("文字稿入口出现", () => evaluate(page, `Boolean(document.getElementById("e2e-open-transcript"))`));
+  await toggle();
+  await until("页面后来出现了文字稿入口，卡片重新显示生成按钮", () => evaluate(card, `Boolean(document.getElementById("card-generate"))`));
+  if ((await cardText(card)).includes(NO_CAPTIONS_TEXT)) throw new Error("卡片还在说没有字幕");
+  if ((await evaluate(page, `document.getElementById("e2e-open-panel")?.getAttribute("visibility")`)) !== panelState) throw new Error("重新核对时不该打开面板");
+  console.log("✓ 文字稿入口后来出现，重新展开卡片能生成，没有打开文字稿");
 }
 
 /** 打开就出结论：门槛调到 0，新开的视频不用点就生成；简幕替用户点开文字稿，读完关上；YouTube 上不发请求。 */

@@ -42,6 +42,8 @@ export function readPlayerTracks(document: Pick<Document, "getElementById">): Pl
     const videoId = text(fields(response?.videoDetails)?.videoId, 64);
     if (!videoId) return null;
     const list = fields(fields(response?.captions)?.playerCaptionsTracklistRenderer);
+    // 有字幕信息却认不出列表的格式，不能据此告诉用户没有字幕。
+    if (response?.captions !== undefined && !Array.isArray(list?.captionTracks)) return null;
     const raw: unknown[] = Array.isArray(list?.captionTracks) ? list.captionTracks : [];
     if (raw.length > PANEL_LIMITS.tracks) return null;
     const tracks = raw.map(trackOf);

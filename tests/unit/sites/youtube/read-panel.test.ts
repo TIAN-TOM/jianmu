@@ -23,6 +23,9 @@ class FakeNode {
   getAttribute(name: string): string | null {
     return this.attributes.get(name) ?? null;
   }
+  hasAttribute(name: string): boolean {
+    return this.attributes.has(name);
+  }
   // 逗号分开的几种写法，按先后各找一遍；整串登记过的也认。
   querySelector(selector: string): FakeNode | null {
     for (const part of [selector, ...selector.split(/\s*,\s*/)]) {
@@ -162,20 +165,55 @@ test("读到面板时才问一次播放器上的字幕轨列表，原样放进�
   assert.equal(asked, 1);
 });
 
-test("后台只问字幕轨：回页面现在的视频和播放器上的字幕轨列表，面板关着也照答，不碰面板", async () => {
+test("后台只问字幕轨：有文字稿面板时即使播放器轨道表是空的也不报没有字幕，不打开面板", async () => {
   const w = world();
   const player: PlayerTracks = { videoId: ID, tracks: [], defaultIndex: null, hasDefault: null, playable: true };
   let asked = 0;
   const reader = w.makeReader(() => ((asked += 1), player));
   const panel = w.addPanel();
   const tracks = async (videoId = ID) => reader.handle({ type: "youtube.tracks", req: { videoId } });
-  assert.deepEqual(await tracks(), { videoId: ID, player });
+  assert.deepEqual(await tracks(), { videoId: ID, player, noEntry: false });
   assert.equal(asked, 1);
   assert.equal(panel.getAttribute("visibility"), "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN", "面板照旧关着");
   w.go(OTHER);
-  assert.deepEqual(await tracks(), { videoId: OTHER, player }, "照实回页面现在的视频，后台据此不认");
+  assert.deepEqual(await tracks(), { videoId: OTHER, player, noEntry: false }, "照实回页面现在的视频，后台据此不认");
   assert.equal(reader.handle({ type: "youtube.tracks", req: {} }), null);
-  assert.deepEqual(await w.makeReader().handle({ type: "youtube.tracks", req: { videoId: ID } }), { videoId: OTHER, player: null }, "没有小桥时字幕轨是 null");
+  assert.deepEqual(await w.makeReader().handle({ type: "youtube.tracks", req: { videoId: ID } }), { videoId: OTHER, player: null, noEntry: false }, "没有小桥时字幕轨是 null");
+});
+
+test("只问字幕轨时交叉核对页面：标题区没加载、文字稿入口可用、字幕按钮可用、正在播广告都不能报没有字幕", async () => {
+  const w = world();
+  const player: PlayerTracks = { videoId: ID, tracks: [], defaultIndex: null, hasDefault: null, playable: true };
+  const reader = w.makeReader(() => player);
+  const tracks = async () => reader.handle({ type: "youtube.tracks", req: { videoId: ID } });
+  const none = { videoId: ID, player, noEntry: true };
+  const unclear = { ...none, noEntry: false };
+  assert.deepEqual(await tracks(), none);
+  w.document.found.delete("ytd-watch-metadata");
+  assert.deepEqual(await tracks(), unclear);
+  w.document.found.set("ytd-watch-metadata", new FakeNode());
+  const entry = "ytd-video-description-transcript-section-renderer";
+  w.document.found.set(entry, new FakeNode());
+  assert.deepEqual(await tracks(), unclear);
+  w.document.found.delete(entry);
+  const button = new FakeNode();
+  button.attributes.set("aria-pressed", "false");
+  w.document.found.set("ytd-watch-flexy .html5-video-player .ytp-subtitles-button", button);
+  assert.deepEqual(await tracks(), unclear);
+  button.attributes.set("aria-disabled", "true");
+  assert.deepEqual(await tracks(), none);
+  w.document.found.set("ytd-watch-flexy .html5-video-player", Object.assign(new FakeNode(), { classList: { contains: (name: string) => name === "ad-showing" } }));
+  assert.deepEqual(await tracks(), unclear);
+});
+
+test("只问字幕轨时遇到无标识的文字稿面板：只看入口和结构，不取字幕正文", async () => {
+  const w = world();
+  const player: PlayerTracks = { videoId: ID, tracks: [], defaultIndex: null, hasDefault: null, playable: true };
+  const reader = w.makeReader(() => player);
+  const panel = w.addPanel(null);
+  panel.attributes.set("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED");
+  panel.lists.set(SEGMENTS, [Object.defineProperty(new FakeNode(), "textContent", { get: () => assert.fail("不该读正文") })]);
+  assert.deepEqual(await reader.handle({ type: "youtube.tracks", req: { videoId: ID } }), { videoId: ID, player, noEntry: false });
 });
 
 test("新式段落没有类名：时间是开头那一截，剩下的是文字；时间认不出的段落不要", async () => {

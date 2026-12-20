@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LIGHT_JOIN_MS, LIGHT_MEMO_LIMIT } from "../../../../../src/background/services/transcript/light.ts";
-import { OFFICIAL_GRACE_MS } from "../../../../../src/background/services/transcript/official.ts";
+import { OFFICIAL_GRACE_MS, PLATFORM_RETRY_MS } from "../../../../../src/background/services/transcript/official.ts";
 import { createOverviewStore } from "../../../../../src/background/stores/overviews.ts";
 import type { LearningAnalysis } from "../../../../../src/core/notes/records.ts";
 import { videoKey, type VideoRef } from "../../../../../src/core/video-ref.ts";
@@ -617,6 +617,24 @@ test("列表空着、兜底关着：告诉卡片没有字幕；同一个视频�
   assert.equal(count(h, "listCaptionTracks"), 1, "记着的不再列");
   assert.equal(count(h, "readCaptions"), 0, "不读字幕文件");
   assert.deepEqual(await h.rows(), []);
+});
+
+test("空列表只暂时记住：到重试时间不主动请求，下次展开才重新核对视频和两路字幕", async () => {
+  for (const fromOfficial of [false, true]) {
+    const h = fallbackOn({ site: noTracks });
+    assert.equal(guides(await h.service.light(REF, TAB)).transcriptError, "NO_CAPTIONS");
+    if (fromOfficial) h.site.script.officialSummary = () => ok(WITH_CUES);
+    else h.site.script.tracks = () => ok([ZH]);
+    h.timers.advance(PLATFORM_RETRY_MS - 1);
+    assert.equal(guides(await h.service.light(REF, TAB)).transcriptError, "NO_CAPTIONS");
+    h.timers.advance(1);
+    assert.equal(count(h, "listCaptionTracks"), 1);
+    assert.equal(guides(await h.service.light(REF, TAB)).transcriptError, undefined);
+    assert.equal(count(h, "readVideoInfo"), 2);
+    assert.equal(count(h, "listCaptionTracks"), 2);
+    assert.equal(count(h, "readOfficialSummary"), 2);
+    assert.equal(count(h, "readCaptions"), 0, "只查有没有，不下载文件");
+  }
 });
 
 test("后台为「打开就出结论」问时长（不带标签页）：只问视频信息和官方总结，不列字幕轨，也不说没有字幕", async () => {

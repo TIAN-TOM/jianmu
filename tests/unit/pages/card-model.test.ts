@@ -1014,6 +1014,58 @@ test("侧边栏给这个视频换了字幕：卡片重读，换上现在这份�
   assert.deepEqual(model.view.value.transcriptBasis, { chapters: "old", verdict: "old" }, "概览不动，页面据此标基于旧字幕");
 });
 
+test("字幕入口后来才出现：收起再展开时重新核对，撤下没有字幕的提示，不自动生成", async () => {
+  const { fake, model } = setup();
+  fake.reply("card.setOverride", { value: { ok: true, value: { session: {} } } });
+  fake.reply("card.chapters", { value: { ok: true, value: { video: KEY, chapters: [] } } });
+  fake.reply("transcript.get", { value: guides(KEY, { transcriptError: "NO_CAPTIONS" }) });
+  await model.start();
+  assert.ok(await until(() => model.view.value.noCaptions));
+  await model.toggle();
+  assert.equal(fake.attempts("transcript.get"), 1, "收起不重读");
+  fake.reply("transcript.get", { value: guides() });
+  await model.toggle();
+  assert.ok(await until(() => !model.view.value.noCaptions));
+  assert.equal(model.view.value.notice, null);
+  assert.equal(model.view.value.canAsk, true);
+  assert.equal(fake.attempts("transcript.get"), 2);
+  assert.equal(fake.attempts("task.start"), 0);
+});
+
+test("生成时确认没有字幕：只刷新概览时保留提示，手动重读时采纳新的结果", async () => {
+  const { fake, model } = setup();
+  fake.reply("task.start", { value: { ok: true, value: { task: task("t1"), joined: false, token: "one-time" } } });
+  fake.reply("overview.start", { value: { ok: false, code: "NO_CAPTIONS" } });
+  await model.start();
+  assert.ok(await until(() => model.view.value.phase === "loaded"));
+  await model.generate(true);
+  assert.equal(model.view.value.noCaptions, true);
+  assert.equal(model.view.value.canAsk, false);
+  fake.broadcast({ type: "overview.updated", video: KEY });
+  await nextTurn();
+  assert.equal(model.view.value.noCaptions, true);
+  model.retry();
+  assert.ok(await until(() => !model.view.value.noCaptions));
+  assert.equal(model.view.value.notice, null);
+  assert.equal(fake.attempts("task.start"), 1);
+});
+
+test("同一视频的字幕已经更新：旧的无字幕回复迟到也不能再挡住生成", async () => {
+  const { fake, model } = setup();
+  const held = deferred();
+  fake.reply("transcript.get", async () => (await held.promise, guides(KEY, { transcriptError: "NO_CAPTIONS" })));
+  await model.start();
+  assert.ok(await until(() => fake.attempts("transcript.get") === 1));
+  fake.reply("transcript.get", { value: guides(KEY, { hasTranscript: true, transcriptFingerprint: "new" }) });
+  fake.broadcast({ type: "transcript.changed", video: KEY });
+  assert.ok(await until(() => model.view.value.transcriptFingerprint === "new"));
+  held.resolve();
+  await nextTurn();
+  assert.equal(model.view.value.noCaptions, false);
+  assert.equal(model.view.value.transcriptFingerprint, "new");
+  assert.equal(model.view.value.notice, null);
+});
+
 test("卡片说过没有字幕、随后在侧边栏导入了字幕文件：重读以后撤下没有字幕的说明，能生成", async () => {
   const { fake, model } = setup();
   fake.reply("transcript.get", { value: guides(KEY, { transcriptError: "NO_CAPTIONS" }) });
