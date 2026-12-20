@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "../shared/ui/icon.tsx";
 import { cardText } from "./text.ts";
 
-const reachedEnd = (node: HTMLElement): boolean => node.scrollHeight - node.clientHeight - node.scrollTop <= 1;
+const reachedEnd = (node: HTMLElement): boolean => node.scrollTop > 0 && node.scrollHeight - node.clientHeight - node.scrollTop <= 1;
 
 export function ScrollBody({ children }: { readonly children: ComponentChildren }) {
   const body = useRef<HTMLDivElement>(null);
@@ -23,12 +23,12 @@ export function ScrollBody({ children }: { readonly children: ComponentChildren 
       setScrollable(long);
       setAtEnd(long && reachedEnd(node));
     };
+    // 初次测量也交给观察器。收放过渡中正文分到的高度还在变，不能随提示显隐同步重测。
     const observer = new ResizeObserver(measure);
     observer.observe(content);
     observer.observe(node);
-    measure();
     return () => observer.disconnect();
-  }, [scrollable]);
+  }, []);
   const t = cardText();
   return (
     <div

@@ -662,6 +662,11 @@ body:has(.card[data-collapsed="false"] .card-body[data-scrollable]),
   padding-inline: 4px;
 }
 
+/* 展开过渡中先不让末尾提示撑高内容，否则短卡片会在「放得下」和「放不下」之间反复切换。 */
+.card-sheet:not([data-settled]) .card-end {
+  display: none;
+}
+
 .card-end {
   display: flex;
   flex-wrap: wrap;

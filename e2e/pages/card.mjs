@@ -1262,3 +1262,16 @@ test("卡片：无需滚动时不显示末尾提示，文字变长再缩短时�
   await page.evaluate('document.querySelector(".card-flow").style.removeProperty("min-height")');
   await page.waitFor("内容变短后提示消失", fits);
 });
+
+test("卡片：短内容反复展开时，过渡中的高度不能让末尾提示反过来撑开卡片", async ({ open }) => {
+  const page = await open(`${SAMPLE}#official`, { width: 360 });
+  await page.setReducedMotion(false);
+  await page.waitFor("提纲按实际宽度测好", 'document.querySelector("#card-official .card-more") !== null');
+  const height = await page.evaluate('document.getElementById("card").offsetHeight');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.click("#card-toggle");
+    await page.waitFor("收起", 'document.getElementById("card-body") === null');
+    await page.click("#card-toggle");
+    await page.waitFor("短卡片高度恢复", `document.querySelector(".card-sheet[data-settled]") && document.getElementById("card").offsetHeight === ${height} && !document.querySelector(".card-end")`);
+  }
+});
