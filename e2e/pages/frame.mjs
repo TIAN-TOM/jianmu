@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { videoKey } from "../../src/core/video-ref.ts";
 import { INJECTED, SETTINGS_STORAGE_KEY, KEY_EPOCH, API_KEY_SESSION_KEY } from "../../src/shared/names.ts";
 import { ANTHROPIC, VIDEOS } from "../fixtures.mjs";
-import { watchPage } from "../mock-server.mjs";
+import { PROBE, watchPage } from "../mock-server.mjs";
 import { storedSettings } from "../settings.mjs";
 import { scenario } from "./harness.mjs";
 
@@ -203,3 +203,47 @@ test("解释当前画面：播放页浮层多一个图标，截帧指令的拒�
     await launcher.evaluate(`chrome.storage.local.clear().then(() => chrome.storage.local.set(${JSON.stringify(before)})).then(() => true)`);
   }
 });
+
+test("解释当前画面：问答页签先说明发送范围。确认前不发，完成后仍留在本片卡片里", async ({ open, openPage, inPageCard, requests }) => {
+  const launcher = await open(LAUNCHER);
+  const previous = await launcher.evaluate("chrome.storage.local.get(null)");
+  const priorKey = await launcher.evaluate(`chrome.storage.session.get("${API_KEY_SESSION_KEY}")`);
+  try {
+    await launcher.call(`async s => {
+      await chrome.storage.local.set(s.local);
+      await chrome.storage.session.set(s.session);
+      return true;
+    }`, await storedSettings(ANTHROPIC));
+    await openPage(PROBE.login);
+    const page = await openPage(URL, { width: 1440 });
+    await page.setWidth(1440, 960);
+    await page.call(FEED, FILL);
+    await page.waitFor("视频已有画面", 'document.querySelector("video").readyState >= 2');
+    const card = await inPageCard(page);
+    await card.setReducedMotion(true);
+    const count = (kind) => requests.filter((request) => request.kind === kind).length;
+    const before = [count("probe"), count("frame")];
+    await card.click("#tab-questions");
+    await card.waitFor("画面入口", '!!document.querySelector(".card-frame-toggle")');
+    await card.evaluate('document.querySelector(".card-frame-toggle").click()');
+    assert.equal(await card.evaluate('!!document.querySelector(".card-frame-send")'), false);
+    await card.click(".card-frame-toggle");
+    await card.waitFor("先说明画面、时间、附近字幕和费用", 'document.querySelector(".card-frame-confirm")?.innerText.includes("额度") && !!document.querySelector(".card-frame-send:enabled")');
+    await card.evaluate('document.querySelector(".card-frame-send").click()');
+    assert.deepEqual([count("probe"), count("frame")], before);
+    await card.click(".card-frame-send");
+    await card.waitFor("卡片接收解释", 'document.querySelector(".card-frame-explanation")?.innerText.includes("模拟服务的画面解释")');
+    assert.equal(count("frame"), before[1] + 1);
+    assert.equal(await page.evaluate('document.body.innerText.includes("模拟服务的画面解释")'), false);
+    assert.equal(await card.evaluate('document.querySelector("#tab-questions")?.getAttribute("aria-selected")'), "true");
+    await card.click("#tab-overview");
+    await card.click("#tab-questions");
+    await card.click(".card-frame-toggle");
+    await card.waitFor("重新打开只查最近的本片解释", '!!document.querySelector(".card-frame-explanation")');
+    assert.equal(count("frame"), before[1] + 1);
+    assert.equal(await card.evaluate('document.querySelector("#card")?.dataset.collapsed'), "false");
+  } finally {
+    await launcher.call(`async old => { await chrome.storage.session.remove("${API_KEY_SESSION_KEY}"); await chrome.storage.session.set(old); return true; }`, priorKey);
+    await launcher.evaluate(`chrome.storage.local.clear().then(() => chrome.storage.local.set(${JSON.stringify(previous)})).then(() => true)`);
+  }
+}, { timeoutMs: 50_000 });

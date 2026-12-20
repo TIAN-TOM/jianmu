@@ -6,6 +6,7 @@ import { uiLang } from "../shared/ui-lang.ts";
 import { CardAnswer, CardAskBox } from "./ask-view.tsx";
 import type { AskState } from "./ask.ts";
 import { LanguageProgress } from "./language-bar.tsx";
+import { CardFrames } from "./card-frames.tsx";
 import type { CardActions } from "./card.tsx";
 import type { Reader, ReaderSource, Section } from "./reader.ts";
 import { readerText } from "./reader-text.ts";
@@ -14,6 +15,8 @@ import { ReaderNav } from "./reader-nav.tsx";
 import { ScrollBody } from "./scroll-body.tsx";
 import { TranscriptPane } from "./transcript-pane.tsx";
 import type { CardView } from "./view.ts";
+
+const FrameBox = FEATURE_FRAME_EXPLAIN ? CardFrames : null;
 
 interface Props {
   reader: Reader;
@@ -129,6 +132,9 @@ export function ReaderPanes({ reader, source, actions, view, ready, setup, ask, 
           onSeek={actions.seek} onAsk={onAsk} onNote={onNote} />
       </Pane>
       <Pane name="questions" active={active}>
+        {FrameBox ? (
+          <FrameBox api={source.api} video={source.video} active={active === "questions"} ready={ready} onSeek={actions.seek} />
+        ) : null}
         <Questions reader={reader} view={view} ask={ask} actions={actions} ready={ready} setup={setup} onNote={onNote} />
       </Pane>
       <Pane name="notes" active={active}>

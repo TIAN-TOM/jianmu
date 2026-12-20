@@ -50,12 +50,13 @@ function reveal(toggle: Toggle, part: "confirm" | "answer"): () => void {
 
 function Explanation({ entry, onSeek }: { readonly entry: CardFrameEntry; readonly onSeek: Seek }) {
   const stopped = entry.error === "TASK_CANCELED";
+  const login = entry.error === "NEED_LOGIN";
   return (
     <article class="card-frame-result">
       <Stamp at={entry.atSec} onSeek={onSeek} />
       {entry.error ? (
         <p class="card-status" data-tone={stopped ? undefined : "error"}>
-          {stopped ? cardFrameText().stopped : describe(entry.error, undefined, uiLang.value)}
+          {stopped ? cardFrameText().stopped : login ? cardFrameText().login : describe(entry.error, undefined, uiLang.value)}
         </p>
       ) : (
         <p class="card-frame-explanation" dir="auto">{entry.explanation}</p>
@@ -150,7 +151,7 @@ function FrameBody({ api, history, ready, onSeek, toggle }: Omit<FrameProps, "vi
         {running.map((entry) => <Progress key={entry.id} entry={entry} history={history} toggle={toggle} />)}
         {state.sending && !running.length ? <div role="status"><Writing text={card.preparing} /></div> : null}
         {failure ? (
-          <p class="card-status" data-tone="error" role="alert">{describe(failure, undefined, uiLang.value)}</p>
+          <p class="card-status" data-tone="error" role="alert">{failure === "NEED_LOGIN" ? t.login : describe(failure, undefined, uiLang.value)}</p>
         ) : null}
         {openingFailed ? <p class="card-status" data-tone="error" role="alert">{card.openSettingsFailed}</p> : null}
         <div class="card-frame-actions">

@@ -9,6 +9,7 @@ export const CARD_FRAME_HANT: CardFrameText = {
   thinking: "正在解釋畫面…",
   recent: "最近的畫面解釋",
   unavailable: "目前還不能傳送，請先到設定裡檢查模型服務。",
+  login: "影片畫面沒有送出。請先登入 B 站，再試一次。",
   stopped: "已停止這次解釋。如果請求已經送出，仍可能收費或消耗額度。",
   more: "查看更早的解釋",
   less: "收合更早的解釋",
