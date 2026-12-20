@@ -183,6 +183,23 @@ test("cacheOnly 读取严格只读：缓存里的官方总结过了重问时间�
   assert.equal(h.site.count("readOfficialSummary"), 1, "只读缓存，不重问官方总结");
 });
 
+test("只读本机字幕时不重问过期的官方总结，也不影响下一次完整读取", async () => {
+  for (const status of ["queued", "pending"] as const) {
+    const seed = cachedRow(ZH, { official: { ...storedOfficial(START - 11 * MINUTE), status } });
+    const h = harness({ seed: [seed], site: { officialSummary: () => ok(SUMMARY) } });
+    for (const lang of ["", "zh-CN"]) {
+      const local = view(await h.service.get(REF, { mode: "local", lang }));
+      assert.equal(local.fromCache, true);
+      assert.equal(local.official?.status, status);
+    }
+    await nextTurn();
+    assert.deepEqual(h.site.calls, []);
+    assert.equal(h.ctxs.length, 0);
+    await h.service.get(REF, { mode: "full" });
+    assert.equal(h.site.count("readOfficialSummary"), 1);
+  }
+});
+
 test("命中缓存后重问官方总结：同一个视频同时只问一次", async () => {
   const held = deferred();
   let next: () => Promise<SiteResult<OfficialSummary>> = async () => ok(status("queued"));
