@@ -10,13 +10,12 @@ import { CONTENT_SENDERS } from "../../shared/messages.ts";
 import type { CardFrameCancelRequest, CardFrameEntry, FrameEntryView, FrameExplainRequest, FrameHereRequest, FrameRecentRequest, FrameRouteName } from "../../shared/messages/frame.ts";
 import type { Messenger } from "../../platform/messaging.ts";
 import type { AiWiring } from "../ai.ts";
-import type { ImageSupport } from "../image-support.ts";
 import type { Routes } from "../router.ts";
-import { configFailure, KEEP_MS, type FrameExplainService } from "../services/frame-explain.ts";
+import { configFailure, KEEP_MS, type FrameParts } from "../services/frame-explain.ts";
 import { hasOnly, isEmptyRequest, isId, isPlainObject, isSeconds, isTabId, isVideoKey } from "./validate.ts";
 
 export interface FrameRouteDeps {
-  readonly frame: { readonly service: FrameExplainService; readonly images: ImageSupport } | null;
+  readonly frame: FrameParts | null;
   readonly ai: Pick<AiWiring, "freeze" | "configCheck">;
   readonly clearGuard: Pick<ClearGuard, "clearedSince">;
   readonly messenger: Messenger;
@@ -34,7 +33,7 @@ const isCardCancelRequest = (req: unknown): req is CardFrameCancelRequest =>
 
 export function frameRoutes({ frame, ai, messenger, clearGuard }: FrameRouteDeps): Required<Pick<Routes, FrameRouteName>> | Record<string, never> {
   if (!frame) return {};
-  const { service, images } = frame;
+  const { service, images, checkCard } = frame;
   function forCard(entry: FrameEntryView): CardFrameEntry {
     const { id, state, phase, atSec, explanation, error } = entry;
     return {
@@ -96,7 +95,9 @@ export function frameRoutes({ frame, ai, messenger, clearGuard }: FrameRouteDeps
       async handler(req, { sender, cardVideo, since }) {
         if (sender.tabId === undefined || cardVideo !== req.video) return fail("FORBIDDEN");
         const rows = await service.recent(sender.tabId);
+        const denied = await checkCard(sender.tabId, cardVideo, "read");
         if (clearGuard.clearedSince(since, "cache")) return fail("LOCAL_DATA_CLEARED");
+        if (denied) return fail(denied);
         const entries = rows.filter((entry) => entry.tabId === sender.tabId && entry.video === cardVideo).map(forCard);
         return ok({ video: cardVideo, entries });
       },

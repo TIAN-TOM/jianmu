@@ -8,6 +8,7 @@ import { FRAME_RESULTS_KEY, IMAGE_PROBE_STORAGE_KEY, SETTINGS_STORAGE_KEY } from
 import { senders, TUBE_ORIGIN, tubeUrl, watchUrl } from "../../../helpers/chrome.ts";
 import { deferred } from "../../../helpers/deferred.ts";
 import { chatReply, hangUntilAborted, type SentRequest } from "../../../helpers/fake-model-service.ts";
+import { untilAborted, ZH } from "../../../helpers/fake-site-service.ts";
 import { SAMPLE_ID, SAMPLE_KEY as VIDEO, SAMPLE_VIDEO_KEY as OTHER } from "../../../helpers/sample-videos.ts";
 import { studyBackground, type StudyBackgroundOptions } from "../../../helpers/study-background.ts";
 import { until } from "../../../helpers/wait-until.ts";
@@ -23,6 +24,7 @@ const capture = (_tab: number, message: unknown) => ({
 });
 const probe = (request: SentRequest): boolean => JSON.stringify(request.body?.messages).includes("这张小图是什么颜色");
 const setup = (options: StudyBackgroundOptions = {}) => studyBackground({
+  urlTabs: { [TAB]: watchUrl(SAMPLE_ID), [TAB + 1]: watchUrl(SAMPLE_ID) },
   tabReply: capture, handler: (request) => chatReply(probe(request) ? "红色" : "横轴是时间。"), ...options,
 });
 const entries = async (bg: ReturnType<typeof setup>, video = VIDEO, sender = card()) => {
@@ -33,7 +35,8 @@ const entries = async (bg: ReturnType<typeof setup>, video = VIDEO, sender = car
 };
 
 test("仅读历史不截图，也不打开侧边栏；主动解释后返回本视频的文字和时间点，不返回图像或标签页信息", async () => {
-  const bg = setup();
+  const urlTabs = { [TAB]: watchUrl(SAMPLE_ID), [TAB + 1]: watchUrl(SAMPLE_ID) };
+  const bg = setup({ urlTabs });
   assert.deepEqual(await entries(bg), []);
   assert.equal(bg.fake.calls.tabMessages.length, 0);
   assert.deepEqual(bg.ai.posts(), []);
@@ -50,7 +53,9 @@ test("仅读历史不截图，也不打开侧边栏；主动解释后返回本�
   assert.deepEqual(bg.fake.calls.panelOpens, []);
   assert.equal(bg.fake.calls.tabMessages.filter((entry) => (entry.message as { type: string }).type === "player.captureFrame").length, 1);
   assert.equal(bg.ai.posts().filter((request) => !probe(request)).length, 1);
+  urlTabs[TAB] = watchUrl();
   assert.deepEqual(await entries(bg, OTHER, card(TAB, watchUrl())), []);
+  assert.deepEqual(await bg.send("frame.cardRecent", { video: VIDEO }, card()), { ok: false, code: "VIDEO_CHANGED" });
   assert.deepEqual(await entries(bg, VIDEO, card(TAB + 1)), []);
 });
 
@@ -110,7 +115,7 @@ test("未启用、卡片已关闭或 YouTube 未授权时不读历史也不启�
 
 test("已授权的 YouTube 卡片只取当前帧，不打开文字稿。模型未配置时不截取，不弹出验证", async () => {
   for (const withoutAi of [true, false]) {
-    const bg = setup({ withoutAi, grantedOrigins: [TUBE_ORIGIN + "/*"] });
+    const bg = setup({ withoutAi, grantedOrigins: [TUBE_ORIGIN + "/*"], urlTabs: { [TAB]: tubeUrl() } });
     const sender = card(TAB, tubeUrl());
     const started = await bg.send<CardFrameView>("frame.cardExplain", { video: tube }, sender);
     assert.ok(started.ok);
@@ -178,6 +183,12 @@ test("同一帧连点只发一次；卡片停止后，侧边栏仍然可以等�
   const panel = await bg.send<FrameEntryView>("frame.explain", { tabId: TAB, video: VIDEO });
   assert.ok(panel.ok);
   assert.ok(await until(() => bg.ai.posts().some((req) => !probe(req))));
+  const tasks = await bg.send<{ tasks: { id: string; kind: string }[] }>("task.list", {});
+  assert.ok(tasks.ok);
+  const taskId = tasks.value.tasks.find((task) => task.kind === "frame-explain")?.id;
+  assert.ok(taskId);
+  assert.deepEqual(await bg.send("task.cancel", { taskId }, card()), { ok: false, code: "TASK_NOT_FOUND" });
+  assert.equal(bg.ai.posts().find((req) => !probe(req))?.signal.aborted, false);
   assert.deepEqual(await bg.send("frame.cardCancel", { video: VIDEO, id: panel.value.id }, card()), { ok: false, code: "TASK_NOT_FOUND" });
   const start = await bg.send<CardFrameView>("frame.cardExplain", { video: VIDEO }, card());
   assert.ok(start.ok);
@@ -187,4 +198,96 @@ test("同一帧连点只发一次；卡片停止后，侧边栏仍然可以等�
   assert.ok(await until(async () => (await entries(bg)).some((row) => row.id === panel.value.id && row.explanation === "共用的结果")));
   assert.equal((await entries(bg)).find((row) => row.id === start.value.entry.id)?.error, "TASK_CANCELED");
   assert.equal(bg.ai.posts().filter((req) => !probe(req)).length, 1);
+});
+
+test("独立核对视频信息时停止，会中止请求，不再读取字幕或截帧", async () => {
+  const bg = setup();
+  bg.site.script.videoInfo = (_ref, ctx) => untilAborted(ctx);
+  const result = await bg.send<CardFrameView>("frame.cardExplain", { video: VIDEO }, card());
+  assert.ok(result.ok);
+  assert.ok(await until(() => bg.site.count("readVideoInfo") > 0));
+  assert.ok((await bg.send("frame.cardCancel", { video: VIDEO, id: result.value.entry.id }, card())).ok);
+  assert.equal(bg.site.calls[0]?.ctx.signal.aborted, true);
+  assert.equal((await entries(bg))[0]?.error, "TASK_CANCELED");
+  assert.equal(bg.site.count("listCaptionTracks"), 0);
+  assert.equal(bg.fake.calls.tabMessages.length, 0);
+});
+
+test("关闭本次解释不打断同视频的共用字幕读取，读完不再截图", async (t) => {
+  const gate = deferred(), bg = setup();
+  t.after(gate.resolve);
+  bg.site.script.tracks = async () => {
+    await gate.promise;
+    return { ok: true, value: [ZH] };
+  };
+  const result = await bg.send<CardFrameView>("frame.cardExplain", { video: VIDEO }, card());
+  assert.ok(result.ok);
+  assert.ok(await until(() => bg.site.count("listCaptionTracks") === 1));
+  const panel = bg.send("transcript.get", { video: VIDEO, mode: "full" });
+  assert.ok((await bg.send("frame.cardCancel", { video: VIDEO, id: result.value.entry.id }, card())).ok);
+  gate.resolve();
+  assert.ok((await panel).ok);
+  assert.equal(bg.site.count("listCaptionTracks"), 1);
+  assert.equal(bg.site.count("readCaptions"), 1);
+  assert.equal((await entries(bg))[0]?.error, "TASK_CANCELED");
+  assert.equal(bg.fake.calls.tabMessages.length, 0);
+  assert.equal(bg.ai.posts().filter((req) => !probe(req)).length, 0);
+});
+
+test("取字幕期间网页换片，截帧前再次核对地址。来自旧卡片的迟到操作也拿不到记录", async (t) => {
+  const gate = deferred(), urlTabs = { [TAB]: watchUrl(SAMPLE_ID) };
+  const bg = setup({ urlTabs });
+  t.after(gate.resolve);
+  bg.site.script.tracks = async () => {
+    await gate.promise;
+    return { ok: true, value: [ZH] };
+  };
+  const result = await bg.send<CardFrameView>("frame.cardExplain", { video: VIDEO }, card());
+  assert.ok(result.ok);
+  assert.ok(await until(() => bg.site.count("listCaptionTracks") === 1));
+  urlTabs[TAB] = watchUrl();
+  gate.resolve();
+  const failed = await until(async () => {
+    const panel = await bg.send<{ entries: FrameEntryView[] }>("frame.recent", { tabId: TAB });
+    return panel.ok && panel.value.entries[0]?.state !== "running" && panel.value.entries[0]?.error?.code === "FRAME_VIDEO_CHANGED";
+  });
+  assert.ok(failed);
+  assert.equal(bg.fake.calls.tabMessages.length, 0);
+  assert.equal(bg.ai.posts().filter((req) => !probe(req)).length, 0);
+});
+
+test("截帧期间换片、导航中、撤回授权、撤回同意或关闭卡片，浏览器即使返回原片画面也不发送", async (t) => {
+  for (const reason of ["changed", "pending", "revoked", "consent", "disabled"] as const) {
+    const urlTabs = { [TAB]: tubeUrl() };
+    const gate = deferred();
+    t.after(gate.resolve);
+    const bg = setup({
+      urlTabs, grantedOrigins: [TUBE_ORIGIN + "/*"], tabReply: async (tab, msg) => {
+        await gate.promise;
+        return capture(tab, msg);
+      },
+    });
+    const started = await bg.send<CardFrameView>("frame.cardExplain", { video: tube }, card(TAB, tubeUrl()));
+    assert.ok(started.ok);
+    assert.ok(await until(() => bg.fake.calls.tabMessages.length === 1));
+    if (reason === "changed") urlTabs[TAB] = tubeUrl("different");
+    if (reason === "pending") Object.assign(bg.fake.chrome.tabs, { get: async () => ({ url: tubeUrl(), pendingUrl: tubeUrl("different") }) });
+    if (reason === "revoked") bg.fake.revoke(TUBE_ORIGIN + "/*");
+    if (reason === "consent" || reason === "disabled") {
+      const saved = bg.fake.local.data[SETTINGS_STORAGE_KEY] as Record<string, unknown>;
+      const patch = reason === "disabled" ? { inPageCard: false } : { dataConsentFingerprint: "", dataConsentVersion: 0 };
+      await bg.fake.local.set({ [SETTINGS_STORAGE_KEY]: { ...saved, ...patch } });
+    }
+    gate.resolve();
+    const expected = { changed: "FRAME_VIDEO_CHANGED", pending: "FRAME_VIDEO_CHANGED", revoked: "NOT_ENABLED", consent: "NO_DATA_CONSENT", disabled: "CARD_DISABLED" }[reason];
+    let entry: FrameEntryView | undefined;
+    assert.ok(await until(async () => {
+      const panel = await bg.send<{ entries: FrameEntryView[] }>("frame.recent", { tabId: TAB });
+      entry = panel.ok ? panel.value.entries[0] : undefined;
+      return entry?.state !== "running";
+    }));
+    assert.equal(entry?.error?.code, expected, reason);
+    assert.equal(bg.ai.posts().filter((req) => !probe(req)).length, 0);
+    assert.equal((await bg.send("frame.cardRecent", { video: tube }, card(TAB, tubeUrl()))).ok, reason === "consent", reason);
+  }
 });

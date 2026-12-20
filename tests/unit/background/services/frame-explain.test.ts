@@ -69,6 +69,7 @@ function setup(options: Options = {}) {
   const held: number[] = [];
   let released = 0;
   const service = createFrameExplainService({
+    checkCard: async () => null,
     tasks,
     ai: fake.ai,
     images: {

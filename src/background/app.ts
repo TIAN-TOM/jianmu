@@ -405,7 +405,7 @@ function assembleRouter(deps: AppDeps, core: Core,ready?:(action?:string)=>Promi
   return createRouter({
     ready,observeImport:since=>observeImport(core.clearGuard,since).release,
     clearEpoch: core.clearGuard.epoch,
-    routes: createRoutes({ ...core, sessionStorage: deps.storage.session, now: deps.timers.now, pageTranscript: pageTranscriptOf({ ask: core.tabs.ask, transcript: core.transcript, sites: deps.sites }), frame: FEATURE_FRAME_EXPLAIN ? createFrameParts({ ...core, storage: deps.storage.local, session: deps.storage.session, keepAlive: core.keepAlive, log: deps.log, now: deps.timers.now }) : null }),
+    routes: createRoutes({ ...core, sessionStorage: deps.storage.session, now: deps.timers.now, pageTranscript: pageTranscriptOf({ ask: core.tabs.ask, transcript: core.transcript, sites: deps.sites }), frame: FEATURE_FRAME_EXPLAIN ? createFrameParts({ ...core, siteRules: deps.siteRules, storage: deps.storage.local, session: deps.storage.session, keepAlive: core.keepAlive, log: deps.log, now: deps.timers.now }) : null }),
     ports: deps.ports ?? createPorts({ ...core, log: deps.log, cardTranslate: core }),
     cardPort: { settings: settings.loadPublic, currentUrl: tabs.currentUrl, uiLanguage: deps.uiLanguage },
     senders: createSenders({ extensionId: deps.runtime.id, extensionUrl: (path) => deps.runtime.getURL(path), rules: deps.siteRules }),

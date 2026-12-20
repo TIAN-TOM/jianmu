@@ -35,6 +35,7 @@ import { errorLabel, type Log } from "../log.ts";
 import { createWriteGate } from "../stores/write-gate.ts";
 import type { TaskRunner } from "../tasks.ts";
 import type { TranscriptService } from "./transcript/index.ts";
+import { createFrameAccess, type CardAccessDeps, type CheckFrameAccess } from "./frame-card-access.ts";
 import { captionsInPage } from "../../sites/rules.ts";
 import { isObjectLike } from "../../shared/guards.ts";
 
@@ -129,6 +130,7 @@ function verifiedCues(video: VideoKey, view: TranscriptView | null, durationSec?
 }
 
 export interface FrameExplainDeps {
+  readonly checkCard: CheckFrameAccess;
   readonly tasks: Pick<TaskRunner, "register" | "run" | "unsubscribe">;
   readonly ai: Pick<AiWiring, "freeze" | "configCheck">;
   readonly images: Pick<ImageSupport, "ensure" | "probe">;
@@ -250,15 +252,16 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
   // 截帧之前每次都向平台重新读一次视频信息：确认已登录、不是付费内容（确认是付费的不截），不看缓存，
   // 导入了字幕文件也一样。读不成就按那个原因拒，不截。字幕只当上下文：这个视频本来就没有字幕、字幕是空的、
   // 对不上这个视频时照样解释，只是不带字幕；被平台限流、拒绝或者读出错就停下，不截、不发，也不接着读。
-  async function material(video: VideoKey, tabId: number, canceled: () => boolean): Promise<Result<Material>> {
+  async function material(video: VideoKey, tabId: number, canceled: () => boolean, signal?: AbortSignal): Promise<Result<Material>> {
     const ref = parseVideoKey(video);
     if (!ref) return fail("FRAME_VIDEO_CHANGED");
     if (captionsInPage(ref.platform)) return localMaterial(ref, tabId, video);
-    const verified = await deps.transcript.verify(ref);
+    const verified = await deps.transcript.verify(ref, signal);
     if (!verified.ok) return verified;
     if (canceled()) return fail("TASK_CANCELED");
     let reply: Awaited<ReturnType<FrameExplainDeps["transcript"]["get"]>>;
     try {
+      // 这一步可能和侧边栏共用读取。停止只放弃解释，不中止别人还在等的字幕。
       reply = await deps.transcript.get(ref, { mode: "full", tabId });
     } catch (error) {
       deps.log.warn("读字幕出错，不解释画面", errorLabel(error));
@@ -358,18 +361,28 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
     // 清除本机数据会停掉所有任务，这时这一次还没登记任务：每过一道等待查一次，清过就不再往下。
     const since = deps.clearGuard.epoch();
     const canceled = (): boolean => deps.clearGuard.clearedSince(since, "cache") || entries.get(id)?.state !== "running";
+    const card = cardJobs.get(id);
+    const blocked = async (): Promise<boolean> => {
+      if (canceled()) return true;
+      const denied = await deps.checkCard(tabId, video, "send");
+      if (denied) failed(id, fail(denied));
+      return canceled();
+    };
     const config = await deps.ai.configCheck();
     if (canceled()) return;
     if (!config.ready) return failed(id, configFailure(config));
+    if (card && await blocked()) return;
     const gen = await deps.ai.freeze("frame");
     if (canceled()) return;
     // 不能看图就不截、不发。说不准时发内置小图探一次，结果记在本机。
-    const image = requireImage(await deps.images.ensure(gen, cardJobs.get(id)?.signal));
+    const image = requireImage(await deps.images.ensure(gen, card?.signal));
     if (!image.ok) return failed(id, image);
     if (canceled()) return failed(id, fail("TASK_CANCELED"));
-    const found = await material(video, tabId, canceled);
+    if (card && await blocked()) return;
+    const found = await material(video, tabId, canceled, card?.signal);
     if (!found.ok) return failed(id, found);
     if (canceled()) return failed(id, fail("TASK_CANCELED"));
+    if (card && await blocked()) return;
     update(id, { phase: "capturing" });
     let reply: unknown;
     try {
@@ -380,6 +393,7 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
     const capture = checkCapture(reply, video);
     if (!capture.ok) return failed(id, capture);
     if (canceled()) return failed(id, fail("TASK_CANCELED"));
+    if (card && await blocked()) return;
     const { atSec, width, height } = capture.value;
     update(id, { atSec, width, height, phase: "thinking" });
     const result = await explain(gen, video, capture.value, found.value, id, canceled);
@@ -441,12 +455,13 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
 }
 
 export interface FrameParts {
+  readonly checkCard: CheckFrameAccess;
   readonly service: FrameExplainService;
   readonly images: ImageSupport;
 }
 
 /** 后台装配：看图探测和解释画面的服务，只在构建开关打开时建。 */
-export function createFrameParts(deps: {
+export function createFrameParts(deps: CardAccessDeps & {
   readonly tasks: FrameExplainDeps["tasks"];
   readonly ai: Pick<AiWiring, "freeze" | "configCheck" | "capabilities" | "forTask" | "prompt">;
   readonly storage: Pick<StorageArea, "get" | "set">;
@@ -460,8 +475,10 @@ export function createFrameParts(deps: {
   readonly now: () => number;
 }): FrameParts {
   const { ai, messenger } = deps;
+  const checkCard = createFrameAccess(deps);
   const images = createImageSupport({ storage: deps.storage, clearGuard: deps.clearGuard, ai, now: deps.now });
   const service = createFrameExplainService({
+    checkCard,
     tasks: deps.tasks,
     ai,
     images,
@@ -477,5 +494,5 @@ export function createFrameParts(deps: {
     now: deps.now,
     newId: () => crypto.randomUUID(),
   });
-  return { images, service };
+  return { checkCard, images, service };
 }
