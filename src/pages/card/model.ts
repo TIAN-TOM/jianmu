@@ -165,18 +165,18 @@ export function createCardModel(deps: CardDeps) {
     else void load();
   }
 
-  let chapterRequest = 0;
+  let loadSequence = 0;
   async function load(quiet = false): Promise<void> {
     const v = view.peek();
     if (!visible.peek() || !seen || !video || (!quiet && loadedTicket === ticket)) return;
     const asked = ticket;
     const current = video;
-    const sequence = ++chapterRequest;
+    const sequence = ++loadSequence;
     if (v.collapsed) {
       // 初次打开就收着，或者别处生成了新概览。只取本机章节，展开后再轻读完整信息。
       if (quiet) loadedTicket = -1;
       const result = await api.send("card.chapters", {});
-      if (asked !== ticket || sequence !== chapterRequest || !view.peek().collapsed || !result.ok || result.value.video !== current) return;
+      if (asked !== ticket || sequence !== loadSequence || !view.peek().collapsed || !result.ok || result.value.video !== current) return;
       if (result.value.chapters.length && !view.peek().task) patch({ analysis: { ...view.peek().analysis, chapters: result.value.chapters } });
       return;
     }
@@ -186,7 +186,10 @@ export function createCardModel(deps: CardDeps) {
       patch({ phase: "loading", ...notice(t().loading) });
     }
     const reply = await timers.timeout(api.send("transcript.get", { video: current, mode: "light" }), LOAD_TIMEOUT_MS);
-    if (asked !== ticket) return;
+    // 同一视频也可能刚刚换过字幕。只采纳最新一次读取，晚到的旧回复不能再挡住生成。
+    if (asked !== ticket || sequence !== loadSequence) return;
+    // 读取期间收到了资料更新通知，新的一次还得接手撤下加载提示、跟进在跑的任务。
+    const silent = quiet && view.peek().phase === "loaded";
     if (reply === "timeout") return failLoad(t().loadTimeout);
     if (!reply.ok) {
       if (HIDDEN_CODES.has(reply.code)) return void deps.recheckConfig();
@@ -197,8 +200,9 @@ export function createCardModel(deps: CardDeps) {
     const value = reply.value;
     if (!("mode" in value) || value.video !== current) return failLoad(t().wrongVideo);
     keep(value.overview?.analysis ?? null, value.overview?.transcriptBasis, value.overview?.analysisFailures);
-    const noCaptions = value.hasTranscript ? false : value.transcriptError === "NO_CAPTIONS" || view.peek().noCaptions;
     const needLogin = !value.hasTranscript && value.transcriptError === "NEED_LOGIN";
+    // 仅刷新概览时，没有字幕正文不等于字幕后来可用了。手动重读或重新展开时重新判断。
+    const noCaptions = !value.hasTranscript && !needLogin && (value.transcriptError === "NO_CAPTIONS" || (silent && view.peek().noCaptions));
     // 能代开文字稿面板的构建里，本机没有字幕也能点生成：后台先经这个视频页读到字幕。
     const notRead = !value.hasTranscript && value.transcriptError === "NOT_CACHED" && !FEATURE_YOUTUBE_OPEN_PANEL;
     const following = view.peek().task;
@@ -214,16 +218,16 @@ export function createCardModel(deps: CardDeps) {
       // 问答要整份字幕：B 站登录着时后台自己去读，YouTube 只用本机已有的。
       canAsk: !noCaptions && !needLogin && (value.hasTranscript || serviceReads(current)),
       transcriptFingerprint: value.transcriptFingerprint ?? null,
-      ...(following && !quiet ? {} : { ...shownSaved(), verdictPending: false }),
+      ...(following && !silent ? {} : { ...shownSaved(), verdictPending: false }),
       // 安静重读不动提示，只有原来挡着的「没有字幕」这次不成立了（比如刚导入了字幕文件）才撤下。
-      ...(quiet ? (view.peek().noCaptions && !noCaptions ? notice("") : {}) : notice(blocked)),
+      ...(silent ? (view.peek().noCaptions && !noCaptions ? notice("") : {}) : notice(blocked)),
     });
-    // 没登录、本机还没有字幕：登录或在侧边栏读过以后，重试、收起再展开都要能重读，不当成已经读过。
-    if (needLogin || notRead) loadedTicket = -1;
+    // 登录、字幕入口或本机字幕都可能稍后才有。重试、收起再展开时都要能重读。
+    if (needLogin || notRead || noCaptions) loadedTicket = -1;
     // 官方总结还在读：生成等操作接着等，再轻读一次，后台会等这次问询回来再答。
     if (value.official?.status !== "pending") actionHold.show();
-    else if (!quiet && actionHold.holding()) void load(true);
-    if (!quiet) await followRunning(asked);
+    else if (!silent && actionHold.holding()) void load(true);
+    if (!silent) await followRunning(asked);
   }
 
   function failLoad(text: string, said?: string): void {
@@ -309,12 +313,13 @@ export function createCardModel(deps: CardDeps) {
   }
 
   function finishOwn(analysis: LearningAnalysis | null, code: ErrorCode, text: string, said?: string): void {
+    if (code === "NO_CAPTIONS") loadedTicket = -1;
     patch({
       task: null,
       ...(analysis ? { analysis, transcriptBasis: null } : shownSaved()),
       verdictPending: false,
       settingsError: fixedInSettings(code),
-      noCaptions: view.peek().noCaptions || code === "NO_CAPTIONS",
+      ...(code === "NO_CAPTIONS" ? { noCaptions: true, canAsk: false } : {}),
       ...(code === "TASK_CANCELED" ? notice(text) : notice(text, "error", said)),
     });
     if (code === "NO_AI_CONFIG") void deps.recheckConfig();

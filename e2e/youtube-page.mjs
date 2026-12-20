@@ -27,7 +27,7 @@ export const TUBE_VIDEOS = Object.freeze({
   jmTube00007: { layout: "modern", emptyPlayerTracks: true, title: "样例卡片上生成的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["card line one", "card line two"] },
   jmTube00008: { layout: "modern", lateEntry: true, title: "样例入口晚出来的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["late line one", "late line two"] },
   jmTube00009: { layout: "modern", playerOnly: true, title: "样例只有播放器字幕的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["player line one", "player line two", "player line three"] },
-  jmTube00010: { layout: "modern", noCaptions: true, title: "样例没有字幕的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: [] },
+  jmTube00010: { layout: "modern", noCaptions: true, lateEntry: true, title: "样例没有字幕的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: [] },
 });
 
 /** 播放器取字幕的路径和它回的正文：一个只管位置的事件、每句一个事件（第二句分成几个片段）、夹着只含换行的事件。 */
