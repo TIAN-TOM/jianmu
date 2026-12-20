@@ -1893,7 +1893,7 @@ test("侧边栏：只看重点先读这些章的摘要，合计按原章节算�
     const list = '[...document.querySelectorAll(".ai-overview .chapter-list .chapter")].map((el) => Number(el.dataset.index))';
     await waitIn(panel, "概览已读到", 'document.querySelectorAll(".ai-overview .chapter-list .chapter").length === 5');
     assert.ok(await panel.evaluate(`Boolean(${focus})`));
-    assert.match(await panel.evaluate(`${focus}.textContent`), /重点 2.*0:55/);
+    assert.match(await panel.evaluate(`${focus}.textContent`), /重点 2.*原片 55 秒/);
     assert.match(await panel.evaluate(`${focus}.getAttribute("aria-label")`), /重点 2.*原片.*0:55/);
     await panel.evaluate('document.querySelector(".chapter-toggle").click(), true');
     await waitIn(panel, "开场原文", 'Boolean(document.querySelector(".chapter-cue"))');

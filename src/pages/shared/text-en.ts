@@ -18,7 +18,7 @@ export const SHARED_EN: SharedText = {
     empty: "No matching chapters",
     all: (count) => `All (${count})`,
     highlights: (count) => `Key (${count})`,
-    original: "Video",
+    watchTime: (minutes, seconds) => minutes === 0 ? `${seconds}s of video` : seconds === 0 ? `${minutes}m of video` : `${minutes}m ${seconds}s of video`,
     footage: (time) => `Key chapters cover ${time} of the video`,
     digest: "Summaries",
     titles: "Titles only",

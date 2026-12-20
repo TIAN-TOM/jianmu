@@ -106,7 +106,9 @@ export function ChapterList({ reading, readingHeader, chapters, keyStarts, notes
     setOnlyKeys(keysOnly);
   };
   const duration = canFilter && !partial ? keyDuration(chapters, keys, totalSec) : null;
-  const time = duration !== null && duration >= 1 ? formatDuration(duration) : null;
+  // 目录里的 18:13 表示可以跳转的时间点。重点章合计用时写出单位，和跳转位置区分开。
+  const watchSeconds = Math.floor(duration ?? 0);
+  const time = watchSeconds > 0 ? formatDuration(watchSeconds) : null;
   const shares = partial ? [] : lengthShares(chapterLengths(chapters, totalSec));
   // 时间这一列按最长的时间定宽，章节名才对得齐。
   const timeChars = Math.max(4, ...chapters.map((chapter) => formatDuration(chapter.startSec).length));
@@ -154,7 +156,7 @@ export function ChapterList({ reading, readingHeader, chapters, keyStarts, notes
                 onClick={() => chooseRange(true)}
               >
                 {t.chapters.highlights(keyCount)}
-                {time ? <span aria-hidden="true">{` · ${t.chapters.original} ${time}`}</span> : null}
+                {time ? <span aria-hidden="true">{` · ${t.chapters.watchTime(Math.floor(watchSeconds / 60), watchSeconds % 60)}`}</span> : null}
               </button>
             </div>
           ) : null}

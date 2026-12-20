@@ -27,7 +27,7 @@ export const CARD_HANT: CardText = {
   chapterCount: (count) => `共 ${count} 章`,
   toChapter: (position, title) => `回到目前章節 ${position}，${title}`,
   stopping: "正在停止…",
-  chunksDone: (done, total) => `已處理 ${done}/${total}`,
+  chunksDone: (done, total) => `已處理 ${done}/${total} 段`,
   auto: (progress) => `自動生成 · ${progress}`,
   autoStarting: "正在自動生成概覽…",
   preparing: "正在準備…",

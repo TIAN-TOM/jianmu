@@ -29,7 +29,7 @@ export const CARD_ZH = {
   chapterCount: (count: number) => `共 ${count} 章`,
   toChapter: (position: string, title: string) => `回到当前章节 ${position}，${title}`,
   stopping: "正在停止…",
-  chunksDone: (done: number, total: number) => `已处理 ${done}/${total}`,
+  chunksDone: (done: number, total: number) => `已处理 ${done}/${total} 段`,
   auto: (progress: string) => `自动生成 · ${progress}`,
   autoStarting: "正在自动生成概览…",
   preparing: "正在准备…",

@@ -309,13 +309,14 @@ test("同一视频已经有任务在跑：接上它看进度，结束后重读",
 
 test("卡片自动生成进度只提示一次触发方式，处理数不表示成功数", () => {
   for (const [lang, expected] of [
-    ["zh", "自动生成 · 已处理 0/3"],
-    ["zh-Hant", "自動生成 · 已處理 0/3"],
-    ["en", "Auto overview · Processed 0 of 3"],
+    ["zh", "自动生成 · 已处理 0/3 段"],
+    ["zh-Hant", "自動生成 · 已處理 0/3 段"],
+    ["en", "Auto · 0 of 3 parts processed"],
   ] as const) {
     const t = cardTextOf(lang);
     assert.equal(t.auto(progressText(lang).overviewChunk(0, 3)), expected);
     assert.equal(t.auto(t.chunksDone(0, 3)), expected);
+    for (const total of [1, 12]) assert.equal(t.chunksDone(1, total), progressText(lang).overviewChunk(1, total));
   }
 });
 
