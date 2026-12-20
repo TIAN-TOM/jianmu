@@ -56,6 +56,7 @@ export interface TranscriptDeps {
 
 export interface TranscriptGetOptions {
   readonly mode: Exclude<TranscriptReadMode, "light">;
+  readonly expectedMediaVersion?: string | undefined; // 速览只读缓存时要与列表里的媒体版本相符。
   readonly lang?: string | undefined;
   readonly fresh?: boolean | undefined;
   readonly tabId?: number | undefined;
@@ -367,22 +368,21 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
   }
 
   // 只读缓存：缓存和内存里记着的那份，导入的文件不拿来组装，一个请求都不发。官方总结的占位只接还在路上的回填。
-  async function cacheOnly(video: VideoKey, lang: string): Promise<TranscriptReply> {
+  async function cacheOnly(video: VideoKey, lang: string, version?: string): Promise<TranscriptReply> {
     const cached = await cache.load(video);
-    if (hasTranscript(cached, lang)) return ok(viewOf(video, await officials.settled(video, cached), true));
+    if (hasTranscript(cached, lang) && (!version || cached.info.mediaVersion === version)) return ok(viewOf(video, await officials.settled(video, cached), true));
     const remembered = memory.get(video, lang);
-    return remembered ? ok(viewOf(video, await officials.settled(video, remembered), false, { subtitleMismatch: true })) : fail("NOT_CACHED");
+    return remembered && (!version || remembered.info.mediaVersion === version) ? ok(viewOf(video, await officials.settled(video, remembered), false, { subtitleMismatch: true })) : fail("NOT_CACHED");
   }
 
   const service: TranscriptService = {
-    async get(ref, { mode, lang = "", fresh = false, tabId }) {
+    async get(ref, { mode, lang = "", fresh = false, tabId, expectedMediaVersion }) {
       const video = videoKeyOrNull(ref);
       if (!video) return fail("INVALID_REQUEST");
       // 这个视频正在导入或移除字幕文件：等做完再读。
       const changing = imports.pending(video);
       if (changing) await changing;
-      // 只读缓存很便宜，不进合并表。
-      if (mode === "cache-only") return cacheOnly(video, lang);
+      if (mode === "cache-only") return cacheOnly(video, lang, expectedMediaVersion);
       const local = mode === "local";
       // 只看本机的读法另起一份，不和要向平台读的合并；别的键照旧，卡片并进完整读取时按它找。
       const key = JSON.stringify(local ? [video, lang, fresh, "local"] : [video, lang, fresh]);

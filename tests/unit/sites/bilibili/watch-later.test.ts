@@ -173,12 +173,23 @@ test("缺 BV 号或 BV 号不合法的项丢掉，重复的只留第一个，计
   assert.equal(parseWatchLaterItem({ bvid: `x${FIRST_ID}` }), null, "只认整串都是视频号的");
 });
 
-test("列表为空：list 为 null 或缺失都按空列表算", () => {
-  for (const data of [{ count: 0, list: null }, { count: 0 }]) {
+test("明确为空：空数组，或数量为零且列表为空或缺失", () => {
+  for (const data of [{ count: 0, list: null }, { count: 0 }, { count: "0" }, { list: [] }, { count: 0, list: [] }]) {
     const result = value(parseWatchLater(data));
     assert.deepEqual(result.items, []);
     assert.equal(result.total, 0);
     assert.equal(result.dropped, 0);
+  }
+});
+
+test("缺少列表、条数和列表矛盾或所有条目都认不出时，不能伪装成空列表", () => {
+  for (const data of [
+    {}, [], { count: 3 }, { count: 3, list: null }, { count: 3, list: [] }, { count: "不明", list: [] },
+    { count: 0, list: {} }, { count: 1, list: [{ title: "格式变化" }] }, { list: [null, {}] },
+  ]) {
+    const bad = failure(parseWatchLater(data));
+    assert.equal(bad.code, "MALFORMED", JSON.stringify(data));
+    assert.equal(bad.reach, "source");
   }
 });
 
