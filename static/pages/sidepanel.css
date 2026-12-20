@@ -216,13 +216,15 @@ body {
 /* 回看结论和返回共用模式栏的空位。窄栏大字下只留图标，不挤动模式和笔记。 */
 .verdict-slot {
   flex: 1;
+  min-width: 24px;
+  margin-inline: calc(4px - var(--space-2));
   container-type: inline-size;
 }
 
 .verdict-jump {
   display: block;
   margin-left: auto;
-  min-width: var(--hit);
+  min-width: min(100%, var(--hit));
   min-height: var(--hit);
   border: 0;
   border-radius: var(--radius-sm);
@@ -245,6 +247,10 @@ body {
 }
 
 @container (width < 5.5rem) {
+  .verdict-jump {
+    padding: 0;
+  }
+
   .verdict-jump span {
     display: none;
   }
@@ -256,15 +262,6 @@ body {
 
   .verdict-jump .icon[data-icon="chevron"] {
     transform: rotate(180deg);
-  }
-}
-
-/* 两侧的间距也可以让给按钮，点击区至少留 24px。 */
-@container (width < 2.25rem) {
-  .verdict-jump {
-    min-width: 24px;
-    margin-inline: calc((100% - 24px) / 2);
-    padding: 0;
   }
 }
 
