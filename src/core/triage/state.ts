@@ -34,6 +34,8 @@ export interface OfficialRecord {
   readonly summary?: string;
   readonly outline?: readonly unknown[];
   readonly reason?: string;
+  /** 这次核对发现字幕缓存里的作者不符。重新获取和写结论都不再混用这份缓存。 */
+  readonly skipTranscriptCache?: true;
   /** 有内容时的正文指纹：写结论时据此记下依据的是哪一版官方总结。 */
   readonly fingerprint?: string;
   /** 问到的时间。 */
@@ -103,7 +105,8 @@ export function normalizeState(raw: unknown): TriageState {
 /** 进度变了不影响视频身份。媒体编号不明时，连标题、作者和时长也要一致。 */
 export function sameListedVideo(previous: TriageItem | undefined, next: TriageItem): boolean {
   if (!previous || previous.videoKey !== next.videoKey || previous.mediaVersion !== next.mediaVersion) return false;
-  if (previous.channel && next.channel && previous.channel.channelId !== next.channel.channelId) return false;
+  // 丢失编号的中间版本不能把甲的总结传给乙。同一个 UP 主改名不影响已核对的编号。
+  if (previous.channel?.platform !== next.channel?.platform || previous.channel?.channelId !== next.channel?.channelId) return false;
   return Boolean(next.mediaVersion) || (previous.title === next.title && previous.ownerName === next.ownerName && previous.duration === next.duration);
 }
 

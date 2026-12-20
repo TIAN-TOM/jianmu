@@ -12,7 +12,7 @@ import { hasOfficialContent, isOfficialDone, needsVideoInfo, type PacedOutcome, 
 import type { TriageVerdict } from "../../../core/triage/groups.ts";
 import { findItem, sameListedVideo, triageRef, withList, withOfficial, withUnavailable, type OfficialMap, type OfficialRecord, type TriageItem, type TriageState } from "../../../core/triage/state.ts";
 import { videoKey, videoKeyOrNull, type VideoRef } from "../../../core/video-ref.ts";
-import type { BatchFailure } from "../../../shared/messages/batch.ts";
+import type { BatchFailure, TriageDisplay } from "../../../shared/messages/batch.ts";
 import type { OfficialSummaryView, TranscriptReply, VideoInfoView } from "../../../shared/messages/transcript.ts";
 import type { OfficialSummary, SiteFailure, VideoInfo } from "../../../sites/types.ts";
 import type { TriageStore } from "../../stores/triage.ts";
@@ -20,6 +20,7 @@ import type { TaskRunner } from "../../tasks.ts";
 import type { VerdictService } from "../overview/verdict.ts";
 import type { SiteAccess } from "../transcript/read.ts";
 import type { TranscriptService } from "../transcript/index.ts";
+import { displayFromCache, differentCreator } from "./watch-later-metadata.ts";
 
 export interface WatchLaterDeps {
   readonly triage: TriageStore;
@@ -35,6 +36,7 @@ export interface WatchLaterDeps {
 export interface ItemOutcome extends PacedOutcome {
   readonly requested: boolean;
   readonly official?: OfficialRecord;
+  readonly display?: TriageDisplay;
   readonly verdict?: TriageVerdict;
   readonly unavailable?: true;
   readonly failure?: (ReadFailure & BatchFailure) | null;
@@ -113,13 +115,19 @@ async function currentItem(deps: WatchLaterDeps, item: TriageItem, since: ClearE
   if (deps.guard.clearedSince(since, "cache")) return false;
   const state = await deps.triage.read();
   if (deps.guard.clearedSince(since, "cache") || !stillListed(state, item)) return false;
-  return !confirmed || confirmed[item.videoKey]?.fingerprint === state.official[item.videoKey]?.fingerprint;
+  return !confirmed || (confirmed[item.videoKey]?.fingerprint === state.official[item.videoKey]?.fingerprint &&
+    confirmed[item.videoKey]?.skipTranscriptCache === state.official[item.videoKey]?.skipTranscriptCache);
 }
 
 async function save(deps: WatchLaterDeps, item: TriageItem, record: OfficialRecord, since: ClearEpoch | undefined, requested: boolean, reason?: ReadFailure & BatchFailure): Promise<ItemOutcome> {
-  const saved = await deps.triage.update((current) => (stillListed(current, item) ? withOfficial(current, item.videoKey, record) : null), since);
+  const saved = await deps.triage.update((current) => {
+    if (!stillListed(current, item)) return null;
+    const next = current.official[item.videoKey]?.skipTranscriptCache ? { ...record, skipTranscriptCache: true as const } : record;
+    return withOfficial(current, item.videoKey, next);
+  }, since);
   if (!saved) return listGone(requested);
-  return reason ? { requested, official: record, failure: reason } : { requested, official: record };
+  const official = saved.official[item.videoKey] ?? record;
+  return reason ? { requested, official, failure: reason } : { requested, official };
 }
 
 async function settleFailure(deps: WatchLaterDeps, item: TriageItem, read: SiteFailure, since: ClearEpoch | undefined): Promise<ItemOutcome> {
@@ -129,7 +137,9 @@ async function settleFailure(deps: WatchLaterDeps, item: TriageItem, read: SiteF
     return saved ? { requested: true, unavailable: true, failure: reason } : listGone(true);
   }
   const fetchedAt = deps.now();
-  const record: OfficialRecord = read.code === "NEED_LOGIN" ? { status: "need-login", fetchedAt } : { status: "failed", reason: read.code, fetchedAt };
+  // 即使之前忽略过缓存，这次列表本身与新资料冲突也要请用户重读列表。
+  const code = read.code === "VIDEO_CHANGED" ? "TRIAGE_LIST_CHANGED" : read.code;
+  const record: OfficialRecord = code === "NEED_LOGIN" ? { status: "need-login", fetchedAt } : { status: "failed", reason: code, fetchedAt };
   return save(deps, item, record, since, true, reason);
 }
 
@@ -140,12 +150,11 @@ async function matchingCache(deps: WatchLaterDeps, ref: VideoRef, item: TriageIt
   if (!reply.ok) return reply;
   const { video, info, transcript } = reply.value;
   if (video !== item.videoKey || transcript.ref.video !== item.videoKey) return fail("NOT_CACHED");
-  if (info.channel && item.channel && info.channel.channelId !== item.channel.channelId) return fail("NOT_CACHED");
+  if (differentCreator(info.channel, item.channel)) return fail("NOT_CACHED");
   return reply;
 }
 
-async function fromCache(deps: WatchLaterDeps, ref: VideoRef, item: TriageItem): Promise<OfficialRecord | null> {
-  const reply = await matchingCache(deps, ref, item);
+function fromCache(deps: WatchLaterDeps, reply: TranscriptReply): OfficialRecord | null {
   const official = reply.ok ? reply.value.official : undefined;
   if (!official || !isOfficialDone(official)) return null;
   const { status, summary, outline, fingerprint } = official;
@@ -166,27 +175,41 @@ export async function fetchOfficial(deps: WatchLaterDeps, item: TriageItem, sinc
   if (!stillListed(state, item)) return listGone(false);
   const stored = state.official[key];
   if (isOfficialDone(stored)) return { requested: false, official: stored as OfficialRecord };
-  const cached = await fromCache(deps, ref, item);
-  if (cached && !needsVideoInfo(item)) return save(deps, item, cached, since, false);
+  const local = stored?.skipTranscriptCache ? fail("NOT_CACHED") : await matchingCache(deps, ref, item);
+  const cached = fromCache(deps, local);
+  const finish = async (record: OfficialRecord, requested: boolean): Promise<ItemOutcome> => {
+    const result = await save(deps, item, record, since, requested);
+    const display = result.official && local.ok && state.list ? displayFromCache(item, state.list.fetchedAt, local.value) : null;
+    return display ? { ...result, display } : result;
+  };
+  if (cached && !needsVideoInfo(item)) return finish(cached, false);
   if (!(await currentItem(deps, item, since))) return listGone(false);
   const site = deps.sites.service(PLATFORM);
   if (!site?.readOfficialSummary) return { requested: false, failure: failure("SITE_UNSUPPORTED") };
   const ctx = freshCtx(deps);
   let info = infoOfItem(ref, item);
+  let skipTranscriptCache = false;
   if (needsVideoInfo(item)) {
     const read = await site.readVideoInfo(ref, ctx);
     if (!(await currentItem(deps, item, since))) return listGone(true);
     if (!read.ok) return settleFailure(deps, item, read, since);
     info = read.value;
     if (videoKeyOrNull(info.ref) !== key || (item.mediaVersion && item.mediaVersion !== info.mediaVersion) ||
-        (item.channel && info.channel && info.channel.channelId !== item.channel.channelId)) {
+        differentCreator(info.channel, item.channel)) {
       return settleFailure(deps, item, { ok: false, code: "VIDEO_CHANGED" }, since);
     }
-    if (cached) return save(deps, item, cached, since, true);
+    // 列表没给 MID 时，列表与两边分别核对仍可能全通过。还要把同一 CID 上的两份作者直接比一次。
+    skipTranscriptCache = local.ok && differentCreator(local.value.info.channel, info.channel);
+    if (cached && skipTranscriptCache) {
+      const conflict = { status: "failed", reason: "VIDEO_CHANGED", fetchedAt: deps.now(), skipTranscriptCache: true } as const;
+      return save(deps, item, conflict, since, true, failure("VIDEO_CHANGED"));
+    }
+    if (cached) return finish(cached, true);
   }
   const summary = await site.readOfficialSummary(info, ctx);
   if (!summary.ok) return settleFailure(deps, item, summary, since);
-  return save(deps, item, await recordOf(summary.value, deps.now()), since, true);
+  const record = await recordOf(summary.value, deps.now());
+  return finish(skipTranscriptCache ? { ...record, skipTranscriptCache: true } : record, true);
 }
 
 /** 粗筛存的官方总结，有内容、记着指纹时才拿来写结论。提纲是从存储读回来的，形状不对的段丢掉，丢完没有内容就不用。 */
@@ -207,7 +230,7 @@ export function verdictMaterial(deps: WatchLaterDeps, confirmed: OfficialMap): (
     const key = videoKey(ref);
     if (key !== expected.videoKey) return fail("TRIAGE_LIST_CHANGED");
     const stored = storedOfficial(confirmed[key]);
-    const cached = await matchingCache(deps, ref, expected);
+    const cached = confirmed[key]?.skipTranscriptCache ? fail("NOT_CACHED") : await matchingCache(deps, ref, expected);
     if (!(await currentItem(deps, expected, since, confirmed))) return fail("TRIAGE_LIST_CHANGED");
     if (cached.ok) return stored ? ok({ ...cached.value, official: stored }) : cached;
     if (!stored) return fail("NO_OFFICIAL_SUMMARY");

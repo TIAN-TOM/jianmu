@@ -432,3 +432,30 @@ test("设置好 AI 服务回来再点「开始写结论」：上次「还没设�
   assert.equal(state.pending.value?.step, "verdict");
   assert.equal(state.verdictStatus.value, null);
 });
+
+test("补充资料只影响本轮屏幕上的空白，同一项的列表时间、媒体或作者变化时不再接收", async () => {
+  const video = KEYS[0]!;
+  const entry = { videoKey: video, title: "", ownerName: "新昵称", available: true, paidChecked: true, pageCount: 1,
+    mediaVersion: "7003", channel: { platform: "bilibili" as const, channelId: "9001" } };
+  const labels = { listAt: 1, mediaVersion: "7003", channelId: "9001", title: "课程", ownerName: "旧昵称" };
+  for (const patch of [{}, { listAt: 0 }, { mediaVersion: "123" }, { channelId: "456" }]) {
+    const list = { fetchedAt: 1, count: 1, items: [entry] };
+    const snapshot = { ...LISTED, list };
+    const fake = fakeApi(snapshot);
+    const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });
+    await state.load();
+    state.askOfficial();
+    state.confirm();
+    fake.emit({ type: "triage.started", step: "official", total: 1, skipped: 0, joined: false });
+    fake.emit({ type: "triage.item", step: "official", video, official: OFFICIAL, display: { ...labels, ...patch }, done: 1 });
+    const row = state.snapshot.value?.list?.items[0];
+    assert.equal(row?.title, Object.keys(patch).length ? "" : "课程");
+    assert.equal(row?.ownerName, "新昵称");
+    assert.equal(entry.title, "", "原列表不被改写");
+    assert.deepEqual(fake.posted, [{ type: "triage.start", step: "official", videos: [video] }]);
+    state.cleared();
+    assert.equal(state.snapshot.value?.list, null);
+    fake.emit({ type: "triage.item", step: "official", video, official: OFFICIAL, display: labels, done: 1 });
+    assert.equal(state.snapshot.value?.list, null);
+  }
+});

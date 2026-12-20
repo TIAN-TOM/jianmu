@@ -71,6 +71,8 @@ export const TRIAGE_ZH = {
     unsupported: "B 站不支持总结这个视频",
     needLogin: "请先在当前浏览器登录 B 站。",
     rateLimited: "B 站暂时限制了请求频率。请过几分钟再试。",
+    creatorChanged: "这个视频的 UP 主和本机记录不一致。请重新获取官方总结。",
+    listChanged: "视频信息和稍后再看列表不一致，这次没有获取官方总结。请重新读取列表。",
     failed: (cause: string) => `未能获取官方总结。${cause}请稍后再试。`,
   },
   counts: {

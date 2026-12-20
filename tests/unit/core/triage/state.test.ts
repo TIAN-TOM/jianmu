@@ -70,3 +70,13 @@ test("存储读出来是坏的也能用：缺字段、类型不对都回到空�
   assert.deepEqual(state.list?.items.map((video) => video.videoKey), [keyOf("A")]);
   assert.deepEqual(Object.keys(state.official), [keyOf("A")]);
 });
+
+test("缺作者编号的中间列表不能把甲的总结转给乙；同一 MID 的昵称变化不作冲突", () => {
+  const unknown = { ...item("A"), mediaVersion: "7003", paidChecked: true };
+  const first = { ...unknown, channel: { platform: "bilibili" as const, channelId: "101" } };
+  const second = { ...first, channel: { ...first.channel, channelId: "202" } };
+  const initial = withOfficial(withList(emptyState(), { items: [first] }), first.videoKey, OK());
+  assert.deepEqual(withList(initial, { items: [{ ...first, ownerName: "新名字" }] }).official[first.videoKey], OK());
+  const missing = withList(initial, { items: [unknown] });
+  assert.deepEqual(withList(missing, { items: [second] }).official, {});
+});

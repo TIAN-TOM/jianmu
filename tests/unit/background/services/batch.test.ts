@@ -1105,3 +1105,131 @@ test("标签页标题去掉站名后缀，空的用视频号顶上", () => {
   assert.equal(titleOfTab("一个视频_哔哩哔哩_bilibili", "BV"), "一个视频");
   assert.equal(titleOfTab("  ", "BV1Sample101"), "BV1Sample101");
 });
+
+test("速览列表没给 MID 时，先把缓存里的 UP 主和新视频信息对上。冲突后只有再次确认才查新的官方总结", async () => {
+  const { channel: _channel, ...item } = listItem(ids[0], { paidChecked: false, mediaVersion: "1200" });
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+    videoInfo: (ref) => ({ ok: true, value: sampleInfo(ref, { mediaVersion: "1200", channel: { platform: "bilibili", channelId: "202" } }) }),
+    officialSummary: officialOk,
+  });
+  const { service, page, cacheReads, harness } = setup({
+    site, respond: () => verdictReply(),
+    cachedSummary: (ref) => ok({
+      ...transcriptView(ref),
+      info: { ...transcriptView(ref).info, title: "缓存旧标题", author: "缓存旧作者", channel: { platform: "bilibili", channelId: "101" } },
+      official: { status: "ok", summary: "旧作者的总结", outline: [], fingerprint: "old" },
+    }),
+  });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  const first = tab.last("triage.item");
+  assert.equal(first?.failure?.code, "VIDEO_CHANGED");
+  assert.equal(first?.official?.status, "failed");
+  assert.equal(first?.official?.summary, undefined);
+  assert.equal(site.count("readVideoInfo"), 1);
+  assert.equal(site.count("readOfficialSummary"), 0);
+  assert.equal(harness.verdictAsks().length, 0);
+  assert.equal(cacheReads.length, 1);
+  await service.handle(confirmed("official"), tab.listener);
+  assert.equal(site.count("readVideoInfo"), 2);
+  assert.equal(site.count("readOfficialSummary"), 1);
+  assert.equal(cacheReads.length, 1, "同一项不再复用有冲突的缓存");
+  assert.equal((await service.state()).official[item.videoKey]?.summary, "官方摘要");
+  assert.equal(harness.verdictAsks().length, 0);
+  await service.handle(confirmed("verdict"), tab.listener);
+  assert.equal(harness.verdictAsks().length, 1);
+  const request = JSON.stringify(harness.verdictAsks()[0]?.request);
+  assert.ok(request.includes("官方摘要"));
+  assert.doesNotMatch(request, /旧作者|缓存旧标题|4321/);
+  assert.equal(cacheReads.length, 1);
+});
+
+test("速览只把已确认同一份的本机平台字幕资料补到本轮显示，不覆盖有值的名称，也不写回列表", async () => {
+  const item = listItem(ids[0], { title: "", ownerName: "新昵称", mediaVersion: "1200" });
+  const site = fakeSiteService({ watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }) });
+  const { service, page, cacheReads, harness } = setup({
+    site,
+    cachedSummary: (ref, version) => {
+      assert.equal(version, "1200");
+      return ok({
+        ...transcriptView(ref),
+        info: { title: "可核对的标题", author: "旧昵称", durationSec: 300, description: "不带给速览", channel: item.channel!,
+          segments: [{ index: 1, durationSec: 300, title: "第一段" }] },
+        official: { status: "ok", summary: "已存总结", outline: [], fingerprint: "same" },
+      });
+    },
+  });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  const shown = tab.last("triage.item")?.display;
+  assert.equal(shown?.title, "可核对的标题");
+  assert.equal(shown?.ownerName, undefined);
+  assert.doesNotMatch(JSON.stringify(shown), /旧昵称|不带给速览|4321/);
+  assert.equal((await service.state()).list?.items[0]?.title, "");
+  assert.equal((await service.state()).list?.items[0]?.ownerName, "新昵称");
+  assert.deepEqual(cacheReads, [item.videoKey]);
+  assert.equal(site.calls.length, 1);
+  assert.equal(harness.verdictAsks().length, 0);
+});
+
+test("作者冲突写入后重开，下一次确认避开旧缓存；若新详情连 CID 都变了，提示改为重读列表", async () => {
+  const { channel: _channel, ...item } = listItem(ids[0], { paidChecked: false });
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+    videoInfo: (ref) => ({ ok: true, value: sampleInfo(ref, { channel: { platform: "bilibili", channelId: "202" } }) }),
+    officialSummary: officialOk,
+  });
+  const cachedSummary = (ref: VideoRef) => ok({
+    ...transcriptView(ref),
+    info: { ...transcriptView(ref).info, channel: { platform: "bilibili" as const, channelId: "101" } },
+    official: { status: "ok" as const, summary: "旧记录", outline: [], fingerprint: "old" },
+  });
+  const first = setup({ site, cachedSummary });
+  const tab = first.page("initial");
+  await first.service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await first.service.handle(confirmed("official"), tab.listener);
+  const persisted = JSON.stringify(first.storage.data[STORAGE_KEY]);
+  assert.equal(tab.last("triage.item")?.official?.skipTranscriptCache, true);
+  for (const changed of [false, true]) {
+    const freshSite = fakeSiteService({
+      videoInfo: (ref) => ({ ok: true, value: sampleInfo(ref, { channel: { platform: "bilibili", channelId: "202" },
+        ...(changed ? { mediaVersion: "other" } : {}) }) }),
+      officialSummary: officialOk,
+    });
+    const again = setup({ site: freshSite, cachedSummary });
+    again.storage.data[STORAGE_KEY] = JSON.parse(persisted);
+    const reopened = again.page("reopened");
+    await again.service.handle(confirmed("official"), reopened.listener);
+    const record = reopened.last("triage.item")?.official;
+    assert.deepEqual(again.cacheReads, []);
+    assert.equal(freshSite.count("readVideoInfo"), 1);
+    assert.equal(freshSite.count("readOfficialSummary"), changed ? 0 : 1);
+    assert.equal(record?.skipTranscriptCache, true);
+    if (changed) assert.equal(record?.reason, "TRIAGE_LIST_CHANGED");
+    else assert.equal(record?.summary, "官方摘要");
+    assert.equal(again.harness.verdictAsks().length, 0);
+  }
+});
+
+test("没有可复用的本机总结时，照原流程取平台总结，不为核对其他缓存另开一轮", async () => {
+  const { channel: _channel, ...item } = listItem(ids[0], { paidChecked: false });
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+    officialSummary: officialOk,
+  });
+  const { service, page } = setup({
+    site, cachedSummary: (ref) => ok({
+      ...transcriptView(ref), info: { ...transcriptView(ref).info, channel: { platform: "bilibili", channelId: "101" } },
+    }),
+  });
+  const tab = page("reading");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  assert.equal(tab.last("triage.item")?.official?.summary, "官方摘要");
+  assert.equal(tab.last("triage.item")?.official?.skipTranscriptCache, true);
+  assert.equal(site.count("readVideoInfo"), 1);
+  assert.equal(site.count("readOfficialSummary"), 1);
+});

@@ -74,6 +74,8 @@ export const TRIAGE_EN: TriageText = {
     unsupported: "Bilibili doesn't summarise this video",
     needLogin: "Sign in to Bilibili in this browser first",
     rateLimited: "Bilibili is limiting requests. Wait a few minutes and try again.",
+    creatorChanged: "This video’s creator doesn’t match what Jianmu saved earlier. Fetch the official summary again.",
+    listChanged: "This video no longer matches your saved Watch Later list, so Jianmu didn’t fetch its summary. Load the list again.",
     failed: (cause) => `Couldn’t fetch the summary. ${cause} Try again later.`,
   },
   counts: {

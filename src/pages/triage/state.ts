@@ -6,8 +6,9 @@ import { describe, errorCopy, type Failure } from "../../core/errors.ts";
 import { hasOfficialContent, OFFICIAL_INTERVAL_MS, officialTodo, verdictTodo } from "../../core/triage/batch.ts";
 import { exportFileName, toMarkdown } from "../../core/triage/export.ts";
 import { hasVerdict, type GroupKey } from "../../core/triage/groups.ts";
-import type { TriageItem } from "../../core/triage/state.ts";
+import { triageRef, type TriageItem } from "../../core/triage/state.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
+import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { PortEvent } from "../../shared/messages.ts";
 import type { BatchFailure, TriageOut, TriageSnapshot, TriageStart, TriageStep } from "../../shared/messages/batch.ts";
 import type { OptionsSection } from "../../shared/messages/core.ts";
@@ -190,10 +191,21 @@ export function createTriageState(deps: TriageDeps): TriageState {
     const shown = current();
     const official = event.official ? { ...shown.official, [event.video]: event.official } : shown.official;
     const verdicts = event.verdict ? { ...shown.verdicts, [event.video]: event.verdict } : shown.verdicts;
-    const list =
+    let list =
       event.unavailable && shown.list
         ? { ...shown.list, items: shown.list.items.map((item) => (item.videoKey === event.video ? { ...item, available: false } : item)) }
         : shown.list;
+    const display = event.display;
+    if (event.step === "official" && display && list?.fetchedAt === display.listAt) {
+      list = { ...list, items: list.items.map((item) => {
+        if (item.videoKey !== event.video || item.mediaVersion !== display.mediaVersion || !item.channel || item.channel.platform !== triageRef(item.videoKey)?.platform ||
+          item.channel.channelId !== display.channelId || !item.available || !item.paidChecked || item.pageCount !== 1) return item;
+        return { ...item,
+          ...(!trimmedOrEmpty(item.title) && display.title ? { title: display.title } : {}),
+          ...(!trimmedOrEmpty(item.ownerName) && display.ownerName ? { ownerName: display.ownerName } : {}),
+        };
+      }) };
+    }
     snapshot.value = { ...shown, list, official, verdicts };
     if (event.unavailable && !canOrder(list?.items ?? [], verdicts)) order.reset();
     if (event.step === "verdict") {

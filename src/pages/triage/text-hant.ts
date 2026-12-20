@@ -71,6 +71,8 @@ export const TRIAGE_HANT: TriageText = {
     unsupported: "B 站不支援總結這部影片",
     needLogin: "請先在這個瀏覽器登入 B 站。",
     rateLimited: "B 站暫時限制了請求頻率。請等幾分鐘再試。",
+    creatorChanged: "這部影片的 UP 主與本機紀錄不一致。請重新取得官方總結。",
+    listChanged: "影片資訊與稍後再看清單不符，這次沒有取得官方總結。請重新讀取清單。",
     failed: (cause) => `無法取得官方總結。${cause}請稍後再試。`,
   },
   counts: {
