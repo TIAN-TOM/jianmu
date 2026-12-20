@@ -10,6 +10,7 @@ import { DAILY_FEATURES, featureDefines, FEATURE_GLOBALS, FEATURE_NAMES, RELEASE
 import { PAGE_PATHS } from "../src/shared/names.ts";
 import { youtubeRules } from "../src/sites/youtube/url.ts";
 import { buildFlagsRecord, clearBuildFlags, featuresFromArgs, writeBuildFlags } from "./lib/build-flags.mjs";
+import { dailyBundles } from "./lib/daily-build.mjs";
 import { bundlesFor } from "./lib/bundles.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,8 +31,8 @@ const promptText = {
 };
 
 // 构建标识：按进包的源码、提示词、页面外壳、清单模板和依赖版本的内容，加上这次构建开关的取值算，
-// 同一份源码、同一组开关两次构建得到同一个，后台和各页面注入同一个值。只换开关重新构建，标识也会变，
-// 页面才认得出后台是另一种构建。监听模式只在启动时算一次，各包各自重建时不会对不上。
+// 同一份源码、同一组开关两次构建得到同一个。日用包另外计算运行标识，见 lib/daily-build.mjs。
+// 发行和测试构建的监听模式只在启动时算一次，各包各自重建时不会对不上。
 const BUILD_INPUTS = ["src", "prompts", "static", "manifest.template.json", "package.json", "package-lock.json"];
 
 /** @param {string} path */
@@ -142,18 +143,21 @@ async function main() {
   const args = process.argv.slice(2);
   const features = featuresFromArgs(args);
   prepareOutput(features);
+  const daily = features === DAILY_FEATURES;
+  const options = bundleOptions(features);
+  const bundles = daily ? dailyBundles(options, OUT, filesUnder(OUT), () => buildId(features)) : options;
   if (args.includes("--watch")) {
     // 只盯打包入口；改 static/ 或清单模板要重新运行。
-    for (const options of bundleOptions(features)) {
+    for (const options of bundles) {
       const watcher = await context(options);
       await watcher.watch();
     }
-    writeBuildIdFile(features);
+    if (!daily) writeBuildIdFile(features);
     writeBuildFlags(features);
     console.log(`正在监听源码变化（${describeFeatures(features)}），开发者模式里加载 build/ 目录`);
   } else {
-    await Promise.all(bundleOptions(features).map((options) => build(options)));
-    writeBuildIdFile(features);
+    await Promise.all(bundles.map((options) => build(options)));
+    if (!daily) writeBuildIdFile(features);
     // 构建完才写记录：没跑完的构建没有记录，打包不认。
     writeBuildFlags(features);
     console.log(`构建完成：build/（${describeFeatures(features)}）`);
