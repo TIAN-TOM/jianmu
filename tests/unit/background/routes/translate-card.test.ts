@@ -496,3 +496,23 @@ test("已拒绝的重连端口即使没有主动断开，也会把停止权还�
   back.send({ type: "translate.stop" });
   assert.ok(await until(() => !!bg.ai.posts()[0]?.signal.aborted));
 });
+
+test("卡片在本页保留着未存下的译文，只发送仍然缺失的段落。跳过清单只接受本版的分段编号", async () => {
+  const bg = background(translated, 3);
+  const fp = await bg.prepare();
+  const source = await bg.send<TranscriptView>("card.transcript", { video: VIDEO, mode: "local" }, card());
+  assert.ok(source.ok);
+  const ids = source.value.transcript.segments.map((row) => row.id);
+  assert.ok(ids.length > 1);
+  const next = { ...pay(fp), pending: ids.length - 1, retained: ids.slice(0, 1) };
+  for (const retained of [null, [], [7], [""], [ids[0], ids[0]]]) assert.equal(isCardTranslation({ ...next, retained }), false);
+  assert.equal(isCardTranslation({ ...read(fp), retained: ids }), false);
+  assert.deepEqual(await final(bg.begin({ ...next, retained: ["unknown-id"] })), { type: "translate.refused", failure: { code: "VIDEO_CHANGED" } });
+  assert.equal(bg.ai.sent.length, 0);
+  const result = await final(bg.begin(next));
+  assert.ok(result.type === "translate.done" && result.state === "completed");
+  assert.equal(bg.ai.sent.length, 1);
+  const payload = JSON.stringify(bg.ai.sent[0]!.body);
+  assert.ok(!payload.includes(ids[0]!));
+  assert.ok(ids.slice(1).every((id) => payload.includes(id)));
+});

@@ -177,3 +177,74 @@ test("刷新后接上本标签页发起的任务，仍能停止。观察其他�
     assert.equal(latest().posted.length, canStop ? 2 : 1);
   }
 });
+
+test("已处理但没有存下的段落留在本页。切回双语只为缺的段数请求确认，不重复支付", () => {
+  const { model, latest, offer } = setup();
+  offer();
+  model.confirm(true, undefined, 1600);
+  latest().push(stored);
+  latest().push(running);
+  latest().push({ type: "translate.segments", fingerprint, translated: { b: "没有存下" }, saveFailed: true });
+  latest().push({ ...done, totalBatches: 2, failedBatches: 1, saveFailed: true });
+  model.choose("original");
+  model.choose("bilingual");
+  latest().push(stored);
+  latest().push(available);
+  assert.equal(model.translate.lines.value.b, "没有存下");
+  assert.equal(model.translate.progress.value.saveFailed, true);
+  assert.equal(model.translate.quote.value?.pending, 1);
+  model.arm(true, 2000);
+  model.confirm(true, undefined, 2600);
+  assert.deepEqual(latest().posted, [{ ...start, target: "en", pending: 1, retained: ["b"] }]);
+  latest().push(stored);
+  latest().push({ ...running, pending: 1 });
+  latest().push({ type: "translate.segments", fingerprint, translated: { c: "接下来的一句" } });
+  latest().push({ ...done, totalBatches: 1 });
+  assert.deepEqual(model.translate.lines.value, { ...stored.translated, b: "没有存下", c: "接下来的一句" });
+  assert.equal(model.translate.progress.value.saveFailed, true);
+  model.check();
+  latest().push({ ...stored, translated: { ...stored.translated, b: "已经存好", c: "接下来的一句" } });
+  latest().push({ ...available, pending: 0 });
+  assert.equal(model.translate.progress.value.saveFailed, false);
+  assert.equal(model.translate.quote.value, null);
+  assert.equal(model.translate.lines.value.b, "已经存好");
+});
+
+test("整理结果和目标语言分别保留。断线后不追发，清空或切换字幕时移除临时副本", () => {
+  for (const target of ["en", "tidy"]) {
+    const { model, latest, fake } = setup();
+    const operation = target === "tidy" ? model.tidy : model.translate;
+    const mode = target === "tidy" ? "tidy" : "translated";
+    model.choose(mode);
+    latest().push({ ...available, pending: 1, target });
+    model.arm(true, 1000);
+    model.confirm(true, undefined, 1550);
+    latest().push({ ...running, target, pending: 1 });
+    latest().push({ type: "translate.segments", fingerprint, translated: { a: "只有这一份" } });
+    latest().push({ ...done, saveFailed: true });
+    model.choose("original");
+    model.choose(mode);
+    latest().drop();
+    assert.ok(operation.progress.value.saveFailed);
+    assert.equal(operation.lines.value.a, "只有这一份");
+    assert.equal(fake.ports.length, 3);
+    if (target === "en") {
+      model.check();
+      latest().push({ ...available, pending: 1, target: "zh" });
+      assert.deepEqual(operation.lines.value, {});
+      assert.equal(operation.quote.value?.pending, 1);
+    }
+    model.check();
+    latest().push({ ...available, pending: 1, target });
+    assert.equal(operation.quote.value, null);
+    assert.equal(operation.lines.value.a, "只有这一份");
+    assert.ok(operation.progress.value.saveFailed);
+    model.bind(null);
+    model.bind(fingerprint);
+    model.choose(mode);
+    latest().push({ ...available, pending: 1, target });
+    assert.deepEqual(operation.lines.value, {});
+    assert.ok(!operation.progress.value.saveFailed);
+    assert.ok(operation.quote.peek());
+  }
+});

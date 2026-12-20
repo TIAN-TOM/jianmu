@@ -3,6 +3,7 @@ import type { ClearGuard } from "../../core/clear-guard.ts";
 import { fail, ok, type ErrorCode, type Result } from "../../core/errors.ts";
 import type { TextTarget } from "../../core/notes/records.ts";
 import { isOutputLang } from "../../core/output-lang.ts";
+import { MAX_ENTRIES } from "../../core/transcript/import-file.ts";
 import type { TaskView } from "../../core/tasks.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
 import type { TranslateIn, TranslateOut } from "../../shared/messages/translate.ts";
@@ -36,6 +37,11 @@ export function isCardTranslation(message: unknown): message is TranslateIn {
     keys.push("purpose");
   }
   if (message.storedOnly === true) return hasOnly(message, [...keys, "storedOnly"]);
+  if (Object.hasOwn(message, "retained")) {
+    const ids = message.retained;
+    if (!Array.isArray(ids) || !ids.length || ids.length > MAX_ENTRIES || !ids.every(isId) || new Set(ids).size !== ids.length) return false;
+    keys.push("retained");
+  }
   if (Object.hasOwn(message, "fromSec")) {
     if (!isBoundedSeconds(message.fromSec)) return false;
     keys.push("fromSec");
@@ -93,6 +99,7 @@ function bindCard(deps: CardTranslateDeps, port: Handle, tabId: number, message:
   return {
     tabId,
     pending: message.pending ?? 0,
+    ...(message.retained ? { retained: new Set(message.retained) } : {}),
     snapshot: () => source(false),
     admit: deps.cardLimits.admitGenerate,
     current: () => !changed(),

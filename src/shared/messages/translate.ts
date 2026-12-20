@@ -23,6 +23,8 @@ export type TranslateIn =
       readonly fingerprint?: string;
       readonly target?: TextTarget;
       readonly pending?: number;
+      /** 仅主动请求可带本页仍保留的分段编号，不能附正文或补发这些段落。 */
+      readonly retained?: readonly string[];
     }
   /** 停掉这个页面发起或接上的翻译。 */
   | { readonly type: "translate.stop" };

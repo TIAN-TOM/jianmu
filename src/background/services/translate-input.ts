@@ -22,6 +22,7 @@ export const TIDY_FEATURE = "tidy";
 export interface CardTranslation {
   readonly tabId: number;
   readonly pending: number;
+  readonly retained?: ReadonlySet<string>;
   readonly snapshot: () => Promise<Result<TranscriptSnapshot & { readonly target: TextTarget }>>;
   readonly current: () => boolean;
   /** 确认前的本机读取不检查模型配置。计费发送前和交回在途结果前都再核对。 */
@@ -132,7 +133,10 @@ export async function translationInput(deps: TranslateServiceDeps, video: VideoK
     const text = stored[hashes.get(segment.id) ?? ""];
     if (text) known[segment.id] = text;
   }
-  const todo = fromPlayback(segments.filter((segment) => !known[segment.id]), options.fromSec);
+  // 本页已经拿到但没有存下的结果不再收费。只接受当前版本确实存在的编号，不影响其他页面和持久化记录。
+  const retained = card?.retained;
+  if (retained) for (const id of retained) if (!hashes.has(id)) return fail("VIDEO_CHANGED");
+  const todo = fromPlayback(segments.filter((segment) => !known[segment.id] && !retained?.has(segment.id)), options.fromSec);
   return ok({ job, known, todo });
 }
 

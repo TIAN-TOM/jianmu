@@ -16,6 +16,7 @@ export type Quote = {
   readonly fingerprint: string;
   readonly target: TextTarget;
   readonly pending: number;
+  readonly retained?: readonly string[];
 };
 type Status = "idle" | "checking" | "ready" | "starting" | "running" | "stopping" | "stopped" | "failed" | "finished";
 interface Progress {
@@ -39,6 +40,22 @@ function createSession(api: Pick<PageApi, "connect">, video: VideoKey, kind: Ope
   const quote = signal<Quote | null>(null);
   let port: PagePort<"translate"> | undefined;
   let revision = 0;
+  // 仅在本张卡片、本版字幕的内存里保留未能写盘的批次。换语言时各用各的副本。
+  const unsaved = new Map<TextTarget, Lines>();
+
+  function restore(target: TextTarget, stored: Lines) {
+    const kept = { ...unsaved.get(target) };
+    for (const id of Object.keys(stored)) delete kept[id];
+    const retained = Object.keys(kept);
+    if (retained.length) unsaved.set(target, kept);
+    else unsaved.delete(target);
+    lines.value = { ...kept, ...stored };
+    return retained;
+  }
+
+  function keep(target: TextTarget, part: Lines) {
+    unsaved.set(target, { ...unsaved.get(target), ...part });
+  }
 
   function disconnect() {
     revision++;
@@ -57,12 +74,14 @@ function createSession(api: Pick<PageApi, "connect">, video: VideoKey, kind: Ope
     const ticket = ++revision;
     const received = new Set<string>();
     let stored: Lines = {};
+    const fresh: Record<string, string> = {};
     let started = false;
     // 本机批次先暂存，等到确认目标语言后再一起显示，不能拼接两个语言的缓存。
     quote.value = null;
+    const saveFailed = progress.peek().saveFailed;
     progress.value = confirmed
-      ? { ...blank(), phase: "starting", total: confirmed.pending, target: confirmed.target }
-      : { ...blank(), phase: "checking" };
+      ? { ...blank(), phase: "starting", total: confirmed.pending, target: confirmed.target, saveFailed }
+      : { ...blank(), phase: "checking", saveFailed };
     const consume = (event: TranslateOut | { readonly type: "port.error"; readonly code: ErrorCode }) => {
       if (ticket !== revision) return;
       const state = progress.peek();
@@ -77,7 +96,11 @@ function createSession(api: Pick<PageApi, "connect">, video: VideoKey, kind: Ope
           }
           if (!started) return fail("BACKGROUND_FAILED");
           lines.value = { ...lines.peek(), ...event.translated };
-          if (!event.stored) for (const id of Object.keys(event.translated)) received.add(id);
+          if (!event.stored) {
+            for (const id of Object.keys(event.translated)) received.add(id);
+            Object.assign(fresh, event.translated);
+            if (event.saveFailed && state.target) keep(state.target, event.translated);
+          }
           progress.value = { ...state, done: Math.min(received.size, state.total), saveFailed: state.saveFailed || !!event.saveFailed };
           return;
         }
@@ -87,9 +110,9 @@ function createSession(api: Pick<PageApi, "connect">, video: VideoKey, kind: Ope
           if (confirmed && (event.target !== confirmed.target || (!event.joined && event.pending > confirmed.pending))) return fail("SETTINGS_STALE");
           const observing = !(event.canStop ?? !event.joined);
           started = true;
-          lines.value = stored;
+          const retained = restore(event.target, stored);
           progress.value = {
-            ...blank(), target: event.target, total: event.pending, observing,
+            ...blank(), target: event.target, total: event.pending, observing, saveFailed: retained.length > 0,
             phase: state.phase === "stopping" && !observing ? "stopping" : "running",
           };
           return;
@@ -100,15 +123,18 @@ function createSession(api: Pick<PageApi, "connect">, video: VideoKey, kind: Ope
           disconnect();
           if (event.state === "completed" && !confirmed && !started) {
             if (event.fingerprint !== fingerprint || !matches(kind, target) || !countOf(pending)) return fail("BACKGROUND_FAILED");
-            lines.value = stored;
-            progress.value = { ...blank(), target, total: pending, phase: pending ? "ready" : "finished" };
-            if (pending) quote.value = { target, fingerprint, pending };
+            const retained = restore(target, stored);
+            const missing = Math.max(0, pending - retained.length);
+            progress.value = { ...blank(), target, saveFailed: retained.length > 0, total: missing, phase: missing ? "ready" : "finished" };
+            if (missing) quote.value = { target, fingerprint, pending: missing, ...(retained.length ? { retained } : {}) };
             return;
           }
-          if (!started && event.state === "completed" && confirmed) lines.value = stored;
+          if (!started && event.state === "completed" && confirmed) restore(confirmed.target, stored);
+          // 接上的任务可能只在收尾时报告存储失败，先保护整轮新结果，重读后移除已落盘的部分。
+          if (event.saveFailed && state.target) keep(state.target, fresh);
           const failed = event.state === "failed" || event.failedBatches > 0 || !!event.failure;
           progress.value = {
-            ...state, saveFailed: state.saveFailed || !!event.saveFailed,
+            ...state, saveFailed: !!event.saveFailed || (state.target ? unsaved.has(state.target) : state.saveFailed),
             phase: event.state === "canceled" ? "stopped" : failed ? "failed" : "finished",
             ...(event.failure ? { error: event.failure.code } : {}),
           };
@@ -123,7 +149,7 @@ function createSession(api: Pick<PageApi, "connect">, video: VideoKey, kind: Ope
     const sent = port.post({
       type: "translate.start", video, fingerprint, ...(kind === "tidy" ? { purpose: "tidy" } : {}),
       ...(confirmed
-        ? { target: confirmed.target, pending: confirmed.pending, ...(at !== undefined && at > 0 ? { fromSec: Math.floor(at) } : {}) }
+        ? { ...confirmed, ...(at !== undefined && at > 0 ? { fromSec: Math.floor(at) } : {}) }
         : { storedOnly: true }),
     });
     if (!sent && ticket === revision) fail("BACKGROUND_UNREACHABLE");
@@ -140,6 +166,7 @@ function createSession(api: Pick<PageApi, "connect">, video: VideoKey, kind: Ope
     reset() {
       disconnect();
       progress.value = blank();
+      unsaved.clear();
       lines.value = {};
     },
   };
