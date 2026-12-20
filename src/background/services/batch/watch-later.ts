@@ -10,8 +10,8 @@ import { officialFingerprint } from "../../../core/transcript/fingerprint.ts";
 import { isOutlineSection } from "../../../core/transcript/outline.ts";
 import { hasOfficialContent, isOfficialDone, needsVideoInfo, type PacedOutcome, type ReadFailure, type VerdictRequest } from "../../../core/triage/batch.ts";
 import type { TriageVerdict } from "../../../core/triage/groups.ts";
-import { findItem, triageRef, withList, withOfficial, withUnavailable, type OfficialRecord, type TriageItem, type TriageState } from "../../../core/triage/state.ts";
-import { videoKey, type VideoKey, type VideoRef } from "../../../core/video-ref.ts";
+import { findItem, sameListedVideo, triageRef, withList, withOfficial, withUnavailable, type OfficialMap, type OfficialRecord, type TriageItem, type TriageState } from "../../../core/triage/state.ts";
+import { videoKey, videoKeyOrNull, type VideoRef } from "../../../core/video-ref.ts";
 import type { BatchFailure } from "../../../shared/messages/batch.ts";
 import type { OfficialSummaryView, TranscriptReply, VideoInfoView } from "../../../shared/messages/transcript.ts";
 import type { OfficialSummary, SiteFailure, VideoInfo } from "../../../sites/types.ts";
@@ -95,33 +95,57 @@ export async function readList(deps: WatchLaterDeps, since: ClearEpoch | undefin
   const read = await site.readWatchLater(freshCtx(deps));
   if (!read.ok) return fail(read.code);
   const items = read.value.items.filter((item) => triageRef(item.videoKey) !== null);
+  // 全部条目都没认出来，不能拿来清空用户上次读到的列表和总结。
+  if (!items.length && (read.value.total !== 0 || read.value.dropped !== 0 || read.value.items.length)) return fail("MALFORMED");
   const fetchedAt = deps.now();
   const state = await deps.triage.update((current) => withList(current, { items, count: read.value.total, fetchedAt }), since);
   if (!state) return fail("LOCAL_DATA_CLEARED");
   return ok({ state, dropped: read.value.dropped + read.value.items.length - items.length });
 }
 
-// 只给还在列表里的视频存：读的工夫列表被清除了，就不写回、也不把存储重新建出来。
-async function save(deps: WatchLaterDeps, key: VideoKey, record: OfficialRecord, since: ClearEpoch | undefined, requested: boolean, reason?: ReadFailure & BatchFailure): Promise<ItemOutcome> {
-  const saved = await deps.triage.update((current) => (findItem(current, key) ? withOfficial(current, key, record) : null), since);
+// 列表可能换过。不能把上一版的总结或「不可用」标记写给同一编号的新内容。
+function stillListed(state: TriageState, item: TriageItem): boolean {
+  const current = findItem(state, item.videoKey);
+  return current !== null && current.available !== false && current.paidChecked === item.paidChecked && sameListedVideo(current, item);
+}
+
+async function currentItem(deps: WatchLaterDeps, item: TriageItem, since: ClearEpoch | undefined, confirmed?: OfficialMap): Promise<boolean> {
+  if (deps.guard.clearedSince(since, "cache")) return false;
+  const state = await deps.triage.read();
+  if (deps.guard.clearedSince(since, "cache") || !stillListed(state, item)) return false;
+  return !confirmed || confirmed[item.videoKey]?.fingerprint === state.official[item.videoKey]?.fingerprint;
+}
+
+async function save(deps: WatchLaterDeps, item: TriageItem, record: OfficialRecord, since: ClearEpoch | undefined, requested: boolean, reason?: ReadFailure & BatchFailure): Promise<ItemOutcome> {
+  const saved = await deps.triage.update((current) => (stillListed(current, item) ? withOfficial(current, item.videoKey, record) : null), since);
   if (!saved) return listGone(requested);
   return reason ? { requested, official: record, failure: reason } : { requested, official: record };
 }
 
-async function settleFailure(deps: WatchLaterDeps, key: VideoKey, read: SiteFailure, since: ClearEpoch | undefined): Promise<ItemOutcome> {
+async function settleFailure(deps: WatchLaterDeps, item: TriageItem, read: SiteFailure, since: ClearEpoch | undefined): Promise<ItemOutcome> {
   const reason: ReadFailure & BatchFailure = read.code === "MALFORMED" ? { code: read.code, reach: read.reach } : { code: read.code };
   if (UNAVAILABLE.has(read.code)) {
-    const saved = await deps.triage.update((current) => (findItem(current, key) ? withUnavailable(current, key) : null), since);
+    const saved = await deps.triage.update((current) => (stillListed(current, item) ? withUnavailable(current, item.videoKey) : null), since);
     return saved ? { requested: true, unavailable: true, failure: reason } : listGone(true);
   }
   const fetchedAt = deps.now();
   const record: OfficialRecord = read.code === "NEED_LOGIN" ? { status: "need-login", fetchedAt } : { status: "failed", reason: read.code, fetchedAt };
-  return save(deps, key, record, since, true, reason);
+  return save(deps, item, record, since, true, reason);
 }
 
-// 字幕缓存里已经有定论的官方总结（用户打开过这个视频）：直接用，不发请求。
-async function fromCache(deps: WatchLaterDeps, ref: VideoRef): Promise<OfficialRecord | null> {
-  const reply = await deps.transcript.get(ref, { mode: "cache-only" });
+// 字幕缓存和列表互相核对。媒体版本未知时保留本机资料，但不能当作此次读取的材料。
+async function matchingCache(deps: WatchLaterDeps, ref: VideoRef, item: TriageItem): Promise<TranscriptReply> {
+  if (!item.mediaVersion) return fail("NOT_CACHED");
+  const reply = await deps.transcript.get(ref, { mode: "cache-only", expectedMediaVersion: item.mediaVersion });
+  if (!reply.ok) return reply;
+  const { video, info, transcript } = reply.value;
+  if (video !== item.videoKey || transcript.ref.video !== item.videoKey) return fail("NOT_CACHED");
+  if (info.channel && item.channel && info.channel.channelId !== item.channel.channelId) return fail("NOT_CACHED");
+  return reply;
+}
+
+async function fromCache(deps: WatchLaterDeps, ref: VideoRef, item: TriageItem): Promise<OfficialRecord | null> {
+  const reply = await matchingCache(deps, ref, item);
   const official = reply.ok ? reply.value.official : undefined;
   if (!official || !isOfficialDone(official)) return null;
   const { status, summary, outline, fingerprint } = official;
@@ -129,35 +153,40 @@ async function fromCache(deps: WatchLaterDeps, ref: VideoRef): Promise<OfficialR
 }
 
 /**
- * 第一步的一项：粗筛里存过定论的、字幕缓存里已有定论的都不发请求。列表没确认过付费状态、或者缺媒体版本的，
+ * 第一步的一项：粗筛中已有定论或已核实的同版缓存可以直接用。列表没确认过付费状态、或者缺媒体版本的，
  * 先读一次视频信息；看不了就记下，不读官方总结。一次消息最多问平台两次，两项之间的间隔由批次的节奏保证。
  */
-export async function fetchOfficial(deps: WatchLaterDeps, key: VideoKey, since: ClearEpoch | undefined): Promise<ItemOutcome> {
+export async function fetchOfficial(deps: WatchLaterDeps, item: TriageItem, since: ClearEpoch | undefined): Promise<ItemOutcome> {
+  const key = item.videoKey;
   const ref = triageRef(key);
   if (!ref) return { requested: false, failure: failure("INVALID_REQUEST") };
   if (deps.guard.clearedSince(since, "cache")) return listGone(false);
   const state = await deps.triage.read();
   if (deps.guard.clearedSince(since, "cache")) return listGone(false);
-  const item = findItem(state, key);
-  if (!item) return listGone(false);
+  if (!stillListed(state, item)) return listGone(false);
   const stored = state.official[key];
   if (isOfficialDone(stored)) return { requested: false, official: stored as OfficialRecord };
-  const cached = await fromCache(deps, ref);
-  if (deps.guard.clearedSince(since, "cache")) return listGone(false);
-  if (cached) return save(deps, key, cached, since, false);
+  const cached = await fromCache(deps, ref, item);
+  if (cached && !needsVideoInfo(item)) return save(deps, item, cached, since, false);
+  if (!(await currentItem(deps, item, since))) return listGone(false);
   const site = deps.sites.service(PLATFORM);
   if (!site?.readOfficialSummary) return { requested: false, failure: failure("SITE_UNSUPPORTED") };
   const ctx = freshCtx(deps);
   let info = infoOfItem(ref, item);
   if (needsVideoInfo(item)) {
     const read = await site.readVideoInfo(ref, ctx);
-    if (deps.guard.clearedSince(since, "cache")) return listGone(true);
-    if (!read.ok) return settleFailure(deps, key, read, since);
+    if (!(await currentItem(deps, item, since))) return listGone(true);
+    if (!read.ok) return settleFailure(deps, item, read, since);
     info = read.value;
+    if (videoKeyOrNull(info.ref) !== key || (item.mediaVersion && item.mediaVersion !== info.mediaVersion) ||
+        (item.channel && info.channel && info.channel.channelId !== item.channel.channelId)) {
+      return settleFailure(deps, item, { ok: false, code: "VIDEO_CHANGED" }, since);
+    }
+    if (cached) return save(deps, item, cached, since, true);
   }
   const summary = await site.readOfficialSummary(info, ctx);
-  if (!summary.ok) return settleFailure(deps, key, summary, since);
-  return save(deps, key, await recordOf(summary.value, deps.now()), since, true);
+  if (!summary.ok) return settleFailure(deps, item, summary, since);
+  return save(deps, item, await recordOf(summary.value, deps.now()), since, true);
 }
 
 /** 粗筛存的官方总结，有内容、记着指纹时才拿来写结论。提纲是从存储读回来的，形状不对的段丢掉，丢完没有内容就不用。 */
@@ -168,23 +197,21 @@ function storedOfficial(record: OfficialRecord | undefined): OfficialSummaryView
   return hasOfficialContent(official) ? official : null;
 }
 
-const usable = (official: OfficialSummaryView | undefined): boolean =>
-  official?.status === "ok" && hasOfficialContent(official) && typeof official.fingerprint === "string";
-
 /**
- * 写结论取材料：字幕缓存里有这个视频就用缓存的，缓存里没有能用的官方总结时借粗筛存的那份；
+ * 写结论取材料：字幕缓存里有这个版本就用它的视频信息，官方总结优先用列表上展示的那份；
  * 不在缓存里就用粗筛存的列表和官方总结拼出来。都不向平台读，也不往字幕缓存里写。
  */
-export function verdictMaterial(deps: WatchLaterDeps): (ref: VideoRef) => Promise<TranscriptReply> {
-  return async (ref) => {
+export function verdictMaterial(deps: WatchLaterDeps, confirmed: OfficialMap): (ref: VideoRef, expected: TriageItem) => Promise<TranscriptReply> {
+  return async (ref, expected) => {
+    const since = deps.guard.epoch();
     const key = videoKey(ref);
-    const state = await deps.triage.read();
-    const item = findItem(state, key);
-    const stored = item ? storedOfficial(state.official[key]) : null;
-    const cached = await deps.transcript.get(ref, { mode: "cache-only" });
-    if (cached.ok) return usable(cached.value.official) || !stored ? cached : ok({ ...cached.value, official: stored });
-    if (!item || !stored) return fail("NO_OFFICIAL_SUMMARY");
-    return { ...fail("NOT_CACHED"), info: infoViewOf(item), official: stored };
+    if (key !== expected.videoKey) return fail("TRIAGE_LIST_CHANGED");
+    const stored = storedOfficial(confirmed[key]);
+    const cached = await matchingCache(deps, ref, expected);
+    if (!(await currentItem(deps, expected, since, confirmed))) return fail("TRIAGE_LIST_CHANGED");
+    if (cached.ok) return stored ? ok({ ...cached.value, official: stored }) : cached;
+    if (!stored) return fail("NO_OFFICIAL_SUMMARY");
+    return { ...fail("NOT_CACHED"), info: infoViewOf(expected), official: stored };
   };
 }
 
@@ -203,7 +230,7 @@ export interface VerdictRound {
  * 第二步的一项：登记一个粗筛写结论的任务，跟着这一轮的页面走，交给用官方总结写结论的服务。
  * 同一个视频别处正在写（另一个页面刚停下、还在等模型的那次）时不另发，记下来。
  */
-export async function writeVerdict(deps: WatchLaterDeps, { item, ref }: VerdictRequest, round: VerdictRound, material: (ref: VideoRef) => Promise<TranscriptReply>): Promise<ItemOutcome> {
+export async function writeVerdict(deps: WatchLaterDeps, { item, ref }: VerdictRequest, round: VerdictRound, material: ReturnType<typeof verdictMaterial>): Promise<ItemOutcome> {
   if (!ref) return { requested: false, failure: failure("INVALID_REQUEST") };
   const video = item.videoKey;
   const stopped: ItemOutcome = { requested: false, failure: failure("TASK_CANCELED") };
@@ -219,7 +246,8 @@ export async function writeVerdict(deps: WatchLaterDeps, { item, ref }: VerdictR
   }
   round.taskIds.add(taskId);
   try {
-    const result = await deps.verdict.fromOfficial(taskId, video, { since: round.since, read: material });
+    const result = await deps.verdict.fromOfficial(taskId, video, { since: round.since, read: (videoRef) => material(videoRef, item) });
+    if (!result.ok && result.code === "TRIAGE_LIST_CHANGED") return listGone(false);
     if (!result.ok) return { requested: true, failure: { ...failure(result.code), ...(result.said ? { said: result.said } : {}) } };
     const written = result.value.analysis.verdict;
     return written ? { requested: !result.value.fromCache, verdict: verdictView(written) } : { requested: true, failure: failure("EMPTY_VERDICT") };

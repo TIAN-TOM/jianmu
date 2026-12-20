@@ -7,7 +7,7 @@ import { waitOrStop } from "../../../core/concurrency.ts";
 import type { ErrorCode } from "../../../core/errors.ts";
 import { OFFICIAL_INTERVAL_MS, officialTodo, runOfficialBatch, runVerdictBatch, verdictTodo, type Outcome, type SleepFn } from "../../../core/triage/batch.ts";
 import { hasVerdict, type TriageVerdict } from "../../../core/triage/groups.ts";
-import type { TriageItem } from "../../../core/triage/state.ts";
+import { sameListedVideo, type TriageItem } from "../../../core/triage/state.ts";
 import type { VideoKey } from "../../../core/video-ref.ts";
 import type { KeepAlive } from "../../../platform/keepalive.ts";
 import { isQuotaError } from "../../../platform/storage.ts";
@@ -105,7 +105,6 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
   const { guard, timers, log } = deps;
   const concurrency = deps.concurrency ?? AI_CONCURRENCY;
   const source: WatchLaterDeps = { triage: deps.triage, sites: deps.sites, transcript: deps.transcript, tasks: deps.tasks, verdict: deps.verdict, guard, now: timers.now };
-  const material = verdictMaterial(source);
   let current: Run | null = null;
 
   // 两项之间的间隔按注入的计时器等，用户停止时马上结束。
@@ -191,9 +190,10 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
       log.error("速览处理一个视频失败", errorLabel(outcome.error));
       return emit(run, { type: "triage.item", step, video: item.videoKey, done, failure: { code: unexpected(outcome.error) } });
     }
-    if (outcome.listGone && !run.gone) {
+    if (outcome.listGone) {
       run.gone = true;
       run.halt.abort();
+      return;
     }
     const { official, verdict, unavailable, failure } = outcome;
     emit(run, {
@@ -221,18 +221,18 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
     emit(run, { type: "triage.started", step: "official", total: run.total, skipped: run.skipped, joined: false });
     const result = await runOfficialBatch({
       items: todo,
-      step: ({ item }) => deps.keepAlive.during(ITEM_KEEPALIVE_MS, () => fetchOfficial(source, item.videoKey, run.since)),
+      step: ({ item }) => deps.keepAlive.during(ITEM_KEEPALIVE_MS, () => fetchOfficial(source, item, run.since)),
       signal: run.halt.signal,
       intervalMs: OFFICIAL_INTERVAL_MS,
       sleep,
       now: timers.now,
       onResult: (item, outcome, done) => itemEvent(run, "official", item, outcome, done),
     });
-    const final = run.joined && !run.gone ? await state() : null;
-    if (guard.clearedSince(run.since, "cache")) run.gone = true;
+    const final = run.joined || run.gone ? await state() : null;
+    const cleared = guard.clearedSince(run.since, "cache") || (run.gone && !final?.list);
     emit(run, {
-      type: "triage.done", step: "official", done: result.done, total: result.total, ...stopOf(run, result.stop),
-      ...(run.gone ? { failure: { code: "TRIAGE_LIST_CLEARED" } } : final ? { state: { ...final, running: null } } : {}),
+      type: "triage.done", step: "official", done: result.done, total: result.total, ...stopOf(run, run.gone && !cleared ? "stopped" : result.stop),
+      ...(cleared ? { failure: { code: "TRIAGE_LIST_CLEARED" } } : final ? { state: { ...final, running: null } } : {}),
     });
   }
 
@@ -243,8 +243,17 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
     if (!withinConfirmation(todo, videos)) return refuse(run, "TRIAGE_LIST_CHANGED");
     if (todo.length > 0 && !(await deps.ai.configCheck()).ready) return refuse(run, "NO_AI_CONFIG");
     const round: VerdictRound = { id: run.id, gen: await deps.ai.freeze("verdict"), since: run.since, taskIds: run.taskIds, signal: run.halt.signal };
+    // 等模型配置时，用户可能已在别处刷新列表。视频键相同也可能换了正文或总结，开始前再核一次。
+    const latest = await deps.triage.read();
+    if (!latest.list || guard.clearedSince(run.since, "cache")) return refuse(run, "TRIAGE_LIST_CLEARED");
+    const currentItems = new Map(latest.list.items.map((item) => [item.videoKey, item]));
+    if (todo.some((item) => {
+      const now = currentItems.get(item.videoKey);
+      return !now || now.available === false || !sameListedVideo(item, now) || official[item.videoKey]?.fingerprint !== latest.official[item.videoKey]?.fingerprint;
+    })) return refuse(run, "TRIAGE_LIST_CHANGED");
     Object.assign(run, { total: todo.length, skipped: list.items.length - todo.length });
     emit(run, { type: "triage.started", step: "verdict", total: run.total, skipped: run.skipped, joined: false });
+    const material = verdictMaterial(source, official);
     const elsewhere: TriageItem[] = [];
     const result = await runVerdictBatch({
       items: todo,
@@ -262,7 +271,7 @@ export function createBatchService(deps: BatchServiceDeps): BatchService {
       const verdict = written[item.videoKey];
       if (verdict) emit(run, { type: "triage.item", step: "verdict", video: item.videoKey, done: run.done, verdict });
     }
-    emit(run, { type: "triage.done", step: "verdict", done: result.done, total: result.total, ...stopOf(run, null) });
+    emit(run, { type: "triage.done", step: "verdict", done: result.done, total: result.total, ...stopOf(run, run.gone ? "stopped" : null) });
   }
 
   function join(run: Run, step: TriageStep, listener: BatchListener): void {

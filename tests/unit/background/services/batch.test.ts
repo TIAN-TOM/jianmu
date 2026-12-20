@@ -69,6 +69,8 @@ interface Options {
   readonly pageRead?: (ref: VideoRef) => TranscriptReply | { readonly later: "ad" | "video-changed" | "no-page" };
   /** 只看本机的读取：为真时本机有这个视频的字幕；不给时本机什么都没有。 */
   readonly cached?: (ref: VideoRef) => boolean;
+  /** 速览是否把需要核对的媒体版本交给了本机缓存。 */
+  readonly cachedSummary?: (ref: VideoRef, expectedMediaVersion: string | undefined) => TranscriptReply;
 }
 
 /** 一句话的字幕：概览一块就做完。 */
@@ -101,9 +103,10 @@ function setup(options: Options = {}) {
       if (code) return fail(code as never);
       return ok({ view: transcriptView(ref), generation: 0 });
     },
-    async get(ref, { mode }): Promise<TranscriptReply> {
+    async get(ref, { mode, expectedMediaVersion }): Promise<TranscriptReply> {
       cacheReads.push(videoKey(ref));
       if (options.cacheGate) await options.cacheGate;
+      if (mode === "cache-only" && options.cachedSummary) return options.cachedSummary(ref, expectedMediaVersion);
       return mode === "local" && options.cached?.(ref) ? ok(transcriptView(ref)) : fail("NOT_CACHED");
     },
   };
@@ -195,6 +198,174 @@ test("读列表：只读一次稍后再看，只收第 1 P，存进本机；之�
   const state = await service.state();
   assert.equal(state.list?.items.length, 2);
   assert.equal(site.count("readWatchLater"), 1);
+});
+
+test("刷新时拿到坏列表保留本机列表和总结，确认列表真空后才更新为空", async () => {
+  const item = listItem(ids[0]);
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+    officialSummary: officialOk,
+  });
+  const { service, storage, page } = setup({ site });
+  const tab = page("p1");
+  const refresh = () => service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await refresh();
+  await service.handle(confirmed("official"), tab.listener);
+  const before = structuredClone(storage.data[STORAGE_KEY]);
+  for (const bad of [
+    { total: 1, dropped: 0, items: [] },
+    { total: 0, dropped: 1, items: [] },
+    { total: 1, dropped: 0, items: [{ ...item, videoKey: keyOf(ids[0], 2) }] },
+  ]) {
+    site.script.watchLater = () => ({ ok: true, value: bad });
+    await refresh();
+    assert.equal(tab.last("triage.done")?.failure?.code, "MALFORMED");
+    assert.deepEqual(storage.data[STORAGE_KEY], before);
+  }
+  site.script.watchLater = () => ({ ok: true, value: { total: 0, dropped: 0, items: [] } });
+  await refresh();
+  const state = await service.state();
+  assert.deepEqual(state.list?.items, []);
+  assert.deepEqual(state.official, {});
+});
+
+test("正在问上个版本的官方总结时列表改版：旧的成功和失败都不能覆盖新版本", async () => {
+  for (const late of [officialOk(), failed("UNPLAYABLE"), failed("NETWORK")]) {
+    const hold = deferred();
+    const item = listItem(ids[0]);
+    const site = fakeSiteService({
+      watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+      officialSummary: async () => (await hold.promise, late),
+    });
+    const { service, storage, page } = setup({ site });
+    const tab = page("p1");
+    await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+    const pending = service.handle(confirmed("official"), tab.listener);
+    assert.ok(await until(() => site.count("readOfficialSummary") === 1));
+    const state = storage.data[STORAGE_KEY] as { list: { items: WatchLaterItem[] } };
+    state.list.items = [{ ...item, mediaVersion: "新版本" }];
+    const fresh = structuredClone(state);
+    hold.resolve();
+    await pending;
+    assert.deepEqual(storage.data[STORAGE_KEY], fresh);
+    const done = tab.last("triage.done");
+    assert.equal(done?.stop, "stopped");
+    assert.equal(done?.failure, undefined, "仍有新列表，不应误报清空");
+    assert.deepEqual(done?.state?.list?.items.map((entry) => entry.mediaVersion), ["新版本"]);
+  }
+});
+
+test("两个步骤都只用同一媒体版本的缓存，不能拿上一个版本的总结生成新结论", async () => {
+  const item = listItem(ids[0], { mediaVersion: "新版" });
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+    officialSummary: officialOk,
+  });
+  const versions: (string | undefined)[] = [];
+  const { service, page, harness } = setup({
+    site, respond: () => verdictReply(),
+    cachedSummary: (ref, version) => {
+      versions.push(version);
+      if (version === item.mediaVersion) return fail("NOT_CACHED");
+      return ok({ ...transcriptView(ref), official: { status: "ok", summary: "旧版摘要", outline: [], fingerprint: "old" } });
+    },
+  });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  assert.equal(site.count("readOfficialSummary"), 1);
+  assert.equal((await service.state()).official[item.videoKey]?.summary, "官方摘要");
+  await service.handle(confirmed("verdict"), tab.listener);
+  assert.deepEqual(versions, ["新版", "新版"]);
+  assert.equal(harness.verdictAsks().length, 1);
+  assert.ok(!JSON.stringify(harness.verdictAsks()).includes("旧版摘要"));
+});
+
+test("列表没有可靠的付费结论：即便有缓存，平台说付费也必须停下", async () => {
+  const item = listItem(ids[0], { paidChecked: false });
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+    videoInfo: () => failed("UNPLAYABLE"),
+  });
+  const { service, page } = setup({
+    site,
+    cachedSummary: (ref) => ok({ ...transcriptView(ref), official: { status: "ok", summary: "旧版摘要", outline: [], fingerprint: "old" } }),
+  });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  assert.equal(site.count("readVideoInfo"), 1);
+  assert.equal(site.count("readOfficialSummary"), 0);
+  const state = await service.state();
+  assert.equal(state.list?.items[0]?.available, false);
+  assert.equal(state.official[item.videoKey], undefined);
+});
+
+test("已确认免费且媒体版本一致：复用本机总结，不再读视频信息或另问平台", async () => {
+  const item = listItem(ids[0]);
+  const site = fakeSiteService({ watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }) });
+  const { service, page } = setup({
+    site,
+    cachedSummary: (ref, version) => {
+      assert.equal(version, item.mediaVersion);
+      return ok({ ...transcriptView(ref), official: { status: "ok", summary: "同版的本机摘要", outline: [], fingerprint: "same" } });
+    },
+  });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  assert.equal(site.count("readVideoInfo"), 0);
+  assert.equal(site.count("readOfficialSummary"), 0);
+  assert.equal((await service.state()).official[item.videoKey]?.summary, "同版的本机摘要");
+});
+
+test("等待缓存或核对视频时列表已换版本：不继续替旧条目问平台", async () => {
+  for (const point of ["cache", "info"] as const) {
+    const hold = deferred();
+    const item = listItem(ids[0], { paidChecked: false });
+    const site = fakeSiteService({
+      watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+      videoInfo: async (ref) => {
+        if (point === "info") await hold.promise;
+        return { ok: true, value: sampleInfo(ref) };
+      },
+      officialSummary: officialOk,
+    });
+    const { service, storage, page, cacheReads } = setup({ site, ...(point === "cache" ? { cacheGate: hold.promise } : {}) });
+    const tab = page("p1");
+    await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+    const pending = service.handle(confirmed("official"), tab.listener);
+    assert.ok(await until(() => point === "cache" ? cacheReads.length === 1 : site.count("readVideoInfo") === 1));
+    const state = storage.data[STORAGE_KEY] as { list: { items: WatchLaterItem[] } };
+    state.list.items = [{ ...item, mediaVersion: "新版本" }];
+    hold.resolve();
+    await pending;
+    assert.equal(site.count("readVideoInfo"), point === "cache" ? 0 : 1);
+    assert.equal(site.count("readOfficialSummary"), 0);
+  }
+});
+
+test("速览和字幕缓存的总结指纹冲突：写结论沿用刚才列表上展示的那份", async () => {
+  const item = listItem(ids[0]);
+  const site = fakeSiteService({
+    watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+    officialSummary: officialOk,
+  });
+  let reads = 0;
+  const { service, page, harness } = setup({
+    site, respond: () => verdictReply(),
+    cachedSummary: (ref) => (++reads === 1 ? fail("NOT_CACHED") : ok({
+      ...transcriptView(ref), official: { status: "ok", summary: "冲突的另一份", outline: [], fingerprint: "different" },
+    })),
+  });
+  const tab = page("p1");
+  await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+  await service.handle(confirmed("official"), tab.listener);
+  await service.handle(confirmed("verdict"), tab.listener);
+  assert.equal(harness.verdictAsks().length, 1);
+  const submitted = JSON.stringify(harness.verdictAsks()[0]?.request);
+  assert.ok(submitted.includes("官方摘要"));
+  assert.ok(!submitted.includes("冲突的另一份"));
 });
 
 test("订阅读取进度只跟着正在跑的那一步，任务空闲时不读列表也不问平台", async () => {
@@ -539,6 +710,34 @@ test("写结论登记期间清空缓存，旧任务不能在清除后开始生�
   await writing;
   assert.equal(harness.verdictAsks().length, 0);
   assert.equal(harness.tasks.list().length, 0);
+});
+
+test("确认后同一个视频换版或总结改变：在登记前或取材料前发现，都不发模型请求", async () => {
+  for (const point of ["freeze", "register", "summary"] as const) {
+    const wait = deferred();
+    const item = listItem(ids[0]);
+    const site = fakeSiteService({
+      watchLater: () => ({ ok: true, value: { total: 1, dropped: 0, items: [item] } }),
+      officialSummary: officialOk,
+    });
+    const gate = point === "freeze" ? { freezeGate: wait.promise } : { registerGate: wait.promise };
+    const { service, storage, harness, page } = setup({ site, ...gate, respond: () => verdictReply() });
+    const tab = page("p1");
+    await service.handle({ type: "triage.start", step: "list" }, tab.listener);
+    await service.handle(confirmed("official"), tab.listener);
+    const writing = service.handle(confirmed("verdict"), tab.listener);
+    if (point !== "freeze") assert.ok(await until(() => tab.last("triage.started")?.step === "verdict"));
+    else await nextTurn();
+    const state = storage.data[STORAGE_KEY] as { list: { items: WatchLaterItem[] }; official: Record<string, { fingerprint: string }> };
+    if (point === "summary") state.official[item.videoKey]!.fingerprint = "changed";
+    else state.list.items = [{ ...item, mediaVersion: "新版本" }];
+    wait.resolve();
+    await writing;
+    assert.equal(harness.verdictAsks().length, 0);
+    assert.equal(harness.tasks.list().length, 0);
+    if (point === "freeze") assert.equal(tab.last("triage.refused")?.failure.code, "TRIAGE_LIST_CHANGED");
+    else assert.equal(tab.last("triage.done")?.stop, "stopped");
+  }
 });
 
 test("第二步：AI 服务没设置好时不开始", async () => {

@@ -1,6 +1,6 @@
 // 读用户自己的稍后再看列表，规整成粗筛用的条目。
 import { videoKey } from "../../core/video-ref.ts";
-import { trimmedOrEmpty } from "../../shared/guards.ts";
+import { isRecord, trimmedOrEmpty } from "../../shared/guards.ts";
 import type { SiteCtx, SiteResult, WatchLaterItem, WatchLaterList } from "../types.ts";
 import { isPlatformFileUrl, WATCH_LATER_URL, type BiliHttp } from "./http.ts";
 import { parseBvid } from "./url.ts";
@@ -35,7 +35,7 @@ const WATCH_LATER_TIMEOUT_MS = 15_000;
 const WATCHED_TO_END = -1;
 
 function positiveInt(value: unknown): number {
-  const number = Number(value);
+  const number = typeof value === "number" || typeof value === "string" ? Number(value) : 0;
   return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
 }
 
@@ -70,10 +70,10 @@ export function parseWatchLaterItem(raw: RawItem | null): WatchLaterItem | null 
     ...(cid ? { mediaVersion: cid } : {}),
     duration: positiveInt(raw.duration),
     progress: positiveInt(raw.progress),
-    finished: Number(raw.progress) === WATCHED_TO_END,
+    finished: raw.progress === WATCHED_TO_END || raw.progress === String(WATCHED_TO_END),
     pageCount: positiveInt(raw.videos) || positiveInt(raw.count) || 1,
     // 没给状态时算能看：宁可多问一次总结，也不把好视频标成失效。
-    available: paid !== "paid" && !(Number(raw.state) < 0),
+    available: paid !== "paid" && !((typeof raw.state === "string" || typeof raw.state === "number") && Number(raw.state) < 0),
     cover: httpsImageUrl(raw.pic),
     description: trimmedOrEmpty(raw.desc),
     addedAt: positiveInt(raw.add_at),
@@ -82,15 +82,20 @@ export function parseWatchLaterItem(raw: RawItem | null): WatchLaterItem | null 
   };
 }
 
-/** 把列表规整成内部结构。没有列表算空的；缺视频编号和重复的项丢掉，计入 dropped。 */
+/** 只有明确为空才能替换掉本机列表。缺视频编号和重复的项丢掉，全部认不出时按格式变化处理。 */
 export function parseWatchLater(data: unknown): SiteResult<WatchLaterList> {
-  if (typeof data !== "object" || data === null) return { ok: false, code: "MALFORMED", reach: "source", detail: "no-list-data" };
+  if (!isRecord(data)) return { ok: false, code: "MALFORMED", reach: "source", detail: "no-list-data" };
   const { count, list } = data as WatchLaterData;
+  const zero = count === 0 || count === "0";
+  if (!Array.isArray(list) && !(list == null && zero)) return { ok: false, code: "MALFORMED", reach: "source", detail: "no-list" };
   const rawList: readonly (RawItem | null)[] = Array.isArray(list) ? list : [];
   const items = new Map<string, WatchLaterItem>();
   for (const raw of rawList) {
     const item = parseWatchLaterItem(raw);
     if (item && !items.has(item.videoKey)) items.set(item.videoKey, item);
+  }
+  if (!items.size && (rawList.length || (count !== undefined && !zero))) {
+    return { ok: false, code: "MALFORMED", reach: "source", detail: "empty-list-conflict" };
   }
   return {
     ok: true,

@@ -207,6 +207,19 @@ test("没登录时本机缓存照常可用：命中缓存和只读缓存都不�
   assert.equal(h.ctxs.length, 0);
 });
 
+test("速览限定媒体版本时，旧缓存和旧内存记录均不能冒充新版本，也不因此向平台重读", async () => {
+  for (const mismatch of [true, false]) {
+    const h = harness({ site: { captions: () => ({ ok: true, value: [{ start: mismatch ? 900 : 30, duration: 1, text: "旧片里的台词" }] }) } });
+    await h.service.get(REF, { mode: "full" });
+    const before = h.site.calls.length;
+    const older = await h.service.get(REF, { mode: "cache-only", expectedMediaVersion: "另一个版本" });
+    assert.equal(!older.ok && older.code, "NOT_CACHED");
+    const same = await h.service.get(REF, { mode: "cache-only", expectedMediaVersion: sampleInfo(REF).mediaVersion });
+    assert.equal(same.ok, true);
+    assert.equal(h.site.calls.length, before);
+  }
+});
+
 test("只读缓存时语言对不上也算没有，不去平台读", async () => {
   const h = harness({ seed: [cachedRow(ZH)] });
   assert.deepEqual(await h.service.get(REF, { mode: "cache-only", lang: "en-US" }), { ok: false, code: "NOT_CACHED" });

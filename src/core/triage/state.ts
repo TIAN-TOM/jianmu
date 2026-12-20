@@ -100,16 +100,25 @@ export function normalizeState(raw: unknown): TriageState {
   return state;
 }
 
-// 换了一份列表：已经不在列表里的视频，连同它们的官方总结一起清掉，存储不会越积越多。
+/** 进度变了不影响视频身份。媒体编号不明时，连标题、作者和时长也要一致。 */
+export function sameListedVideo(previous: TriageItem | undefined, next: TriageItem): boolean {
+  if (!previous || previous.videoKey !== next.videoKey || previous.mediaVersion !== next.mediaVersion) return false;
+  if (previous.channel && next.channel && previous.channel.channelId !== next.channel.channelId) return false;
+  return Boolean(next.mediaVersion) || (previous.title === next.title && previous.ownerName === next.ownerName && previous.duration === next.duration);
+}
+
+// 换了一份列表：只保留仍在列表中、未换过内容且可用的官方总结。
 export function withList(
   state: unknown,
   { items = [], count = 0, fetchedAt = Date.now() }: ListUpdate = {},
 ): TriageState {
   const current = normalizeState(state);
-  const keep = new Set<string>(items.map((item) => item.videoKey));
+  const prior = new Map(current.list?.items.map((item) => [item.videoKey, item]));
   const official: Record<string, OfficialRecord> = {};
-  for (const [key, record] of Object.entries(current.official)) {
-    if (keep.has(key)) official[key] = record;
+  for (const item of items) {
+    const record = current.official[item.videoKey];
+    if (!record || item.available === false || item.paidChecked === false) continue;
+    if (sameListedVideo(prior.get(item.videoKey), item)) official[item.videoKey] = record;
   }
   return {
     ...current,
