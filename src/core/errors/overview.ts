@@ -55,7 +55,7 @@ export const OVERVIEW_ERROR_TEXT_EN: Readonly<Record<OverviewErrorCode, ErrorCop
   NO_ANALYSIS: { cause: "There’s no overview to complete yet.", next: "Click “Generate overview” first." },
   FAILED_CHUNKS_MISMATCH: {
     cause: "Jianmu couldn’t confirm that this overview matches the current subtitles and output language.",
-    impact: "Jianmu can't fill in just the failed parts, and no API credit was used.",
+    impact: "The failed parts can’t be retried separately. No API credit was used this time.",
     next: "Select “Regenerate overview” to start over.",
   },
   NO_OFFICIAL_SUMMARY: {

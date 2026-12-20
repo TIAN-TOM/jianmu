@@ -47,7 +47,7 @@ export const CARD_EN: CardText = {
 
   noCaptions: "No subtitles are available for this video. You can import a file under Subtitles.",
   needLogin: "Sign in to Bilibili to load subtitles, or import a subtitle file.",
-  notRead: "Select Load subtitles under Subtitles before generating an overview.",
+  notRead: "Select “Load subtitles” under Subtitles before generating an overview.",
   notVideo: "This isn't a video page.",
   loading: "Loading this video's summary…",
   loadTimeout: "Timed out loading this video's summary.",

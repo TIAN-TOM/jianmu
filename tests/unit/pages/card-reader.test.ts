@@ -1,13 +1,49 @@
 // 卡片阅读按视频创建。单独核对迟到回复、清理和从草稿进入下一步时不会多发请求。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { evidenceText } from "../../../src/pages/card/evidence-text.ts";
 import { createReader } from "../../../src/pages/card/reader.ts";
+import { readerText } from "../../../src/pages/card/reader-text.ts";
+import { cardText } from "../../../src/pages/card/text.ts";
+import { readingText } from "../../../src/pages/shared/reading-text.ts";
+import { setUiLanguage, uiLang } from "../../../src/pages/shared/ui-lang.ts";
 import { INITIAL, transcriptPatch } from "../../../src/pages/card/view.ts";
 import { createPageApi } from "../../../src/pages/shared/api.ts";
 import type { TranscriptView } from "../../../src/shared/messages/transcript.ts";
 import { deferred, nextTurn } from "../../helpers/deferred.ts";
 import { fakeRuntime } from "../../helpers/fake-runtime.ts";
 import { SAMPLE_KEY as video, SAMPLE_VIDEO_KEY as other } from "../../helpers/sample-videos.ts";
+
+test("卡片选读：英语章节数按视频总章数区分单复数", () => {
+  const previous = uiLang.peek();
+  try {
+    setUiLanguage("en", "en");
+    const { readCount } = readerText();
+    assert.equal(readCount(1, 1), "1/1 chapter");
+    assert.equal(readCount(1, 2), "1/2 chapters");
+    assert.equal(readCount(2, 16), "2/16 chapters");
+  } finally {
+    setUiLanguage(previous, previous);
+  }
+});
+
+test("选读说明讲清总章数和选中章数，字幕提示按当前语言引用实际按钮", () => {
+  const previous = uiLang.peek();
+  try {
+    for (const [lang, selection] of [
+      ["zh", "共 16 章，选读 2 章"],
+      ["zh-Hant", "共 16 章，選讀 2 章"],
+      ["en", "2 of 16 chapters"],
+    ] as const) {
+      setUiLanguage(lang, lang);
+      assert.equal(readingText().selection(2, 16), selection);
+      assert.ok(cardText().notRead.includes(readerText().load));
+      assert.ok(evidenceText().missing.includes(evidenceText().creator));
+    }
+  } finally {
+    setUiLanguage(previous, previous);
+  }
+});
 
 function transcript(fingerprint: string): TranscriptView {
   return {

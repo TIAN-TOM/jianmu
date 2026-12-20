@@ -20,7 +20,7 @@ export type CardFrameText = typeof CARD_FRAME_ZH;
 
 const CARD_FRAME_EN: CardFrameText = {
   button: "Explain a frame",
-  notice: "Your chosen model will receive a frame, its timestamp and, if available, the video title and nearby subtitle lines. Your model provider may charge for this or count it towards your quota.",
+  notice: "Your chosen model will receive one frame, its timestamp and, if available, the video title and nearby subtitles. Your provider may charge for this or count it towards your quota.",
   send: "Send a frame",
   capturing: "Capturing a frame…",
   thinking: "Explaining the frame…",

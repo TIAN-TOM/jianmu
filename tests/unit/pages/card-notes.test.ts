@@ -440,6 +440,7 @@ test("三种语言都能在读不到时间时指出同一个按钮名，英语�
     setUiLanguage(lang, "en");
     const t = notesPaneText();
     assert.ok(t.noTime.includes(t.pin));
+    assert.ok(t.stale.includes(t.cancelEdit), "冲突提示引用当前语言的取消编辑按钮");
     assert.ok(t.edit("4:05").includes("4:05"));
     assert.ok(t.waiting(2).includes("2"));
     if (lang === "en") assert.match(t.waitingOne, /one more draft\b/i);

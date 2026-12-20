@@ -32,6 +32,6 @@ export const READING_HANT: ReadingText = {
     const sec = seconds % 60;
     return ["約", min ? `${min} 分` : "", sec ? `${sec} 秒` : ""].filter(Boolean).join(" ");
   },
-  selection: (count: number, total: number) => count ? `選讀 ${count}/${total} 章` : "只看結論",
+  selection: (count: number, total: number) => count ? `共 ${total} 章，選讀 ${count} 章` : "只看結論",
   timingHint: "閱讀時間依結論、章節、金句和字幕摘錄的字數估算，不含回看影片和自行展開的原文。切換閱讀時間不會使用 API 額度。",
 };
