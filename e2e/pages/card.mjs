@@ -1266,7 +1266,13 @@ test("卡片：无需滚动时不显示末尾提示，文字变长再缩短时�
 test("卡片：短内容反复展开时，过渡中的高度不能让末尾提示反过来撑开卡片", async ({ open }) => {
   const page = await open(`${SAMPLE}#official`, { width: 360 });
   await page.setReducedMotion(false);
-  await page.waitFor("提纲按实际宽度测好", 'document.querySelector("#card-official .card-more") !== null');
+  // 系统字体不同，摘要可能恰好放得下三行。确认是否显示「展开全部」与实际裁切一致。
+  await page.evaluate("document.fonts.ready.then(() => true)");
+  await page.waitFor("提纲按实际宽度测好", `(() => {
+    const summary = document.querySelector("#card-official .card-reading");
+    const more = document.querySelector("#card-official .card-more");
+    return summary?.clientHeight > 0 && (summary.scrollHeight > summary.clientHeight + 1) === Boolean(more);
+  })()`);
   const height = await page.evaluate('document.getElementById("card").offsetHeight');
   for (let attempt = 0; attempt < 3; attempt++) {
     await page.click("#card-toggle");
