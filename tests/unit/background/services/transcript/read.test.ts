@@ -277,6 +277,26 @@ test("点名语言时超时：不再重拉一次列表重试", async () => {
   assert.equal(h.site.count("readCaptions"), 1);
 });
 
+test("核对同语种字幕也受原来的超时预算限制，超时不再换轨，已有的正文仍提示时间轴不符", async () => {
+  const h = harness({
+    site: {
+      tracks: () => ({ ok: true, value: [HANS, ZH, EN] }),
+      captions: (_info, track, ctx) => track === HANS
+        ? { ok: true, value: [{ start: 900, duration: 3, text: "首选文件" }] }
+        : untilAborted(ctx),
+    },
+  });
+  const pending = h.service.get(REF, { mode: "full" });
+  assert.ok(await until(() => h.site.count("readCaptions") === 2));
+  h.timers.advance(DOWNLOAD_BUDGET_MS);
+  const reply = view(await pending);
+  assert.equal(reply.subtitleMismatch, true);
+  assert.equal(reply.transcript.ref.lang, "zh-Hans");
+  assert.equal(h.site.count("readCaptions"), 2);
+  assert.equal(h.site.count("listCaptionTracks"), 1);
+  assert.deepEqual(await h.rows(), []);
+});
+
 test("内容失败（空文件、读取被拒）照旧试下一条", async () => {
   const h = harness({
     site: {

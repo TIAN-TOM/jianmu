@@ -3,7 +3,7 @@
 import { baseLang } from "../../core/transcript/language.ts";
 import { secondsOrNull } from "../../core/transcript/seconds.ts";
 import { videoKey } from "../../core/video-ref.ts";
-import { trimmedOrEmpty } from "../../shared/guards.ts";
+import { isRecord, trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CaptionTrack, Chapter, Cue, SiteCtx, SiteErrorCode, SiteResult, SiteService, VideoInfo } from "../types.ts";
 import { ABORTED, isCaptionFileUrl, PLAYER_URL, untilAborted, type BiliHttp } from "./http.ts";
 import { matchesMedia } from "./video-info.ts";
@@ -59,15 +59,19 @@ function fileUrlOf(raw: unknown): string | null {
   return isCaptionFileUrl(url) ? url : null;
 }
 
+const numberOf = (value: unknown): number | null =>
+  typeof value === "number" || trimmedOrEmpty(value) ? secondsOrNull(value) : null;
+
 function rowOf(raw: RawTrack | null): Row | null {
   const url = fileUrlOf(raw?.subtitle_url);
-  if (!url) return null;
-  const lang = String(raw?.lan || "");
-  const generated = Number(raw?.ai_status) > 0 || Number(raw?.ai_type) > 0 || lang.startsWith("ai-");
+  const lang = trimmedOrEmpty(raw?.lan);
+  if (!url || !lang) return null;
+  const type = numberOf(raw?.ai_type);
+  const generated = (numberOf(raw?.ai_status) ?? 0) > 0 || (type ?? 0) > 0 || lang.startsWith("ai-");
   return {
-    track: { trackId: lang, lang, label: String(raw?.lan_doc || lang), kind: generated ? "auto" : "human" },
+    track: { trackId: lang, lang, label: trimmedOrEmpty(raw?.lan_doc) || lang, kind: generated ? "auto" : "human" },
     url,
-    translated: lang.startsWith("ai-") && Number(raw?.ai_type) === 1,
+    translated: lang.startsWith("ai-") && type === 1,
   };
 }
 
@@ -124,37 +128,43 @@ export function parseChapters(data: unknown): Chapter[] {
   const list: readonly (RawLine | null)[] = Array.isArray(points) ? points : [];
   const chapters: Chapter[] = [];
   for (const point of list) {
-    const start = secondsOrNull(point?.from);
+    const start = numberOf(point?.from);
     if (start === null) continue;
-    const end = secondsOrNull(point?.to);
+    const end = numberOf(point?.to);
     chapters.push({ title: trimmedOrEmpty(point?.content), start, end: end !== null && end > start ? end : null });
   }
   return chapters.sort((left, right) => left.start - right.start);
 }
 
-/** 把字幕正文规整成内部结构，空白行丢掉。 */
-export function parseCues(payload: unknown): Cue[] {
+/** 空白行可以丢掉。正文或时间读不全时整份交给备用路线，避免把错位的字幕写进缓存。 */
+export function parseCues(payload: unknown): Cue[] | null {
   const body = (payload as { body?: unknown } | null)?.body;
-  const list: readonly (RawLine | null)[] = Array.isArray(body) ? body : [];
+  if (body == null) return [];
+  if (!Array.isArray(body)) return null;
+  const list: readonly (RawLine | null)[] = body;
   const cues: Cue[] = [];
   for (const line of list) {
-    const text = String(line?.content || "").trim();
+    if (typeof line?.content !== "string") return null;
+    const text = line.content.trim();
     if (!text) continue;
-    const start = Number(line?.from) || 0;
-    const end = Number(line?.to) || start;
-    cues.push({ text, start: Math.max(0, start), duration: Math.max(0, end - start) });
+    const start = numberOf(line.from);
+    const end = line.to == null ? start : numberOf(line.to);
+    if (start === null || start < (cues.at(-1)?.start ?? 0) || end === null || end < start) return null;
+    cues.push({ text, start, duration: end - start });
   }
   return cues;
 }
 
 function parsePlayer(data: unknown): Player {
-  const raw = (data as PlayerData | null)?.subtitle?.subtitles;
+  const subtitle = (data as PlayerData | null)?.subtitle;
+  const raw = subtitle?.subtitles;
+  const malformed = (subtitle != null && !isRecord(subtitle)) || (raw != null && !Array.isArray(raw));
   const rows = parseTracks(raw);
   return {
     tracks: rows.map((row) => row.track),
     urls: new Map(rows.map((row) => [row.track.trackId, row.url])),
     chapters: parseChapters(data),
-    unusable: rows.length === 0 && Array.isArray(raw) && raw.length > 0,
+    unusable: malformed || (rows.length === 0 && Array.isArray(raw) && raw.length > 0),
   };
 }
 
@@ -258,8 +268,11 @@ export function createCaptions(http: BiliHttp, deps: CaptionsDeps = {}): Caption
     const url = await fileUrl(info, track, ctx);
     if (!url.ok) return url;
     const file = await http.getFile(url.value, ctx);
-    if (file.ok && !matchesMedia(file.value, info)) return { ok: false, code: "MALFORMED", reach: "item", detail: "video-mismatch" };
-    if (file.ok) return { ok: true, value: parseCues(file.value) };
+    if (file.ok) {
+      if (!matchesMedia(file.value, info)) return { ok: false, code: "MALFORMED", reach: "item", detail: "video-mismatch" };
+      const cues = parseCues(file.value);
+      return cues ? { ok: true, value: cues } : { ok: false, code: "MALFORMED", reach: "item", detail: "caption-body" };
+    }
     // 地址多半过期了，记录删掉，下一次列轨拿新地址。调用方自己取消的不算。
     if (!KEEPS_RECORD.has(file.code) && !ctx.signal.aborted) records.delete(recordKey(info));
     return file;

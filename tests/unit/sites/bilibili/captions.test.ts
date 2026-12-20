@@ -118,6 +118,7 @@ test("字幕正文转成 {text, start, duration}", () => {
     ],
   });
 
+  assert.ok(cues);
   assert.equal(cues.length, 3, "空白字幕行丢掉");
   assert.deepEqual(cues[0], { text: "第一句", start: 0, duration: 2.5 });
   assert.equal(cues[1]?.text, "第二句");

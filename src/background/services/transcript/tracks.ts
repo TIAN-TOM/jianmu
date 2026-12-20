@@ -1,9 +1,10 @@
 // 选好字幕轨以后按顺序下载字幕文件。候选一条条试，不并发：同时向一个文件主机发好几个请求，碰上限流反而一起失败。
-// 只坏一个文件的（空文件、读取被拒、读不懂）照旧试下一条；超时、被限流、要登录这些换一条也一样，直接停。
+// 只坏一个文件的（空文件、地址过期、读不懂）照旧试下一条；超时、被平台拒绝、要登录这些换一条也一样，直接停。
 // 一次读取的所有下载共用一份总预算（点名语言时重新列轨后的那轮也算在内），从第一次下载开始算，
 // 到点中止这次读取的环境，剩不到 1 秒就不再开始新的一条。
 import { fail, type Failure } from "../../../core/errors.ts";
 import { baseLang } from "../../../core/transcript/language.ts";
+import { subtitleTimelineMismatch } from "../../../core/transcript/mismatch.ts";
 import type { CaptionTrack, Cue, SiteCtx, SiteResult, SiteService, VideoInfo } from "../../../sites/types.ts";
 import type { Timers } from "../../tasks.ts";
 
@@ -85,22 +86,34 @@ export type Downloaded =
   | { readonly ok: true; readonly track: CaptionTrack; readonly cues: readonly Cue[] }
   | { readonly ok: false; readonly failure: Failure; readonly relist: boolean };
 
+/** 用另一份字幕纠正时间轴，至少要有真实时间，空文件和时间全是零的占位数据都不算。 */
+export function fitsTimeline(cues: readonly Cue[], durationSec: number): boolean {
+  return cues.some((cue) => cue.start > 0 || cue.duration > 0) && !subtitleTimelineMismatch(cues, durationSec);
+}
+
 export async function downloadFirst({ site, info, candidates, ctx, budget }: DownloadInput): Promise<Downloaded> {
   // 试过的文件都是空的才报空文件；别的失败以最后一次为准。
   let last: Failure | null = null;
-  let relist = true;
+  let mismatch: Extract<Downloaded, { ok: true }> | null = null;
   for (const track of candidates) {
-    if (!budget.begin()) {
-      relist = false;
-      break;
-    }
+    // 已经有正文但时长明显不符时只再试一个同语种文件。没找到更可信的，保留原文和错配提示。
+    if (mismatch && baseLang(track.lang) !== baseLang(mismatch.track.lang)) continue;
+    if (!budget.begin()) return mismatch ?? { ok: false, failure: last ?? fail("EMPTY_CAPTION_FILE"), relist: false };
     const result = await site.readCaptions(info, track, ctx);
-    if (result.ok && result.value.length > 0) return { ok: true, track, cues: result.value };
-    if (budget.expired) return { ok: false, failure: fail("TIMEOUT", "download-budget"), relist: false };
-    if (result.ok) continue;
-    last = failureOf(result);
-    relist = tryNext(result);
-    if (!relist) break;
+    if (!result.ok && result.rejected) return { ok: false, failure: failureOf(result), relist: false };
+    if (budget.expired) return mismatch ?? { ok: false, failure: fail("TIMEOUT", "download-budget"), relist: false };
+    if (!result.ok) {
+      last = failureOf(result);
+      if (mismatch && result.code === "TIMEOUT") return mismatch;
+      if (!tryNext(result)) return { ok: false, failure: last, relist: false };
+      if (mismatch) return mismatch;
+      continue;
+    }
+    if (mismatch) return fitsTimeline(result.value, info.durationSec) ? { ok: true, track, cues: result.value } : mismatch;
+    if (!result.value.length) continue;
+    const found = { ok: true as const, track, cues: result.value };
+    if (!subtitleTimelineMismatch(result.value, info.durationSec)) return found;
+    mismatch = found;
   }
-  return { ok: false, failure: last ?? fail("EMPTY_CAPTION_FILE"), relist: relist && !budget.expired };
+  return mismatch ?? { ok: false, failure: last ?? fail("EMPTY_CAPTION_FILE"), relist: !budget.expired };
 }

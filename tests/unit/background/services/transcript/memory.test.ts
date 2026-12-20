@@ -179,6 +179,16 @@ test("刷新取回的字幕对不上、缓存里原来那份对得上：继续�
   assert.deepEqual(again.transcript.cues, good.transcript.cues, "之后读到的还是原来那份，没记进内存");
 });
 
+test("更新过媒体版本后重新读取的字幕时间不符：不能用旧版的缓存冒充当前字幕", async () => {
+  const h = harness({ site: autoOnly(120, () => 110) });
+  assert.equal(view(await h.service.get(REF, { mode: "full" })).subtitleMismatch, undefined);
+  h.site.script.videoInfo = infoOf(120, { mediaVersion: "next-video-version" });
+  h.site.script.captions = () => ({ ok: true, value: lines(900) });
+  const refreshed = failure(await h.service.get(REF, { mode: "full", fresh: true }));
+  assert.equal(refreshed.code, "SUBTITLE_MISMATCH");
+  assert.equal((await h.rows())[0]?.info.mediaVersion, sampleInfo(REF).mediaVersion, "旧记录不改");
+});
+
 test("缓存里有正常字幕、换到一条对不上的语言：报错并留着原来的字幕，不让两边各用一份", async () => {
   const h = harness({
     site: {
