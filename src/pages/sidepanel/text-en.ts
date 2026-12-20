@@ -1,3 +1,4 @@
+import { READING_EN } from "../shared/reading-text.ts";
 // 侧边栏的界面文案，英文这份。形状由简体那份（text-zh.ts）定，少一条、多一条或者函数签名不一样，类型检查就报错。
 // 构建开关保护的功能的文案不放这里，见 text-zh.ts 开头。模块顶层只放字面量和函数。
 import { plural } from "../../core/output-lang.ts";
@@ -110,39 +111,7 @@ export const PANEL_EN: PanelText = {
   },
 
   skim: {
-    brief: "In brief",
-    overviewRead: "By topic",
-    chronology: "In order",
-    checkCondition: "Check the conditions in this chapter.",
-    checkConclusion: "This chapter may not match the key takeaway. Check the video.",
-    checkPercent: (label) => `The subtitles don’t show “${label}” in this form. Check the figure in the key takeaway.`,
-    checkFigure: (claim, source) => `The summary says “${claim}”, but this chapter’s subtitles mention “${source}”. Check the original wording.`,
-    checkTimings: "These times differ widely. Check which result each time refers to.",
-    sourceText: "Transcript",
-    savedQuote: "Overview quote",
-    profiles: {
-      tutorial: { label: "How-to guide", first: "Preparation", second: "Steps", third: "Checks and troubleshooting" },
-      interview: { label: "Interview", first: "Questions and views", second: "Reasons and experience", third: "Disagreements" },
-      lesson: { label: "Study guide", first: "Concepts", second: "How it works", third: "Applications and examples" },
-      news: { label: "News brief", first: "Developments", second: "Statements and analysis", third: "Unconfirmed reports and forecasts" },
-      review: { label: "Review", first: "Who it suits", second: "Tests and comparisons", third: "Trade-offs" },
-      documentary: { label: "Documentary", first: "Background", second: "Personal accounts", third: "Turning points and impact" },
-    },
-    sections: { limits: "Conditions and corrections", points: "Key points", examples: "Examples and comparisons", context: "Related details" },
-    reviewVerdict: "Takeaway",
-    backToReading: "Back to reading",
-    readingTime: "Reading time",
-    shortRead: "30 sec",
-    mediumRead: "3 min",
-    deepRead: "10 min",
-    fullRead: "Full",
-    estimate: (seconds: number) => {
-      const min = Math.floor(seconds / 60);
-      const sec = seconds % 60;
-      return ["About", min ? `${min} min` : "", sec ? `${sec} sec` : ""].filter(Boolean).join(" ");
-    },
-    selection: (count: number, total: number) => count ? `${count} of ${plural(total, "chapter", "chapters")}` : "Takeaway only",
-    timingHint: "Reading time is based on the key takeaway, chapters, quotes and subtitle excerpts. It excludes playback and text you expand. Changing the reading time uses no API credit.",
+    ...READING_EN,
     saveAsNote: "Save as note",
     savedNote: "Saved",
     chapterCues: "Subtitles for this part",

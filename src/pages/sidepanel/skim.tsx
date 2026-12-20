@@ -1,3 +1,4 @@
+import { ReadingPicker } from "../shared/ui/reading-picker.tsx";
 import { Writing } from "../shared/ui/writing.tsx";
 import { Stamp } from "../shared/ui/time-links.tsx";
 import {unlockPanel} from "./unlock.ts";
@@ -21,8 +22,8 @@ import type { CueView } from "../../shared/messages/transcript.ts";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
 import { chapterChecks, contrastingChapter, missingPercent } from "./reading-checks.ts";
-import { readingExcerpts } from "./reading-excerpts.ts";
-import { readingLead, readingPlan, type ReadingTime } from "./reading-time.ts";
+import { selectReading } from "../shared/ui/reading-plan.tsx";
+import type { ReadingTime } from "./reading-time.ts";
 import { Icon } from "../shared/ui/icon.tsx";
 import { ChapterList } from "../shared/ui/chapter-list.tsx";
 import { CommentBlock, commentNotes, commentViewOfVerdict } from "../shared/ui/comment-block.tsx";
@@ -103,23 +104,6 @@ function loadedPage(video: VideoKey | null, tabId: number | null) {
 
 const pageForComments = FEATURE_COMMENTS ? loadedPage : null;
 
-function ReadingPicker({ time, choose }: { readonly time: ReadingTime; readonly choose: (seconds: ReadingTime) => void }) {
-  const t = panelText().skim;
-  const options = [[30, t.shortRead], [180, t.mediumRead], [600, t.deepRead], [0, t.fullRead]] as const;
-  return (
-    <div class="reading-time" role="group" aria-label={t.readingTime} title={t.timingHint}>
-      <span class="reading-label"><Icon name="task" />{t.readingTime}</span>
-      <div class="reading-options">
-        {options.map(([seconds, label]) => (
-          <button type="button" key={seconds} aria-pressed={seconds === time} onClick={() => choose(seconds)}>
-            {label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Chapters({
   panel,
   time,
@@ -167,46 +151,22 @@ function Chapters({
     if (!check) return topic;
     return { ...topic, notice: check === "timings" ? t.checkTimings : t.checkFigure(check.claim, check.source) };
   });
-  const plan = useMemo(() => {
-    if (!time) return null;
-    const summary = trimmedOrEmpty(analysis.verdict?.summary);
-    const detail = trimmedOrEmpty(analysis.verdict?.value);
-    const lead = readingLead(summary, detail);
-    const excerpts = time === 600 ? readingExcerpts(entries, groups, segments, matching && !partial) : [];
-    const selection = readingPlan(entries.map((entry, i) => ({
-      ...entry,
-      key: starts.includes(entry.startSec),
-      quote: excerpts[i]?.quote ?? "",
-    })), lead, time, videoTitle);
-    return { ...selection, excerpts };
-  }, [analysis, time, videoTitle, matching, partial, segments, t]);
-  const profile = plan?.profile ? t.profiles[plan.profile] : null;
+  const reading = useMemo(() => selectReading({
+    time, analysis, videoTitle, chapters: entries, groups, segments, matching: matching && !partial, starts, t,
+    render: (quote) => (
+      <div class="reading-source">
+        <span class="reading-source-label">{quote.source === "transcript" ? t.sourceText : t.savedQuote}</span>
+        <ul class="quotes reading-quote"><Quote panel={panel} quote={quote} /></ul>
+      </div>
+    ),
+  }), [analysis, time, videoTitle, matching, partial, segments, t, panel]);
   const comments = commentsOf?.(analysis.verdict) ?? null;
   const notes = notesOf && comments ? notesOf(comments, chapters.map((chapter) => chapter.timestampSeconds)) : undefined;
   return (
     <>
       {chapters.length > 0 ? (
         <ChapterList
-          reading={plan ? {
-            target: time,
-            indices: plan.indices,
-            section: (index) => {
-              const section = plan.sections.get(index);
-              if (section === "first" || section === "second" || section === "third") return profile?.[section];
-              return section && t.sections[section];
-            },
-            mode: time === 30 ? t.brief : time === 180 ? profile?.label ?? t.overviewRead : t.chronology,
-            caption: t.estimate(plan.seconds) + " · " + t.selection(plan.selected.size, entries.length),
-            excerpt: (index) => {
-              const quote = plan.excerpts[index];
-              return quote && plan.quotes.has(index) ? (
-                <div class="reading-source">
-                  <span class="reading-source-label">{quote.source === "transcript" ? t.sourceText : t.savedQuote}</span>
-                  <ul class="quotes reading-quote"><Quote panel={panel} quote={quote} /></ul>
-                </div>
-              ) : null;
-            },
-          } : undefined}
+          reading={reading}
           keyStarts={starts}
           partial={partial}
           notes={notes}
