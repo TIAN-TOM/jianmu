@@ -1380,9 +1380,13 @@ test("卡片：展开还没结束就滚到最后，过渡结束后能直接看�
     return true;
   })()`);
   await page.waitFor("正文已可滚动", 'document.querySelector("#card-body[data-scrollable]")?.clientHeight > 300');
+  const visibility = 'getComputedStyle(document.querySelector("#card-body .card-end")).visibility';
+  assert.equal(await page.evaluate(visibility), "hidden", "展开时短内容也可能暂时溢出，先保留空间但不占键盘焦点");
+  const height = await page.evaluate('document.getElementById("card-body").scrollHeight');
   await page.wheel(110, 340, 8000);
   await page.waitFor("第一次就已滚到最后", 'document.querySelector("#card-body[data-end]")');
   assert.equal(await page.evaluate('document.getElementById("card-sheet").hasAttribute("data-settled")'), false);
+  assert.equal(await page.evaluate(visibility), "visible", "真的滚到底就显示，不用等动画走完");
   await page.evaluate(`(${opening}.finish(), true)`);
   await page.waitFor("展开完毕", 'document.querySelector("#card-sheet[data-settled]")');
   const end = await page.evaluate(`(() => {
@@ -1397,6 +1401,7 @@ test("卡片：展开还没结束就滚到最后，过渡结束后能直接看�
     };
   })()`);
   assert.ok(end.gap <= 1 && end.visible && end.hit, JSON.stringify(end));
+  assert.equal(await page.evaluate('document.getElementById("card-body").scrollHeight'), height, "提示不改变滚动距离");
   await page.click(".card-end button");
   await page.waitFor("回到顶部", 'document.getElementById("card-body").scrollTop === 0');
 });

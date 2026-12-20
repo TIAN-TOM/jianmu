@@ -679,6 +679,11 @@ body:has(.card[data-collapsed="false"] .reader-pane:not([hidden]) .card-body[dat
   height: var(--card-pad);
 }
 
+/* 短正文在展开途中也会暂时溢出。没滚到底之前不让提示闪现或进入键盘焦点顺序。 */
+.card-sheet:not([data-settled]) .card-body:not([data-end]) .card-end {
+  visibility: hidden;
+}
+
 .card-end {
   display: flex;
   flex-wrap: wrap;
