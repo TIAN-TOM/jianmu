@@ -58,7 +58,9 @@ test("读到面板：视频信息、一条轨、正文，时长按下一句算�
   assert.ok(track);
   assert.deepEqual(rest, []);
   assert.deepEqual(track, { trackId: "panel:English (auto-generated)", lang: "en", label: "English (auto-generated)", kind: "auto" });
-  assert.deepEqual(okValue(await service.readCaptions(info, track, ctx)), [
+  const captions = await service.readCaptions(info, track, ctx);
+  assert.equal(captions.ok && captions.readVia, "panel");
+  assert.deepEqual(okValue(captions), [
     { start: 0, duration: 4, text: "First line" },
     { start: 4, duration: 5, text: "Second line" },
   ]);

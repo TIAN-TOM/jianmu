@@ -5,6 +5,7 @@
 import { fail, type Failure } from "../../../core/errors.ts";
 import { baseLang, guessSubtitleLanguage } from "../../../core/transcript/language.ts";
 import { subtitleTimelineMismatch } from "../../../core/transcript/mismatch.ts";
+import type { CaptionReadPath } from "../../../core/transcript/sources.ts";
 import type { CaptionTrack, Cue, SiteCtx, SiteResult, SiteService, VideoInfo } from "../../../sites/types.ts";
 import type { Timers } from "../../tasks.ts";
 
@@ -83,7 +84,7 @@ export interface DownloadInput {
 
 /** 失败时 relist 说明重新列轨拿新地址还可能读到：只坏了文件（地址可能过期了），预算也没用完。 */
 export type Downloaded =
-  | { readonly ok: true; readonly track: CaptionTrack; readonly cues: readonly Cue[] }
+  | { readonly ok: true; readonly track: CaptionTrack; readonly cues: readonly Cue[]; readonly readVia?: CaptionReadPath }
   | { readonly ok: false; readonly failure: Failure; readonly relist: boolean };
 
 /** 自动换掉有正文的字幕比首次选轨更保守。只剩开头或末尾、字数骤减、文字和语种矛盾时留着原文和警告。 */
@@ -125,9 +126,11 @@ export async function downloadFirst({ site, info, candidates, ctx, budget }: Dow
       if (mismatch) return mismatch;
       continue;
     }
-    if (mismatch) return canReplaceMismatch(mismatch.cues, result.value, info.durationSec, track.lang) ? { ok: true, track, cues: result.value } : mismatch;
+    const page = result.readVia === "player" || result.readVia === "panel" ? result.readVia : undefined;
+    const readVia = site.rules.captions === "service" ? "track" : page;
+    const found: Extract<Downloaded, { ok: true }> = { ok: true, track, cues: result.value, ...(readVia ? { readVia } : {}) };
+    if (mismatch) return canReplaceMismatch(mismatch.cues, result.value, info.durationSec, track.lang) ? found : mismatch;
     if (!result.value.length) continue;
-    const found = { ok: true as const, track, cues: result.value };
     if (!subtitleTimelineMismatch(result.value, info.durationSec)) return found;
     mismatch = found;
   }

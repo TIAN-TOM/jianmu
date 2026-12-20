@@ -5,8 +5,9 @@
 import { fail, type Failure } from "../../../core/errors.ts";
 import { transcriptFingerprint } from "../../../core/transcript/fingerprint.ts";
 import { pickTrack, pickTrackByLang } from "../../../core/transcript/pick-track.ts";
-import { videoKey, type Platform, type VideoKey, type VideoRef } from "../../../core/video-ref.ts";
-import type { CaptionTrack, Chapter, Cue, SiteCtx, SiteService, VideoInfo } from "../../../sites/types.ts";
+import { videoKey, videoKeyOrNull, type Platform, type VideoKey, type VideoRef } from "../../../core/video-ref.ts";
+import type { TranscriptFailure, TranscriptView } from "../../../shared/messages/transcript.ts";
+import type { CaptionTrack, Chapter, SiteCtx, SiteService, VideoInfo } from "../../../sites/types.ts";
 import type { Timers } from "../../tasks.ts";
 import type { OfficialRead } from "./official.ts";
 import { candidatesOf, downloadBudget, downloadFirst, failureOf, type DownloadBudget, type Downloaded } from "./tracks.ts";
@@ -45,10 +46,16 @@ export interface ReadGuides {
 
 /** official 是这次读取问的官方总结，读到视频信息以后才有，从不失败。 */
 export type SiteReadResult =
-  | { readonly ok: true; readonly record: TranscriptRecord; readonly official?: Promise<OfficialRead> | undefined }
-  | { readonly ok: false; readonly failure: Failure; readonly guides: ReadGuides; readonly official?: Promise<OfficialRead> | undefined };
+  | { readonly ok: true; readonly record: TranscriptRecord; readonly readVia?: TranscriptView["readVia"]; readonly official?: Promise<OfficialRead> | undefined }
+  | { readonly ok: false; readonly failure: TranscriptFailure; readonly guides: ReadGuides; readonly official?: Promise<OfficialRead> | undefined };
 
-const failed = (failure: Failure, guides: ReadGuides = {}, official?: Promise<OfficialRead>): SiteReadResult => ({ ok: false, failure, guides, official });
+// 只有通过 sameVideo、成功读到本次分段、失败仅影响字幕时才附上归属。不要从缓存补的标题推断归属。
+function failed(failure: Failure, guides: ReadGuides = {}, official?: Promise<OfficialRead>): SiteReadResult {
+  const { info, chapters } = guides;
+  const eligible = !failure.rejected && ["NO_CAPTIONS", "SUBTITLE_TRACK_MISSING", "EMPTY_CAPTION_FILE", "NETWORK", "TIMEOUT"].includes(failure.code);
+  const chapterVideo = eligible && chapters?.length && info && Number.isFinite(info.durationSec) && info.durationSec > 0 ? videoKeyOrNull(info.ref) : null;
+  return { ok: false, failure: chapterVideo ? { ...failure, chapterVideo } : failure, guides, official };
+}
 
 /** 平台回的视频信息是不是这个视频；认不出的算不是。 */
 export function sameVideo(info: VideoInfo, video: VideoKey): boolean {
@@ -110,7 +117,7 @@ export async function readFromSite({ site, ref, video, lang, fresh, knownTracks,
   const { track, cues } = downloaded;
   const fingerprint = await transcriptFingerprint(cues);
   const transcript = { ref: { video, kind: track.kind, lang: track.lang, fingerprint }, trackId: track.trackId, label: track.label, cues };
-  return { ok: true, record: recordOf(info, transcript, tracks, chapters), official };
+  return { ok: true, record: recordOf(info, transcript, tracks, chapters), official, readVia: downloaded.readVia };
 }
 
 interface Relist {
@@ -122,7 +129,7 @@ interface Relist {
 }
 
 // 重新列一次轨，在点名的语种里再试。重列本身读不成时报重列的错（被限流要让用户知道）；点名的那条轨没了交回 null。
-type Relisted = { readonly ok: true; readonly track: CaptionTrack; readonly cues: readonly Cue[]; readonly tracks: readonly CaptionTrack[] } | Extract<Downloaded, { ok: false }>;
+type Relisted = (Extract<Downloaded, { ok: true }> & { readonly tracks: readonly CaptionTrack[] }) | Extract<Downloaded, { ok: false }>;
 
 async function relistOnce({ site, info, lang, ctx, budget }: Relist): Promise<Relisted | null> {
   const relisted = await site.listCaptionTracks(info, ctx, { fresh: true });

@@ -6,6 +6,9 @@ import { SOURCE_LABELS_HANT } from "./sources-hant.ts";
 export const CAPTION_KINDS = Object.freeze(["human", "auto", "official-ai", "imported", "unconfirmed"] as const);
 export type CaptionKind = (typeof CAPTION_KINDS)[number];
 
+/** 这次实际读到正文的途径，和人工或自动生成等来源类别分开。只在本次读取的回复里传递。 */
+export type CaptionReadPath = "track" | "panel" | "player";
+
 // 播放器一条字幕都没有、改用官方总结附带的 AI 字幕时记的名字。
 export const OFFICIAL_SUBTITLE_LABEL = "B站官方总结里的 AI 字幕";
 

@@ -58,6 +58,7 @@ export type TranscriptRecord = CachedTranscript & { readonly transcript: StoredT
 
 /** 只算响应、从不进缓存的标记：时间轴对不上、刷新取回的对不上而留着原来的。 */
 export interface ViewMarks {
+  readonly readVia?: TranscriptView["readVia"];
   readonly subtitleMismatch?: true;
   readonly refreshMismatched?: true;
 }
@@ -175,6 +176,7 @@ export function viewOf(video: VideoKey, record: TranscriptRecord, fromCache: boo
     chapters: chaptersView(record.chapters),
     ...(record.official ? { official: officialView(record.official) } : {}),
     fromCache,
+    ...(!fromCache && !marks.subtitleMismatch && !marks.refreshMismatched && marks.readVia ? { readVia: marks.readVia } : {}),
     ...(marks.subtitleMismatch ? { subtitleMismatch: true } : {}),
     ...(marks.refreshMismatched ? { refreshMismatched: true } : {}),
   };
