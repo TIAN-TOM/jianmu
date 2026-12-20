@@ -4,7 +4,10 @@
 // 排在侧边栏之后：那时已经确认启用、登录了模拟的 B 站；页面测试里没有设置模型服务的密钥。
 import assert from "node:assert/strict";
 import { describe } from "../../src/core/errors.ts";
-import { PAGE_PATHS, SETTINGS_STORAGE_KEY } from "../../src/shared/names.ts";
+import { formatDuration } from "../../src/core/triage/export.ts";
+import { emptyState } from "../../src/core/triage/state.ts";
+import { parseWatchLater } from "../../src/sites/bilibili/watch-later.ts";
+import { PAGE_PATHS, SETTINGS_STORAGE_KEY, TRIAGE_STORAGE_KEY } from "../../src/shared/names.ts";
 import { FOURTH_VIDEO, watchLaterData } from "../fixtures.mjs";
 import { PROBE } from "../mock-server.mjs";
 import { TRIAGE_HANT } from "../../src/pages/triage/text-hant.ts";
@@ -248,5 +251,63 @@ test("速览页：繁体下读列表失败时，说明的原因、影响和下�
   } finally {
     await setLanguage(page, "zh");
     await openPage(PROBE.login);
+  }
+});
+
+test("速览页：缺少封面或图片损坏时保留视频链接和时长，筛选不重试坏图，更新地址后能显示新图", async ({ open }) => {
+  const from = await open("pages/gallery.html");
+  const key = JSON.stringify(TRIAGE_STORAGE_KEY);
+  const previous = await from.worker(`fixtureStore.area.get(${key})`);
+  const broken = "data:image/png;base64,AA==";
+  const parsed = parseWatchLater(watchLaterData());
+  assert.ok(parsed.ok);
+  const items = parsed.value.items.slice(0, 3).map((item, index) => ({
+    ...item,
+    cover: index === 0 ? broken : index === 1 ? "" : item.cover,
+  }));
+  const saved = { version: 1, list: { items, count: items.length, fetchedAt: Date.now() }, official: {} };
+  try {
+    await from.worker(`fixtureStore.area.set({[${key}]:${JSON.stringify(saved)}}).then(() => true)`);
+    const page = await open(PAGE_PATHS.triage, { width: WIDTH });
+    await page.waitFor("显示三条视频", 'document.querySelectorAll(".video").length === 3');
+    await page.evaluate('document.querySelector(".video-list").scrollIntoView(), true');
+    await page.waitFor("加载成功或换成占位", '[...document.querySelectorAll(".cover img")].every(img => img.naturalWidth > 0)');
+    const info = await page.evaluate(`Array.from(document.querySelectorAll(".video"), row => {
+      const cover = row.querySelector(".cover");
+      const img = cover.querySelector("img");
+      return {
+        link: cover.href === row.querySelector(".video-title").href && cover.target === "_blank" && cover.relList.contains("noopener") && cover.relList.contains("noreferrer"),
+        duration: cover.querySelector(".cover-duration")?.textContent,
+        decorative: cover.tabIndex === -1 && cover.getAttribute("aria-hidden") === "true",
+        placeholder: !!cover.querySelector(".cover-placeholder svg[aria-hidden=true]"),
+        image: img ? (img.naturalWidth > 0 ? "loaded" : "broken") : "none",
+      };
+    })`);
+    assert.ok(info.every(row => row.link && row.decorative));
+    assert.deepEqual(info.map(row => row.duration), items.map(item => formatDuration(item.duration)));
+    assert.deepEqual(info.map(row => [row.placeholder, row.image]), [[true, "none"], [true, "none"], [false, "loaded"]]);
+
+    // 把整组移出页面再切回来。即使封面组件重建，也不该再请求同一坏图。
+    await page.call(`url => {
+      window.failedCoverLoads = 0;
+      document.addEventListener("error", event => {
+        if (event.target instanceof HTMLImageElement && event.target.src === url) window.failedCoverLoads++;
+      }, true);
+    }`, broken);
+    await page.click('.filter[data-group="5"]');
+    await page.waitFor("空分组", '!document.querySelector(".video")');
+    await page.click('.filter[data-group="all"]');
+    await page.waitFor("占位立即恢复", 'document.querySelectorAll(".cover-placeholder").length === 2');
+    assert.equal(await page.evaluate("window.failedCoverLoads"), 0);
+
+    // 用原来的列表读取按钮更新同一条视频，模拟站点会提供可用的新地址。
+    await page.evaluate('document.querySelector(".video").dataset.originalRow = "true"');
+    await clickButton(page, "读取我的稍后再看");
+    await page.waitFor("同一行恢复正常封面", 'document.querySelector(".video[data-original-row] .cover img")?.naturalWidth > 0');
+    assert.equal(await page.evaluate('document.querySelector(".video[data-original-row] img").referrerPolicy'), "no-referrer");
+    assert.equal(await page.evaluate("window.failedCoverLoads"), 0);
+  } finally {
+    const restore = previous[TRIAGE_STORAGE_KEY] ?? emptyState();
+    await from.worker(`fixtureStore.area.set({[${key}]:${JSON.stringify(restore)}}).then(() => true)`);
   }
 });
