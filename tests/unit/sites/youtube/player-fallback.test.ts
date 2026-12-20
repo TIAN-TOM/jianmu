@@ -73,6 +73,7 @@ async function readAll(answers: Parameters<typeof ctxWith>[0]) {
 
 test("面板报没有入口：改问播放器取回的字幕，按播放器的轨标人工英文，交回前再核对一次页面上的视频", async () => {
   const { track, cues, asked, again } = await readAll({ captions: caught() });
+  assert.equal(cues?.ok && cues.readVia, "player");
   assert.deepEqual(track, { trackId: "panel:English", lang: "en", label: "English", kind: "human" });
   assert.deepEqual(okValue(cues!), [
     { start: 1, duration: 3, text: "sample line one" },
@@ -84,6 +85,7 @@ test("面板报没有入口：改问播放器取回的字幕，按播放器的�
 
 test("机器翻译的照用：语言标成译成的那种，来源记未确认", async () => {
   const { track, cues } = await readAll({ captions: caught({ translated: true, targetLang: "fr" }) });
+  assert.equal(cues?.ok && cues.readVia, "player");
   assert.deepEqual(track, { trackId: "panel:YouTube 文字稿（来源未确认）", lang: "fr", label: "YouTube 文字稿（来源未确认）", kind: "unconfirmed" });
   assert.equal(okValue(cues!).length, 2);
 });

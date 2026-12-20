@@ -318,14 +318,14 @@ export function createYoutubeService({ askTimeoutMs = ASK_TIMEOUT_MS, caughtCapt
       const player = snapshot.state === "no-entry" ? fromPlayer.get(ctx) : undefined;
       if (player?.ok && trackOfPlayer(player.value).trackId === track.trackId) {
         const changed = await stillSame(info.ref, ctx, askTimeoutMs, player.value.lines);
-        return changed ?? { ok: true, value: timedCues(player.value.lines, info.durationSec) };
+        return changed ?? { ok: true, value: timedCues(player.value.lines, info.durationSec), readVia: "player" };
       }
       const failure = failureOfState(snapshot);
       if (failure) return failure;
       // 面板上的轨换了（用户在面板里换了语言）：这份不是要的那条。
       if (trackOfPanel(snapshot).trackId !== track.trackId) return fail("UNAVAILABLE", "stale");
       const changed = await stillSame(info.ref, ctx, askTimeoutMs, snapshot.cues, snapshot);
-      return changed ?? { ok: true, value: cuesOf(snapshot) };
+      return changed ?? { ok: true, value: cuesOf(snapshot), readVia: "panel" };
     },
 
     ...(commentReader ? { readTopComments: commentReader(ask) } : {}),

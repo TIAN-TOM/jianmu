@@ -552,6 +552,7 @@ async function cardReadFlow(launcher, panel, worker, windowId) {
   if (mock.requests.slice(before).some((r) => r.path === TUBE_CAPTION_PATH || r.path === TUBE_TRACK_ADDRESS)) throw new Error("未经点击就请求字幕");
   await clickCard(page, card, "read-subtitles");
   await until("卡片读完本片文字稿", async () => (await textOf(card, ".reader-line")).includes(TUBE_VIDEOS[id].lines.at(-1)));
+  if (!(await textOf(card, ".reader-origin")).includes("YouTube 文字稿")) throw new Error("没有指明这次读到的是文字稿");
   await until("读完关闭站点的文字稿", () => evaluate(page, 'document.body.hasAttribute("data-e2e-panel-closed")'));
   await clickCard(page, card, "tab-questions");
   await clickCard(page, card, "tab-transcript");

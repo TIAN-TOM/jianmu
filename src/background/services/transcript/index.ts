@@ -113,6 +113,7 @@ interface ReadStart {
 }
 
 interface SettleOptions {
+  readonly readVia?: TranscriptView["readVia"];
   /** 对得上的写进缓存。视频信息是拿标题顶上的就不写。 */
   readonly persist: boolean;
   /** 只交给这次的调用方，缓存和内存都不碰。 */
@@ -207,7 +208,7 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
     const { persist, keep, late } = options;
     const stale = (): boolean => invalidated(video, start);
     const mismatch = timelineMismatch(record);
-    const marks = mismatch ? ({ subtitleMismatch: true } as const) : {};
+    const marks = mismatch ? ({ subtitleMismatch: true } as const) : { readVia: options.readVia };
     // 读取途中清除过本机数据或换过字幕文件，或者这份只给调用方：结果照样交回去，不写缓存，也不记进内存。
     if (options.callerOnly || stale()) return ok(viewOf(video, record, false, marks));
     async function save(candidate: TranscriptRecord, protect = keep): Promise<TranscriptReply> {
@@ -216,7 +217,7 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
       if (saved?.wrote && awaitingReplacement.delete(video)) deps.replaced?.(video);
       if (saved?.kept) return ok(viewOf(video, saved.kept, true));
       if (!stale()) memory.drop(video);
-      return ok(viewOf(video, candidate, false));
+      return ok(viewOf(video, candidate, false, candidate === record ? marks : {}));
     }
     if (!mismatch) return save(record);
     // 刷新、换语言时缓存里可能已有对得上的字幕：以它为准，免得页面和后台各用一份。导入的是用户自己选的，照样用它。
@@ -331,7 +332,7 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
     await markTried(video, cached.transcript.ref.fingerprint, start.since);
     if (!read.ok) return null;
     const attached = await officials.attach(video, read.record, read.official, start.since);
-    return settle(video, attached, "", start, { persist: true, late: read.official });
+    return settle(video, attached, "", start, { persist: true, late: read.official, readVia: read.readVia });
   }
 
   async function load(ref: VideoRef, video: VideoKey, lang: string, fresh: boolean, tabId: number | undefined, reading: InFlight["reading"], local = false): Promise<TranscriptReply> {
@@ -370,7 +371,7 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
     if (!read.ok) return afterFailure(video, read, cached, lang, start, tabId);
     // 用户导入了字幕时，点名语言读到的平台字幕只给这次的调用方：进了缓存或内存，之后没点名语言的读取就拿它顶掉导入的那份。
     const attached = await officials.attach(video, read.record, read.official, start.since);
-    return settle(video, attached, lang, start, { persist: true, callerOnly: imported !== null, late: read.official });
+    return settle(video, attached, lang, start, { persist: true, callerOnly: imported !== null, late: read.official, readVia: read.readVia });
   }
 
   // 只读缓存：缓存和内存里记着的那份，导入的文件不拿来组装，一个请求都不发。官方总结的占位只接还在路上的回填。

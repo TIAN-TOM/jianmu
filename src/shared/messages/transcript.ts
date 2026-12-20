@@ -4,7 +4,7 @@ import type { Failure } from "../../core/errors.ts";
 import type { LearningAnalysis, OverviewTranscriptBasis, TranscriptRef } from "../../core/notes/records.ts";
 import type { OutlineSection } from "../../core/transcript/outline.ts";
 import type { TranscriptSegment } from "../../core/transcript/segment.ts";
-import type { CaptionKind } from "../../core/transcript/sources.ts";
+import type { CaptionKind, CaptionReadPath } from "../../core/transcript/sources.ts";
 import type { ChannelRef, VideoKey } from "../../core/video-ref.ts";
 
 /**
@@ -92,6 +92,8 @@ export interface TranscriptView {
   /** 站点有官方总结这项能力时才有。 */
   readonly official?: OfficialSummaryView;
   readonly fromCache: boolean;
+  /** 本次直接读到正文的途径。导入文件和官方总结附带的字幕按 ref.kind 区分；读本机旧记录时不猜。 */
+  readonly readVia?: CaptionReadPath;
   /** 时间轴和视频时长对不上，可能不属于这个视频：照常给用，提示一句，不进缓存。 */
   readonly subtitleMismatch?: true;
   /** 刷新取回的字幕对不上，继续用原来那份。 */
@@ -100,12 +102,19 @@ export interface TranscriptView {
 
 /** 读不成字幕时，把已经知道的带回去：没有字幕时这些往往是这个视频唯一能看的内容。 */
 export interface TranscriptFailure extends Failure {
+  /** 只有本次读取已经确认了视频和分 P，并带回可用分段时才有。缓存标题不作归属依据。 */
+  readonly chapterVideo?: VideoKey;
   readonly info?: VideoInfoView;
   /** 视频信息也没读到（被限流、看不了）时，标签页的标题。 */
   readonly tabTitle?: string;
   readonly tracks?: readonly TrackView[];
   readonly chapters?: readonly ChapterView[];
   readonly official?: OfficialSummaryView;
+}
+
+/** 这类失败可能只影响字幕。身份冲突、未获授权、平台拒绝或限流时不借用分段。 */
+export function canKeepCreatorChapters(failure: Failure): boolean {
+  return !failure.rejected && ["NO_CAPTIONS", "SUBTITLE_TRACK_MISSING", "EMPTY_CAPTION_FILE", "NETWORK", "TIMEOUT"].includes(failure.code);
 }
 
 export type TranscriptReply = { readonly ok: true; readonly value: TranscriptView } | TranscriptFailure;

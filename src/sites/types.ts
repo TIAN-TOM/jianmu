@@ -3,7 +3,7 @@ import type { CommentBatch } from "../core/comment-text.ts";
 import type { SiteErrorCode, SiteFailureReach } from "../core/errors/site.ts";
 import type { OutputLang } from "../core/output-lang.ts";
 import type { OutlineSection } from "../core/transcript/outline.ts";
-import type { CaptionKind } from "../core/transcript/sources.ts";
+import type { CaptionKind, CaptionReadPath } from "../core/transcript/sources.ts";
 import type { TriageItem } from "../core/triage/state.ts";
 import type { ChannelRef, Platform, VideoRef } from "../core/video-ref.ts";
 
@@ -72,6 +72,8 @@ export type SiteFailure =
   | { ok: false; code: Exclude<SiteErrorCode, "MALFORMED">; retryAfterSec?: number; detail?: string; rejected?: true };
 
 export type SiteResult<T> = { ok: true; value: T } | SiteFailure;
+/** 经页面读取时，只有实际拿到正文的分支才知道走的是文字稿还是播放器。 */
+export type CaptionReadResult = { ok: true; value: Cue[]; readonly readVia?: CaptionReadPath } | SiteFailure;
 
 type R<T> = Promise<SiteResult<T>>;
 
@@ -118,7 +120,7 @@ export interface SiteService {
   // loginOptional：没登录也读（标题、作者、时长这些公开信息），只给显示和定模式用；别的读取照旧要登录。
   readVideoInfo(ref: VideoRef, ctx: SiteCtx, options?: { loginOptional?: boolean }): R<VideoInfo>;
   listCaptionTracks(info: VideoInfo, ctx: SiteCtx, options?: { fresh?: boolean }): R<CaptionTrack[]>; // 用户刷新和换语言时带 fresh
-  readCaptions(info: VideoInfo, track: CaptionTrack, ctx: SiteCtx): R<Cue[]>;
+  readCaptions(info: VideoInfo, track: CaptionTrack, ctx: SiteCtx): Promise<CaptionReadResult>;
   readOfficialSummary?(info: VideoInfo, ctx: SiteCtx): R<OfficialSummary>;
   readCreatorChapters?(info: VideoInfo, ctx: SiteCtx, options?: { fresh?: boolean }): R<Chapter[]>; // 和列轨一起带 fresh，分段跟着新的列表走
   readWatchLater?(ctx: SiteCtx): R<WatchLaterList>;
