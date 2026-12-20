@@ -43,7 +43,7 @@ export interface TranscriptDeps {
   readonly overviews: Pick<OverviewStore, "find">;
   readonly guard: ClearGuard;
   /** 视频信息没读到时拿标签页的标题显示。 */
-  readonly tabTitle: (tabId: number) => Promise<string | null>;
+  readonly tabTitle: (tabId: number, video: VideoKey) => Promise<string | null>;
   readonly timers: Pick<Timers, "now" | "setTimeout" | "clearTimeout">;
   readonly log: Log;
   /** 经页面读取的站要核对页面上还是不是这个视频，留给那时接上；直接向平台读的站靠视频信息核对和这次读取的绑定。 */
@@ -97,7 +97,7 @@ export interface TranscriptService {
 }
 
 // 这几种情况读不到视频信息，用标签页标题顶上。
-const TITLE_FALLBACK: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["NEED_LOGIN", "RATE_LIMITED", "UNPLAYABLE"]);
+const TITLE_FALLBACK: ReadonlySet<ErrorCode> = new Set<ErrorCode>(["NEED_LOGIN", "RATE_LIMITED", "UNPLAYABLE", "NETWORK", "TIMEOUT"]);
 
 /** 缓存里已有平台或导入的字幕：官方总结附带的字幕不顶替它。只认真进了缓存的，内存里记着的对不上的那份不算。 */
 const keepsCaptions = (current: CachedTranscript | null): current is TranscriptRecord => hasTranscript(current) && current.transcript.ref.kind !== "official-ai";
@@ -192,23 +192,20 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
     },
   });
 
-  async function guidesFailure(failure: TranscriptFailure, guides: ReadGuides, cached: CachedTranscript | null, tabId: number | undefined): Promise<TranscriptFailure> {
-    const info = guides.info ?? cached?.info;
-    const tabTitle = !info && tabId !== undefined && TITLE_FALLBACK.has(failure.code) ? await deps.tabTitle(tabId) : null;
-    return {
-      ...failure,
-      ...(info ? { info: infoView(info) } : {}),
-      ...(tabTitle ? { tabTitle } : {}),
-      ...(guides.tracks ? { tracks: tracksView(guides.tracks) } : {}),
-      ...(guides.chapters ? { chapters: chaptersView(guides.chapters) } : {}),
-    };
+  const invalidated = (video: VideoKey, start: ReadStart): boolean =>
+    guard.clearedSince(start.since, "cache") || memory.epoch() !== start.memory || generationOf(video) !== start.generation;
+
+  async function titleOf(tabId: number | undefined, video: VideoKey, start: ReadStart): Promise<string | null> {
+    if (tabId === undefined || invalidated(video, start)) return null;
+    const title = await deps.tabTitle(tabId, video);
+    return invalidated(video, start) ? null : title;
   }
 
   // 读到一份字幕以后：对得上的写缓存；对不上的只记在内存里，缓存里已有对得上的就以缓存为准。
   // keep：轮到写的那一刻缓存里已有的就留着它，交回它（官方总结附带字幕的兜底不顶替平台字幕）。
   async function settle(video: VideoKey, record: TranscriptRecord, lang: string, start: ReadStart, options: SettleOptions): Promise<TranscriptReply> {
     const { persist, keep, late } = options;
-    const stale = (): boolean => guard.clearedSince(start.since, "cache") || memory.epoch() !== start.memory || generationOf(video) !== start.generation;
+    const stale = (): boolean => invalidated(video, start);
     const mismatch = timelineMismatch(record);
     const marks = mismatch ? ({ subtitleMismatch: true } as const) : {};
     // 读取途中清除过本机数据或换过字幕文件，或者这份只给调用方：结果照样交回去，不写缓存，也不记进内存。
@@ -245,7 +242,7 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
   }
 
   async function fromImport(ref: VideoRef, video: VideoKey, imported: ImportRecord, cached: CachedTranscript | null, start: ReadStart, tabId: number | undefined): Promise<TranscriptReply> {
-    const title = !cached?.info && !imported.info && tabId !== undefined ? await deps.tabTitle(tabId) : null;
+    const title = !cached?.info && !imported.info ? await titleOf(tabId, video, start) : null;
     const { record, known } = await assembleImported(ref, video, imported, cached, title);
     // 视频信息是拿标题顶上的就不进缓存：别的读取会把它当成读到的视频信息。导入的文件一直在，下次再组装。
     return settle(video, record, "", start, { persist: known });
@@ -263,8 +260,17 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
     const official = read.official ? await read.official : undefined;
     const fallback = official ? await officials.fallback(video, read.failure, official, lang, read.guides) : null;
     if (fallback && !keepsCaptions(await cache.load(video))) return settle(video, fallback, "", start, { persist: true, keep: keepsCaptions });
-    const failure = await guidesFailure(read.failure, read.guides, cached, tabId);
-    return official ? { ...failure, official: officialView(official.record) } : failure;
+    const { failure, guides } = read;
+    const info = guides.info ?? cached?.info;
+    const tabTitle = !info && TITLE_FALLBACK.has(failure.code) ? await titleOf(tabId, video, start) : null;
+    return {
+      ...failure,
+      ...(info ? { info: infoView(info) } : {}),
+      ...(tabTitle ? { tabTitle } : {}),
+      ...(guides.tracks ? { tracks: tracksView(guides.tracks) } : {}),
+      ...(guides.chapters ? { chapters: chaptersView(guides.chapters) } : {}),
+      ...(official ? { official: officialView(official.record) } : {}),
+    };
   }
 
   // 命中缓存：过了重问时间的官方总结在后台重问，这次先交缓存里的；只有占位（上次先交了字幕）要等，

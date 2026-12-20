@@ -6,9 +6,9 @@ import { createApp } from "../../../../src/background/app.ts";
 import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { SETTINGS_STORAGE_KEY, TRANSCRIPT_MODES_KEY } from "../../../../src/shared/names.ts";
-import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, TUBE_ORIGIN, type FakeChromeOptions } from "../../../helpers/chrome.ts";
+import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, TUBE_ORIGIN, watchUrl, type FakeChromeOptions } from "../../../helpers/chrome.ts";
 import { failed, fakeSiteService, type SiteScript } from "../../../helpers/fake-site-service.ts";
-import { SAMPLE_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
+import { SAMPLE_ID, SAMPLE_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
 const TAB = 41;
 
@@ -124,11 +124,23 @@ test("内容脚本和认不出的扩展页面取不了字幕，卡片和内容�
 });
 
 test("没登录时取字幕只提示登录：带回标签页的标题，只问一次视频信息", async () => {
-  const { site, fake, send } = appOn({ videoInfo: () => failed("NEED_LOGIN") }, { tabTitles: { [TAB]: "视频页的标题" } });
+  const { site, fake, send } = appOn({ videoInfo: () => failed("NEED_LOGIN") }, { urlTabs: { [TAB]: watchUrl(SAMPLE_ID) }, tabTitles: { [TAB]: "视频页的标题" } });
   assert.deepEqual(await send("transcript.get", { video: VIDEO, mode: "full", tabId: TAB }), { ok: false, code: "NEED_LOGIN", tabTitle: "视频页的标题" });
   assert.deepEqual(site.calls.map((call) => call.method), ["readVideoInfo"]);
   assert.deepEqual(fake.calls.tabGets.map((call) => call.value), [TAB]);
   assert.ok(fake.calls.tabGets.every((call) => call.whileConfirmed));
+});
+
+test("网络暂时不可用时也能显示当前视频的标签页标题，但不借用另一个视频的标题，不继续取字幕", async () => {
+  for (const code of ["NETWORK", "TIMEOUT", "NEED_LOGIN"] as const) {
+    for (const current of [true, false]) {
+      const url = current ? watchUrl(SAMPLE_ID) : watchUrl();
+      const { site, send } = appOn({ videoInfo: () => failed(code) }, { urlTabs: { [TAB]: url }, tabTitles: { [TAB]: "视频页标题" } });
+      const result = await send("transcript.get", { video: VIDEO, mode: "full", tabId: TAB });
+      assert.deepEqual(result, { ok: false, code, ...(current ? { tabTitle: "视频页标题" } : {}) });
+      assert.deepEqual(site.calls.map((call) => call.method), ["readVideoInfo"]);
+    }
+  }
 });
 
 test("查原视频：没登录、被限流都当作还在，只有平台说找不到才算不在", async () => {

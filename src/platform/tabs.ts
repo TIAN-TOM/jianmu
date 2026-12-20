@@ -1,5 +1,6 @@
 /// <reference types="chrome" />
 // 标签页、侧边栏、设置页和往页面里注入脚本的薄封装。下面的接口只列用到的方法，真实的接口和测试替身都按结构满足它们。
+import type { VideoKey } from "../core/video-ref.ts";
 
 export interface TabsApi {
   query(info: { url?: string[]; windowId?: number; active?: boolean }): Promise<readonly { readonly id?: number; readonly url?: string; readonly title?: string }[]>;
@@ -73,6 +74,8 @@ export interface TabsDeps {
   readonly scripting: ScriptingApi;
   /** 不给时当作焦点不在任何 Chrome 窗口上。 */
   readonly windows?: WindowsApi;
+  /** 从已授权的播放页地址核对视频。没有解析器时不能拿标签页标题替代视频标题。 */
+  readonly videoAt?: (url: string) => VideoKey | null;
 }
 
 export interface Tabs {
@@ -103,8 +106,8 @@ export interface Tabs {
   readonly allTabIds: () => Promise<readonly number[]>;
   /** 往一个标签页补注入一组内容脚本，先样式后脚本。注入不进去时抛错。 */
   readonly inject: (tabId: number, script: ContentScript) => Promise<void>;
-  /** 标签页的标题，读不到时是 null。只在确认启用之后调。 */
-  readonly title: (tabId: number) => Promise<string | null>;
+  /** 同一视频的标签页标题。正在导航、视频不符或读不到时是 null。只在确认启用之后调。 */
+  readonly title: (tabId: number, video: VideoKey) => Promise<string | null>;
   /** 只在确认启用之后核对指定标签页。正在切换地址或没有授权时当作无法确认。 */
   readonly currentUrl: (tabId: number) => Promise<string | null>;
   /** 一个窗口里地址匹配得上这几条规则的标签页：编号、地址和标题，按标签页的顺序。只在确认启用之后调。 */
@@ -122,6 +125,10 @@ export interface WindowTab {
   readonly tabId: number;
   readonly url: string;
   readonly title: string;
+}
+
+function stableUrl({ url, pendingUrl }: Awaited<ReturnType<TabsApi["get"]>>): string | null {
+  return url && (!pendingUrl || pendingUrl === url) ? url : null;
 }
 
 export function createTabs(
@@ -184,15 +191,17 @@ export function createTabs(
     tabsMatching,
     async currentUrl(tabId) {
       try {
-        const { url, pendingUrl } = await tabs.get(tabId);
-        return url && (!pendingUrl || pendingUrl === url) ? url : null;
+        return stableUrl(await tabs.get(tabId));
       } catch {
         return null;
       }
     },
-    async title(tabId) {
+    async title(tabId, video) {
       try {
-        const { title } = await tabs.get(tabId);
+        const tab = await tabs.get(tabId);
+        const url = stableUrl(tab);
+        if (!url || !video || deps.videoAt?.(url) !== video) return null;
+        const { title } = tab;
         return typeof title === "string" && title.trim() !== "" ? title : null;
       } catch {
         return null;

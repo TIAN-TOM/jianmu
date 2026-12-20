@@ -343,7 +343,10 @@ function assembleData(deps: AppDeps, parts: OverviewParts, stores: ReturnType<ty
   });
 }
 function assembleCore(deps: AppDeps): Core {
-  const tabs = createTabs({ tabs: deps.tabs, sidePanel: deps.sidePanel, runtime: deps.runtime, scripting: deps.scripting, ...(deps.windows ? { windows: deps.windows } : {}) });
+  const tabs = createTabs({
+    tabs: deps.tabs, sidePanel: deps.sidePanel, runtime: deps.runtime, scripting: deps.scripting, ...(deps.windows ? { windows: deps.windows } : {}),
+    videoAt: (url) => videoKeyOrNull(watchRefOf(url, deps.siteRules)),
+  });
   const contentTabs = createContentTabs();
   const settings = createSettingsStore({ storage: deps.storage, locks: deps.locks });
   const clearGuard = createClearGuard();

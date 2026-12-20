@@ -18,6 +18,7 @@ import type { KeepAlive } from "../../platform/keepalive.ts";
 import type { Messenger } from "../../platform/messaging.ts";
 import type { StorageArea } from "../../platform/storage.ts";
 import type { Tabs } from "../../platform/tabs.ts";
+import { subtitleTimelineMismatch } from "../../core/transcript/mismatch.ts";
 import { formatTimestamp } from "../../core/transcript/segment.ts";
 import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
 import type { Broadcast } from "../../shared/messages.ts";
@@ -119,13 +120,21 @@ interface Material {
   readonly cues: readonly Pick<CueView, "start" | "text">[];
 }
 
+/** 视频身份冲突就停。身份正确但时间轴不符时，只解释当前帧，不把错位的原文当作画面上下文。 */
+function verifiedCues(video: VideoKey, view: TranscriptView | null, durationSec?: number): Result<Material["cues"]> {
+  if (!view) return ok([]);
+  if (view.video !== video || view.transcript.ref.video !== video) return fail("FRAME_VIDEO_CHANGED");
+  const { cues } = view.transcript;
+  return ok(view.subtitleMismatch || subtitleTimelineMismatch(cues, durationSec || view.info.durationSec) ? [] : cues);
+}
+
 export interface FrameExplainDeps {
   readonly tasks: Pick<TaskRunner, "register" | "run">;
   readonly ai: Pick<AiWiring, "freeze" | "configCheck">;
   readonly images: Pick<ImageSupport, "ensure" | "probe">;
   readonly transcript: Pick<TranscriptService, "get" | "verify">;
   /** 本机没记着视频信息时拿标签页的标题当视频标题。 */
-  readonly tabTitle: (tabId: number) => Promise<string | null>;
+  readonly tabTitle: Tabs["title"];
   readonly clearGuard: Pick<ClearGuard, "epoch" | "clearedSince" | "track">;
   /** 扩展的会话存储：只在内存，浏览器关闭就清空。 */
   readonly session: Pick<StorageArea, "get" | "set">;
@@ -228,7 +237,7 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
   async function material(video: VideoKey, tabId: number): Promise<Result<Material>> {
     const ref = parseVideoKey(video);
     if (!ref) return fail("FRAME_VIDEO_CHANGED");
-    if (captionsInPage(ref.platform)) return localMaterial(ref, tabId);
+    if (captionsInPage(ref.platform)) return localMaterial(ref, tabId, video);
     const verified = await deps.transcript.verify(ref);
     if (!verified.ok) return verified;
     let reply: Awaited<ReturnType<FrameExplainDeps["transcript"]["get"]>>;
@@ -238,12 +247,14 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
       deps.log.warn("读字幕出错，不解释画面", errorLabel(error));
       return fail("NETWORK");
     }
-    if (!reply.ok && !CONTEXT_OPTIONAL.has(reply.code)) return reply.detail === undefined ? fail(reply.code) : fail(reply.code, reply.detail);
-    return ok({ videoTitle: verified.value.title || "未知", cues: reply.ok ? reply.value.transcript.cues : [] });
+    if (!reply.ok && (reply.rejected || !CONTEXT_OPTIONAL.has(reply.code))) return reply.detail === undefined ? fail(reply.code) : fail(reply.code, reply.detail);
+    const cues = verifiedCues(video, reply.ok ? reply.value : null, verified.value.durationSec);
+    return cues.ok ? ok({ videoTitle: verified.value.title || "未知", cues: cues.value }) : cues;
   }
 
   // 只看本机：缓存、内存里记着的和导入的字幕，一个请求都不发，也不问页面。读不到就当没有字幕，照样解释。
-  async function localMaterial(ref: VideoRef, tabId: number): Promise<Result<Material>> {
+  async function localMaterial(ref: VideoRef, tabId: number, video: VideoKey): Promise<Result<Material>> {
+    const since = deps.clearGuard.epoch();
     let local: TranscriptView | null = null;
     try {
       const reply = await deps.transcript.get(ref, { mode: "local", tabId });
@@ -251,8 +262,11 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
     } catch (error) {
       deps.log.warn("读本机字幕出错，只发画面", errorLabel(error));
     }
-    const videoTitle = local?.info.title || (await deps.tabTitle(tabId)) || "未知";
-    return ok({ videoTitle, cues: local?.transcript.cues ?? [] });
+    if (deps.clearGuard.clearedSince(since, "cache")) return fail("TASK_CANCELED");
+    const cues = verifiedCues(video, local);
+    if (!cues.ok) return cues;
+    const videoTitle = local?.info.title || (await deps.tabTitle(tabId, video)) || "未知";
+    return ok({ videoTitle, cues: cues.value });
   }
 
   async function explain(gen: FrozenGen, video: VideoKey, capture: FrameCapture, found: Material, id: string): Promise<Result<{ explanation: string; truncated?: true }>> {

@@ -19,6 +19,7 @@ import { fail, ok, type Result } from "../../../../src/core/errors.ts";
 import { createKeepAlive } from "../../../../src/platform/keepalive.ts";
 import type { Broadcast } from "../../../../src/shared/messages.ts";
 import type { FrameEntryView } from "../../../../src/shared/messages/frame.ts";
+import type { TranscriptView } from "../../../../src/shared/messages/transcript.ts";
 import { createFakeAi, type FakeAiOptions } from "../../../helpers/fake-ai.ts";
 import { manualTimers } from "../../../helpers/manual-timers.ts";
 import { holdWrites } from "../../../helpers/held-writes.ts";
@@ -47,6 +48,7 @@ interface Options {
   readonly local?: "cached" | "none" | "throws";
   /** 标签页的标题，null 是读不到。 */
   readonly tabTitle?: string | null;
+  readonly supplied?: TranscriptView;
 }
 
 function setup(options: Options = {}) {
@@ -88,6 +90,7 @@ function setup(options: Options = {}) {
       },
       get: async (_ref, { mode, tabId }) => {
         reads.push({ method: "get", mode, tabId });
+        if (options.supplied) return ok(options.supplied);
         if (mode === "local") {
           if (options.local === "throws") throw new Error("本机读不出");
           if (options.local !== "cached") return fail("NOT_CACHED");
@@ -239,6 +242,37 @@ test("这个视频本来没有字幕时照样解释，字幕写「无」，标�
 });
 
 const promptText = (h: ReturnType<typeof setup>): string => (h.fake.calls[0]?.request.messages?.[1]?.content as readonly { readonly text?: string }[])[1]?.text ?? "";
+
+test("两站解释画面时遇到时间轴不合的字幕：只解释已经确认的这一帧，不把错位的字幕发给模型", async () => {
+  for (const video of [VIDEO, TUBE]) {
+    const nearby = cue(80, "不应发送的原句");
+    for (const supplied of [
+      { ...transcriptView(video, [nearby]), subtitleMismatch: true as const },
+      transcriptView(video, [nearby, cue(900, "超过三百秒的片长")]),
+    ]) {
+      const h = setup({ supplied });
+      assert.equal((await h.run(video)).state, "done");
+      assert.equal(h.fake.calls.length, 1, "不额外发请求");
+      assert.match(promptText(h), /字幕：\n无$/);
+      assert.ok(!promptText(h).includes(nearby.text));
+    }
+  }
+});
+
+test("两站解释画面时，返回的视频与字幕引用任一不属于当前视频都不截帧、不发送", async () => {
+  for (const video of [VIDEO, TUBE]) {
+    const current = transcriptView(video, [cue(80, "不应发送的原句")]);
+    for (const supplied of [
+      { ...current, video: OTHER },
+      { ...current, transcript: { ...current.transcript, ref: { ...current.transcript.ref, video: OTHER } } },
+    ]) {
+      const h = setup({ supplied });
+      assert.equal((await h.run(video)).error?.code, "FRAME_VIDEO_CHANGED");
+      assert.deepEqual(h.asked, []);
+      assert.equal(h.fake.calls.length, 0);
+    }
+  }
+});
 
 test("YouTube 视频：不核对视频信息、不问页面，只看本机；本机有字幕就带前后几句，标题用本机记着的", async () => {
   const h = setup({ local: "cached" });
