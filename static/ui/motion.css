@@ -223,3 +223,101 @@
   animation-duration: var(--dur-mode);
   animation-timing-function: var(--ease);
 }
+
+/* 写作进度。整行以实际状态文字定高，只有图内的笔画和文字上的一道光在动。 */
+.writing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.writing-sign {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--mark);
+}
+
+.writing-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: var(--lh-snug);
+}
+
+/* 各阶段保留相同的路径指令，让浏览器插值。没有路径动画或选择减少动态效果时仍有原来的播放符号。 */
+@keyframes writing-nib {
+  0%, 9%, 95%, 100% {
+    d: path("M4 18 C4 14 4 10 4 6 C4 5 4.7 4.5 5.6 5 C8.4 6.8 11.6 9 14 10.9 C15 11.6 15 12.4 14 13.1 C11.4 15 8.5 17 5.6 19 C4.7 19.5 4 19 4 18 Z");
+  }
+  21%, 43% {
+    d: path("M6.5 16 C5.9 13.6 7.2 10 9.8 7.5 C12.5 4.7 16.4 3.1 21 3 C20.8 6 19.8 9.2 17 12 C16 13.1 14.9 14 13.7 14.6 C12.5 15.2 11.2 15.7 9.7 15.9 C8.6 16.1 7.5 16.1 6.5 16 Z");
+  }
+  55%, 82% {
+    d: path("M3.5 12 C3.5 12 3.5 12 3.5 12 C9 12 15 12 20.5 12 C20.5 12 20.5 12 20.5 12 C15 12 9 12 3.5 12 C3.5 12 3.5 12 3.5 12 C3.5 12 3.5 12 3.5 12 Z");
+  }
+}
+
+@keyframes writing-stem {
+  0%, 9%, 95%, 100% { d: path("M14.5 5 L21 5"); }
+  21%, 43% { d: path("M2.75 20.5 L14 9"); }
+  55%, 82% { d: path("M3.5 5.5 L17 5.5"); }
+}
+
+@keyframes writing-line {
+  0%, 9%, 95%, 100% { d: path("M14.5 19 L19 19"); }
+  21%, 43% { d: path("M3.8 20.8 L4.2 20.8"); }
+  55%, 82% { d: path("M3.5 18.5 L13 18.5"); }
+}
+
+@keyframes writing-tip {
+  0%, 9%, 95%, 100% { d: path("M19.5 12 L21 12"); }
+  21% { d: path("M3.8 20.8 L4.2 20.8"); }
+  32%, 43% { d: path("M3.8 20.8 L18.8 20.8"); }
+  55%, 82% { d: path("M17.5 18.5 L20.5 18.5"); }
+}
+
+@keyframes writing-sheen {
+  0%, 21%, 60% { background-position: 100% 0; }
+  42% {
+    background-position: 0% 0;
+    animation-timing-function: step-end;
+  }
+  81%, 100% { background-position: 0% 0; }
+}
+
+/* 强制配色时交给系统画字。无论高光扫到哪里，使用的都是在当前底色上可读的文字色。 */
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .writing-sign path {
+    animation-duration: 6.8s;
+    animation-timing-function: cubic-bezier(0.62, 0, 0.2, 1);
+    animation-iteration-count: infinite;
+  }
+
+  .writing-nib { animation-name: writing-nib; }
+  .writing-stem { animation-name: writing-stem; }
+  .writing-line { animation-name: writing-line; }
+  .writing-tip { animation-name: writing-tip; }
+
+  @supports (background-clip: text) {
+    .writing-text {
+      /* 两次扫光都落在图形停稳时。两端多留 3em，短提示也能完整扫出字面。 */
+      background: var(--text-muted) linear-gradient(
+        100deg, var(--text-muted) calc(50% - 2.2em),
+        var(--mark) calc(50% - 0.85em), var(--text-strong) 50%,
+        var(--text-muted) calc(50% + 0.55em)
+      ) 100% 0 / calc(200% + 6em) 100% no-repeat;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: writing-sheen 6.8s linear infinite;
+    }
+
+    .writing-text::selection {
+      -webkit-text-fill-color: var(--text);
+    }
+  }
+}

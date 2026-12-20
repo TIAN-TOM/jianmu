@@ -29,6 +29,59 @@ async function waitForChapterLayout(page) {
   })()`);
 }
 
+test("卡片：等待第一段时笔画变形、高光从左往右扫，进度和停止按钮不跳动", async ({ open }) => {
+  const page = await open(`${SAMPLE}#starting`);
+  await page.setWidth(NARROWEST, CARD_HEIGHT.max);
+  await page.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: 125 });
+  await page.setReducedMotion(false);
+  await page.waitFor("笔画与流光都在动", `document.querySelectorAll(".writing-sign path").length > 0 &&
+    document.querySelector(".writing-text").getAnimations().some(a => a.playState === "running")`);
+  const sample = (time) => page.call(`time => {
+    const region = document.querySelector("#card-progress");
+    for (const animation of region.querySelector(".writing").getAnimations({ subtree: true })) {
+      animation.pause();
+      animation.currentTime = time;
+    }
+    const text = region.querySelector(".writing-text");
+    const css = getComputedStyle(text);
+    const stop = region.querySelector("button").getBoundingClientRect();
+    const bar = region.querySelector(".card-bar");
+    return {
+      shape: getComputedStyle(region.querySelector(".writing-nib")).d,
+      x: parseFloat(css.backgroundPositionX),
+      actual: region.querySelector('[role="status"]').innerText.trim(),
+      progressWidth: bar.getBoundingClientRect().width,
+      labelFits: text.scrollWidth <= text.clientWidth + 1 && text.getBoundingClientRect().right <= stop.left,
+      stop: [stop.x, stop.y, stop.width, stop.height],
+    };
+  }`, time);
+  const frames = [];
+  for (const time of [0, 1800, 2350, 2850, 4400]) frames.push(await sample(time));
+  const [start, early, late, pen, captions] = frames;
+  assert.equal(new Set([start.shape, pen.shape, captions.shape]).size, 3);
+  assert.ok(start.x > early.x && early.x > late.x && late.x > pen.x && pen.x >= 0 && start.x <= 100);
+  assert.match(start.actual, /0\/3/);
+  for (const frame of frames) {
+    assert.equal(frame.actual, start.actual);
+    assert.equal(frame.progressWidth, 0);
+    assert.ok(frame.labelFits);
+    assert.deepEqual(frame.stop, start.stop);
+  }
+  const idle = `(() => {
+    const word = document.querySelector(".writing-text");
+    return document.querySelector(".writing").getAnimations({subtree:true}).length === 0 &&
+      getComputedStyle(word).webkitTextFillColor !== "rgba(0, 0, 0, 0)" && word.innerText.includes("0/3");
+  })()`;
+  await page.setForcedColors(true);
+  await page.waitFor("强制配色保留进度文字，停用流光", idle);
+  await page.setForcedColors(false);
+  await page.setReducedMotion(true);
+  await page.waitFor("减少动态效果时显示静态进度", idle);
+  await page.setReducedMotion(false);
+  await page.click("#card-progress button");
+  await page.waitFor("停止后不再播放动效", 'document.querySelector("#card-progress button").disabled && !document.querySelector(".writing")');
+});
+
 test("卡片：框架到顶时，更多操作和生成进度都在滚动正文上方，滚到底仍能停止", async ({ open }) => {
   const page = await open(`${SAMPLE}#full`);
   await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);

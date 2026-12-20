@@ -1,4 +1,5 @@
 // 播放页卡片。头部的更多操作和生成进度在滚动正文上方，展开收起沿用框架的高度上报。
+import { Writing } from "../shared/ui/writing.tsx";
 import type { ComponentChildren, RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
@@ -336,7 +337,7 @@ export function Card({
   const officialNotes: Readonly<Partial<Record<OfficialSummaryView["status"], string>>> = t.officialNotes;
   // 没登录时上面已经说了要登录，官方总结那块不再重复。
   const officialNote = view.official && view.phase === "loaded" && !(view.needLogin && view.official.status === "need-login") ? (officialNotes[view.official.status] ?? "") : "";
-  const percent = task && task.total > 0 ? Math.round((task.done / task.total) * 100) : 0;
+  const percent = task && task.total > 0 ? Math.max(0, Math.min(100, Math.round((task.done / task.total) * 100))) : 0;
   const glance = glanceOf(view);
   const showGenerate = !view.holdActions && canGenerate && !needsSetup;
   const showSettings = !view.holdActions && (needsSetup || (canGenerate && view.settingsError));
@@ -413,10 +414,14 @@ export function Card({
       <Fold collapsed={view.collapsed} waiting={view.phase === "loading"}>
         {task ? (
           <div class="card-progress" id="card-progress">
-            <div class="card-track" aria-hidden="true">
-              <div class="card-bar" style={{ transform: `scaleX(${percent / 100})` }} />
-            </div>
-            <span class="card-progress-text" role="status">{progressText(task, view.verdictPending)}</span>
+            <span class="card-progress-text" role="status">
+              <Writing text={progressText(task, view.verdictPending)} active={!task.canceling} />
+            </span>
+            {task.total > 0 ? (
+              <div class="card-track" aria-hidden="true">
+                <div class="card-bar" style={{ transform: `scaleX(${percent / 100})` }} />
+              </div>
+            ) : null}
             <button type="button" class="button" data-variant="text" disabled={task.canceling} onClick={actions.cancel}>
               {t.stop}
             </button>

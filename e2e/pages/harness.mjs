@@ -142,6 +142,9 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
       async setReducedMotion(on) {
         await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: on ? "reduce" : "" }] }, sessionId);
       },
+      async setForcedColors(on) {
+        await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "forced-colors", value: on ? "active" : "none" }] }, sessionId);
+      },
       async setWidth(width, height = 800) {
         await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
       },

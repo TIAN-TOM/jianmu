@@ -28,6 +28,8 @@ const params = new URLSearchParams(location.search);
 const rating = params.get("verdict") ?? "3";
 const longCourse = params.get("course") === "long";
 const full = location.hash === "#full";
+// 自动生成还没有完成第一段，没有章节或结论。
+const starting = location.hash === "#starting";
 // 收起的一行：#collapsed 只有名字（没读过）；#collapsed-glance 有结论、也知道播到哪，写当前章；
 // #collapsed-chapters 只有章节没有结论，写播放到的章节；#collapsed-note 带临时说的那句话（打不开侧边栏时）；
 // #collapsed-verdict 有结论、不知道播到哪，写摘要。带 ?reason=none 时模拟没有理由的旧记录；
@@ -67,7 +69,7 @@ const view = signal<CardView>({
   collapsed,
   phase: "loaded",
   title: `样例长视频：${LONG}`,
-  official: youtube || needLogin ? null : {
+  official: starting || youtube || needLogin ? null : {
     status: "ok",
     summary: officialOnly ? SHORT_SUMMARY : LONG.repeat(6),
     outline: Array.from({ length: officialOnly ? 3 : 12 }, (_, index) => ({
@@ -76,7 +78,7 @@ const view = signal<CardView>({
       points: officialOnly ? [] : [{ timestamp: index * 600 + 10, content: LONG }],
     })),
   },
-  analysis: officialOnly || keyCleared || noOverview || location.hash === "#collapsed" ? null : {
+  analysis: starting || officialOnly || keyCleared || noOverview || location.hash === "#collapsed" ? null : {
     chapters: Array.from({ length: location.hash === "#verdict-only" ? 0 : longCourse ? 120 : 16 }, (_, index) => ({ title: `样例章节 ${index + 1}：${LONG}`, timestampSeconds: index * (longCourse ? 120 : 90) })),
     ...(params.get("course") === "cut" ? { truncatedRanges: [{ startSeconds: 30, endSeconds: 90 }] } : {}),
     // 重点是第 2 章和第 11 章：一个时间四位、一个五位，章节名要和别的章对齐。
@@ -101,7 +103,8 @@ const view = signal<CardView>({
   needLogin,
   notRead: unread,
   canAsk: location.hash === "#ask",
-  task: full ? { id: "sample", external: false, auto: false, canceling: false, done: 3, total: 8, message: "" } : null,
+  task: starting ? { id: "auto", external: true, auto: true, canceling: false, done: 0, total: 3, message: "" }
+    : full ? { id: "sample", external: false, auto: false, canceling: false, done: 3, total: 8, message: "" } : null,
   settingsError: false,
   notice: noCaptions ? { text: cardTextOf("zh").noCaptions, tone: "" } : full ? { text: LONG, tone: "" } : location.hash === "#youtube-unread" ? { text: NOT_READ_TEXT, tone: "" } : null,
   showAll: full,
