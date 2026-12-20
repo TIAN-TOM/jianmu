@@ -10,12 +10,12 @@ export function ImageProbeButton({ state }: { readonly state: OptionsState }) {
   const busy = state.busy.value;
   return (
     <div>
-      <span class="field-hint">
-        {t.probeHint}
+      <div class="field-row image-probe">
+        <span class="field-hint">{t.probeHint}</span>
         <Button disabled={busy !== null} onClick={() => void state.probeImage()}>
           {busy === "test" ? t.probing : t.probe}
         </Button>
-      </span>
+      </div>
       <AiStatusLine state={state} at="probe" />
     </div>
   );

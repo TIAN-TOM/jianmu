@@ -211,6 +211,35 @@ test("设置页：「关于」一节显示清单里的版本号和这次构建�
   assert.equal(await page.overflowsX(), false);
 });
 
+test("设置页：画面解释的检测按钮和模型框留有间距，窄屏时按钮整体换行", async ({ open }) => {
+  const page = await freshOptions(open);
+  await enable(page);
+  await fill(page, "#preset", ANTHROPIC.presetId);
+  await fill(page, "#aiApiKey", ANTHROPIC.key);
+  await fill(page, "#aiModel", "sample-vision");
+  await page.click("#dataConsent");
+  await page.waitFor("已同意", 'document.getElementById("dataConsent").checked');
+  await clickButton(page, "获取模型列表");
+  await statusStarts(page, "ai-service", "已保存，找到");
+  await page.evaluate('document.querySelector("#featureModels").open = true');
+  await clickButton(page, "检测能不能看图", "#featureModels");
+  await page.waitFor("检测结果显示在按钮下", 'document.querySelector("[data-status-at=probe]")?.dataset.tone === "ok"');
+  for (const width of [900, 320]) {
+    await page.setWidth(width);
+    const layout = await page.evaluate(`(() => {
+      const probe = document.querySelector("[data-status-at=probe]");
+      const hint = probe.parentElement.querySelector(".field-hint").getBoundingClientRect();
+      const button = probe.parentElement.querySelector("button").getBoundingClientRect();
+      const input = document.querySelector("#featureModel-frame").getBoundingClientRect();
+      return { above: Math.min(button.top, hint.top) - input.bottom, below: probe.getBoundingClientRect().top - button.bottom,
+        gap: button.left - hint.right, wrap: button.top - hint.bottom };
+    })()`);
+    assert.ok(layout.above >= 8 && layout.below >= 8, JSON.stringify(layout));
+    assert.ok((width === 900 ? layout.gap : layout.wrap) >= 8, JSON.stringify(layout));
+    assert.equal(await page.overflowsX(), false);
+  }
+});
+
 /** 密钥框下面那行说明。 */
 const KEY_HINT = `document.getElementById("aiApiKey").closest(".field").querySelector(":scope > .field-hint")?.textContent ?? ""`;
 
