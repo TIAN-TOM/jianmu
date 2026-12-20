@@ -25,6 +25,7 @@ export interface StoredTranscript {
   readonly cues: readonly Cue[];
   /** 来自用户导入的文件时，文件名。 */
   readonly fileName?: string;
+  readonly importId?: string;
   /** 官方总结附带的字幕：上次向平台读字幕的时间，过了重试间隔再试一次平台字幕。 */
   readonly triedAt?: number;
 }
@@ -104,11 +105,12 @@ function infoOf(info: VideoInfo): VideoInfo {
   };
 }
 
-function transcriptOf({ ref, trackId, label, cues, fileName, triedAt }: StoredTranscript): StoredTranscript {
+function transcriptOf({ ref, trackId, label, cues, fileName, importId, triedAt }: StoredTranscript): StoredTranscript {
   const picked = { ref: { video: ref.video, kind: ref.kind, lang: ref.lang, fingerprint: ref.fingerprint }, trackId, label, cues: cues.map(cueOf) };
   return {
     ...picked,
     ...(fileName === undefined ? {} : { fileName }),
+    ...(ref.kind === "imported" && importId ? { importId } : {}),
     ...(typeof triedAt === "number" && ref.kind === "official-ai" ? { triedAt } : {}),
   };
 }
@@ -171,7 +173,9 @@ export function viewOf(video: VideoKey, record: TranscriptRecord, fromCache: boo
   return {
     video,
     info: infoView(record.info),
-    transcript: transcript.fileName === undefined ? body : { ...body, fileName: transcript.fileName },
+    transcript: transcript.fileName === undefined ? body : {
+      ...body, fileName: transcript.fileName, ...(transcript.importId ? { importId: transcript.importId } : {}),
+    },
     tracks: tracksView(record.tracks),
     chapters: chaptersView(record.chapters),
     ...(record.official ? { official: officialView(record.official) } : {}),

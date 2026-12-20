@@ -522,3 +522,15 @@ test("只看本机的读法：有导入的字幕就用它，没有缓存也没�
   assert.equal(view(await cached.service.get(REF, { mode: "local" })).fromCache, true);
   assert.equal(cached.site.calls.length, 0);
 });
+
+test("读不出的导入记录在卡片里按损坏处理，不能反复报版本变化或误覆盖；侧边栏仍可手动恢复", async () => {
+  const broken = importedRecord(200, { cues: [] });
+  const h = harness({ imports: [broken] });
+  const conflict = failure(await h.service.importFile(REF, FILE, null));
+  assert.equal(conflict.code, "IMPORT_UNREADABLE");
+  assert.deepEqual(await h.importsDriver.get(KEY), broken);
+  assert.equal(h.service.generation(REF), 0);
+  assert.equal((await h.service.importFile(REF, FILE)).ok, true);
+  assert.equal((await h.importsDriver.get(KEY))?.fileName, FILE.name);
+  assert.deepEqual(h.site.calls, []);
+});

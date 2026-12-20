@@ -70,8 +70,8 @@ export type Broadcast =
   | { readonly type: "notes.changed"; readonly deleted?:true; readonly id?:string; readonly video?: VideoKey }
   /** 只通知重新算，不广播视频、频道和星级。 */
   | { readonly type: "ratings.changed" }
-  /** 这个视频导入或移除了字幕文件：卡片重读，跟现在用的字幕比结论是不是基于旧字幕。 */
-  | { readonly type: "transcript.changed"; readonly video: VideoKey }
+  /** 卡片导入或移除字幕文件时仅刷新本机，不借变更通知重问平台。 */
+  | { readonly type: "transcript.changed"; readonly video: VideoKey; readonly local?: true }
   | { readonly type: "session.changed"; readonly tabId: number; readonly session: SessionView }
   | { readonly type: "data.cleared"; readonly scope: "cache" | "all" }
   | { readonly type: "panel.follow"; readonly tabId: number }

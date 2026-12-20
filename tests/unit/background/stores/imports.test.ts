@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createImportStore, type ImportRecord } from "../../../../src/background/stores/imports.ts";
 import { createClearGuard, NO_CLEAR_GUARD } from "../../../../src/core/clear-guard.ts";
+import { transcriptFingerprint } from "../../../../src/core/transcript/fingerprint.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { SAMPLE_ID, sampleInfo } from "../../../helpers/fake-site-service.ts";
 import { createMemoryDriver } from "../../../helpers/memory-driver.ts";
@@ -75,4 +76,41 @@ test("清除缓存之前开始的导入照样存下；清除全部数据之前�
   assert.equal(await store.replace(VIDEO, record("乙.srt"), { since: started }), null);
   assert.equal(await store.restore(VIDEO, record("甲.srt"), { since: started }), false);
   assert.deepEqual(await driver.getAll(), []);
+});
+
+test("旧字幕按文件名和完整时间核对，替换后保留同一分 P 的视频信息，不能再用旧版条件移除", async () => {
+  const old = { ...record("老文件.srt"), info: sampleInfo(REF) };
+  const { store } = harness([old]);
+  const expect = { fileName: old.fileName, fingerprint: await transcriptFingerprint(old.cues) };
+  const retimed = { ...expect, fingerprint: await transcriptFingerprint(old.cues.map((cue) => ({ ...cue, start: 1 }))) };
+  assert.equal(await store.replace(VIDEO, null, { expect: retimed }), "changed");
+  assert.equal(await store.replace(VIDEO, null, { expect: { ...expect, fileName: "不同名.srt" } }), "changed");
+  assert.deepEqual(await store.get(VIDEO), old);
+  const next = { ...record(old.fileName), importId: "later" };
+  assert.deepEqual(await store.replace(VIDEO, next, { expect }), { previous: old });
+  assert.equal(await store.replace(VIDEO, null, { expect }), "changed");
+  assert.deepEqual(await store.get(VIDEO), { ...next, info: old.info });
+});
+
+test("读不懂的记录不是空位，两张卡片同时以空位为条件写入时只有一张能存下", async () => {
+  const broken = { ...record("老文件.srt"), cues: [] };
+  const { store, driver } = harness([broken]);
+  assert.equal(await store.replace(VIDEO, record("甲.srt"), { expect: null }), "unreadable");
+  assert.deepEqual(await driver.get(VIDEO), broken);
+  assert.deepEqual(await store.replace(VIDEO, record("恢复.srt")), { previous: null });
+  assert.equal((await store.get(VIDEO))?.fileName, "恢复.srt");
+  await driver.clear();
+  assert.deepEqual(await Promise.all(["甲", "乙"].map((name) => store.replace(VIDEO, record(name + ".srt"), { expect: null }))),
+    [{ previous: null }, "changed"]);
+  assert.equal((await store.get(VIDEO))?.fileName, "甲.srt");
+});
+
+test("确认时另一处已替换当前视频的文件，即使等候中的两个请求使用同一版本，也只写一次", async () => {
+  const old = { ...record("旧.srt"), importId: "old" };
+  const { store } = harness([old]);
+  const expect = { fileName: old.fileName, fingerprint: await transcriptFingerprint(old.cues), importId: old.importId };
+  const next = { ...record("新.srt"), importId: "next" };
+  const result = await Promise.all([store.replace(VIDEO, next, { expect }), store.replace(VIDEO, null, { expect })]);
+  assert.deepEqual(result, [{ previous: old }, "changed"]);
+  assert.deepEqual(await store.get(VIDEO), next);
 });

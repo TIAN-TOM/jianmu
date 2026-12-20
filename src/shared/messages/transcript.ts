@@ -64,6 +64,8 @@ export interface TranscriptBody {
   readonly segments: readonly TranscriptSegment[];
   /** 来自用户导入的文件时，文件名。 */
   readonly fileName?: string;
+  /** 同名同内容再次导入后也能区分。本机旧文件可能没有。 */
+  readonly importId?: string;
 }
 
 /**

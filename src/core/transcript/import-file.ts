@@ -18,6 +18,7 @@ export type SubtitleFileResult =
 
 // 侧边栏读文件前和后台解析时都核对，免得误选一个视频文件把内存撑爆。普通字幕几十到几百 KB。
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
+export const MAX_FILE_NAME = 200;
 export const MAX_ENTRIES = 20000;
 export const EXTENSIONS: readonly string[] = [".srt", ".vtt"];
 

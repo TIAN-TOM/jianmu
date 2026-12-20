@@ -6,7 +6,7 @@ import { fail, ok, type ErrorCode, type Result } from "../../../core/errors.ts";
 import { transcriptFingerprint } from "../../../core/transcript/fingerprint.ts";
 import { videoKeyOrNull, type VideoKey, type VideoRef } from "../../../core/video-ref.ts";
 import type { EmptyRequest } from "../../../shared/messages/core.ts";
-import type { ImportReceipt } from "../../../shared/messages/imports.ts";
+import type { ImportReceipt, ImportVersion } from "../../../shared/messages/imports.ts";
 import type { GuidesReply, TranscriptFailure, VideoInfoView, TranscriptReadMode, TranscriptReply, TranscriptView } from "../../../shared/messages/transcript.ts";
 import type { SiteCtx, VideoInfo } from "../../../sites/types.ts";
 import { errorLabel, type Log } from "../../log.ts";
@@ -85,9 +85,9 @@ export interface TranscriptService {
   /** 向平台重新读一次视频信息：确认已登录、不是付费内容、视频还在。不看缓存、不写缓存，读不成就原样回失败。 */
   verify(ref: VideoRef, signal?: AbortSignal): Promise<Result<VideoInfoView>>;
   /** 导入字幕文件：解析、存下，作废缓存里原来的字幕。不向平台发请求。 */
-  importFile(ref: VideoRef, file: { readonly name: string; readonly text: string }): Promise<Result<ImportReceipt>>;
+  importFile(ref: VideoRef, file: { readonly name: string; readonly text: string }, expect?: ImportVersion | null): Promise<Result<ImportReceipt>>;
   /** 移除导入的字幕文件，作废缓存里用它组装的那份。 */
-  removeImport(ref: VideoRef): Promise<Result<EmptyRequest>>;
+  removeImport(ref: VideoRef, expect?: ImportVersion): Promise<Result<EmptyRequest>>;
   /** 这个视频的字幕代数：导入、移除字幕文件时加一。拿字幕快照做事的调用方写回前核对它。 */
   generation(ref: VideoRef): number;
   /** 缓存记录的读—改—写，和读取的写回排在同一条队列里。 */
@@ -464,18 +464,18 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
       }
     },
 
-    async importFile(ref, file) {
+    async importFile(ref, file, expect) {
       const video = videoKeyOrNull(ref);
       if (!video) return fail("INVALID_REQUEST");
-      const added = await imports.add(video, file);
+      const added = await imports.add(video, file, expect);
       if (added.ok) awaitingReplacement.delete(video);
       return added;
     },
 
-    async removeImport(ref) {
+    async removeImport(ref, expect) {
       const video = videoKeyOrNull(ref);
       if (!video) return fail("INVALID_REQUEST");
-      const removed = await imports.remove(video);
+      const removed = await imports.remove(video, expect);
       if (removed.ok) awaitingReplacement.add(video);
       return removed;
     },

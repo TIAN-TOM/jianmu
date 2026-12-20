@@ -1159,3 +1159,74 @@ test("选繁体时卡片的文案是繁体那份", () => {
   assert.equal(cardTextOf("zh-Hant"), CARD_HANT);
   assert.equal(cardTextOf("zh-Hant").name, "簡幕");
 });
+
+test("卡片的文件变更只使当前指纹失效，不能借后台广播再向平台读取视频信息或官方总结", async () => {
+  const { fake, model } = setup();
+  fake.reply("transcript.get", { value: guides(KEY, { hasTranscript: true, transcriptFingerprint: "old" }) });
+  await model.start();
+  assert.ok(await until(() => model.view.value.transcriptFingerprint === "old"));
+  const before = fake.attempts("transcript.get");
+  fake.broadcast({ type: "transcript.changed", video: KEY, local: true });
+  await nextTurn();
+  assert.equal(fake.attempts("transcript.get"), before);
+  assert.equal(model.view.value.transcriptFingerprint, null);
+  assert.equal(model.view.value.official?.status, "ok");
+  assert.equal(model.view.value.title, "样例长视频");
+  model.transcriptReady({
+    video: KEY, info: { title: "临时用作标题.srt", author: "", description: "", durationSec: 0 },
+    transcript: {
+      ref: { video: KEY, kind: "imported", fingerprint: "local", lang: "zh" },
+      fileName: "临时用作标题.srt", trackId: "imported", label: "导入", cues: [], segments: [],
+    },
+    tracks: [], chapters: [], fromCache: false,
+  });
+  assert.equal(model.view.value.transcriptFingerprint, "local");
+  assert.equal(model.view.value.title, "样例长视频");
+  assert.equal(model.view.value.durationSec, 1800);
+  assert.equal(model.view.value.canAsk, true);
+});
+
+test("卡片刚换完字幕，旧轻量读取即便更晚回来也不能把旧版本指纹写回", async () => {
+  const { fake, model } = setup();
+  const hold = deferred();
+  fake.reply("transcript.get", async () => {
+    await hold.promise;
+    return guides(KEY, { hasTranscript: true, transcriptFingerprint: "old",
+      overview: { analysis: ANALYSIS, analysisFailures: [], transcriptBasis: { chapters: "old" } } });
+  });
+  const starting = model.start();
+  assert.ok(await until(() => fake.attempts("transcript.get") > 0));
+  fake.broadcast({ type: "transcript.changed", video: KEY, local: true });
+  hold.resolve();
+  await starting;
+  await nextTurn();
+  assert.equal(fake.attempts("transcript.get"), 1);
+  assert.equal(model.view.value.transcriptFingerprint, null);
+  assert.equal(model.view.value.phase, "loaded");
+  assert.equal(model.view.value.title, "样例长视频");
+  assert.equal(model.view.value.durationSec, 1800);
+  assert.deepEqual(model.view.value.transcriptBasis, { chapters: "old" });
+});
+
+test("平台没字幕时用户自行导入文件，收起再展开不为这份文件自动访问平台", async () => {
+  const { fake, model } = setup();
+  fake.reply("card.setOverride", { value: { ok: true, value: { session: {} } } });
+  fake.reply("card.chapters", { value: { ok: true, value: { video: KEY, chapters: [] } } });
+  fake.reply("transcript.get", { value: guides(KEY, { transcriptError: "NO_CAPTIONS" }) });
+  await model.start();
+  assert.ok(await until(() => model.view.value.noCaptions));
+  fake.broadcast({ type: "transcript.changed", video: KEY, local: true });
+  model.transcriptReady({
+    video: KEY, info: { title: "课程.srt", author: "", description: "", durationSec: 0 },
+    transcript: {
+      ref: { video: KEY, kind: "imported", fingerprint: "local", lang: "zh" },
+      fileName: "课程.srt", trackId: "imported", label: "导入", cues: [], segments: [],
+    },
+    tracks: [], chapters: [], fromCache: false,
+  });
+  await model.toggle();
+  await model.toggle();
+  assert.equal(fake.attempts("transcript.get"), 1);
+  assert.equal(model.view.value.transcriptFingerprint, "local");
+  assert.equal(model.view.value.noCaptions, false);
+});
