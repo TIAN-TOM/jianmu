@@ -846,14 +846,27 @@ test("selfRetry: false（上层补轮里那一次）：限流不再等着重发�
   }
 });
 
-test("selfRetry: false：撑满预算的空响应和截断正文都不加码，只发一次", async () => {
-  for (const reply of [() => openaiReply("", { finish_reason: "length" }), () => openaiThinkingTruncated("只写了一半")]) {
+test("不重试时，空响应的三语提示说明输出受限，截断的正文照常返回", async () => {
+  for (const content of ["", "只写了一半"]) {
     let fetches = 0;
     const t = makeTransport(async () => {
       fetches += 1;
-      return reply();
+      return content ? openaiThinkingTruncated(content) : openaiReply("", { finish_reason: "length" });
     });
-    await t.requestAiCompletion({ messages: MESSAGES, maxTokens: 100, selfRetry: false, lang: "zh" }).catch(() => {});
+    const result = t.requestAiCompletion({ messages: MESSAGES, maxTokens: 100, selfRetry: false, lang: "zh" });
+    if (content) {
+      assert.equal((await result).text, content);
+    } else {
+      await assert.rejects(result, (error: TransportError) => {
+        assert.equal(error.reason, "TRUNCATED");
+        for (const lang of ["zh", "zh-Hant", "en"] as const) {
+          const message = PROVIDER.messageIn(error, lang);
+          assert.match(message, /上限|限制|limit/i);
+          assert.doesNotMatch(message, /重试过|重試過|已.*重[试試]|retried|a retry/i);
+        }
+        return true;
+      });
+    }
     assert.equal(fetches, 1);
   }
 });
@@ -2578,7 +2591,7 @@ test("模型调用用 manual 模式发请求，浏览器的 opaqueredirect 响�
   assert.deepEqual(inits.map((init) => init.redirect), ["manual"]);
   const response = TRANSPORT.aiErrorResponse(error, "zh");
   assert.equal(response.error, "AI_REDIRECT_BLOCKED");
-  assert.match(response.message, /不跟随重定向/);
+  assert.match(response.message, /重定向.*简幕没有转发请求/);
 });
 
 test("模型服务在 HTTP 报错里回显密钥时，错误和给界面的提示都不含密钥", async () => {
@@ -2628,8 +2641,8 @@ test("Responses 返回 200 但生成失败、报错里回显密钥时，空响�
     transport.requestAiCompletion({ messages: [{ role: "user", content: "离线测试" }], maxTokens: 64, lang: "zh" }),
   );
   assert.equal(error.code, "EMPTY_AI_RESPONSE");
-  assert.equal(error.message, "模型生成失败，服务说：service rejected [已隐藏的密钥]");
-  assert.equal(TRANSPORT.aiErrorResponse(error, "zh").message, "模型生成失败，服务说：service rejected [已隐藏的密钥]");
+  assert.equal(error.message, "模型生成失败，服务返回：service rejected [已隐藏的密钥]");
+  assert.equal(TRANSPORT.aiErrorResponse(error, "zh").message, "模型生成失败，服务返回：service rejected [已隐藏的密钥]");
   assert.equal(TRANSPORT.aiErrorResponse(error, "en").message, "The model couldn't generate a reply. The service said: service rejected [key hidden]");
 });
 

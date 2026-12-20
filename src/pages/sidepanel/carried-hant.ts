@@ -3,10 +3,10 @@
 import type { CarriedText } from "./carried-text.ts";
 
 export const CARRIED_HANT: CarriedText = {
-  notice: "說明更新了，多了幾項，照常使用",
-  show: "看看多了什麼",
-  label: "說明新增的內容",
-  read: "在本機多讀取的",
-  send: "多傳給模型服務的",
+  notice: "資料說明已更新，沿用先前的選擇。",
+  show: "查看新增項目",
+  label: "新增的資料使用說明",
+  read: "簡幕還會在本機讀取",
+  send: "還會傳送給模型服務",
   done: "知道了",
 };

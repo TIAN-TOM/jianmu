@@ -43,9 +43,9 @@ export async function windowFlow({ until, evaluate, cdp, sessions, launcher, pan
 
   await until("速读那排按钮里的本窗口全部生成", () => evaluate(panel, `Boolean(document.querySelector(".skim .batch-start"))`));
   await click("本窗口全部生成", ".skim .batch-start .button");
-  const counted = await until("清点完给出确认", async () => ((await status()).includes("要新生成") ? status() : null));
+  const counted = await until("清点完给出确认", async () => ((await status()).includes("将生成") ? status() : null));
   // 窗口里还有前面播放页步骤和侧边栏主流程打开的两个视频页，它们都已经有概览。
-  if (counted !== "本窗口有 4 个视频，跳过 2 个已有概览的，要新生成 2 个。") throw new Error(`确认提示不对：${counted}`);
+  if (counted !== "本窗口有 4 个视频。跳过 2 个已有概览的视频后，将生成 2 份概览。") throw new Error(`确认提示不对：${counted}`);
   console.log(`✓ 本窗口全部生成：${counted}`);
 
   await click("开始生成 2 个");

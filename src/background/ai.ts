@@ -145,16 +145,16 @@ const FEATURE_PROMPTS = {
 // 测试连接发的那句话也按语言写：模型照着回的那个词原样显示在设置页上。
 const WIRING_TEXT = {
   zh: {
-    addressChanged: "AI 还没设置好：任务开始以后换了服务地址，请重新生成。",
-    badAddress: "API 地址不合法，请到设置页检查。",
-    noPermission: (origin: string) => `简幕还没有访问 ${origin} 的权限。请打开设置页，点「保存」。`,
+    addressChanged: "任务开始后，API 地址或密钥状态发生了变化。请检查设置后重试。",
+    badAddress: "API 地址无效，请到设置页检查。",
+    noPermission: (origin: string) => `简幕还没有访问 ${origin} 的权限。请在设置页点击「保存」，按提示授权。`,
     noKey: "请先在设置页填写 API 密钥。",
     testPrompt: "回复两个字：可用",
   },
   en: {
-    addressChanged: "The AI service isn't set up yet: the service address changed after the task started. Generate it again.",
+    addressChanged: "The API address or key status changed during this task. Check your settings and try again.",
     badAddress: "The API address isn't valid. Check it in settings.",
-    noPermission: (origin: string) => `Jianmu doesn't have permission to access ${origin} yet. Open settings and click “Save”.`,
+    noPermission: (origin: string) => `Jianmu doesn’t have permission to access ${origin}. Select “Save” in settings, then allow access when prompted.`,
     noKey: "Enter your API key in settings first.",
     testPrompt: "Reply with one word: OK",
   },

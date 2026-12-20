@@ -97,7 +97,7 @@ const copiedSaid = `[...document.querySelectorAll(".notice-text, .layer-toast")]
 test("侧边栏：确认启用前只有启用说明，点启用以后说明怎么打开视频", async ({ open, openSidePanel }) => {
   const from = await open(LAUNCHER);
   const panel = await openSidePanel(from);
-  await waitIn(panel, "启用说明", `${appText}.includes("先看看简幕会读什么")`);
+  await waitIn(panel, "启用说明", `${appText}.includes("简幕会读取哪些信息？")`);
   assert.equal(await panel.evaluate(`document.querySelectorAll(".mode").length`), 0, "确认前没有模式切换");
   // English 下启用说明的条目也是英文，整块说明里没有汉字；切回中文再往下走。
   const before = await setLanguage(panel, "en");
@@ -133,13 +133,13 @@ test("侧边栏：确认启用前只有启用说明，点启用以后说明怎�
   })()`);
   await waitIn(panel, "从说明末尾的启用按钮开始", 'scrollY > 0 && document.activeElement.matches(".activation .button")');
   await panel.pressEnter();
-  await waitIn(panel, "没有视频时的说明", `${appText}.includes("打开一个 B 站或 YouTube 视频")`);
+  await waitIn(panel, "没有视频时的说明", `${appText}.includes("打开 B 站或 YouTube 视频")`);
   await waitIn(panel, "从长说明末尾启用后，欢迎页从标题开始", 'scrollY === 0 && document.querySelector(".start-brand")?.getBoundingClientRect().top >= 0');
   await panel.setWidth(...size);
   // 测试构建里 YouTube 开关打开；没给过授权，认不出视频的页面都带启用按钮。
   await waitIn(panel, "YouTube 的启用按钮", `[...document.querySelectorAll(".state-block .button")].map((node) => node.textContent.trim()).join() === "在 YouTube 上启用"`);
   await waitIn(panel, "能找到独立的模型设置入口", '!!document.querySelector(".start-mode .button")');
-  assert.match(await panel.evaluate(textOf(".start-mode")), /不用密钥.*搜索字幕.*存笔记/);
+  assert.match(await panel.evaluate(textOf(".start-mode")), /不用 API 密钥.*搜索字幕.*存笔记/);
   assert.ok(await panel.evaluate('document.documentElement.scrollHeight <= innerHeight || document.querySelector(".start").getBoundingClientRect().height > innerHeight - 60'));
 });
 
@@ -443,9 +443,9 @@ test("侧边栏：重开后恢复这个视频的双语显示，缺译文的段�
       assert.ok(await clickText(panel, list + " .menu-item", "双语"));
       const remembered = `chrome.runtime.sendMessage({ type: "transcript.displayMode", req: { video: ${JSON.stringify(VIDEO)} } }).then((reply) => reply.value?.mode)`;
       await waitIn(panel, "已记住双语", `${remembered}.then((mode) => mode === "bilingual")`);
-      // 要到设置页去改的错：那一句下面跟着「打开设置」；没设置好时不摆「接着翻译」。
+      // 要到设置页去改的错：那一句下面跟着「打开设置」；没设置好时不摆「继续翻译」。
       await waitIn(panel, "第一次主动翻译因服务未设置而结束", `${textOf(".cue-tools .settings-exit .button")} === "打开设置"`);
-      assert.equal(await panel.evaluate(`${textOf(".cue-tools .progress-row .button")}.includes("接着翻译")`), false);
+      assert.equal(await panel.evaluate(`${textOf(".cue-tools .progress-row .button")}.includes("继续翻译")`), false);
       await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.set(${JSON.stringify(stored.session)})]).then(() => true)`);
       const since = ctx.requests.length;
       await panel.reload();
@@ -642,7 +642,7 @@ test("侧边栏：没设置 AI 服务时点顶上那行的「打开设置」，�
   });
 });
 
-test("侧边栏：配好过、密钥随浏览器重启清空时，顶上那行直说要重新填密钥、提一句记住密钥，主按钮写「重新填密钥」", async (ctx) => {
+test("侧边栏：配好过、密钥随浏览器重启清空时，顶上那行直说要重新填写密钥、提一句记住密钥，主按钮写「重新填写密钥」", async (ctx) => {
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
     const before = await panel.evaluate(`chrome.storage.local.get(${JSON.stringify([SETTINGS_STORAGE_KEY,KEY_EPOCH])})`);
@@ -651,9 +651,9 @@ test("侧边栏：配好过、密钥随浏览器重启清空时，顶上那行�
     await panel.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
     try {
       const notice = textOf(`.notice[data-id="config"] .notice-text`);
-      await waitIn(panel, "那一行改说重新填密钥", `${notice}.includes("API 密钥已清空")`);
+      await waitIn(panel, "那一行改说重新填写密钥", `${notice}.includes("API 密钥已清空")`);
       assert.match(await panel.evaluate(notice), /请重新填写.*使用通行密钥加密保存/);
-      await waitIn(panel, "主按钮改说重新填密钥", `[...document.querySelectorAll(".ai-overview .button")].some((node) => node.textContent === "重新填密钥")`);
+      await waitIn(panel, "主按钮改说重新填写密钥", `[...document.querySelectorAll(".ai-overview .button")].some((node) => node.textContent === "重新填写密钥")`);
     } finally {
       await panel.evaluate(`chrome.storage.local.set(${JSON.stringify(before)}).then(() => true)`);
       // 等后台和侧边栏都按还原后的设置重新问过，后面的测试一打开就是没设置的说法。
@@ -692,7 +692,7 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
       await panel.evaluate(`(() => { const button = document.querySelector(".qa-form .button"); return { text: button?.textContent, disabled: button?.disabled }; })()`),
       { text: "打开设置", disabled: false },
     );
-    assert.ok((await panel.evaluate(textOf(".qa-form .control-note"))).includes("先在设置页设置 AI 服务"), "原因写在「打开设置」下面");
+    assert.ok((await panel.evaluate(textOf(".qa-form .control-note"))).includes("请先设置 AI 服务"), "原因写在「打开设置」下面");
     assert.equal(await panel.evaluate(`document.activeElement === document.querySelector(".qa-form input")`), true, `打开抽屉以后焦点在抽屉里的提问框：${JSON.stringify(await panel.focused())}`);
     assert.ok(await stillFalse(async () => qaAsked(ctx.requests, since) || (await panel.evaluate(`document.querySelectorAll(".qa-entry").length > 0`)), 20), "不能问时不发问答请求");
     assert.deepEqual(await panel.evaluate(modes), SKIM, "开抽屉不切模式");
@@ -1015,7 +1015,7 @@ test("侧边栏：学习稿带上本视频所有分页的笔记，不受抽屉�
         const button = [...document.querySelectorAll(".overview-actions button")].find(node => node.textContent === "导出学习稿");
         return document.getElementById(button.getAttribute("aria-describedby"))?.innerText;
       })()`);
-      assert.equal(scope, "含本视频的全部笔记，文件未加密。");
+      assert.equal(scope, "包含本视频的全部笔记，文件未加密。");
       await panel.evaluate(`(() => {
         window.exports = [];
         const create = URL.createObjectURL.bind(URL);
@@ -1203,7 +1203,7 @@ test("侧边栏：同一个视频换到另一个标签页，重读本机的概�
 
 const COPY_QA_ID = "qa_page-test-copy";
 
-test("侧边栏：问答的「⋯」菜单里「复制回答」复制回答，时间点按 [分:秒] 写回去，抽屉里说一声已复制；「删除」写着删了找不回来，删完说一声", async (ctx) => {
+test("侧边栏：问答的「⋯」菜单里「复制回答」复制回答，时间点按 [分:秒] 写回去，抽屉里说一声已复制；「删除」写着删除后无法恢复，删完说一声", async (ctx) => {
   const from = await ctx.open(LAUNCHER);
   const panel = await ctx.openSidePanel(from);
   let tabId = null;
@@ -1230,7 +1230,7 @@ test("侧边栏：问答的「⋯」菜单里「复制回答」复制回答，�
     assert.equal(await panel.evaluate(`(${qaSheet}).querySelector(".layer-toast")?.textContent`), "已复制", "抽屉盖住了顶上那一行，在抽屉里说");
 
     await tap(panel, ".qa-entry .menu-anchor button");
-    await waitIn(panel, "删除带着提醒", `[...document.querySelectorAll(".menu-item")].some((item) => item.textContent.includes("删除") && item.textContent.includes("删了找不回来"))`);
+    await waitIn(panel, "删除带着提醒", `[...document.querySelectorAll(".menu-item")].some((item) => item.textContent.includes("删除") && item.textContent.includes("删除后无法恢复"))`);
     assert.ok(await clickText(panel, ".menu-item", "删除"));
     await waitIn(panel, "那一条没了", `!document.querySelector(".qa-entry[data-id='${COPY_QA_ID}']")`);
     await waitIn(panel, "说删掉了", `(${qaSheet}).querySelector(".layer-toast")?.textContent === "已删除这条问答"`);
@@ -1314,7 +1314,7 @@ test("侧边栏：先读结论和收获，评分依据可展开。连读各章�
     assert.equal(await panel.evaluate('document.querySelector(".criteria-note")'), null);
     assert.deepEqual(await panel.evaluate(digests), []);
     await panel.evaluate(`${toggle}.click(), true`);
-    await waitIn(panel, "连读摘要", `${toggle}.getAttribute("aria-expanded") === "true"`);
+    await waitIn(panel, "展开摘要", `${toggle}.getAttribute("aria-expanded") === "true"`);
     assert.deepEqual(await panel.evaluate(digests), chapters.slice(0, 2).map((chapter) => chapter.summary));
     assert.equal(await panel.evaluate('document.querySelectorAll(".chapter-cue").length'), 0, "连读不加载原文");
     await panel.evaluate('document.querySelector(".chapter-toggle").click(), true');
@@ -1362,7 +1362,7 @@ test("侧边栏：连读中途回看结论或搜索后能回到原处，切到�
       };
       await waitIn(panel, "结论滚出视口后能回看", `${jump}?.offsetWidth && ${jump}.textContent === "回看结论"`);
       await clickHere(".verdict-jump");
-      const atVerdict = `${jump}.textContent === "回到刚才" && Math.abs(document.querySelector(".verdict").getBoundingClientRect().top - document.querySelector(".panel-top").getBoundingClientRect().bottom - 8) < 2`;
+      const atVerdict = `${jump}.textContent === "回到原处" && Math.abs(document.querySelector(".verdict").getBoundingClientRect().top - document.querySelector(".panel-top").getBoundingClientRect().bottom - 8) < 2`;
       await waitIn(panel, "回看结论，焦点留在返回按钮", `${atVerdict} && document.activeElement === ${jump}`);
       await panel.pressEnter();
       await waitIn(panel, "回车返回原章原位置，保留连读和焦点", `Math.abs(${place}.getBoundingClientRect().top - ${before}) < 2 &&
@@ -1404,7 +1404,7 @@ test("侧边栏：连读中途回看结论或搜索后能回到原处，切到�
         await panel.setWidth(300, 420);
         await panel.setAppearance({ accentTheme: "timecode", themeMode: "light", uiFontScale: 125 });
         await panel.evaluate(`${place}.scrollIntoView({ block: "center" }), true`);
-        await waitIn(panel, "窄栏显示回看入口", `${jump}.offsetWidth && ${jump}.getAttribute("aria-label") === "Conclusion"`);
+        await waitIn(panel, "窄栏显示回看入口", `${jump}.offsetWidth && ${jump}.getAttribute("aria-label") === "Takeaway"`);
         const y = await panel.evaluate("scrollY");
         const fits = `(() => {
           const box = ${jump}.getBoundingClientRect();
@@ -1413,7 +1413,7 @@ test("侧边栏：连读中途回看结论或搜索后能回到原处，切到�
         })()`;
         assert.ok(await panel.evaluate(fits), "不挡模式和笔记");
         await clickHere(".verdict-jump");
-        await waitIn(panel, "窄栏可以返回", `${jump}.getAttribute("aria-label") === "Go back" && ${fits}`);
+        await waitIn(panel, "窄栏可以返回", `${jump}.getAttribute("aria-label") === "Back to reading" && ${fits}`);
         await clickHere(".verdict-jump");
         await waitIn(panel, "矮窗口回到原位", `Math.abs(scrollY - ${y}) < 2`);
       } finally {
@@ -1618,9 +1618,9 @@ test("侧边栏：已有概览但服务没配好时只给一次设置入口，�
       assert.deepEqual(await panel.evaluate(buttons), ["设置 AI 服务", "导出学习稿"]);
       try {
         await panel.evaluate(`chrome.storage.local.set(${JSON.stringify({ [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]:stored.local[KEY_EPOCH] })}).then(() => true)`);
-        await waitIn(panel, "重载后没记住密钥", `${buttons}.includes("重新填密钥")`);
+        await waitIn(panel, "重载后没记住密钥", `${buttons}.includes("重新填写密钥")`);
         await panel.evaluate(`chrome.storage.session.set(${JSON.stringify(stored.session)}).then(() => true)`);
-        await waitIn(panel, "填好密钥后可补缺和重新生成", `${buttons}.includes("补上缺的部分") && ${buttons}.includes("重新生成")`);
+        await waitIn(panel, "填好密钥后可补缺和重新生成", `${buttons}.includes("补上缺的部分") && ${buttons}.includes("重新生成概览")`);
       } finally {
         await from.evaluate(`Promise.all([chrome.storage.local.set(${JSON.stringify(before)}), chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)})]).then(() => true)`);
       }
@@ -1737,7 +1737,7 @@ test("侧边栏：结论带着评论区时，章节下面摆「评论区」一�
       open: document.querySelector(".comment-point")?.open ?? null,
       count: document.querySelector(".comment-count")?.textContent ?? "",
     })`);
-    assert.deepEqual(shown, { tag: "有人指出错误", note: "评论说有误", open: false, count: "1 条评论" }, "原评论默认收着");
+    assert.deepEqual(shown, { tag: "有人指出错误", note: "评论认为有误", open: false, count: "1 条评论" }, "原评论默认收着");
     await panel.evaluate(`(document.querySelector(".comment-point summary").click(), true)`);
     await waitIn(panel, "点开露出原评论", `${textOf(".comment-quote-text")} === "页面测试的原评论"`);
     assert.equal(await panel.evaluate(`document.querySelector(".comment-quote-meta")?.textContent ?? ""`), "置顶 · 赞 230");
@@ -1762,10 +1762,10 @@ test("侧边栏：没设置 AI 服务时不摆本窗口全部生成；设置好�
       await waitIn(panel, "批量按钮能点", `${batchButton}?.disabled === false`);
       assert.equal(await panel.evaluate(`(${batchButton}).dataset.variant`), "text", "和导出学习稿一个样子");
       await panel.evaluate(`(${batchButton}).click(), true`);
-      await waitIn(panel, "清点完给出确认", `${textOf(".batch-bar .batch-status")} === "本窗口有 1 个视频，要新生成 1 个。"`);
+      await waitIn(panel, "清点完给出确认", `${textOf(".batch-bar .batch-status")} === "本窗口有 1 个视频，将生成 1 份概览。"`);
       assert.equal(await panel.evaluate(`document.querySelector(".skim").firstElementChild?.matches(".batch-bar")`), true, "确认时在速读最上面");
       assert.equal(await panel.evaluate(`Boolean(${batchButton})`), false, "那排按钮里先不摆");
-      assert.match(await panel.evaluate(textOf(".batch-bar .batch-notice")), /会用掉 API 额度/);
+      assert.match(await panel.evaluate(textOf(".batch-bar .batch-notice")), /会使用 API 额度.*同时.*关闭侧边栏后仍会继续/);
       assert.ok(await panel.evaluate(`[...document.querySelectorAll(".batch-bar .button")].some((node) => node.textContent === "开始生成 1 个")`), "确认按钮写着要生成几个");
       // 不真的开始：生成、停止和重开接上在端到端里走。
       assert.ok(await clickText(panel, ".batch-bar .button", "取消"));
@@ -1797,7 +1797,7 @@ test("侧边栏：打开时生成概览因为额度用完停着时，顶上一�
       await pause();
       await setLocal({ ...settings, analysisChunkMode: "short" });
       const pausedLine = `.notice[data-id="auto-paused"]`;
-      await waitIn(panel, "暂停的提示", `${textOf(pausedLine + " .notice-text")} === "额度用完了，「打开时生成概览」先停了"`);
+      await waitIn(panel, "暂停的提示", `${textOf(pausedLine + " .notice-text")} === "API 额度用完了，「打开时生成概览」已暂停"`);
       assert.equal(await panel.evaluate(textOf(pausedLine + " .notice-action")), "恢复");
       // 点「恢复」：后台恢复，告诉页面以后这一行消失。
       await tap(panel, pausedLine + " .notice-action");
@@ -1819,7 +1819,7 @@ test("侧边栏：打开时生成概览因为额度用完停着时，顶上一�
   });
 });
 
-// 服务的原话里故意带一段标记：页面只能把它当文字显示。
+// 服务返回的原文里故意带一段标记：页面只能把它当文字显示。
 const RETIRED_SAID = 'The model sample-old is no longer available to new users. Use sample-new instead. <a href="https://example.com/x">details</a> <img src=x onerror="alert(1)">';
 const WRONG_KEY = "sk-test-wrongkey0000aaaa1111bbbb";
 const GOOD_KEY = "sk-test-goodkey2222cccc3333dddd";
@@ -1845,7 +1845,7 @@ async function startRefusingService() {
   };
 }
 
-test("侧边栏：模型服务回了带说明的报错时，三段式下面有一行默认收着的「服务的原话」，展开是纯文本；密钥不对时不带原话，看不到密钥", async (ctx) => {
+test("侧边栏：模型服务回了带说明的报错时，三段式下面有一行默认收着的「服务返回的原文」，展开是纯文本；密钥不对时不带原话，看不到密钥", async (ctx) => {
   const service = await startRefusingService();
   try {
     await withVideo(ctx, async (panel) => {
@@ -1888,7 +1888,7 @@ test("侧边栏：模型服务回了带说明的报错时，三段式下面有�
           };
         })()`);
         assert.deepEqual(said.before, { open: false, visible: false }, "默认收着");
-        assert.equal(said.summary, "服务的原话");
+        assert.equal(said.summary, "服务返回的原文");
         assert.equal(said.visible, true, "点开以后看得到");
         assert.equal(said.text, RETIRED_SAID, "原样当文字显示");
         assert.equal(said.elements, 0, "原话里的标记没有变成元素");
@@ -2066,7 +2066,7 @@ test("侧边栏：色带主题的章节时间，悬停和键盘聚焦时都能�
 });
 
 // 这个测试会记住第一个样例视频的频道，做完从设置页清掉，免得影响后面打开同一个视频的测试。
-test("侧边栏：主动切到精读立刻换、说一声记住了、旁边给「不记」；同一频道再打开就进精读；设置页写明记住了几个，「清除记住的 UP 主」以后回到按时长进速读；点「不记」只忘掉这一个、模式不变", async (ctx) => {
+test("侧边栏：主动切到精读立刻换、说一声记住了、旁边给「清除偏好」；同一频道再打开就进精读；设置页写明记住了几个，「清除频道阅读偏好」以后回到按时长进速读；点「清除偏好」只忘掉这一个、模式不变", async (ctx) => {
   try {
     await withVideo(ctx, async (panel) => {
       await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
@@ -2074,13 +2074,13 @@ test("侧边栏：主动切到精读立刻换、说一声记住了、旁边给�
       assert.ok(await clickText(panel, ".mode", "精读"));
       await waitIn(panel, "换成精读", `document.querySelector(".mode-view")?.getAttribute("aria-label") === "精读"`);
       assert.deepEqual(await panel.evaluate(modes), STUDY);
-      await waitIn(panel, "说记住了", `${textOf(".notice-text")}.includes("已记住：样例作者的视频以后先进精读")`);
-      assert.equal(await panel.evaluate(textOf(".notice .notice-action")), "不记");
+      await waitIn(panel, "说记住了", `${textOf(".notice-text")}.includes("以后默认用「精读」打开样例作者的视频。")`);
+      assert.equal(await panel.evaluate(textOf(".notice .notice-action")), "清除偏好");
       const before = await setLanguage(panel, "en");
       try {
         await waitIn(panel, "切到英文", 'document.documentElement.lang === "en"');
         assert.match(await panel.evaluate(textOf(".notice-text")), /Study.*样例作者/);
-        assert.equal(await panel.evaluate(textOf(".notice .notice-action")), "Forget");
+        assert.equal(await panel.evaluate(textOf(".notice .notice-action")), "Clear default");
         await setLanguage(panel, "zh-Hant");
         await waitIn(panel, "切到繁体", 'document.documentElement.lang === "zh-Hant"');
         assert.equal(await panel.evaluate(textOf(".notice-text")), PANEL_HANT.remembered("样例作者", true));
@@ -2095,7 +2095,7 @@ test("侧边栏：主动切到精读立刻换、说一声记住了、旁边给�
   } finally {
     // 从设置页「速读和精读」一节清掉记住的 UP 主：先写明记住了几个。
     const options = await ctx.open("pages/options.html");
-    await options.waitFor("速读和精读一节写明记住了几个", `document.querySelector("#modes .field-hint")?.textContent === "已记住 1 个 UP 主或频道。"`);
+    await options.waitFor("速读和精读一节写明记住了几个", `document.querySelector("#modes .field-hint")?.textContent === "已为 1 个 UP 主或频道保存阅读偏好。"`);
     await options.evaluate(`(document.querySelector("#modes .button").click(), true)`);
     await options.evaluate(`([...document.querySelectorAll("#modes .button")].find((node) => node.textContent === "清除").click(), true)`);
     await options.waitFor("清除好了", `document.querySelector("#modes .status")?.textContent.startsWith("已清除")`);
@@ -2104,11 +2104,11 @@ test("侧边栏：主动切到精读立刻换、说一声记住了、旁边给�
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
     assert.deepEqual(await panel.evaluate(modes), SKIM, "清掉以后回到按时长");
-    // 再切一次，这次点「不记」：模式留在精读，这个 UP 主不记。
+    // 再切一次，这次点「清除偏好」：模式留在精读，这个 UP 主不记。
     assert.ok(await clickText(panel, ".mode", "精读"));
-    await waitIn(panel, "说记住了", `${textOf(".notice-text")}.includes("已记住：")`);
-    assert.ok(await clickText(panel, ".notice .notice-action", "不记"));
-    await waitIn(panel, "说不记了", `${textOf(".notice-text")} === "好，不记这个 UP 主"`);
+    await waitIn(panel, "说记住了", `${textOf(".notice-text")}.includes("以后默认用「精读」")`);
+    assert.ok(await clickText(panel, ".notice .notice-action", "清除偏好"));
+    await waitIn(panel, "说不记了", `${textOf(".notice-text")} === "已清除这个 UP 主的阅读偏好"`);
     assert.deepEqual(await panel.evaluate(modes), STUDY, "眼下的模式不变");
   });
   await withVideo(ctx, async (panel) => {
@@ -2232,7 +2232,7 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
       assert.deepEqual(qa, {
         placeholder: "Ask a question",
         button: "Open settings",
-        hint: "Each question is answered on its own, so write follow-up questions out in full.",
+        hint: "Previous questions and answers aren’t sent. If you’re following up, add the context to your question.",
         close: "Close",
       });
       await panel.evaluate(`(${sheet}).querySelector(".overlay-head [aria-label='Close']").click(), true`);

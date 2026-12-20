@@ -91,13 +91,16 @@ function pageSources(): string {
   return files.map((file) => readFileSync(file, "utf8").replace(/「[^」]*」/g, "")).join("\n");
 }
 
-test("下一步里点名的按钮和选项在页面上确实有", () => {
+test("下一步点名的按钮都在简幕页面上，打开文字稿的按钮使用 YouTube 的名称", () => {
   const sources = pageSources();
+  const external: string[] = [];
   for (const { label, copy } of allCopies()) {
     for (const [, name] of (copy.next ?? "").matchAll(/「([^」]+)」/g)) {
-      assert.ok(sources.includes(name as string), `${label} 让用户点「${name}」，页面上没有这个标签`);
+      if (!sources.includes(name as string)) external.push(`${label}/${name}`);
     }
   }
+  // YouTube 的视频说明按钮，见 https://support.google.com/youtube/answer/15930243?hl=zh-Hans
+  assert.deepEqual(external, ["PAGE_ACTION_NEEDED/显示转写文稿"]);
 });
 
 test("下一步里说的页面确实有", () => {
@@ -169,7 +172,7 @@ test("裁失败：只留码、detail 和重试秒数，附带的视频信息、�
 
 test("连不上模型服务时提一句可能被学校、公司的网络拦了，只提醒、不下结论", () => {
   const { cause, next = "" } = AI_ERROR_TEXT.AI_NETWORK_ERROR;
-  assert.match(next, /学校、公司的网络可能拦了这个服务/);
+  assert.match(next, /学校或公司的网络可能限制访问这项服务/);
   assert.match(next, /换个网络再试/);
   assert.match(next, /核对 API 地址/, "断网和地址填错照样要查");
   assert.doesNotMatch(cause, /拦/, "原因一段不替用户猜是被拦了");
@@ -178,7 +181,7 @@ test("连不上模型服务时提一句可能被学校、公司的网络拦了�
 test("思考把额度用完：原因说到点上；调不了档位的那一种不让人去调推理强度", () => {
   const lowerable = AI_ERROR_TEXT.AI_THINKING_EXHAUSTED;
   const locked = AI_ERROR_TEXT.AI_THINKING_EXHAUSTED_LOCKED;
-  for (const copy of [lowerable, locked]) assert.match(copy.cause, /思考/);
+  for (const copy of [lowerable, locked]) assert.match(copy.cause, /推理.*输出上限/);
   assert.equal(lowerable.cause, locked.cause);
   assert.match(lowerable.next ?? "", /推理强度/);
   assert.doesNotMatch(locked.next ?? "", /「推理强度」/);

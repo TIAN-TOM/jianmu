@@ -91,25 +91,31 @@ test("推理强度：表单上的服务商、地址、模型和保存的不一�
 
 test("推理强度旁边那一句：一样时不说；退了一档、关不掉、服务调不了各说一句；选关而服务说不准时不说", () => {
   assert.equal(effortNoteText({ requested: "high", effective: "high" }, "zh"), null);
-  assert.equal(effortNoteText({ requested: "medium", effective: "low", note: "fallback" }, "zh"), "这个模型没有「中」档，实际按「低」档");
-  assert.equal(effortNoteText({ requested: "high", effective: "off", note: "fallback" }, "zh"), "这个模型调不了推理强度，实际按「关」");
-  assert.equal(effortNoteText({ requested: "off", effective: "low", note: "cannot-disable" }, "zh"), "这个模型关不掉思考，实际按最低的「低」档");
-  assert.equal(effortNoteText({ requested: "high", effective: "off", note: "unknown" }, "zh"), "这个服务调不了推理强度，由服务自己决定");
+  assert.equal(effortNoteText({ requested: "medium", effective: "low", note: "fallback" }, "zh"), "这个模型没有「中」档，将改用「低」");
+  assert.equal(effortNoteText({ requested: "high", effective: "off", note: "fallback" }, "zh"), "这个模型不支持调整推理强度，将使用「关」");
+  assert.equal(effortNoteText({ requested: "off", effective: "low", note: "cannot-disable" }, "zh"), "这个模型无法关闭推理，将使用最低档「低」");
+  assert.equal(effortNoteText({ requested: "high", effective: "off", note: "unknown" }, "zh"), "推理强度由服务商决定，无法手动调整");
   assert.equal(effortNoteText({ requested: "off", effective: "off", note: "unknown" }, "zh"), null);
 });
 
 test("推理强度旁边那一句和用量那一行选英文时是英文，数字按英文的写法分组", () => {
-  assert.equal(effortNoteText({ requested: "medium", effective: "low", note: "fallback" }, "en"), "This model has no “Medium” level, so “Low” is used");
+  assert.equal(effortNoteText({ requested: "medium", effective: "low", note: "fallback" }, "en"), "“Medium” isn’t available for this model. Jianmu uses “Low”.");
   assert.equal(effortNoteText({ requested: "off", effective: "off", note: "unknown" }, "en"), null);
   const item = { model: "m", lastUsage: { model: "old", effort: "high" as const, usage: { input: 12345, output: 2345 } } };
-  assert.equal(usageText(item, "en"), "Last request (High, old): input 12,345 · output 2,345 · thinking not reported separately");
+  assert.equal(usageText(item, "en"), "Last request (High, old): input 12,345 · output 2,345 · reasoning not reported separately");
+});
+
+test("英文备份的单条和多条记录各用对应的单位", () => {
+  const data = textOf("en").data;
+  assert.equal(data.partialCount(1, 2), "Exported 1 item. Skipped 2.");
+  assert.equal(data.partialCount(2, 1), "Exported 2 items. Skipped 1.");
 });
 
 test("选繁体时设置页的文案是繁体那份，数字按台湾的写法分组", () => {
   assert.equal(textOf("zh-Hant"), OPTIONS_HANT);
   assert.equal(frameText("zh-Hant").slot, "畫面解釋");
   assert.equal(youtubeText("zh-Hant").enable, "在 YouTube 上啟用");
-  assert.equal(effortNoteText({ requested: "medium", effective: "low", note: "fallback" }, "zh-Hant"), "這個模型沒有「中」等級，實際以「低」等級執行");
+  assert.equal(effortNoteText({ requested: "medium", effective: "low", note: "fallback" }, "zh-Hant"), "這個模型沒有「中」等級，會改用「低」");
   const item = { model: "m", lastUsage: { model: "old", effort: "high" as const, usage: { input: 12345, output: 2345 } } };
-  assert.equal(usageText(item, "zh-Hant"), "最近一次（高，old）：輸入 12,345 · 輸出 2,345 · 思考沒有單獨回報");
+  assert.equal(usageText(item, "zh-Hant"), "最近一次（高，old）：輸入 12,345 · 輸出 2,345 · 未另列推理用量");
 });

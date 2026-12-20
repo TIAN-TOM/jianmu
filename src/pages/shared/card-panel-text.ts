@@ -7,18 +7,18 @@ const CARD_PANEL_ZH = {
   openSettings: "打开设置",
   overview: {
     generate: "生成概览",
-    regenerate: "重新生成",
+    regenerate: "重新生成概览",
     retryFailed: "补上缺的部分",
-    failedParts: "有一部分没生成出来，可以只补这部分。",
+    failedParts: "部分内容生成失败。可以只重试失败的部分。",
     writingVerdict: "正在提炼核心结论…",
   },
   ask: {
     label: "针对这个视频提问",
     placeholder: "输入问题",
     send: "发送",
-    answering: "正在字幕里找相关内容并回答…",
+    answering: "正在查找相关字幕并整理回答…",
     truncated: "回答被截断了，可能不完整。",
-    unsaved: "这条回答没能存进问答历史。",
+    unsaved: "这条回答未能保存到问答记录。",
   },
 };
 
@@ -28,16 +28,16 @@ const CARD_PANEL_EN: CardPanelText = {
   openSettings: "Open settings",
   overview: {
     generate: "Generate overview",
-    regenerate: "Regenerate",
+    regenerate: "Regenerate overview",
     retryFailed: "Redo failed parts",
-    failedParts: "Some parts didn't generate. You can redo just those.",
+    failedParts: "Some parts couldn’t be generated. You can retry just those parts.",
     writingVerdict: "Writing the key takeaway…",
   },
   ask: {
     label: "Ask about this video",
     placeholder: "Ask a question",
     send: "Send",
-    answering: "Searching the subtitles and answering…",
+    answering: "Checking the subtitles for an answer…",
     truncated: "The answer was cut off and may be incomplete.",
     unsaved: "This answer couldn't be saved to your Q&A history.",
   },

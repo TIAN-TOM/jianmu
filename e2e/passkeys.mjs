@@ -116,11 +116,11 @@ try {
     assert.equal(await read(opt, '!!document.querySelector("#aiApiKey")'), false);
     console.log("✓ 通过系统接口创建凭据，密文回读，表单没有回填");
     await click(opt, "立即锁定");
-    await has(opt, "解锁 AI 功能");
+    await has(opt, "解锁 API 密钥");
     assert.equal(await inSession(), false);
     const config = () => read(opt, 'chrome.runtime.sendMessage({type:"config.check",req:{}}).then(r=>r.value)');
     assert.equal((await config()).missing, "locked");
-    await click(opt, "解锁 AI 功能");
+    await click(opt, "解锁 API 密钥");
     await has(opt, "立即锁定");
     assert.ok(await inSession());
     assert.equal((await config()).ready, true);
@@ -153,7 +153,7 @@ try {
       panel,
     );
     await send("Page.bringToFront", {}, opt);
-    await click(opt, "解锁 AI 功能");
+    await click(opt, "解锁 API 密钥");
     await has(opt, "立即锁定");
     await send("Page.bringToFront", {}, video);
     await until("enabled", () => read(panel, '[...document.querySelectorAll("button")].some(e=>e.innerText.trim()==="生成概览"&&!e.disabled)'));

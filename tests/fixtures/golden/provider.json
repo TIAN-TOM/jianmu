@@ -12004,7 +12004,7 @@
    "thrown": {
     "$error": {
      "name": "Error",
-     "message": "API 地址不合法，请到设置页检查。"
+     "message": "API 地址无效，请到设置页检查。"
     }
    }
   },
@@ -12024,7 +12024,7 @@
    "thrown": {
     "$error": {
      "name": "Error",
-     "message": "API 地址不合法，请到设置页检查。"
+     "message": "API 地址无效，请到设置页检查。"
     }
    }
   },
@@ -13144,7 +13144,7 @@
     }
    ],
    "result": {
-    "message": "输出被 token 上限截断了，简幕已经多给了输出额度重试过一次，还是不够。可以换一个输出更简洁的模型试试。",
+    "message": "回复已达到输出长度限制，内容不完整。请试试回复更简短的模型。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -13252,7 +13252,7 @@
     }
    ],
    "result": {
-    "message": "模型把输出额度全用在思考上了，没能输出正文。简幕已经多给了输出额度重试过一次，还是不够，建议换一个非推理模型。",
+    "message": "模型在推理时用完了所有输出 token，未能生成回复。请试试非推理模型。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -13380,7 +13380,7 @@
     }
    ],
    "result": {
-    "message": "模型把输出额度全用在思考上了，没能输出正文。简幕已经多给了输出额度重试过一次，还是不够，建议换一个非推理模型。",
+    "message": "模型在推理时用完了所有输出 token，未能生成回复。请试试非推理模型。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -14381,7 +14381,7 @@
     }
    ],
    "result": {
-    "message": "输出被 token 上限截断了，简幕已经多给了输出额度重试过一次，还是不够。可以换一个输出更简洁的模型试试。",
+    "message": "回复已达到输出长度限制，内容不完整。请试试回复更简短的模型。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -14519,7 +14519,7 @@
     }
    ],
    "result": {
-    "message": "模型把输出额度全用在推理上了，没能输出正文。简幕已经多给了输出额度重试过一次，还是不够，可以换一个推理更少的模型。",
+    "message": "模型在推理时用完了所有输出 token，未能生成回复。请试试推理用量更少的模型。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -14607,7 +14607,7 @@
     }
    ],
    "result": {
-    "message": "输出被服务方的内容过滤拦下了，没有正文。",
+    "message": "服务商的内容过滤机制拦截了回复，没有返回正文。",
     "reason": "CONTENT_FILTERED",
     "retryWithoutJsonMode": false
    }
@@ -14821,7 +14821,7 @@
     }
    ],
    "result": {
-    "message": "模型生成失败，服务说：内部错误",
+    "message": "模型生成失败，服务返回：内部错误",
     "reason": "FAILED",
     "retryWithoutJsonMode": false
    }
@@ -15296,7 +15296,7 @@
     }
    ],
    "result": {
-    "message": "模型只输出了思考过程，没有正文。建议在设置页换一个非推理模型。",
+    "message": "模型只返回了推理过程，没有回复内容。请在设置页换用非推理模型。",
     "reason": "REASONING_ONLY",
     "retryWithoutJsonMode": false
    }
@@ -15393,7 +15393,7 @@
     }
    ],
    "result": {
-    "message": "模型还没输出正文就到了 token 上限，多半是思考占满了额度。简幕已经多给了输出额度重试过一次，还是不够，建议换一个非推理模型。",
+    "message": "模型在回复前已达到输出长度限制，可能是推理过程用完了可用的 token。请试试非推理模型。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -15491,7 +15491,7 @@
     }
    ],
    "result": {
-    "message": "模型还没输出正文就到了 token 上限，多半是思考占满了额度。简幕已经多给了输出额度重试过一次，还是不够，建议换一个非推理模型。",
+    "message": "模型在回复前已达到输出长度限制，可能是推理过程用完了可用的 token。请试试非推理模型。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -15589,7 +15589,7 @@
     }
    ],
    "result": {
-    "message": "模型只输出了思考过程，没有正文。建议在设置页换一个非推理模型。",
+    "message": "模型只返回了推理过程，没有回复内容。请在设置页换用非推理模型。",
     "reason": "REASONING_ONLY",
     "retryWithoutJsonMode": false
    }
@@ -16082,7 +16082,7 @@
     }
    ],
    "result": {
-    "message": "模型还没输出正文就到了 token 上限，思考占满了额度。简幕已经多给了输出额度重试过一次，还是不够。这个模型的思考关不掉。可以在设置页「按功能选模型」里给这项功能另选一个模型；生成概览时，也可以把「概览分块」改成「较短」。",
+    "message": "模型在推理时达到了输出长度限制，未能生成回复。这个模型无法关闭推理。请在设置页的「按功能选模型」中为这项功能更换模型。生成概览时，也可以把「概览分块」改为「较短」。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -16114,7 +16114,7 @@
     }
    ],
    "result": {
-    "message": "模型还没输出正文就到了 token 上限，思考占满了额度。简幕已经多给了输出额度重试过一次，还是不够。这个模型的思考关不掉。可以在设置页「按功能选模型」里给这项功能另选一个模型；生成概览时，也可以把「概览分块」改成「较短」。",
+    "message": "模型在推理时达到了输出长度限制，未能生成回复。这个模型无法关闭推理。请在设置页的「按功能选模型」中为这项功能更换模型。生成概览时，也可以把「概览分块」改为「较短」。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -16156,7 +16156,7 @@
     }
    ],
    "result": {
-    "message": "模型还没输出正文就到了 token 上限，思考占满了额度。简幕已经多给了输出额度重试过一次，还是不够。这个模型的思考关不掉。可以在设置页「按功能选模型」里给这项功能另选一个模型；生成概览时，也可以把「概览分块」改成「较短」。",
+    "message": "模型在推理时达到了输出长度限制，未能生成回复。这个模型无法关闭推理。请在设置页的「按功能选模型」中为这项功能更换模型。生成概览时，也可以把「概览分块」改为「较短」。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false
@@ -16188,7 +16188,7 @@
     }
    ],
    "result": {
-    "message": "模型还没输出正文就到了 token 上限，多半是思考占满了额度。简幕已经多给了输出额度重试过一次，还是不够，建议换一个非推理模型。",
+    "message": "模型在回复前已达到输出长度限制，可能是推理过程用完了可用的 token。请试试非推理模型。",
     "reason": "TRUNCATED",
     "retryWithMoreTokens": true,
     "retryWithoutJsonMode": false

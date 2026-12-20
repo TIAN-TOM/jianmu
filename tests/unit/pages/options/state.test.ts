@@ -139,7 +139,7 @@ test("等授权的工夫别的页面清了密钥：这次保存作废，清掉�
   assert.equal(await saving, false);
   assert.deepEqual(w.saves, []);
   assert.equal(w.current().aiApiKey, "");
-  assert.match(w.state.aiStatus.value?.text ?? "", /别的页面改过/);
+  assert.match(w.state.aiStatus.value?.text ?? "", /其他页面改过.*已加载最新设置/);
 });
 
 test("别处改了即改即存的开关（修订号不变）：页面上的开关跟着变，表单上没保存的不动，也不提示别的页面改过", async () => {
@@ -187,7 +187,7 @@ test("打开就出结论：没同意时先同意当前的数据说明，同意�
   await broken.state.enableAuto();
   assert.deepEqual(broken.updates, [], "同意没存上，开关不动");
   assert.equal(broken.current().autoOverview, false);
-  assert.match(broken.state.autoStatus.value?.text ?? "", /没有打开/);
+  assert.match(broken.state.autoStatus.value?.text ?? "", /没能开启/);
 });
 
 test("推理强度和概览分块：载入时按存着的档位问实际档位；改一档马上存下，不申请权限，存好再问实际档位", async () => {
@@ -262,9 +262,9 @@ test("推理强度没存上：提示没有保存，页面记着的还是原来�
 test("不带码的错误（浏览器自己报的）不把原话放进状态行，按界面语言说出了意外的错误", async (t) => {
   const warned = t.mock.method(console, "warn", () => undefined);
   for (const [lang, expected] of [
-    ["zh", "没有保存：出了意外的错误。"],
+    ["zh", "没有保存：发生了意外错误。"],
     ["en", "Not saved: Something unexpected went wrong."],
-    ["zh-Hant", "沒有儲存：出了意外的錯誤。"],
+    ["zh-Hant", "沒有儲存：發生未預期的錯誤。"],
   ] as const) {
     const w = world({ ...GATEWAY }, lang);
     await w.state.load();
@@ -340,16 +340,16 @@ test("拉取模型列表先保存过，状态行照实说已保存；模型框�
     return w.state.aiStatus.value;
   };
 
-  assert.deepEqual(await fetched({}), { at: "model", tone: "ok", text: "已保存，找到 2 个模型，可以在模型框里直接选。" });
+  assert.deepEqual(await fetched({}), { at: "model", tone: "ok", text: "已保存，找到 2 个模型。可以直接在模型框中选择。" });
   assert.equal((await fetched({ aiModel: "models/M2" }))?.tone, "ok");
 
   const stale = await fetched({ aiModel: "m-old" });
   assert.equal(stale?.tone, "warn");
-  assert.match(stale?.text ?? "", /^已保存，找到 2 个模型，可以在模型框里直接选。模型框里的「m-old」不在列表里/);
-  assert.match(stale?.text ?? "", /有的服务也认列表外的别名/);
+  assert.match(stale?.text ?? "", /^已保存，找到 2 个模型。可以直接在模型框中选择。列表中没有「m-old」/);
+  assert.match(stale?.text ?? "", /有些服务也接受列表外的别名/);
 
   const empty = await fetched({ aiModel: "" });
-  assert.deepEqual({ tone: empty?.tone, text: empty?.text }, { tone: "warn", text: "已保存，找到 2 个模型，在模型框里选一个，再点「保存」。" });
+  assert.deepEqual({ tone: empty?.tone, text: empty?.text }, { tone: "warn", text: "已保存，找到 2 个模型。请在模型框中选择一个，再点击「保存」。" });
 
   // 还差同意：拉取会被后台拦下，状态行仍然说清楚保存是成了的。
   const refused = world({ ...GATEWAY, aiApiKey: "sk-old", aiApiKeyOrigin: "https://gateway.example.com/" });
@@ -357,7 +357,7 @@ test("拉取模型列表先保存过，状态行照实说已保存；模型框�
   await refused.state.load();
   refused.failModels();
   await refused.state.fetchModels();
-  assert.match(refused.state.aiStatus.value?.text ?? "", /^已保存，但没获取到模型列表：/);
+  assert.match(refused.state.aiStatus.value?.text ?? "", /^设置已保存，但未能获取模型列表。/);
 });
 
 test("拉取模型没成：服务拒绝、拉取前那次保存没拿到权限，都写在模型框下面", async () => {
@@ -367,7 +367,7 @@ test("拉取模型没成：服务拒绝、拉取前那次保存没拿到权限�
   refused.failModels();
   await refused.state.fetchModels();
   assert.equal(refused.state.aiStatus.value?.at, "model");
-  assert.match(refused.state.aiStatus.value?.text ?? "", /没获取到模型列表/);
+  assert.match(refused.state.aiStatus.value?.text ?? "", /未能获取模型列表/);
 
   const denied = world({ ...GATEWAY });
   denied.permission.resolve();
@@ -375,7 +375,7 @@ test("拉取模型没成：服务拒绝、拉取前那次保存没拿到权限�
   denied.refuseHost();
   await denied.state.fetchModels();
   assert.equal(denied.state.aiStatus.value?.at, "model");
-  assert.match(denied.state.aiStatus.value?.text ?? "", /没有拿到/);
+  assert.match(denied.state.aiStatus.value?.text ?? "", /没有获得/);
   assert.equal(denied.state.aiStatus.value?.tone, "error");
 
   // 直接点保存没拿到权限：还是写在按钮下面。
@@ -403,20 +403,20 @@ test("没勾同意就保存，提示还差同意；勾上以后那句提示跟�
   const status = () => w.state.aiStatus.value;
 
   assert.equal(await w.state.save(), true);
-  assert.match(status()?.text ?? "", /已保存，但 AI 功能暂时用不了/);
+  assert.match(status()?.text ?? "", /已保存，但 AI 功能暂时无法使用/);
   assert.equal(status()?.tone, "warn");
 
   await w.state.setConsent(true);
   assert.deepEqual(status(), { text: "已保存。", tone: "ok", at: "actions" });
 
   await w.state.setConsent(false);
-  assert.match(status()?.text ?? "", /暂时用不了/);
+  assert.match(status()?.text ?? "", /暂时无法使用/);
   assert.equal(status()?.tone, "warn");
 
   await w.state.setRemember(true);
   await w.state.setConsent(true);
   assert.equal(status()?.at, "remember", "眼前是别的提示，勾同意不把它换掉");
-  assert.match(status()?.text ?? "", /点「保存」以后/);
+  assert.match(status()?.text ?? "", /点击「保存」后/);
 });
 
 test("同意过数据说明、密钥却是空的（多半是重启以后清空了）：打开设置页就在密钥框下面说要重新填，开始填了这句话就收起", async () => {
@@ -424,8 +424,8 @@ test("同意过数据说明、密钥却是空的（多半是重启以后清空�
   await w.state.load();
   assert.equal(w.state.aiStatus.value?.at, "key");
   assert.equal(w.state.aiStatus.value?.tone, "warn");
-  assert.match(w.state.aiStatus.value?.text ?? "", /重新填/);
-  assert.match(w.state.aiStatus.value?.text ?? "", /本次使用/);
+  assert.match(w.state.aiStatus.value?.text ?? "", /请填写 API 密钥/);
+  assert.match(w.state.aiStatus.value?.text ?? "", /本次会话.*重启浏览器.*重新加载简幕.*清空/);
   w.state.editKey("s");
   assert.equal(w.state.aiStatus.value, null);
 
@@ -475,12 +475,12 @@ test("恢复备份：读文件的工夫就占着，这期间点导出、清除�
   await importing;
   assert.equal(closed, 1, "读不懂时关掉导入连接");
   assert.equal(state.busy.value, null, "读不懂也放开");
-  assert.match(state.dataStatus.value?.text ?? "", /读不懂这个文件/);
+  assert.match(state.dataStatus.value?.text ?? "", /无法识别这个文件.*JSON 备份/);
 
   await state.importBackup(async () => Promise.reject(new Error("文件被移走了")));
   assert.equal(closed, 2, "读文件失败也关掉导入连接");
   assert.equal(state.busy.value, null, "读不出也放开");
-  assert.match(state.dataStatus.value?.text ?? "", /读不出这个文件/);
+  assert.match(state.dataStatus.value?.text ?? "", /无法读取文件.*太大.*移动/);
 
   await state.importBackup(async () => JSON.stringify({ hello: 1 }));
   assert.equal(closed, 3, "认不出格式也关掉导入连接");

@@ -308,7 +308,7 @@ test("卡片：收起的一行优先写当前章，位置不明时写摘要，�
   // 有结论、也知道播到哪：当前章之后写星级；很长，截断成一行，卡片不变高；箭头仍然在卡片里。
   const glance = await read("#collapsed-glance");
   assert.equal(glance.verdict, "★3");
-  assert.equal(glance.ratingText, "5 星中的 3 星，按章回看");
+  assert.equal(glance.ratingText, "3 星，满分 5 星，按章回看");
   assert.match(glance.glance, /^11\/16 样例章节 11：/);
   assert.equal(glance.cut, true, "放不下的章节名截断");
   assert.equal(glance.height, CARD_HEIGHT.initial);
@@ -487,7 +487,7 @@ test("卡片：评分依据点开才显示分项说明。未知评分不显示�
   await page.click(".verdict-why summary");
   await page.waitFor("评分依据已展开", 'Boolean(document.querySelector(".verdict-why[open] .watch-criteria"))');
   assert.deepEqual(await page.evaluate('[...document.querySelectorAll(".watch-criteria dd")].map((node) => node.textContent)'), ["有完整过程", "部分", "较低", "分布在几段"]);
-  assert.match(await page.evaluate('document.querySelector(".criteria-note").textContent'), /未独立核实/);
+  assert.match(await page.evaluate('document.querySelector(".criteria-note").textContent'), /相关说法未经独立核实/);
   for (const path of ["", "?criteria=yes&verdict=unknown"]) {
     const legacy = await open(`${SAMPLE}${path}`);
     assert.equal(await legacy.evaluate('Boolean(document.querySelector(".watch-criteria"))'), false);
@@ -709,7 +709,7 @@ test("卡片：长内容的更多菜单不挤动页签，Esc 和再点入口都�
   const opened = await read();
   assert.equal(opened[1], "true");
   assert.equal(opened[2], closed[2], "菜单能放得下时保持原高度");
-  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["重新生成会再花一次 API 额度", "B 站官方总结", "导出学习笔记", "打开侧边栏", "设置"]);
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["重新生成概览会再次使用 API 额度", "B 站官方总结", "导出学习笔记", "打开侧边栏", "设置"]);
   await page.evaluate(`(document.getElementById("card-regenerate").focus(), document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))`);
   await page.waitFor("高度恢复", `document.getElementById("card").offsetHeight === ${closed[2]} && !document.getElementById("card-tools")`);
   assert.deepEqual(await read(), closed);
@@ -734,7 +734,7 @@ test("卡片：重新生成确认先聚焦取消，刚出现时点击确认不�
     document.querySelector("${confirm}")?.textContent,
     document.activeElement === document.querySelector("${cancel}"),
     Boolean(document.querySelector("#card-regenerate, #card-toggle-official"))
-  ]`), ["重新生成会再花一次 API 额度。", "确认重新生成", true, false]);
+  ]`), ["重新生成概览会再次使用 API 额度。", "确认重新生成", true, false]);
   assert.equal(await page.evaluate(`document.elementFromPoint(${previous.x}, ${previous.y})?.closest("${confirm}") != null`), false, "确认按钮避开刚才点的位置");
   await page.evaluate(`(document.querySelector("${confirm}").addEventListener("click", e => { window.__confirmClicked = e.isTrusted; }, { once: true }), true)`);
   await page.click(confirm);
@@ -832,7 +832,7 @@ test("卡片：点发送图标能提问，回答里的时间点贴着正文，�
   await page.waitFor("跳到回答里的时间点", `window.__seeked === 90`);
 });
 
-test("卡片：配好过、密钥随浏览器重启清空时，说明直说要到设置页重新填密钥、提一句记住密钥，「打开设置」是主按钮，不摆「生成概览」", async ({ open }) => {
+test("卡片：配好过、密钥随浏览器重启清空时，说明直说要到设置页重新填写密钥、提一句记住密钥，「打开设置」是主按钮，不摆「生成概览」", async ({ open }) => {
   const page = await open(`${SAMPLE}#setup-key`);
   const shown = await page.evaluate(`(() => ({
     setup: document.getElementById("card-setup")?.textContent ?? "",
@@ -918,10 +918,10 @@ test("卡片：官方总结晚到时，「生成概览」从第一次露出来�
 
 test("卡片：官方总结一直读不到时，先说正在读，等够了照样摆出「生成概览」", async ({ open }) => {
   const page = await open(`${SAMPLE}#official-never`);
-  await page.waitFor("说正在读官方总结", `document.getElementById("card")?.innerText.includes("正在读 B 站的官方总结")`);
+  await page.waitFor("说正在读官方总结", `document.getElementById("card")?.innerText.includes("正在读取 B 站的官方总结")`);
   assert.equal(await page.evaluate(`Boolean(document.getElementById("card-generate"))`), false, "官方总结还在读，生成按钮先不摆");
   await page.waitFor("等够了摆出「生成概览」", `Boolean(document.getElementById("card-generate"))`);
-  assert.ok(await page.evaluate(`document.getElementById("card").innerText.includes("正在读 B 站的官方总结")`));
+  assert.ok(await page.evaluate(`document.getElementById("card").innerText.includes("正在读取 B 站的官方总结")`));
 });
 
 /** 在一个扩展页面里改设置里的语言选项：读出整份设置，只换这一项再写回。 */
@@ -993,7 +993,7 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
       sections: ["概览", "字幕", "问答", "笔记"],
       toggle: "收起总结卡片",
     });
-    await glance.waitFor("收起的一行换回中文", `document.querySelector(".card-score").getAttribute("aria-label") === "5 星中的 3 星，按章回看"`);
+    await glance.waitFor("收起的一行换回中文", `document.querySelector(".card-score").getAttribute("aria-label") === "3 星，满分 5 星，按章回看"`);
   } finally {
     await setLanguage(options, "zh");
   }
@@ -1134,7 +1134,7 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
     assert.match(await page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue("--font-sans")`), /PingFang TC/);
     const glance = await open(`${SAMPLE}#collapsed-glance`);
     assert.equal(await glance.evaluate(`document.querySelector(".card-score").textContent`), "★3");
-    assert.equal(await glance.evaluate(`document.querySelector(".card-score").getAttribute("aria-label")`), `5 星中的 3 星，${verdictName(3, "zh-Hant")}`);
+    assert.equal(await glance.evaluate(`document.querySelector(".card-score").getAttribute("aria-label")`), `3 星，滿分 5 星，${verdictName(3, "zh-Hant")}`);
     assert.deepEqual(simplifiedIn(await glance.evaluate(`document.getElementById("card-toggle").title`)), []);
 
     const comments = await open(`${SAMPLE}#comments`);
@@ -1152,7 +1152,7 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
     await setLanguage(options, "zh");
     await page.waitFor("卡片换回简体", `document.documentElement.lang === "zh-CN"`);
     assert.equal(await page.evaluate(`document.querySelector(".card-name")?.textContent`), "简幕");
-    await glance.waitFor("收起的一行换回简体", `document.querySelector(".card-score").getAttribute("aria-label") === "5 星中的 3 星，按章回看"`);
+    await glance.waitFor("收起的一行换回简体", `document.querySelector(".card-score").getAttribute("aria-label") === "3 星，满分 5 星，按章回看"`);
   } finally {
     await setLanguage(options, "zh");
   }

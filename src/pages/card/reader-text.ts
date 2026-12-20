@@ -72,7 +72,7 @@ const READER_EN: ReaderText = {
   copyAll: "Copy all",
   copyLine: (time) => `Copy the line at ${time}`,
   copyFailed: "Couldn’t copy. The text is selected so you can copy it manually.",
-  save: "Write note",
+  save: "Add to notes",
   ask: "Ask",
   dismiss: "Close",
   swapDraft: "Swap with draft",

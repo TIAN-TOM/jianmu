@@ -6,37 +6,37 @@ import { HIDDEN_HANT, PROVIDER_HANT } from "./text-hant.ts";
 
 const PROVIDER_ZH = {
   baseUrlMissing: "请填写 API 地址。",
-  baseUrlNotUrl: "API 地址不是合法的 URL。",
+  baseUrlNotUrl: "API 地址不是有效的 URL。",
   baseUrlNotHttps: "API 地址要以 https:// 开头。只有本机地址（localhost、127.0.0.1）可以用 http://。",
-  baseUrlIpv6: "Chrome 的权限系统不支持 IPv6 字面量地址，请改用域名。",
-  baseUrlBad: "API 地址不合法，请到设置页检查。",
+  baseUrlIpv6: "简幕不支持直接填写 IPv6 地址，请改用域名。",
+  baseUrlBad: "API 地址无效，请到设置页检查。",
   redirected: (baseUrl: string) =>
-    `${baseUrl} 把请求重定向到了别的地址。为了不把 API 密钥带过去，简幕不跟随重定向。请在设置页把 API 地址改成服务实际使用的地址。`,
+    `${baseUrl} 要求将请求重定向到其他地址。为保护 API 密钥，简幕没有转发请求。请在设置页改用服务商提供的最终 API 地址。`,
   workspaceRequired:
-    "这把 Anthropic 密钥没有限定工作区，每个请求都要另带工作区 ID，简幕不支持。"
-    + "请在 Claude Console 新建一把密钥，创建时选定一个工作区（例如 Default），再填到设置页。",
+    "这个 Anthropic 密钥没有限定工作区，每个请求都要另外带上工作区 ID，简幕不支持。"
+    + "请在 Claude Console 新建一个密钥，创建时选定一个工作区（例如 Default），再填到设置页。",
   statusOnly: (status: number) => `服务返回 ${status}`,
   streamError: "服务在返回途中报了错。",
-  reasoningOnlyLocked: "模型只输出了思考过程，没有正文。这个模型的思考关不掉，可以重试一次，或者在设置页「按功能选模型」里给这项功能另选一个模型。",
-  reasoningOnly: "模型只输出了思考过程，没有正文。建议在设置页换一个非推理模型。",
+  reasoningOnlyLocked: "模型只返回了推理过程，没有回复内容。这个模型无法关闭推理。请重试，或在设置页的「按功能选模型」中为这项功能更换模型。",
+  reasoningOnly: "模型只返回了推理过程，没有回复内容。请在设置页换用非推理模型。",
   anthropicGotOpenAi: "响应看起来是 OpenAI 格式，但当前选的是 Anthropic 协议。请到设置页把「API 协议」改成 OpenAI 兼容。",
   openAiGotAnthropic: "响应看起来是 Anthropic 格式，但当前选的是 OpenAI 兼容协议。请到设置页把「API 协议」改成 Anthropic。",
   noChoices: "响应里没有 choices 字段，这个地址可能不是 OpenAI 兼容接口。请到设置页核对 API 地址与协议。",
   thinkingTruncatedLocked:
-    "模型还没输出正文就到了 token 上限，思考占满了额度。简幕已经多给了输出额度重试过一次，还是不够。这个模型的思考关不掉。可以在设置页「按功能选模型」里给这项功能另选一个模型；生成概览时，也可以把「概览分块」改成「较短」。",
-  thinkingTruncated: "模型还没输出正文就到了 token 上限，多半是思考占满了额度。简幕已经多给了输出额度重试过一次，还是不够，建议换一个非推理模型。",
-  truncated: "输出被 token 上限截断了，简幕已经多给了输出额度重试过一次，还是不够。可以换一个输出更简洁的模型试试。",
+    "模型在推理时达到了输出长度限制，未能生成回复。这个模型无法关闭推理。请在设置页的「按功能选模型」中为这项功能更换模型。生成概览时，也可以把「概览分块」改为「较短」。",
+  thinkingTruncated: "模型在回复前已达到输出长度限制，可能是推理过程用完了可用的 token。请试试非推理模型。",
+  truncated: "回复已达到输出长度限制，内容不完整。请试试回复更简短的模型。",
   quotaOnThinkingLocked:
-    "模型把输出额度全用在思考上了，没能输出正文。简幕已经多给了输出额度重试过一次，还是不够。这个模型的思考关不掉。可以在设置页「按功能选模型」里给这项功能另选一个模型；生成概览时，也可以把「概览分块」改成「较短」。",
-  quotaOnThinking: "模型把输出额度全用在思考上了，没能输出正文。简幕已经多给了输出额度重试过一次，还是不够，建议换一个非推理模型。",
+    "模型在推理时用完了所有输出 token，未能生成回复。这个模型无法关闭推理。请在设置页的「按功能选模型」中为这项功能更换模型。生成概览时，也可以把「概览分块」改为「较短」。",
+  quotaOnThinking: "模型在推理时用完了所有输出 token，未能生成回复。请试试非推理模型。",
   empty: "模型返回了空内容，请重试。",
   notResponses: "响应不是 Responses 格式，这个地址可能只支持 Chat Completions 或 Anthropic。请到设置页核对「API 协议」。",
   noOutput: "响应里没有 output 字段，这个地址可能不支持 Responses 接口。请到设置页核对 API 地址与协议。",
-  quotaOnReasoning: "模型把输出额度全用在推理上了，没能输出正文。简幕已经多给了输出额度重试过一次，还是不够，可以换一个推理更少的模型。",
-  contentFiltered: "输出被服务方的内容过滤拦下了，没有正文。",
+  quotaOnReasoning: "模型在推理时用完了所有输出 token，未能生成回复。请试试推理用量更少的模型。",
+  contentFiltered: "服务商的内容过滤机制拦截了回复，没有返回正文。",
   generationFailed: "模型生成失败，请重试。",
-  generationFailedWith: (said: string) => `模型生成失败，服务说：${said}`,
-  reasoningOnlyResponses: "模型只做了推理，没有输出正文。可以换一个推理更少的模型再试。",
+  generationFailedWith: (said: string) => `模型生成失败，服务返回：${said}`,
+  reasoningOnlyResponses: "模型只返回了推理过程，没有回复内容。请试试推理用量更少的模型。",
 };
 
 export type ProviderText = typeof PROVIDER_ZH;
@@ -45,35 +45,35 @@ const PROVIDER_EN: ProviderText = {
   baseUrlMissing: "Enter an API address.",
   baseUrlNotUrl: "The API address isn't a valid URL.",
   baseUrlNotHttps: "The API address must start with https://. Only local addresses (localhost, 127.0.0.1) can use http://.",
-  baseUrlIpv6: "Chrome's permission system doesn't support IPv6 address literals. Use a domain name instead.",
+  baseUrlIpv6: "Jianmu doesn’t accept IPv6 addresses directly. Use a domain name instead.",
   baseUrlBad: "The API address isn't valid. Check it in settings.",
   redirected: (baseUrl) =>
     `${baseUrl} redirected the request to another address. Jianmu doesn't follow redirects, so your API key isn't passed on. In settings, change the API address to the one the service actually uses.`,
   workspaceRequired:
     "This Anthropic key isn't limited to a workspace, so every request would need a workspace ID, which Jianmu doesn't support. "
-    + "Create a new key in the Claude Console, choose a workspace when you create it (for example Default), then enter it in settings.",
+    + "Create a new key in the Claude Console and choose a workspace for it (for example Default). Then enter the new key in settings.",
   statusOnly: (status) => `The service returned ${status}`,
   streamError: "The service reported an error partway through its reply.",
-  reasoningOnlyLocked: "The model only wrote out its thinking, with no reply. This model's thinking can't be turned off. Try again, or choose a different model for this feature under “Models per feature” in settings.",
-  reasoningOnly: "The model only wrote out its thinking, with no reply. Try choosing a non-reasoning model in settings.",
+  reasoningOnlyLocked: "The model returned reasoning without an answer. You can’t turn off reasoning for this model. Try again or select another model under “Models per feature” in settings.",
+  reasoningOnly: "The model returned reasoning without an answer. Try a non-reasoning model in settings.",
   anthropicGotOpenAi: "The response looks like OpenAI format, but the Anthropic protocol is selected. In settings, change “API protocol” to OpenAI compatible.",
   openAiGotAnthropic: "The response looks like Anthropic format, but the OpenAI compatible protocol is selected. In settings, change “API protocol” to Anthropic.",
   noChoices: "The response has no choices field, so this address may not be an OpenAI compatible endpoint. Check the API address and protocol in settings.",
   thinkingTruncatedLocked:
-    "The model reached its token limit before writing a reply because thinking used it all up. Jianmu already retried with a bigger budget, and it still wasn't enough. This model's thinking can't be turned off. Choose a different model for this feature under “Models per feature” in settings. For overviews, you can also set “Overview chunk size” to “Shorter”.",
-  thinkingTruncated: "The model reached its token limit before writing a reply, most likely because thinking used it all up. Jianmu already retried with a bigger budget, and it still wasn't enough. Try a non-reasoning model.",
-  truncated: "The output was cut off at the token limit, and a retry with a bigger budget still wasn't enough. Try a model that writes more concisely.",
+    "The model reached its output limit while reasoning and couldn’t return an answer. You can’t turn off reasoning for this model. Select another model under “Models per feature” in settings. For overviews, you can also set “Overview chunk size” to “Shorter”.",
+  thinkingTruncated: "The model reached its output limit before it could answer. Reasoning may have used up all available output tokens. Try a non-reasoning model.",
+  truncated: "The reply reached the output limit and was cut short. Try a model that gives shorter answers.",
   quotaOnThinkingLocked:
-    "The model spent its whole token allowance on thinking and couldn't write a reply. Jianmu already retried with a bigger budget, and it still wasn't enough. This model's thinking can't be turned off. Choose a different model for this feature under “Models per feature” in settings. For overviews, you can also set “Overview chunk size” to “Shorter”.",
-  quotaOnThinking: "The model spent its whole token allowance on thinking and couldn't write a reply. Jianmu already retried with a bigger budget, and it still wasn't enough. Try a non-reasoning model.",
+    "Reasoning used all the model’s output tokens, leaving none for the reply. You can’t turn off reasoning for this model. Select another model under “Models per feature” in settings. For overviews, you can also set “Overview chunk size” to “Shorter”.",
+  quotaOnThinking: "Reasoning used all the model’s output tokens, leaving none for the reply. Try a non-reasoning model.",
   empty: "The model returned nothing. Try again.",
   notResponses: "The response isn't in Responses format. This address may only support Chat Completions or Anthropic. Check “API protocol” in settings.",
   noOutput: "The response has no output field, so this address may not support the Responses API. Check the API address and protocol in settings.",
-  quotaOnReasoning: "The model spent its whole token allowance on reasoning and couldn't write a reply. Jianmu already retried with a bigger budget, and it still wasn't enough. Try a model that reasons less.",
+  quotaOnReasoning: "Reasoning used all the model’s output tokens, leaving none for the reply. Try a model that uses fewer tokens for reasoning.",
   contentFiltered: "The service's content filter blocked the output, so there's no reply.",
   generationFailed: "The model couldn't generate a reply. Try again.",
   generationFailedWith: (said) => `The model couldn't generate a reply. The service said: ${said}`,
-  reasoningOnlyResponses: "The model only reasoned and didn't write a reply. Try a model that reasons less.",
+  reasoningOnlyResponses: "The model returned reasoning without an answer. Try a model that uses fewer tokens for reasoning.",
 };
 
 /** 指定语言那份说明。 */

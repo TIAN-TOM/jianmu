@@ -72,15 +72,15 @@ test("页面上看得出的拒绝就地提示，不发", async () => {
   }
 });
 
-test("后台拒了：限频说点得太多，别的说没发出去，悬停写完整原因", async () => {
+test("后台拒绝请求时区分点击频繁和未发送，悬停显示完整原因", async () => {
   const limited = setup({ reply: fail("FRAME_RATE_LIMITED") });
   await limited.pressAndFinish();
-  assert.equal(limited.flashes.at(-1), "点得太多了");
-  assert.match(limited.titles.at(-1) ?? "", /一分钟里点得太多了/);
+  assert.equal(limited.flashes.at(-1), "点击太频繁");
+  assert.match(limited.titles.at(-1) ?? "", /这个标签页.*每分钟 6 次/);
 
   const forbidden = setup({ reply: fail("FORBIDDEN") });
   await forbidden.pressAndFinish();
-  assert.equal(forbidden.flashes.at(-1), "没发出去");
+  assert.equal(forbidden.flashes.at(-1), "未发送");
 });
 
 test("在途时连点不重发；扩展断了联系交给界面收场", async () => {

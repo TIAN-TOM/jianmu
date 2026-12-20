@@ -131,7 +131,7 @@ const DATA_CONSENT_V1 = [
     kind: "trigger",
     id: "on-click",
     text: "使用模型功能时按需发送。记笔记时，若需从字幕生成正文，简幕可能把视频标题和最多 21 条字幕发给模型自动润色，并产生费用。直接保存已有文字不会触发润色。",
-    en: "When you save a note based on subtitles, Jianmu may automatically send the video title and up to 21 subtitle entries for polishing. This may incur charges. Saving existing text does not trigger polishing.",
+    en: "Data is sent as needed when you use a model feature. When you save a note based on subtitles, Jianmu may automatically send the video title and up to 21 subtitle entries for polishing. This may incur charges. Saving existing text does not trigger polishing.",
   },
   { kind: "category", id: "imported-transcript", text: "你导入的字幕文件里的文字", en: "Text from subtitle files you import" },
   {

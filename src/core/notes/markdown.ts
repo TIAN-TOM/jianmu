@@ -38,7 +38,7 @@ const MARKDOWN_ZH = {
   failureReason: (reason: string) => `：${reason}`,
   verdictHeading: "## 核心结论",
   verdictFromOfficial: "*这条结论由你配置的 AI 模型根据 B站官方总结写成，不是根据字幕。*",
-  verdictIncomplete: "*这条结论只基于概览里已有的部分，缺失时间段的内容没有算进去。*",
+  verdictIncomplete: "*这条结论仅根据已完成的概览整理，未涵盖缺失的片段。*",
   value: (text: string) => `- 具体收获：${text}`,
   reason: (text: string) => `- 回看说明：${text}`,
   keyMark: "（重点）",

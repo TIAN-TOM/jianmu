@@ -150,33 +150,33 @@ test("设置提示区分未配置服务、未同意数据说明和密钥已清�
   const local = checked({ ready: true, errors: [] });
 
   // 提示说明字幕可直接读，区分概览和问答还缺哪一步。
-  assert.equal(setupNotice(fresh, "zh"), "字幕可直接看。概览和问答需设置 AI 服务。");
-  assert.equal(setupNotice(fresh, "zh-Hant"), "字幕可直接看。概覽和問答需設定 AI 服務。");
-  assert.equal(setupNotice(fresh, "en"), "Read subtitles now. Set up AI for overviews and Q&A.");
-  assert.equal(setupNotice(consent, "zh"), "字幕可直接看。概览和问答需同意数据说明。");
-  assert.equal(setupNotice(consent, "zh-Hant"), "字幕可直接看。概覽和問答需同意資料說明。");
-  assert.equal(setupNotice(consent, "en"), "Read subtitles. Agree to the data notice for overviews and Q&A.");
+  assert.equal(setupNotice(fresh, "zh"), "可以直接查看字幕。要使用概览和问答，请先设置 AI 服务。");
+  assert.equal(setupNotice(fresh, "zh-Hant"), "可以直接查看字幕。若要使用概覽和問答，請先設定 AI 服務。");
+  assert.equal(setupNotice(fresh, "en"), "Subtitles don’t need AI. Set it up for overviews and Q&A.");
+  assert.equal(setupNotice(consent, "zh"), "可以直接查看字幕。要使用概览和问答，请先同意数据说明。");
+  assert.equal(setupNotice(consent, "zh-Hant"), "可以直接查看字幕。若要使用概覽和問答，請先同意資料說明。");
+  assert.equal(setupNotice(consent, "en"), "Read subtitles now. Accept the data notice for overviews and Q&A.");
   assert.match(setupNotice(keyGone, "zh"), /API 密钥.*清空.*重新填/);
   assert.match(setupNotice(keyGone, "zh"), /「使用通行密钥加密保存」/);
 
   // 按钮下面的原因。
-  assert.equal(setupReason(fresh, "zh"), "先在设置页设置 AI 服务");
-  assert.equal(setupReason({ state: "unknown" }, "zh"), "先在设置页设置 AI 服务");
-  assert.equal(setupReason(keyGone, "zh"), "先在设置页重新填 API 密钥");
-  assert.equal(setupReason(consent, "zh"), "先在设置页勾选数据说明");
+  assert.equal(setupReason(fresh, "zh"), "请先设置 AI 服务");
+  assert.equal(setupReason({ state: "unknown" }, "zh"), "请先设置 AI 服务");
+  assert.equal(setupReason(keyGone, "zh"), "请先在设置页重新填写 API 密钥");
+  assert.equal(setupReason(consent, "zh"), "先在设置页同意数据说明");
   assert.equal(setupReason(local, "zh"), undefined);
 
   // 卡片：原来并在一句里的三种原因各说各的。
-  assert.equal(cardSetupHint(fresh, "zh"), "还没设置 AI 服务，生成概览要先填服务商和密钥。");
+  assert.equal(cardSetupHint(fresh, "zh"), "要生成概览，请先设置 AI 服务。");
   assert.match(cardSetupHint(keyGone, "zh"), /API 密钥.*清空.*重新填/);
   assert.match(cardSetupHint(keyGone, "zh"), /「使用通行密钥加密保存」/);
-  assert.match(cardSetupHint(consent, "zh"), /勾选数据说明/);
+  assert.match(cardSetupHint(consent, "zh"), /同意数据说明/);
   for (const hint of [cardSetupHint(fresh, "zh"), cardSetupHint(keyGone, "zh"), cardSetupHint(consent, "zh")]) assert.doesNotMatch(hint, /（或/);
 
   // 侧边栏摆在「生成概览」位置上的按钮：缺什么写什么。还没问到、问失败了都不算没设置好，不换按钮。
   assert.equal(setupAction(fresh, "zh"), "设置 AI 服务");
-  assert.equal(setupAction(keyGone, "zh"), "重新填密钥");
-  assert.equal(setupAction(consent, "zh"), "去看数据说明");
+  assert.equal(setupAction(keyGone, "zh"), "重新填写密钥");
+  assert.equal(setupAction(consent, "zh"), "查看数据说明");
   assert.equal(setupAction(keyGone, "en"), "Re-enter API key");
   assert.deepEqual([fresh, keyGone, consent, local, { state: "unknown" } as ConfigState].map(needsSetup), [true, true, true, false, false]);
   assert.equal(needsSetup({ state: "failed", failure: { ok: false, code: "BACKGROUND_FAILED" } }), false);

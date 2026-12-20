@@ -10522,7 +10522,7 @@
    ],
    "result": {
     "error": "NO_CUES",
-    "message": "没有从这个文件里读出字幕。只支持 SRT 和 VTT 格式的文本字幕。",
+    "message": "无法读取文件中的字幕。简幕支持 SRT 和 VTT 格式的文本字幕。",
     "ok": false
    }
   },

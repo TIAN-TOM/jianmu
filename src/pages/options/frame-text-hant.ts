@@ -4,10 +4,10 @@ import type { FrameText } from "./frame-text.ts";
 
 export const FRAME_HANT: FrameText = {
   slot: "畫面解釋",
-  probeHint: "畫面解釋要選能看圖的模型。",
-  probing: "正在檢測",
-  probe: "檢測能不能看圖",
-  probeFailed: (reason) => `畫面解釋：沒有檢測成功，${reason}`,
-  canSee: (model) => `畫面解釋（${model}）能看圖。`,
-  cannotSee: (model) => `畫面解釋（${model}）不能看圖：在「按功能選模型」裡替畫面解釋換一個能看圖的模型。`,
+  probeHint: "請選擇支援圖片輸入的模型。測試會傳送一張內建的範例圖片，可能產生費用。",
+  probing: "正在測試…",
+  probe: "測試圖片辨識",
+  probeFailed: (reason) => `無法完成圖片辨識測試。${reason}`,
+  canSee: (model) => `${model} 支援圖片輸入。`,
+  cannotSee: (model) => `${model} 未通過圖片辨識測試。請在「按功能選模型」中為畫面解釋選擇支援圖片輸入的模型。`,
 };

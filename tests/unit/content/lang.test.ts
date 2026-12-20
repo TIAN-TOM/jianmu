@@ -68,6 +68,6 @@ test("记笔记以后图标旁闪的字：简体、繁体都不超过 8 个字�
     const flashes = [text.saving, text.duplicate, text.savedUnpolished, text.saved, text.saveFailed, ...Object.values(text.shortFailures)];
     for (const flash of flashes) assert.ok([...flash].length <= 8, `${lang}：「${flash}」太长`);
   }
-  assert.equal(contentText("zh").duplicate, "这里已经记过了");
+  assert.equal(contentText("zh").duplicate, "这里已有笔记");
   assert.equal(contentText("zh-Hant").shortFailures.NEED_LOGIN, "要先登入");
 });

@@ -43,7 +43,7 @@ export const FALLBACK_ANSWER = "模型没有提供可核对的字幕出处，无
 export const FALLBACK_ANSWERS = Object.freeze({
   zh: FALLBACK_ANSWER,
   "zh-Hant": FALLBACK_ANSWER_HANT,
-  en: "The model gave no verifiable subtitle references. Try asking about a specific time in the video.",
+  en: "The answer didn’t include any verifiable subtitle references. Try asking about a specific point in the video.",
 });
 
 /** 指定语言的兜底文案。 */

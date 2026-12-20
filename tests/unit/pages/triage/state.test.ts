@@ -50,7 +50,7 @@ test("确认和执行期间切换语言，只刷新文案，不重读列表、�
   state.readList();
   assert.equal(listText(), "正在读取…");
   lang.value = "en";
-  assert.equal(listText(), "Reading…");
+  assert.equal(listText(), "Loading…");
   fake.emit({ type: "triage.done", step: "list", done: 2, total: 2, dropped: 1, state: LISTED });
   const videos = state.pending.value?.videos;
   for (const language of ["zh-Hant", "zh", "en"] as const) {
@@ -67,7 +67,7 @@ test("确认和执行期间切换语言，只刷新文案，不重读列表、�
   assert.deepEqual(fake.posted.at(-1), { type: "triage.start", step: "official", videos: KEYS });
   fake.emit({ type: "triage.started", step: "official", total: 2, skipped: 0, joined: true });
   lang.value = "zh";
-  assert.match(state.officialStatus.value?.text ?? "", /接上了另一页/);
+  assert.match(state.officialStatus.value?.text ?? "", /另一个页面已在处理这一步/);
   fake.emit({ type: "triage.item", step: "official", video: KEYS[0]!, done: 1, official: { status: "ok", summary: "原始内容" } });
   lang.value = "en";
   assert.equal(state.officialStatus.value?.text, "Fetching 1 / 2…");
@@ -105,9 +105,9 @@ test("切换语言后，失败和完成提示跟着变，服务原话保留原�
   fake.emit({ type: "triage.done", step: "verdict", done: 1, total: 1 });
   await nextTurn();
   lang.value = "en";
-  assert.match(state.errors.value[KEYS[0]!]?.text ?? "", /^Takeaway not written: /);
+  assert.match(state.errors.value[KEYS[0]!]?.text ?? "", /^Couldn’t write a takeaway\. /);
   assert.equal(state.errors.value[KEYS[0]!]?.said, said);
-  assert.equal(state.verdictStatus.value?.text, "This round is done. 0 written, 1 failed.");
+  assert.equal(state.verdictStatus.value?.text, "Finished writing takeaways. 0 written, 1 failed.");
   assert.equal(state.verdictStatus.value?.tone, "warn");
   state.cleared();
   lang.value = "zh-Hant";
@@ -122,7 +122,7 @@ test("打开时别的页面正在取官方总结：只订阅已有任务，进�
   assert.deepEqual(fake.posted, [{ type: "triage.watch", step: "official" }]);
   fake.emit({ type: "triage.started", step: "official", total: 3, skipped: 0, joined: true });
   assert.equal(state.running.value, "official");
-  assert.match(state.officialStatus.value?.text ?? "", /接上了另一页/);
+  assert.match(state.officialStatus.value?.text ?? "", /另一个页面已在处理这一步/);
   fake.emit({ type: "triage.done", step: "official", done: 3, total: 3 });
   assert.equal(state.running.value, null);
 });
@@ -352,7 +352,7 @@ test("这一页读完列表直接摆出第一步的确认，照样先写数量�
   fake.emit({ type: "triage.started", step: "list", total: 0, skipped: 0, joined: false });
   fake.emit({ type: "triage.done", step: "list", done: 2, total: 2, state: LISTED });
   assert.equal(state.pending.value?.step, "official");
-  assert.equal(state.pending.value?.lines[0], "要逐个请求 2 个视频的 B 站官方总结。");
+  assert.equal(state.pending.value?.lines[0], "会逐个请求 2 个视频的 B 站官方总结。");
   state.cancel();
 
   state.readList();

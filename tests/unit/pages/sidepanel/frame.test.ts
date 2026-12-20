@@ -82,7 +82,7 @@ test("点按钮：带标签页和视频发出去；发不出去回一句原因�
   assert.equal(await h.store.explain(), "");
   assert.deepEqual(h.asked.find(({ type }) => type === "frame.explain")?.req, { tabId: 7, video: VIDEO });
   h.setExplainReply(fail("FRAME_RATE_LIMITED"));
-  assert.match(await h.store.explain(), /点得太多/);
+  assert.match(await h.store.explain(), /这个标签页.*每分钟 6 次/);
   h.target.value = { tabId: 7, video: null };
   assert.match(await h.store.explain(), /先打开一个视频/);
 });

@@ -39,7 +39,7 @@ import { clearTargets, STORAGE_PLAN } from "../../../src/shared/storage-plan.ts"
 import { deferred, nextTurn } from "../../helpers/deferred.ts";
 import { memoryStorage, type MemoryStorage } from "../../helpers/memory-storage.ts";
 
-const KEY_ERROR = "请填写 API 密钥（没选记住密钥时，浏览器重启、简幕更新后要重新填）。";
+const KEY_ERROR = "请填写 API 密钥。未勾选「使用通行密钥加密保存」时，重启浏览器或重新加载简幕后需要重新填写。";
 const DEEPSEEK_ORIGIN = "https://api.deepseek.com/";
 const ANTHROPIC_ORIGIN = "https://api.anthropic.com/";
 const OPENAI_KEY = "sk-openai-secret";
@@ -457,7 +457,7 @@ const REMEMBERED_RECORD = { version: 1, key: "sk-ds", origin: DEEPSEEK_ORIGIN };
 // 访问限制只挡内容脚本，报错不能写成只有扩展读得到：记住的密钥在磁盘上是原文。
 const UNPROTECTED = {
   code: "REMEMBER_KEY_UNPROTECTED",
-  message: "没能限制本机存储的访问范围。密钥没有记到这台电脑上，这次的修改也没有保存。先取消勾选「使用通行密钥加密保存」再保存，密钥只留在这次会话里。",
+  message: "未能限制本机存储的访问权限。未能在本机保存密钥，这次的修改也没有保存。先取消勾选「使用通行密钥加密保存」再保存，这样密钥只留在这次会话里。",
 };
 
 /** 访问限制申请不下来的环境。 */

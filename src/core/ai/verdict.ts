@@ -37,7 +37,7 @@ export function verdictLabelOf(raw: unknown): VerdictRating | "" {
   return Object.hasOwn(LEGACY_RATINGS, label) ? LEGACY_RATINGS[label] ?? "" : "";
 }
 
-const VERDICT_ZH = { 5: "建议通看", 4: "多处可回看", 3: "按章回看", 2: "读摘要即可", 1: "原片补充少", unknown: "信息不足" };
+const VERDICT_ZH = { 5: "建议看完", 4: "多处可回看", 3: "按章回看", 2: "读摘要即可", 1: "原片补充不多", unknown: "信息不足" };
 const VERDICT_EN = { 5: "Watch in full", 4: "Revisit several parts", 3: "Revisit key moments", 2: "Summary is enough", 1: "Little extra detail", unknown: "Not enough info" };
 
 /** 页面和导出共用的星级短词。 */
@@ -76,8 +76,8 @@ export function coverageNotice(analysis: LearningAnalysis | null | undefined, la
   const label = unmatchedQuantity(analysis);
   if (!label) return coverage;
   const check = inLang(lang,
-    `「${label}」未见于章节或金句，请核对原片。`,
-    `No matching value for ${label} in the chapters or quotes. Check the video.`,
+    `章节和金句里没找到与「${label}」相符的数值，请核对原片。`,
+    `The chapters and quotes don’t contain a value matching “${label}”. Check the video.`,
     COVERAGE_HANT.figure(label),
   );
   return coverage ? coverage + (lang === "en" ? " " : "") + check : check;
@@ -85,13 +85,13 @@ export function coverageNotice(analysis: LearningAnalysis | null | undefined, la
 
 function materialNotice(analysis: LearningAnalysis, lang: OutputLang): string {
   const verdict = analysis.verdict;
-  if (verdict?.truncated === true) return inLang(lang, "结论被截断了，可能不完整。", "The conclusion was cut off and may be incomplete.", COVERAGE_HANT.verdict);
+  if (verdict?.truncated === true) return inLang(lang, "结论被截断了，可能不完整。", "The key takeaway was cut short and may be incomplete.", COVERAGE_HANT.verdict);
   if (overviewWasShortened(analysis)) return inLang(lang, "部分章节或金句可能不完整。", "Some chapters or quotes may be incomplete.", COVERAGE_HANT.chapters);
   if (!verdict?.summary || isOfficialVerdict(verdict.source) || !exceedsLimits(analysis, REQUEST_LIMITS)) return "";
   const { chapters, keyQuotes } = REQUEST_LIMITS;
   return inLang(lang,
     `写结论时，简幕从全片选取最多 ${chapters} 章和 ${keyQuotes} 条金句。`,
-    `The conclusion draws on up to ${chapters} chapters and ${keyQuotes} quotes from across the video.`,
+    `The key takeaway draws on up to ${chapters} chapters and ${keyQuotes} quotes from across the video.`,
     COVERAGE_HANT.selection(chapters, keyQuotes),
   );
 }

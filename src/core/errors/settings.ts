@@ -3,19 +3,19 @@ import type { ErrorCopy } from "./copy.ts";
 
 export type SettingsErrorCode = "SETTINGS_STALE" | "REMEMBER_KEY_UNPROTECTED" | "REMEMBER_KEY_UNBOUND";
 
-const NOT_REMEMBERED = "密钥没有记到这台电脑上，这次的修改也没有保存。";
+const NOT_REMEMBERED = "未能在本机保存密钥，这次的修改也没有保存。";
 
 export const SETTINGS_ERROR_TEXT: Readonly<Record<SettingsErrorCode, ErrorCopy>> = {
-  SETTINGS_STALE: { cause: "设置刚在别的页面改过，这里的表单过时了。", impact: "这次没有保存。", next: "按最新的设置再改一次。" },
-  REMEMBER_KEY_UNPROTECTED: { cause: "没能限制本机存储的访问范围。", impact: NOT_REMEMBERED, next: "先取消勾选「使用通行密钥加密保存」再保存，密钥只留在这次会话里。" },
-  REMEMBER_KEY_UNBOUND: { cause: "密钥缺少所属的 API 地址。", impact: NOT_REMEMBERED, next: "到设置页填好 API 地址，再点「保存」。" },
+  SETTINGS_STALE: { cause: "其他页面已更改设置，当前表单还没有更新。", impact: "这次没有保存。", next: "请按最新设置重新修改。" },
+  REMEMBER_KEY_UNPROTECTED: { cause: "未能限制本机存储的访问权限。", impact: NOT_REMEMBERED, next: "先取消勾选「使用通行密钥加密保存」再保存，这样密钥只留在这次会话里。" },
+  REMEMBER_KEY_UNBOUND: { cause: "这个密钥还没有对应的 API 地址。", impact: NOT_REMEMBERED, next: "到设置页填好 API 地址，再点「保存」。" },
 };
 
-const NOT_REMEMBERED_EN = "The key wasn't remembered on this computer, and your changes weren't saved.";
+const NOT_REMEMBERED_EN = "The key couldn’t be saved on this device, and your changes weren’t saved either.";
 
 export const SETTINGS_ERROR_TEXT_EN: Readonly<Record<SettingsErrorCode, ErrorCopy>> = {
-  SETTINGS_STALE: { cause: "Settings were just changed on another page, so this form is out of date.", impact: "Nothing was saved.", next: "Make your changes again on the latest settings." },
-  REMEMBER_KEY_UNPROTECTED: { cause: "Jianmu couldn't restrict who can read its local storage.", impact: NOT_REMEMBERED_EN, next: "Untick “Encrypt and save with a passkey” and save again. The key then stays only for this browser session." },
+  SETTINGS_STALE: { cause: "Settings were just changed on another page, so this form is out of date.", impact: "Nothing was saved.", next: "Make your changes again using the latest settings." },
+  REMEMBER_KEY_UNPROTECTED: { cause: "Jianmu couldn't restrict access to its local storage.", impact: NOT_REMEMBERED_EN, next: "Untick “Encrypt and save with a passkey” and save again. The key will then be kept for this browser session only." },
   REMEMBER_KEY_UNBOUND: { cause: "The key has no API address to go with it.", impact: NOT_REMEMBERED_EN, next: "Fill in the API address in settings, then click “Save”." },
 };
 

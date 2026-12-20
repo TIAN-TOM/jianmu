@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { signal } from "@preact/signals";
+import { progressText } from "../../../src/background/progress-text.ts";
 import { conclusionOf, createGlance, PANEL_REFUSED_NOTE, type GlanceState } from "../../../src/pages/card/glance.ts";
 import { CARD_ROWS, cardRows, chaptersInOrder, createCardModel, NEED_LOGIN_TEXT, NO_CAPTIONS_TEXT, NOT_READ_TEXT } from "../../../src/pages/card/model.ts";
 import { canWriteFromOfficial } from "../../../src/pages/card/official-verdict.ts";
@@ -304,6 +305,18 @@ test("同一视频已经有任务在跑：接上它看进度，结束后重读",
   fake.broadcast({ type: "task.changed", task: { ...task("side", "completed") } });
   assert.ok(await until(() => model.view.value.task === null && model.view.value.analysis !== null));
   assert.deepEqual(model.view.value.analysis, ANALYSIS);
+});
+
+test("卡片自动生成进度只提示一次触发方式，处理数不表示成功数", () => {
+  for (const [lang, expected] of [
+    ["zh", "自动生成 · 已处理 0/3"],
+    ["zh-Hant", "自動生成 · 已處理 0/3"],
+    ["en", "Auto overview · Processed 0 of 3"],
+  ] as const) {
+    const t = cardTextOf(lang);
+    assert.equal(t.auto(progressText(lang).overviewChunk(0, 3)), expected);
+    assert.equal(t.auto(t.chunksDone(0, 3)), expected);
+  }
 });
 
 test("打开就出结论自动起的任务：卡片不点也跟上进度、标出是自动的，结束后摆出结论；没有任务时和平时一样", async () => {
@@ -932,7 +945,7 @@ test("默认只露前几条、官方总结和评论区要点收着：点了才�
   assert.ok(await until(() => model.view.value.task?.id === "side"));
   fake.broadcast({ type: "overview.preview", taskId: "side", video: videoKey(SECOND), analysis: { chapters: ANALYSIS.chapters }, done: 3, total: 8 });
   assert.ok(await until(() => model.view.value.verdictPending !== false));
-  assert.equal(model.view.value.verdictPending, "章节还在生成，结论最后写。");
+  assert.equal(model.view.value.verdictPending, "正在整理章节，接下来会提炼核心结论。");
   assert.doesNotMatch(String(model.view.value.verdictPending), /\d/);
 });
 

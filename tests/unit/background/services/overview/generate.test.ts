@@ -291,14 +291,14 @@ test("分块返回空对象时记为失败块，不把缺了一段的概览当�
   const result = value(await h.generate().result);
   assert.equal(result.failedChunks, 1, "空分块要算进失败数");
   assert.equal(result.analysisFailures[0]?.startSeconds, 150);
-  assert.match(result.analysisFailures[0]?.reason ?? "", /没有产出有效的章节或金句/);
+  assert.match(result.analysisFailures[0]?.reason ?? "", /没有可用的章节或金句/);
   assert.equal((await h.record())?.analysisFailures?.length, 1);
 });
 
 test("英文、繁体任务里失败块的原因按任务的语言记：空分块和读不出结构化结果都是", async () => {
   const cases = [
     ["en", "{}", "The model didn't write any usable chapters or key quotes."],
-    ["en", "not json", "The model didn't return the overview in the expected format, so it couldn't be read."],
+    ["en", "not json", "The model returned an overview in a format Jianmu couldn’t read."],
     ["zh-Hant", "{}", errorCopy("EMPTY_ANALYSIS", undefined, "zh-Hant").cause],
   ] as const;
   for (const [outputLang, text, expected] of cases) {

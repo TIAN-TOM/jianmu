@@ -10,8 +10,8 @@ import { OPEN_READ_HINT_HANT } from "./open-transcript-hant.ts";
 export const openReadHint = (lang: UiLang): string =>
   inLang(
     lang,
-    "点读取，简幕会替你点开视频页上的文字稿，读里面显示的内容。",
-    "Click Read subtitles and Jianmu will open the transcript on the video page for you and read what it shows.",
+    "点击「读取字幕」，简幕会打开并读取文字稿。",
+    "Select “Read subtitles” and Jianmu opens the transcript to read it.",
     OPEN_READ_HINT_HANT,
   );
 

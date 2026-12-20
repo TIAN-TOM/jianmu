@@ -75,7 +75,7 @@ test("空地址和解析不了的地址各有提示", () => {
   assert.equal(errorOf(""), "请填写 API 地址。");
   assert.equal(errorOf("   "), "请填写 API 地址。");
   assert.equal(errorOf(null), "请填写 API 地址。");
-  assert.equal(errorOf("不是地址"), "API 地址不是合法的 URL。");
+  assert.equal(errorOf("不是地址"), "API 地址不是有效的 URL。");
 });
 
 test("IPv6 字面量地址申请不到访问权限，直接拦下", () => {
