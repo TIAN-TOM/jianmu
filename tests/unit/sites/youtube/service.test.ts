@@ -18,8 +18,8 @@ const snapshotOf = (overrides: Partial<PanelSnapshot> = {}): PanelSnapshot => ({
   stamp: 3,
   label: "English (auto-generated)",
   cues: [
-    { start: 0, text: "第一句" },
-    { start: 4, text: "第二句" },
+    { start: 0, text: "First line" },
+    { start: 4, text: "Second line" },
   ],
   info: INFO,
   player: null,
@@ -59,8 +59,8 @@ test("读到面板：视频信息、一条轨、正文，时长按下一句算�
   assert.deepEqual(rest, []);
   assert.deepEqual(track, { trackId: "panel:English (auto-generated)", lang: "en", label: "English (auto-generated)", kind: "auto" });
   assert.deepEqual(okValue(await service.readCaptions(info, track, ctx)), [
-    { start: 0, duration: 4, text: "第一句" },
-    { start: 4, duration: 5, text: "第二句" },
+    { start: 0, duration: 4, text: "First line" },
+    { start: 4, duration: 5, text: "Second line" },
   ]);
   assert.deepEqual(asked, ["youtube.panel", "youtube.current"], "列轨用这次读取里问到的那份");
 });
@@ -162,6 +162,8 @@ test("快照核对：大小、类型、时间往后走、状态和内容对得�
     { ...snapshotOf(), cues: [] },
     { ...snapshotOf(), cues: [{ start: 5, text: "后" }, { start: 1, text: "前" }] },
     { ...snapshotOf(), cues: [{ start: Number.NaN, text: "一句" }] },
+    { ...snapshotOf(), cues: [{ start: 0, text: "  " }] },
+    { ...snapshotOf(), cues: [{ start: 126, text: "超过两分钟的视频和片尾容差" }] },
     { ...snapshotOf(), cues: [{ start: 1, text: "长".repeat(2001) }] },
     { ...snapshotOf(), info: { ...INFO, description: "长".repeat(5001) } },
     { ...snapshotOf(), info: { ...INFO, durationSec: -1 } },
@@ -171,7 +173,7 @@ test("快照核对：大小、类型、时间往后走、状态和内容对得�
 });
 
 test("时长：没有视频时长时最后一句按 5 秒", () => {
-  assert.deepEqual(cuesOf(snapshotOf({ info: { ...INFO, durationSec: 0 } })).at(-1), { start: 4, duration: 5, text: "第二句" });
+  assert.deepEqual(cuesOf(snapshotOf({ info: { ...INFO, durationSec: 0 } })).at(-1), { start: 4, duration: 5, text: "Second line" });
 });
 
 test("新式面板没有语言名、也问不到播放器的轨：来源记未确认，语言按正文的文字认中文、日文、韩文，别的不猜", async () => {
@@ -252,13 +254,40 @@ test("文字核对：中日韩的轨要有对应的文字，别的语言的轨�
   assert.equal(panelTrackOf(null, ID, ENGLISH), null);
 });
 
-test("旧面板有语言菜单：名字在播放器的轨里只对上一条就用那条的来源和语言，对不上照旧按名字认", () => {
+test("旧面板有语言菜单：名字在播放器的轨里只对上一条就用那条的来源和语言，认不出的名字不标成人工", () => {
   const custom: PlayerTrack = { lang: "en", kind: "asr", name: "Sample (machine)", vssId: "a.en" };
   const withLabel = (label: string, player: PlayerTracks | null): PanelSnapshot => snapshotOf({ label, player });
   assert.deepEqual(trackOfPanel(withLabel("Sample (machine)", playerOf([HUMAN_EN, custom]))), { trackId: "panel:Sample (machine)", lang: "en", label: "Sample (machine)", kind: "auto" });
-  assert.equal(trackOfPanel(withLabel("Sample (machine)", playerOf([custom], null, { videoId: OTHER }))).kind, "human");
-  assert.equal(trackOfPanel(withLabel("Sample (machine)", playerOf([custom, custom]))).kind, "human");
+  assert.equal(trackOfPanel(withLabel("Sample (machine)", playerOf([custom], null, { videoId: OTHER }))).kind, "unconfirmed");
+  assert.equal(trackOfPanel(withLabel("Sample (machine)", playerOf([custom, custom]))).kind, "unconfirmed");
   assert.deepEqual(trackOfPanel(withLabel("English (auto-generated)", null)), trackOfLabel("English (auto-generated)"));
+});
+
+test("菜单名和播放器轨名用不同界面语言时按语种和类别核对，正文不符时不猜来源", () => {
+  const translated = snapshotOf({ label: "英语（自动生成）", player: playerOf([HUMAN_EN, AUTO_EN]) });
+  assert.equal(trackOfPanel(translated).label, AUTO_EN.name);
+  const conflict = snapshotOf({ label: "English", player: playerOf([HUMAN_EN]), cues: [{ start: 1, text: "显然是中文的字幕" }] });
+  assert.equal(trackOfPanel(conflict).kind, "unconfirmed");
+  assert.equal(trackOfPanel(conflict).lang, "zh");
+  assert.equal(trackOfPanel({ ...conflict, player: null }).kind, "unconfirmed");
+  const wrongName = playerOf([{ ...HUMAN_ZH, name: "English" }]);
+  assert.equal(trackOfPanel({ ...conflict, player: wrongName }).kind, "unconfirmed");
+});
+
+test("面板和播放器明确指向不同视频，即使文字稿结构正确也不交正文", async () => {
+  const { ctx, asked } = ctxWith(() => snapshotOf({ player: playerOf([AUTO_EN], null, { videoId: OTHER }) }));
+  assert.deepEqual(await createYoutubeService().readVideoInfo(REF, ctx), { ok: false, code: "VIDEO_CHANGED" });
+  assert.deepEqual(asked, ["youtube.panel"]);
+});
+
+test("第一次还不知道时长，交回面板字幕前已知：超出片长的字幕作废", async () => {
+  const service = createYoutubeService();
+  const snapshot = snapshotOf({ info: { ...INFO, durationSec: 0 }, cues: [{ start: 900, text: "Wrong timeline" }] });
+  const { ctx } = ctxWith(({ type }) => type === "youtube.current" ? { videoId: ID, label: snapshot.label, stamp: snapshot.stamp, durationSec: 120 } : snapshot);
+  const info = okValue(await service.readVideoInfo(REF, ctx));
+  const [track] = okValue(await service.listCaptionTracks(info, ctx));
+  assert.ok(track);
+  assert.equal((await service.readCaptions(info, track, ctx)).ok, false);
 });
 
 test("小桥交回的字幕轨列表按不可信输入核对：不对就当没问到，快照照常能用", () => {

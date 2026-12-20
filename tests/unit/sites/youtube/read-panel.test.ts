@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { VideoRef } from "../../../../src/core/video-ref.ts";
-import type { PanelSnapshot, PlayerTracks } from "../../../../src/sites/youtube/page/panel-types.ts";
+import { PANEL_LIMITS, type PanelSnapshot, type PlayerTracks } from "../../../../src/sites/youtube/page/panel-types.ts";
 import { createPanelReader, parseTimestamp } from "../../../../src/sites/youtube/page/read-panel.ts";
 
 const ID = "jmSample0001";
@@ -100,7 +100,7 @@ function world(href = `https://www.youtube.com/watch?v=${ID}`) {
   const fill = (panel: FakeNode, segments: FakeNode[], label = "English (auto-generated)") => {
     panel.attributes.set("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED");
     panel.lists.set(SEGMENTS, segments);
-    document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode(label));
+    panel.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode(label));
     observers.get(panel)?.();
     clock += 1000;
   };
@@ -216,15 +216,41 @@ test("只问字幕轨时遇到无标识的文字稿面板：只看入口和结�
   assert.deepEqual(await reader.handle({ type: "youtube.tracks", req: { videoId: ID } }), { videoId: ID, player, noEntry: false });
 });
 
-test("新式段落没有类名：时间是开头那一截，剩下的是文字；时间认不出的段落不要", async () => {
+test("新式段落没有类名：时间是开头那一截，剩下的是文字", async () => {
   const w = world();
   const panel = w.addPanel();
   const reader = w.makeReader();
-  w.fill(panel, [new FakeNode("0:01 新式的第一句"), new FakeNode("没有时间的一段"), new FakeNode("1:02 新式的第二句")]);
+  w.fill(panel, [new FakeNode("0:01 新式的第一句"), new FakeNode("1:02 新式的第二句")]);
   assert.deepEqual((await w.ask(reader)).cues, [
     { start: 1, text: "新式的第一句" },
     { start: 62, text: "新式的第二句" },
   ]);
+});
+
+test("中间一段没有时间或正文，不能把剩余段落说成全文；页面补齐后可以读取", async () => {
+  const w = world();
+  const panel = w.addPanel();
+  const reader = w.makeReader();
+  for (const broken of [new FakeNode("没有时间的一段"), classic("0:03", "   "), classic("0:77", "无效时间")]) {
+    w.fill(panel, [classic("0:00", "第一句"), broken, classic("0:05", "第三句")]);
+    const snapshot = await w.ask(reader);
+    assert.notEqual(snapshot.state, "ready");
+    assert.deepEqual(snapshot.cues, []);
+  }
+  w.fill(panel, [classic("0:00", "第一句"), classic("0:03", "第二句"), classic("0:05", "第三句")]);
+  assert.equal((await w.ask(reader)).cues.length, 3);
+});
+
+test("面板里一段特别长：保留整段正文和同一个起点，不把表情拆坏", async () => {
+  const w = world();
+  const panel = w.addPanel();
+  const reader = w.makeReader();
+  const long = "甲".repeat(PANEL_LIMITS.cueText - 1) + "🏔结尾";
+  w.fill(panel, [classic("0:02", long)]);
+  const { cues } = await w.ask(reader);
+  assert.equal(cues.map((cue) => cue.text).join(""), long);
+  assert.ok(cues.every((cue) => cue.start === 2 && cue.text.length <= PANEL_LIMITS.cueText));
+  assert.equal(cues[1]?.text, "🏔结尾");
 });
 
 test("面板没展开报 closed，页面上连入口都没有报 no-entry", async () => {
@@ -281,9 +307,36 @@ test("换了视频以后面板里只有语言菜单这类别的东西变了：�
   w.fill(panel, [classic("0:00", "上一个视频的一句")]);
   w.go(OTHER);
   // 页面改了语言菜单的名字，面板有变化，段落还是上一个视频的。
-  w.document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode("English"));
   w.fill(panel, [classic("0:00", "上一个视频的一句")], "English");
   assert.equal((await w.ask(reader, OTHER)).state, "stale");
+});
+
+test("关了再开但仅语言菜单变化：原视频的相同段落仍不能归到新视频", async () => {
+  const w = world();
+  const panel = w.addPanel();
+  const reader = w.makeReader();
+  const old = [classic("0:00", "Original text")];
+  w.document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode("English"));
+  w.fill(panel, old, "English");
+  w.go(OTHER);
+  w.close(panel);
+  w.document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode("Deutsch"));
+  w.fill(panel, old, "Deutsch");
+  assert.equal((await w.ask(reader, OTHER)).state, "stale");
+});
+
+test("只使用打开的面板内的语言菜单；搜索框刚输入但列表还没动，也要让后台知道快照过期", async () => {
+  const w = world();
+  const panel = w.addPanel();
+  const reader = w.makeReader();
+  w.document.found.set("ytd-transcript-footer-renderer yt-dropdown-menu #label-text", new FakeNode("Deutsch"));
+  const lines = [classic("0:00", "Original text")];
+  w.fill(panel, lines, "English");
+  const snapshot = await w.ask(reader);
+  assert.equal(snapshot.label, "English");
+  search(w, panel, "text", lines);
+  const current = await reader.handle({ type: "youtube.current", req: { videoId: ID } });
+  assert.ok(current && "stamp" in current && current.stamp > snapshot.stamp);
 });
 
 test("播广告时不拿视频元素的时长：那是广告的", async () => {

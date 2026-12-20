@@ -3,7 +3,7 @@
 // 读到的只有面板当前显示的那一条轨：对照播放器上已有的字幕轨列表判定是哪一条，判定不了就记来源未确认。卡片要知道有没有字幕时只问这份列表，不点、不读面板。
 import type { VideoRef } from "../../core/video-ref.ts";
 import type { CaptionTrack, Cue, PageChannel, SiteCtx, SiteFailure, SiteResult, SiteService, VideoInfo } from "../types.ts";
-import { panelCurrentOf, panelSnapshotOf, panelTracksOf, type PanelCue, type PanelSnapshot, type PlayerTrack, type PlayerTracks } from "./page/panel-types.ts";
+import { END_SLACK_SEC, panelCurrentOf, panelSnapshotOf, panelTracksOf, type PanelCue, type PanelSnapshot, type PlayerTrack, type PlayerTracks } from "./page/panel-types.ts";
 import { AUTO_KIND } from "./page/values.ts";
 import { pageCommentReader } from "./comments.ts";
 import { fail, malformed } from "./failure.ts";
@@ -109,11 +109,21 @@ export function panelTrackOf(player: PlayerTracks | null, videoId: string, texts
   return track && track.lang && scriptFits(track.lang, texts) ? track : null;
 }
 
-/** 旧面板语言菜单上的名字在播放器的轨里只对上一条时，就是那一条。 */
+/** 先按名字对照。菜单和播放器用了不同的界面语言时，只有语种和来源合起来能认出唯一一条才用。 */
 function namedTrack(player: PlayerTracks | null, videoId: string, label: string): PlayerTrack | null {
   if (!player || player.videoId !== videoId) return null;
   const named = player.tracks.filter((track) => track.name === label);
-  return named.length === 1 && named[0]?.lang ? named[0] : null;
+  const auto = AUTO_MARK.test(label);
+  const lang = langOfLabel(label);
+  const sameLanguage = (track: PlayerTrack): boolean => track.lang === lang || track.lang.startsWith(lang + "-");
+  if (named.length) {
+    const [match] = named;
+    if (named.length !== 1 || !match?.lang || (auto && match.kind !== AUTO_KIND)) return null;
+    return lang === UNKNOWN_LANG || sameLanguage(match) ? match : null;
+  }
+  if (lang === UNKNOWN_LANG) return null;
+  const matched = player.tracks.filter((track) => sameLanguage(track) && (track.kind === AUTO_KIND) === auto);
+  return matched.length === 1 ? matched[0] ?? null : null;
 }
 
 /** 面板语言菜单上的名字认语言和来源，认不出来源的记人工。 */
@@ -122,20 +132,25 @@ export function trackOfLabel(label: string): CaptionTrack {
   return { trackId: `${TRACK_PREFIX}${shown}`, lang: langOfLabel(label), label: shown, kind: AUTO_MARK.test(label) ? "auto" : "human" };
 }
 
-/**
- * 面板上这份正文是哪条轨。旧面板有语言菜单，名字对上播放器的轨就用那条，对不上按名字认；
- * 新面板没有语言菜单，判定出轨就用轨的语言、来源和显示名，判定不了记来源未确认，语言按正文的文字认。
- */
+function knownTrack(track: PlayerTrack): CaptionTrack {
+  const shown = track.name || UNNAMED_TRACK;
+  return { trackId: `${TRACK_PREFIX}${shown}`, lang: track.lang, label: shown, kind: track.kind === AUTO_KIND ? "auto" : "human" };
+}
+
+const unconfirmed = (lang: string): CaptionTrack =>
+  ({ trackId: `${TRACK_PREFIX}${UNCONFIRMED_TRACK}`, lang, label: UNCONFIRMED_TRACK, kind: "unconfirmed" });
+
+/** 旧面板有菜单，用它和播放器核对；新面板按默认轨判断。两种都要对照正文，不符或有歧义时不猜来源。 */
 export function trackOfPanel(snapshot: Pick<PanelSnapshot, "videoId" | "label" | "cues" | "player">): CaptionTrack {
   const label = snapshot.label.trim();
   const texts = snapshot.cues.map((cue) => cue.text);
   const track = label ? namedTrack(snapshot.player, snapshot.videoId, label) : panelTrackOf(snapshot.player, snapshot.videoId, texts);
-  if (track) {
-    const shown = track.name || UNNAMED_TRACK;
-    return { trackId: `${TRACK_PREFIX}${shown}`, lang: track.lang, label: shown, kind: track.kind === AUTO_KIND ? "auto" : "human" };
+  if (track && (!label || scriptFits(track.lang, texts))) return knownTrack(track);
+  if (label && !snapshot.player) {
+    const shown = trackOfLabel(label);
+    if (shown.lang !== UNKNOWN_LANG && scriptFits(shown.lang, texts)) return shown;
   }
-  if (label) return trackOfLabel(label);
-  return { trackId: `${TRACK_PREFIX}${UNCONFIRMED_TRACK}`, lang: langOfText(texts), label: UNCONFIRMED_TRACK, kind: "unconfirmed" };
+  return unconfirmed(langOfText(texts));
 }
 
 /** 段落的时长按下一段的开始算，最后一段按视频剩下的时间、最多几秒。 */
@@ -155,12 +170,9 @@ export const cuesOf = (snapshot: PanelSnapshot): Cue[] => timedCues(snapshot.cue
  */
 export function trackOfPlayer(read: Pick<PlayerRead, "track" | "translatedTo" | "lines">): CaptionTrack {
   const { track } = read;
-  if (track && track.lang) {
-    const shown = track.name || UNNAMED_TRACK;
-    return { trackId: `${TRACK_PREFIX}${shown}`, lang: track.lang, label: shown, kind: track.kind === AUTO_KIND ? "auto" : "human" };
-  }
-  const lang = read.translatedTo || langOfText(read.lines.map((line) => line.text));
-  return { trackId: `${TRACK_PREFIX}${UNCONFIRMED_TRACK}`, lang, label: UNCONFIRMED_TRACK, kind: "unconfirmed" };
+  const texts = read.lines.map((line) => line.text);
+  if (track?.lang && scriptFits(track.lang, texts)) return knownTrack(track);
+  return unconfirmed(read.translatedTo || langOfText(texts));
 }
 
 type Asked = { readonly ok: true; readonly answer: unknown } | { readonly ok: false; readonly failure: SiteFailure };
@@ -212,23 +224,12 @@ async function readPanel(ref: VideoRef, ctx: SiteCtx, limitMs: number): Promise<
   const snapshot = panelSnapshotOf(asked.answer);
   if (!snapshot) return malformed("panel-shape");
   // 页面上已经不是这个视频，或者换视频的途中认不出是哪个视频：读到的一律不用。
-  if (snapshot.videoId !== ref.videoId) return fail("VIDEO_CHANGED");
+  if (snapshot.videoId !== ref.videoId || (snapshot.player && snapshot.player.videoId !== ref.videoId)) return fail("VIDEO_CHANGED");
   return { ok: true, value: snapshot };
 }
 
-/** 交回播放器字幕之前再问一次：页面还是这个视频。 */
-async function stillOnVideo(ref: VideoRef, ctx: SiteCtx, limitMs: number): Promise<SiteFailure | null> {
-  if (!ctx.page) return fail("UNAVAILABLE", "no-page");
-  await pause(RECHECK_DELAY_MS, ctx.signal);
-  const asked = await ask(ctx.page, { type: "youtube.current", req: { videoId: ref.videoId } }, ctx.signal, limitMs);
-  if (!asked.ok) return asked.failure;
-  const current = panelCurrentOf(asked.answer);
-  if (!current) return malformed("current-shape");
-  return current.videoId === ref.videoId ? null : fail("VIDEO_CHANGED");
-}
-
-/** 交回正文之前再问一次：页面还是这个视频、面板内容没有再变过。 */
-async function stillSame(ref: VideoRef, ctx: SiteCtx, snapshot: PanelSnapshot, limitMs: number): Promise<SiteFailure | null> {
+/** 两条路线交回正文前都要核对当前视频和刚加载的时长。读面板时还要确认正文、语言和搜索状态没有变化。 */
+async function stillSame(ref: VideoRef, ctx: SiteCtx, limitMs: number, lines: readonly PanelCue[], snapshot?: PanelSnapshot): Promise<SiteFailure | null> {
   if (!ctx.page) return fail("UNAVAILABLE", "no-page");
   await pause(RECHECK_DELAY_MS, ctx.signal);
   const asked = await ask(ctx.page, { type: "youtube.current", req: { videoId: ref.videoId } }, ctx.signal, limitMs);
@@ -236,7 +237,9 @@ async function stillSame(ref: VideoRef, ctx: SiteCtx, snapshot: PanelSnapshot, l
   const current = panelCurrentOf(asked.answer);
   if (!current) return malformed("current-shape");
   if (current.videoId !== ref.videoId) return fail("VIDEO_CHANGED");
-  return current.stamp === snapshot.stamp && current.label === snapshot.label ? null : fail("UNAVAILABLE", "stale");
+  if (current.durationSec > 0 && (lines.at(-1)?.start ?? 0) > current.durationSec + END_SLACK_SEC) return malformed("caption-duration");
+  if (snapshot && (current.stamp !== snapshot.stamp || current.label !== snapshot.label)) return fail("UNAVAILABLE", "stale");
+  return null;
 }
 
 export interface YoutubeServiceOptions {
@@ -313,14 +316,14 @@ export function createYoutubeService({ askTimeoutMs = ASK_TIMEOUT_MS, caughtCapt
       if (!snapshot) return fail("UNAVAILABLE", "stale");
       const player = snapshot.state === "no-entry" ? fromPlayer.get(ctx) : undefined;
       if (player?.ok && trackOfPlayer(player.value).trackId === track.trackId) {
-        const changed = await stillOnVideo(info.ref, ctx, askTimeoutMs);
+        const changed = await stillSame(info.ref, ctx, askTimeoutMs, player.value.lines);
         return changed ?? { ok: true, value: timedCues(player.value.lines, info.durationSec) };
       }
       const failure = failureOfState(snapshot);
       if (failure) return failure;
       // 面板上的轨换了（用户在面板里换了语言）：这份不是要的那条。
       if (trackOfPanel(snapshot).trackId !== track.trackId) return fail("UNAVAILABLE", "stale");
-      const changed = await stillSame(info.ref, ctx, snapshot, askTimeoutMs);
+      const changed = await stillSame(info.ref, ctx, askTimeoutMs, snapshot.cues, snapshot);
       return changed ?? { ok: true, value: cuesOf(snapshot) };
     },
 

@@ -24,6 +24,19 @@ export interface PanelCue {
   readonly text: string;
 }
 
+/** 两路字幕用同一单条上限。超长的一句接着写在同一时间点，保留原文，不把一个字符拆开。 */
+export function appendCue(cues: PanelCue[], { start, text }: PanelCue, limits: { readonly cueText: number; readonly cues: number }): boolean {
+  for (let offset = 0; offset < text.length;) {
+    if (cues.length >= limits.cues) return false;
+    let end = Math.min(text.length, offset + limits.cueText);
+    if (end < text.length && (text.codePointAt(end - 1) ?? 0) > 0xffff) end -= 1;
+    if (end <= offset) return false;
+    cues.push({ start, text: text.slice(offset, end) });
+    offset = end;
+  }
+  return true;
+}
+
 export interface PanelInfo {
   readonly title: string;
   readonly author: string;
@@ -78,6 +91,7 @@ export interface PanelCurrent {
   readonly videoId: string;
   readonly stamp: number;
   readonly label: string;
+  readonly durationSec: number;
 }
 
 export const PANEL_LIMITS = {
@@ -123,7 +137,7 @@ function cuesOf(value: unknown): PanelCue[] | null {
   let last = -1;
   let total = 0;
   for (const cue of value) {
-    if (!isRecord(cue) || !isSeconds(cue.start) || !isText(cue.text, PANEL_LIMITS.cueText)) return null;
+    if (!isRecord(cue) || !isSeconds(cue.start) || !isText(cue.text, PANEL_LIMITS.cueText) || !cue.text.trim()) return null;
     total += cue.text.length;
     if (total > PANEL_LIMITS.totalText) return null;
     // 时间只许往后走：倒着走说明读到的不是一份完整的文字稿。
@@ -168,6 +182,7 @@ export function panelSnapshotOf(value: unknown): PanelSnapshot | null {
   const cues = cuesOf(value.cues);
   if (!info || !cues) return null;
   if ((state === "ready") !== cues.length > 0) return null;
+  if (info.durationSec > 0 && (cues.at(-1)?.start ?? 0) > info.durationSec + END_SLACK_SEC) return null;
   return { videoId, state: state as PanelState, stamp, label, cues, info, player: playerTracksOf(value.player) };
 }
 
@@ -181,9 +196,9 @@ export function panelTracksOf(value: unknown): PanelTracks | null {
 
 export function panelCurrentOf(value: unknown): PanelCurrent | null {
   if (!isRecord(value)) return null;
-  const { videoId, stamp, label } = value;
+  const { videoId, stamp, label, durationSec = 0 } = value;
   if (typeof videoId !== "string" || (videoId !== "" && !VIDEO_ID.test(videoId)) || !isCount(stamp) || !isText(label, PANEL_LIMITS.label)) return null;
-  return { videoId, stamp, label };
+  return isSeconds(durationSec) ? { videoId, stamp, label, durationSec } : null;
 }
 
 /**
