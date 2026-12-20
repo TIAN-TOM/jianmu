@@ -371,12 +371,13 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
       if (!departed) session.controller = listener?.id;
     }
     if (tabId !== undefined && (!registered.joined || (!card && !session.cardOwner))) session.tabIds.add(tabId);
-    if (registered.joined && card && (mine.halted || mine.left)) {
+    if (registered.joined && (card || session.cardOwner) && (mine.halted || mine.left)) {
       if (listener) {
         session.listeners.delete(listener.id);
         if (session.controller === listener.id) session.controller = undefined;
         joined.get(listener.id)?.delete(task.id);
-        deps.tasks.unsubscribe(listener.id);
+        // 一轮卡片只用一个端口。侧边栏可用同一端口看其他任务，离开端口时再统一取消订阅。
+        if (card) deps.tasks.unsubscribe(listener.id);
       }
       return post(canceled());
     }

@@ -154,10 +154,16 @@ export function openCardTranslation(
   let stopped = false;
   let ended = false;
   let sequence = Promise.resolve();
+  const leave = () => {
+    if (ended) return;
+    ended = true;
+    service.leave(port.id);
+  };
   const send = (event: TranslateOut) => {
     if (ended) return;
     port.post(event);
-    if (event.type === "translate.done" || event.type === "translate.refused") ended = true;
+    // 重连接手后，交回进度前也可能被拒绝。不能让一个已结束的端口继续占着停止权。
+    if (event.type === "translate.done" || event.type === "translate.refused") leave();
   };
   return {
     onMessage(message) {
@@ -191,9 +197,6 @@ export function openCardTranslation(
         listener: { id: port.id, post, card },
       });
     },
-    onDisconnect() {
-      ended = true;
-      service.leave(port.id);
-    },
+    onDisconnect: leave,
   };
 }

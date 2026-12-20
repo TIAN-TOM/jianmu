@@ -172,3 +172,46 @@ test("等待写入期间换字幕，已经返回的批次也不写入或推给�
   assert.deepEqual(await h.store.all(), []);
   assert.equal(listener.of("translate.segments").length, 0);
 });
+
+test("侧边栏接上同一份卡片翻译的瞬间离开其标签页，不能取消发起标签页的任务", async (t) => {
+  for (const action of ["leave-tab", "stop"]) {
+    const view = await input();
+    const hold = deferred();
+    const registering = deferred();
+    const proceed = deferred();
+    const h = translateHarness(view, { reply: async (req) => { await hold.promise; return echo()(req); } });
+    const card = cardFor(h, view);
+    const active = card.start();
+    assert.ok(await h.requested(1));
+    const register = h.tasks.register.bind(h.tasks);
+    t.mock.method(h.tasks, "register", async (...args: Parameters<typeof register>) => {
+      const result = await register(...args);
+      registering.resolve();
+      await proceed.promise;
+      return result;
+    });
+    const panel = page("observing-panel");
+    const attaching = h.service.start(VIDEO, { origin: "user", listener: panel, tabId: 11 });
+    await registering.promise;
+    if (action === "leave-tab") h.service.tabChanged(11, null);
+    else h.service.stop(panel.id);
+    proceed.resolve();
+    await attaching;
+    hold.resolve();
+    await active;
+    assert.equal(card.listener.of("translate.done").at(-1)?.state, "completed", action);
+    assert.equal(panel.of("translate.done").at(-1)?.state, "canceled", action);
+    assert.deepEqual(panel.translated(), {});
+    assert.equal(h.requests(), 1);
+  }
+});
+
+test("本来就是英文的短句可以原样保存，下一次补译不再计费", async () => {
+  const view = await transcriptView([cue(0, "OK")], "zh-CN");
+  const h = translateHarness(view, { reply: echo("") });
+  const card = cardFor(h, view);
+  await card.start();
+  await card.start();
+  assert.equal(card.listener.of("translate.done").at(-1)?.pending, 0);
+  assert.equal(h.requests(), 1);
+});

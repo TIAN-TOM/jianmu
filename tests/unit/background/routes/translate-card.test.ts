@@ -474,3 +474,25 @@ test("撤销卡片开关时单独核对，不能借用更改之前已查过开�
   }
   assert.equal(bg.ai.posts().length, 1);
 });
+
+test("已拒绝的重连端口即使没有主动断开，也会把停止权还给当前标签页", async (t) => {
+  const bg = background(hangUntilAborted);
+  const fp = await bg.prepare();
+  const owner = bg.begin(pay(fp));
+  const started = (port: FakePort) => events(port).find((e) => e.type === "translate.started");
+  assert.ok(await until(() => !!started(owner) && !!bg.ai.posts()[0]));
+  owner.close();
+  await nextTurn();
+  let calls = 0;
+  t.mock.method(bg.fake.chrome.tabs, "get", async (id: number) => {
+    if (++calls === 3) throw new Error("重连时发送进度前暂时读不到标签页");
+    return { id, url: watchUrl(SAMPLE_ID) };
+  });
+  assert.deepEqual(await final(bg.begin(read(fp))), { type: "translate.refused", failure: { code: "VIDEO_CHANGED" } });
+  const back = bg.begin(read(fp));
+  assert.ok(await until(() => !!started(back)));
+  if (!started(back)?.canStop) bg.app.onTabRemoved(TAB);
+  assert.equal(started(back)?.canStop, true);
+  back.send({ type: "translate.stop" });
+  assert.ok(await until(() => !!bg.ai.posts()[0]?.signal.aborted));
+});
