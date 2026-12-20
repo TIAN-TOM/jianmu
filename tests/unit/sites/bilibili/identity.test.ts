@@ -141,6 +141,41 @@ test("没有字幕的视频：列轨和读 UP 主分段只发一次列表请求�
   assert.equal(fake.calls(PLAYER_URL).length, 2, "空列表不进记录，下一次照常重问");
 });
 
+test("字幕列表带的视频号或分 P 编号与视频信息不一致：字幕和分段都不用，不下载文件", async () => {
+  for (const claims of [{ bvid: OTHER }, { cid: CIDS[OTHER] }, { aid: 9999 }, { cid: [2002] }]) {
+    const listed = playerEnvelope([trackOf(OTHER)], { ...claims, view_points: [{ from: 0, to: 3, content: "另一个视频的章节" }] });
+    const { fake, service, rows } = rig(routes({ [PLAYER_URL]: () => json(200, listed) }));
+    const result = await service.get(A, { mode: "full" });
+    assert.equal(!result.ok && result.code, "MALFORMED", JSON.stringify(claims));
+    assert.deepEqual(!result.ok && result.chapters, []);
+    assert.equal(fake.calls(fileOf(OTHER)).length, 0);
+    assert.deepEqual(await rows(), []);
+  }
+});
+
+test("字幕列表和正文分别核对视频与分 P 编号，数字和字符串表示的同一编号可以匹配", async () => {
+  const claims = { bvid: BVID, cid: "2002", aid: 1001 };
+  const file = (cid: number) => json(200, { ...claims, cid, body: [{ from: 0, to: 4, content: "这一句" }] });
+  const { service, rows, fake } = rig(routes({
+    [PLAYER_URL]: () => json(200, playerEnvelope([trackOf(BVID)], claims)),
+    [fileOf(BVID)]: () => file(2003),
+  }));
+  const failed = await service.get(A, { mode: "full" });
+  assert.equal(!failed.ok && failed.code, "MALFORMED");
+  assert.deepEqual(await rows(), []);
+  fake.routes.set(fileOf(BVID), () => file(2002));
+  assert.equal(view(await service.get(A, { mode: "full" })).transcript.cues[0]?.text, "这一句");
+});
+
+test("另一分 P 的官方总结不能混入本次结果，正常的播放器字幕照常可用", async () => {
+  const mismatched = { code: 0, data: { code: 0, cid: 2003, model_result: { summary: "不该出现", outline: [] } } };
+  const { service, rows } = rig(routes({ [SUMMARY_URL]: () => json(200, mismatched) }));
+  const result = view(await service.get(A, { mode: "full" }));
+  assert.equal(result.transcript.cues[0]?.text, "视频 A 的台词");
+  assert.equal(result.official?.status, "failed");
+  assert.equal((await rows())[0]?.official?.summary, "");
+});
+
 test("登录检查按需发：空闲时时钟推过一小时，一个请求都不发", async () => {
   const { fake, service, timers } = rig(routes());
   timers.advance(60 * 60 * 1000);

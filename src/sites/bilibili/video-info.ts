@@ -1,6 +1,6 @@
 // 读视频信息，判断付费内容；确认是付费、充电专属的内容到这里就停，后面的读取都不发；确认不了的照读。
 import type { VideoRef } from "../../core/video-ref.ts";
-import { isRecord, stringOrEmpty } from "../../shared/guards.ts";
+import { isRecord, stringOrEmpty, trimmedOrEmpty } from "../../shared/guards.ts";
 import type { SiteCtx, SiteResult, VideoInfo } from "../types.ts";
 import { VIEW_URL, type BiliHttp } from "./http.ts";
 
@@ -25,7 +25,30 @@ export type PaidStatus = "paid" | "free" | "unknown";
 
 const PAID_RIGHTS = ["pay", "ugc_pay", "arc_pay"] as const;
 
-const pageNumber = (item: PageData, index: number): number => Number(item?.page) || index + 1;
+/** 平台编号有数字和十进制字符串两种写法。字符串原样保留，不把数组、小数或损失精度的数当成编号。 */
+export function platformId(value: unknown): string | undefined {
+  if (typeof value === "string" && /^[1-9]\d*$/.test(value)) return value;
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : undefined;
+}
+
+function pageNumber(item: PageData, index: number): number {
+  if (item?.page === undefined) return index + 1;
+  const page = Number(platformId(item.page));
+  return Number.isSafeInteger(page) ? page : 0;
+}
+
+/** 列表、字幕文件或总结另带编号时，逐项对照这次读取的视频和分 P。不带的仍由请求时的绑定确定归属。 */
+export function matchesMedia(data: unknown, info: VideoInfo): boolean {
+  if (!isRecord(data)) return true;
+  return (data["bvid"] === undefined || data["bvid"] === info.ref.videoId) &&
+    (data["cid"] === undefined || platformId(data["cid"]) === info.mediaVersion) &&
+    (data["aid"] === undefined || !info.siteRef || platformId(data["aid"]) === info.siteRef);
+}
+
+function durationOf(value: unknown): number {
+  const seconds = typeof value === "number" || typeof value === "string" ? Number(value) : 0;
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
+}
 
 // 付费标记只认有限数字和布尔值，别的写法都算读不懂。
 const isMarker = (value: unknown): value is number | boolean =>
@@ -59,32 +82,37 @@ export function parseVideoInfo(data: unknown, ref: VideoRef): SiteResult<VideoIn
   const video: ViewData = data;
   const segment = ref.segment ?? 1;
   const pages: readonly PageData[] = Array.isArray(video.pages) ? video.pages : [];
-  const page = pages.find((item, index) => pageNumber(item, index) === segment);
+  const candidates = pages.filter((item, index) => pageNumber(item, index) === segment);
+  if (candidates.length > 1) return { ok: false, code: "MALFORMED", reach: "item", detail: "duplicate-segment" };
+  const page = candidates[0];
   if (pages.length > 0 ? !page : segment !== 1) return { ok: false, code: "SEGMENT_OUT_OF_RANGE" };
 
   // 选中的那一 P 缺编号时不退回视频本身的编号：那可能是另一 P 的。
-  const cid = Number(page ? page.cid : video.cid) || 0;
+  const cid = platformId(page ? page.cid : video.cid);
   if (!cid) return { ok: false, code: "MALFORMED", reach: "item", detail: "no-cid" };
 
-  const aid = Number(video.aid) || 0;
-  const mid = Number(video.owner?.mid) || 0;
+  const aid = platformId(video.aid);
+  const mid = platformId(video.owner?.mid);
+  const part = trimmedOrEmpty(page?.part);
+  const title = trimmedOrEmpty(video.title);
   return {
     ok: true,
     value: {
       ref, // 上面核对过，和返回的是同一个视频
       // 分 P 视频用分 P 标题，更贴近用户在页面上看到的。
-      title: (pages.length > 1 && stringOrEmpty(page?.part)) || stringOrEmpty(video.title),
+      title: pages.length > 1 ? part || title : title || part,
       author: stringOrEmpty(video.owner?.name),
-      ...(mid ? { channel: { platform: "bilibili", channelId: String(mid) } as const } : {}),
+      ...(mid ? { channel: { platform: "bilibili", channelId: mid } as const } : {}),
       description: stringOrEmpty(video.desc),
-      durationSec: Number(page?.duration ?? video.duration) || 0,
-      mediaVersion: String(cid),
-      ...(aid ? { siteRef: String(aid) } : {}),
+      // 多 P 视频不能用整片时长判断这一 P 的字幕是否完整。
+      durationSec: durationOf(page?.duration) || (segment === 1 && pages.length <= 1 ? durationOf(video.duration) : 0),
+      mediaVersion: cid,
+      ...(aid ? { siteRef: aid } : {}),
       segments: pages.map((item, index) => ({
         index: pageNumber(item, index),
         title: stringOrEmpty(item?.part),
-        durationSec: Number(item?.duration) || 0,
-      })),
+        durationSec: durationOf(item?.duration),
+      })).filter((item) => item.index > 0),
     },
   };
 }

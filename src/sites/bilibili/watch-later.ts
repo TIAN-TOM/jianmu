@@ -4,12 +4,12 @@ import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { SiteCtx, SiteResult, WatchLaterItem, WatchLaterList } from "../types.ts";
 import { isPlatformFileUrl, WATCH_LATER_URL, type BiliHttp } from "./http.ts";
 import { parseBvid } from "./url.ts";
-import { paidStatus } from "./video-info.ts";
+import { paidStatus, platformId } from "./video-info.ts";
 
 interface RawItem {
   readonly bvid?: unknown;
   readonly cid?: unknown;
-  readonly page?: { readonly cid?: unknown } | null;
+  readonly page?: { readonly cid?: unknown; readonly page?: unknown } | null;
   readonly title?: unknown;
   readonly pic?: unknown;
   readonly owner?: { readonly name?: unknown; readonly mid?: unknown } | null;
@@ -55,15 +55,19 @@ function httpsImageUrl(value: unknown): string {
 /** 把稍后再看列表的一项规整成内部结构，缺视频编号的项返回 null。多 P 视频按第 1 P 记。 */
 export function parseWatchLaterItem(raw: RawItem | null): WatchLaterItem | null {
   if (typeof raw?.bvid !== "string" || parseBvid(raw.bvid) !== raw.bvid) return null;
-  const cid = positiveInt(raw.cid) || positiveInt(raw.page?.cid);
-  const mid = positiveInt(raw.owner?.mid);
+  // 两个位置的编号矛盾、或者给的是别的分 P 时，后续读总结前要先向视频信息核对第 1 P。
+  const direct = platformId(raw.cid);
+  const part = platformId(raw.page?.cid);
+  const first = raw.page?.page === undefined || platformId(raw.page.page) === "1";
+  const cid = first && (!direct || !part || direct === part) ? direct ?? part : undefined;
+  const mid = platformId(raw.owner?.mid);
   const paid = paidStatus(raw);
   return {
     videoKey: videoKey({ platform: "bilibili", videoId: raw.bvid, segment: 1 }),
     title: trimmedOrEmpty(raw.title),
     ownerName: trimmedOrEmpty(raw.owner?.name),
-    ...(mid ? { channel: { platform: "bilibili", channelId: String(mid) } as const } : {}),
-    ...(cid ? { mediaVersion: String(cid) } : {}),
+    ...(mid ? { channel: { platform: "bilibili", channelId: mid } as const } : {}),
+    ...(cid ? { mediaVersion: cid } : {}),
     duration: positiveInt(raw.duration),
     progress: positiveInt(raw.progress),
     finished: Number(raw.progress) === WATCHED_TO_END,

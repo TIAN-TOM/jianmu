@@ -6,6 +6,7 @@ import { videoKey } from "../../core/video-ref.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { CaptionTrack, Chapter, Cue, SiteCtx, SiteErrorCode, SiteResult, SiteService, VideoInfo } from "../types.ts";
 import { ABORTED, isCaptionFileUrl, PLAYER_URL, untilAborted, type BiliHttp } from "./http.ts";
+import { matchesMedia } from "./video-info.ts";
 
 interface RawTrack {
   readonly lan?: unknown;
@@ -192,6 +193,7 @@ export function createCaptions(http: BiliHttp, deps: CaptionsDeps = {}): Caption
       http.forgetLogin();
       return { ok: false, code: "NEED_LOGIN", detail: "captions-need-login" };
     }
+    if (!matchesMedia(data.value, info)) return { ok: false, code: "MALFORMED", reach: "item", detail: "video-mismatch" };
     return { ok: true, value: parsePlayer(data.value) };
   }
 
@@ -256,6 +258,7 @@ export function createCaptions(http: BiliHttp, deps: CaptionsDeps = {}): Caption
     const url = await fileUrl(info, track, ctx);
     if (!url.ok) return url;
     const file = await http.getFile(url.value, ctx);
+    if (file.ok && !matchesMedia(file.value, info)) return { ok: false, code: "MALFORMED", reach: "item", detail: "video-mismatch" };
     if (file.ok) return { ok: true, value: parseCues(file.value) };
     // 地址多半过期了，记录删掉，下一次列轨拿新地址。调用方自己取消的不算。
     if (!KEEPS_RECORD.has(file.code) && !ctx.signal.aborted) records.delete(recordKey(info));
