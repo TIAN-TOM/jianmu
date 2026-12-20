@@ -88,6 +88,14 @@ test("cid 为 0 时退到 page.cid", () => {
   assert.equal(item({ ...first, cid: 0 }).mediaVersion, "2002");
 });
 
+test("稍后再看的两个编号不同或分 P 不是第一个时，留给读取视频信息的步骤核对", () => {
+  const [first] = sampleItems();
+  assert.equal(item({ ...first, page: { cid: "2002", page: 1 } }).mediaVersion, "2002");
+  assert.equal(item({ ...first, page: { cid: 999, page: 1 } }).mediaVersion, undefined);
+  assert.equal(item({ ...first, page: { cid: 2002, page: 2 } }).mediaVersion, undefined);
+  assert.equal(item({ ...first, page: null, cid: 1.5 }).mediaVersion, undefined);
+});
+
 test("字段缺失：没有封面、UP 主、时长、进度、state 时给安全的默认值", () => {
   assert.deepEqual(item({ bvid: FIRST_ID }), {
     videoKey: `bilibili:${FIRST_ID}:p1`,

@@ -416,6 +416,24 @@ test("强制刷新时下载失败：缓存里已有播放器字幕和译文，�
   assert.deepEqual(after?.tracks.map((track) => track.lang), ["zh-CN", "en-US"]);
 });
 
+test("强制刷新时平台字幕时间不符：保留缓存里原先正常的字幕，不让附带字幕覆盖", async () => {
+  const h = fallbackOn({ captions: () => ok([{ start: 850, duration: 2, text: "别的视频" }]) }, { seed: [cachedRow(ZH)] });
+  const result = view(await h.service.get(REF, { mode: "full", fresh: true }));
+  assert.equal(result.fromCache, true);
+  assert.equal(result.refreshMismatched, true);
+  assert.equal(result.transcript.ref.kind, "human");
+  assert.equal((await row(h))?.transcript?.ref.kind, "human");
+});
+
+test("平台明确拒绝后不重列、不换轨，也不拿官方字幕补上", async () => {
+  const h = fallbackOn({ captions: () => failed("NETWORK", { rejected: true }) });
+  const result = await h.service.get(REF, { mode: "full" });
+  assert.equal(!result.ok && result.rejected, true);
+  assert.equal(h.site.count("readCaptions"), 1);
+  assert.equal(h.site.count("listCaptionTracks"), 1);
+  assert.deepEqual(await h.rows(), []);
+});
+
 test("强制刷新时列表接口超时：缓存里的播放器字幕同样不被兜底覆盖", async () => {
   const h = fallbackOn();
   await h.service.get(REF, { mode: "full" });
@@ -471,11 +489,13 @@ test("内存里只有一份对不上的播放器字幕，强制刷新时下载�
     { start: 0, duration: 2, text: "错的一" },
     { start: 500, duration: 2, text: "错的二" },
   ];
-  const h = fallbackOn({ videoInfo: (ref) => ok(sampleInfo(ref, { durationSec: 6 })), captions: () => ok(wrong) });
+  // 第一次还没有能顶上的字幕。刷新时平台才附上正常的那份。
+  const h = fallbackOn({ videoInfo: (ref) => ok(sampleInfo(ref, { durationSec: 6 })), captions: () => ok(wrong), officialSummary: () => ok(SUMMARY) });
   assert.equal(view(await h.service.get(REF, { mode: "full" })).subtitleMismatch, true);
   assert.deepEqual(await h.rows(), [], "对不上的不进缓存");
 
   h.site.script.captions = () => failed("MALFORMED");
+  h.site.script.officialSummary = () => ok(WITH_CUES);
   const refreshed = view(await h.service.get(REF, { mode: "full", fresh: true }));
   assert.equal(refreshed.transcript.ref.kind, "official-ai", "不能留着内存里那份对不上的");
   assert.equal(refreshed.subtitleMismatch, undefined);

@@ -3,6 +3,7 @@ import { secondsOrNull } from "../../core/transcript/seconds.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { Cue, OfficialSummary, OutlineSection, SiteCtx, SiteResult, VideoInfo } from "../types.ts";
 import { SUMMARY_URL, type BiliHttp } from "./http.ts";
+import { matchesMedia } from "./video-info.ts";
 
 interface RawPoint {
   readonly timestamp?: unknown;
@@ -102,5 +103,6 @@ export async function readOfficialSummary(
   if (info.channel) params["up_mid"] = info.channel.channelId;
   const timeoutMs = deps.timeoutMs ?? SUMMARY_TIMEOUT_MS;
   const data = await http.getData({ url: SUMMARY_URL, params, signed: true, timeoutMs }, ctx);
+  if (data.ok && !matchesMedia(data.value, info)) return { ok: false, code: "MALFORMED", reach: "item", detail: "video-mismatch" };
   return data.ok ? parseOfficialSummary(data.value) : data;
 }

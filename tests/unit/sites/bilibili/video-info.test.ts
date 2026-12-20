@@ -45,6 +45,36 @@ test("单 P 视频用视频标题而非分 P 标题", () => {
   assert.equal(info.segments?.length, 1);
 });
 
+test("单 P 标题缺失时用分 P 名，分 P 时长缺失时只在单 P 视频用整片时长", () => {
+  const single = viewData({ title: " ", duration: 120, pages: [{ page: 1, cid: 999, part: "分 P 标题" }] });
+  assert.equal(value(parseVideoInfo(single, REF)).title, "分 P 标题");
+  assert.equal(value(parseVideoInfo(single, REF)).durationSec, 120);
+  const parts = viewData({ duration: 900, pages: [{ page: 1, cid: 111, duration: 600 }, { page: 2, cid: 222 }] });
+  assert.equal(value(parseVideoInfo(parts, { ...REF, segment: 2 })).durationSec, 0, "不能按整片时长误判短分 P 字幕残缺");
+});
+
+test("媒体编号只认正整数或其十进制写法，不能把坏数据凑成另一个编号", () => {
+  for (const cid of [true, [2002], -2, 1.7, "2e3", Number.MAX_SAFE_INTEGER + 1]) {
+    assert.equal(failure(parseVideoInfo(viewData({ pages: [{ page: 1, cid }] }), REF)).code, "MALFORMED");
+  }
+  const data = viewData({ pages: [{ page: 1, cid: "2002" }], aid: [1001], owner: { mid: true } });
+  const info = value(parseVideoInfo(data, REF));
+  assert.equal(info.mediaVersion, "2002");
+  assert.equal(info.siteRef, undefined);
+  assert.equal(info.channel, undefined);
+});
+
+test("分 P 序号重复或格式不对时不能直接认第一条，缺序号才按排列位置补", () => {
+  for (const page of [1, "1", true, [1], "不是序号"]) {
+    const data = viewData({ pages: [{ page, cid: 11 }, { page: 1, cid: 22 }] });
+    const result = parseVideoInfo(data, REF);
+    if (page === 1 || page === "1") assert.equal(!result.ok && result.code, "MALFORMED", "两条都指向第 1 P，不能猜");
+    else assert.equal(value(result).mediaVersion, "22", "不能让序号无效的第一条遮掉第二条");
+  }
+  const implied = viewData({ pages: [{ cid: 111 }, { cid: 222 }] });
+  assert.equal(value(parseVideoInfo(implied, { ...REF, segment: 2 })).mediaVersion, "222");
+});
+
 test("视频信息带上登录状态并请求正确的地址", async () => {
   const fake = site(() => json(200, viewEnvelope()));
 

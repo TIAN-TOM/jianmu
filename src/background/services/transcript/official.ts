@@ -1,17 +1,19 @@
 // 官方总结并进取字幕：和字幕列表同时问，字幕先到时最多再等一小会儿，等不到就先交字幕、存个占位，回来后填回。
 // 排队中、要登录、没问成的过一阵再问；命中缓存时在后台重问，只写回还在的那条。同一视频同一媒体版本同时只问一次。
-// 附带的 AI 字幕只在播放器字幕取不到、没点名语言时兜底，注明来源；被限流、被平台拒绝、要登录、看不了时不用。
+// 没点名语言时，附带的 AI 字幕可补上读不到的字幕，也可替代时间明显对不上的中文字幕。被限流、被平台拒绝、要登录、看不了时不用。
 // 用着附带字幕的，隔一段时间再打开时取字幕服务再试一次平台字幕，读到了就换回来。
 import type { ClearEpoch, ClearGuard } from "../../../core/clear-guard.ts";
 import { withTimeout } from "../../../core/concurrency.ts";
 import type { ErrorCode, Failure } from "../../../core/errors.ts";
 import { officialFingerprint, transcriptFingerprint } from "../../../core/transcript/fingerprint.ts";
+import { baseLang } from "../../../core/transcript/language.ts";
 import { OFFICIAL_SUBTITLE_LABEL } from "../../../core/transcript/sources.ts";
 import type { VideoKey } from "../../../core/video-ref.ts";
 import type { Cue, OfficialSummary, SiteCtx, SiteResult, VideoInfo } from "../../../sites/types.ts";
 import { errorLabel, type Log } from "../../log.ts";
 import type { Timers } from "../../tasks.ts";
 import type { ReadGuides } from "./read.ts";
+import { canReplaceMismatch } from "./tracks.ts";
 import { recordOf, type CachedTranscript, type StoredOfficial, type TranscriptRecord, type TranscriptWriter } from "./write.ts";
 
 /** 官方总结附带的 AI 字幕当不当字幕用：视频没有字幕轨，或者字幕列表、字幕文件读不成时拿它兜底。 */
@@ -76,6 +78,8 @@ export interface Officials {
   attach(video: VideoKey, record: TranscriptRecord, pending: Promise<OfficialRead> | undefined, since: ClearEpoch | undefined): Promise<TranscriptRecord>;
   /** 播放器字幕取不到时用附带字幕组装的结果：开关开着、没点名语言、这种失败可以兜底、确实附带了字幕时才有。 */
   fallback(video: VideoKey, failure: Failure, read: OfficialRead, lang: string, guides: ReadGuides): Promise<TranscriptRecord | null>;
+  /** 播放器字幕时间轴对不上：仅用这次已经随总结返回、时间相符的同语种字幕替代。 */
+  forMismatch(video: VideoKey, record: TranscriptRecord, lang: string, pending?: Promise<OfficialRead>): Promise<TranscriptRecord | null>;
   /** 命中缓存：过了重问时间的再问一次，写回还在的那条，交回问到的；不用重问时是 null。从不失败。 */
   refresh(video: VideoKey, record: TranscriptRecord, ask: (info: VideoInfo) => Promise<SiteResult<OfficialSummary>>): Promise<StoredOfficial> | null;
   /** 只读缓存：占位只接还在路上的那次回填，不发请求。 */
@@ -153,6 +157,19 @@ export function createOfficials({ writer, guard, timers, log, captionsFallback, 
     });
   }
 
+  async function fromCues(video: VideoKey, read: OfficialRead, { info, tracks = [], chapters = [] }: ReadGuides): Promise<TranscriptRecord | null> {
+    if (!info || read.cues.length === 0) return null;
+    const fingerprint = await transcriptFingerprint(read.cues);
+    const transcript = {
+      ref: { video, kind: "official-ai" as const, lang: OFFICIAL_CAPTIONS_LANG, fingerprint },
+      trackId: OFFICIAL_TRACK_ID,
+      label: OFFICIAL_SUBTITLE_LABEL,
+      cues: read.cues,
+      triedAt: timers.now(),
+    };
+    return recordOf(info, transcript, tracks, chapters, read.record);
+  }
+
   return {
     forRead(video, cached, { lang, refresh, remembered }, read) {
       return async (info, ctx) => {
@@ -189,17 +206,18 @@ export function createOfficials({ writer, guard, timers, log, captionsFallback, 
       return { ...record, official: blank("pending") };
     },
 
-    async fallback(video, failure, read, lang, { info, tracks = [], chapters = [] }) {
-      if (!captionsFallback || lang || !info || read.cues.length === 0 || !FALLBACK_CODES.has(failure.code)) return null;
-      const fingerprint = await transcriptFingerprint(read.cues);
-      const transcript = {
-        ref: { video, kind: "official-ai" as const, lang: OFFICIAL_CAPTIONS_LANG, fingerprint },
-        trackId: OFFICIAL_TRACK_ID,
-        label: OFFICIAL_SUBTITLE_LABEL,
-        cues: read.cues,
-        triedAt: timers.now(),
-      };
-      return recordOf(info, transcript, tracks, chapters, read.record);
+    async fallback(video, failure, read, lang, guides) {
+      if (!captionsFallback || lang || failure.rejected || !FALLBACK_CODES.has(failure.code)) return null;
+      return fromCues(video, read, guides);
+    },
+
+    async forMismatch(video, record, lang, pending) {
+      // hasCaptions 只会在总结已返回时成立。没赶上的不额外等，也不另发请求。
+      if (!captionsFallback || lang || !pending || !record.official?.hasCaptions) return null;
+      const ref = record.transcript.ref;
+      if (ref.kind === "imported" || ref.kind === "official-ai" || baseLang(ref.lang) !== baseLang(OFFICIAL_CAPTIONS_LANG)) return null;
+      const read = await pending;
+      return canReplaceMismatch(record.transcript.cues, read.cues, record.info.durationSec, ref.lang) ? fromCues(video, read, record) : null;
     },
 
     refresh(video, record, read) {

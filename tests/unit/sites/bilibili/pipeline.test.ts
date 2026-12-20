@@ -239,6 +239,135 @@ const summaryEnvelope = (lines?: readonly unknown[]) =>
     },
   });
 
+const accurateSummary = () => summaryEnvelope([
+  { content: "开场", start_timestamp: 1, end_timestamp: 3 },
+  { content: "结尾", start_timestamp: 116, end_timestamp: 119 },
+]);
+const wrongTimeline = () => json(200, { body: [{ from: 700, to: 703, content: "比两分钟的视频长多了" }] });
+
+test("字幕文件有一段内容读不全或时间非法：不能把缺行的内容或虚构的零秒时间点存入缓存", async () => {
+  for (const line of [
+    { from: -3, to: 5, content: "时间为负" },
+    { from: null, to: 5, content: "时间为空" },
+    { from: " ", to: 5, content: "时间空白" },
+    { from: 12, to: 11, content: "时间倒退" },
+    { from: 8, to: 12, content: { text: "格式变化" } },
+    { from: 8, to: 12, content: { toString: null } },
+  ]) {
+    const h = rig({
+      tracks: () => [ZH_HANS, track("zh-CN", "cn.json")],
+      file: (request) => fileName(request) === "zh.json"
+        ? json(200, { body: [{ from: 0, to: 4, content: "开头" }, line] })
+        : body(60, "备用文件"),
+    });
+    const result = view(await h.service.get(REF, { mode: "full" }));
+    assert.equal(result.transcript.ref.lang, "zh-CN");
+    assert.deepEqual(h.downloads(), ["zh.json", "cn.json"]);
+    assert.equal(langOf(await h.rows()), "zh-CN");
+  }
+});
+
+test("字幕列表字段格式变了：暂时读不懂，不能让卡片认定无字幕", async () => {
+  for (const subtitle of [{ subtitles: {} }, "不是列表", { subtitles: [{ ...ZH_HANS, lan: { toString: null } }] }]) {
+    const h = rig({ listing: () => json(200, { code: 0, data: { subtitle } }) });
+    assert.equal((await h.service.light(REF, 7)).ok, true);
+    const reply = await h.service.light(REF, 7);
+    assert.equal(reply.ok && reply.value.transcriptError, undefined);
+    const read = await h.service.get(REF, { mode: "full" });
+    assert.equal(!read.ok && read.code, "MALFORMED");
+    assert.deepEqual(h.downloads(), []);
+  }
+});
+
+test("第一条字幕时间轴对不上：先试一条同语种的独立文件，不换成另一种语言", async () => {
+  const h = rig({
+    tracks: () => [ZH_HANS, ENGLISH, track("zh-CN", "cn.json")],
+    file: (request) => fileName(request) === "zh.json" ? wrongTimeline() : body(220, "备用字幕"),
+    summary: accurateSummary,
+  }, { fallback: true });
+  const result = view(await h.service.get(REF, { mode: "full" }));
+  assert.equal(result.transcript.ref.lang, "zh-CN");
+  assert.equal(result.transcript.ref.kind, "human");
+  assert.equal(result.subtitleMismatch, undefined);
+  assert.deepEqual(h.downloads(), ["zh.json", "cn.json"]);
+  assert.equal(h.fake.calls(PLAYER_URL).length, 1);
+  assert.equal(langOf(await h.rows()), "zh-CN");
+});
+
+test("两条中文轨时间轴都不符：用本次已拿到且时间相符的官方字幕，注明来源且不额外请求", async () => {
+  const h = rig({
+    tracks: () => [ZH_HANS, track("zh-CN", "cn.json"), track("zh-Hant", "empty.json"), ENGLISH],
+    file: wrongTimeline,
+    summary: accurateSummary,
+  }, { fallback: true });
+  const result = view(await h.service.get(REF, { mode: "full" }));
+  assert.equal(result.transcript.ref.kind, "official-ai");
+  assert.equal(result.transcript.label, OFFICIAL_SUBTITLE_LABEL);
+  assert.equal(result.transcript.cues.at(-1)?.text, "结尾");
+  assert.equal(result.subtitleMismatch, undefined);
+  assert.deepEqual(h.downloads(), ["zh.json", "cn.json"], "只多核对一个同语种文件");
+  assert.equal(h.fake.calls(SUMMARY_URL).length, 1);
+  assert.equal((await h.rows())[0]?.transcript?.ref.kind, "official-ai");
+});
+
+test("时间轴冲突且没有可信替代：保留原字幕和警告，不跨语种、不覆盖指定轨、不写缓存", async () => {
+  for (const [tracks, lang, summary] of [
+    [[ZH_HANS, ENGLISH], "zh-Hans", accurateSummary],
+    [[ENGLISH, ZH_HANS], "en", accurateSummary],
+    [[ENGLISH], "", accurateSummary],
+    [[ZH_HANS, ENGLISH], "", () => summaryEnvelope([{ content: "另一份也有问题", start_timestamp: 900, end_timestamp: 904 }])],
+    [[ZH_HANS, ENGLISH], "", () => summaryEnvelope([{ content: "时间全是零", start_timestamp: 0, end_timestamp: 0 }])],
+  ] as const) {
+    const h = rig({ tracks: () => tracks, file: wrongTimeline, summary }, { fallback: true });
+    const result = view(await h.service.get(REF, { mode: "full", lang }));
+    assert.equal(result.transcript.ref.kind, "human");
+    assert.equal(result.subtitleMismatch, true);
+    assert.equal(h.downloads().length, 1);
+    assert.deepEqual(await h.rows(), []);
+  }
+});
+
+test("核对同语种备用轨时被限流：立刻停下，连已有的官方字幕也不用", async () => {
+  const h = rig({
+    tracks: () => [ZH_HANS, track("zh-CN", "cn.json"), ENGLISH],
+    file: (request) => fileName(request) === "zh.json" ? wrongTimeline() : json(429, {}),
+    summary: accurateSummary,
+  }, { fallback: true });
+  const result = await h.service.get(REF, { mode: "full" });
+  assert.equal(!result.ok && result.code, "RATE_LIMITED");
+  assert.deepEqual(h.downloads(), ["zh.json", "cn.json"]);
+  assert.deepEqual(await h.rows(), []);
+});
+
+test("不能只看最后一秒：片头、片尾的残片，语言与标注冲突的字幕，或明显更少的正文不能纠错", async () => {
+  const original = [
+    { from: 0, to: 4, content: "这份字幕前半段还有一段能用的讲解。".repeat(12) },
+    { from: 850, to: 855, content: "超出片长" },
+  ];
+  const pair = (start: number, end: number, content: string) => [
+    { from: start, to: start + 1, content },
+    { from: end - 1, to: end, content },
+  ];
+  for (const backup of [
+    pair(0, 5, "片头残片".repeat(50)),
+    pair(115, 119, "片尾残片".repeat(50)),
+    pair(0, 1, "缺时间轴".repeat(50)).map((cue) => ({ ...cue, to: 119 })),
+    pair(1, 118, "Wrong language. ".repeat(18)),
+    pair(1, 118, "太短"),
+    pair(1, 145, "仍然超过时长".repeat(40)),
+  ]) {
+    const h = rig({
+      tracks: () => [ZH_HANS, track("zh-CN", "cn.json")],
+      file: (request) => json(200, { body: fileName(request) === "zh.json" ? original : backup }),
+      summary: () => summaryEnvelope(backup.map(({ from, to, content }) => ({ start_timestamp: from, end_timestamp: to, content }))),
+    }, { fallback: true });
+    const result = view(await h.service.get(REF, { mode: "full" }));
+    assert.equal(result.transcript.ref.lang, "zh-Hans");
+    assert.equal(result.subtitleMismatch, true);
+    assert.deepEqual(await h.rows(), []);
+  }
+});
+
 test("官方总结和字幕一起请求：带签名和 bvid/cid/up_mid，结果跟着字幕缓存存", async () => {
   const h = rig({ summary: () => summaryEnvelope() });
   const result = view(await h.service.get(REF, { mode: "full" }));

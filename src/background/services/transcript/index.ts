@@ -212,20 +212,23 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
     const marks = mismatch ? ({ subtitleMismatch: true } as const) : {};
     // 读取途中清除过本机数据或换过字幕文件，或者这份只给调用方：结果照样交回去，不写缓存，也不记进内存。
     if (options.callerOnly || stale()) return ok(viewOf(video, record, false, marks));
-    if (!mismatch) {
+    async function save(candidate: TranscriptRecord, protect = keep): Promise<TranscriptReply> {
       // 写不进去（存储出错）也照样把这次读到的交给调用方。
-      const saved = persist ? await writer.save(video, record, start.since, stale, keep) : null;
+      const saved = persist ? await writer.save(video, candidate, start.since, stale, protect) : null;
       if (saved?.wrote && awaitingReplacement.delete(video)) deps.replaced?.(video);
       if (saved?.kept) return ok(viewOf(video, saved.kept, true));
       if (!stale()) memory.drop(video);
-      return ok(viewOf(video, record, false));
+      return ok(viewOf(video, candidate, false));
     }
+    if (!mismatch) return save(record);
     // 刷新、换语言时缓存里可能已有对得上的字幕：以它为准，免得页面和后台各用一份。导入的是用户自己选的，照样用它。
     const stored = record.transcript.ref.kind === "imported" ? null : await cache.load(video);
     if (hasTranscript(stored)) {
-      if (hasTranscript(stored, lang)) return ok(viewOf(video, stored, true, { refreshMismatched: true }));
+      if (stored.info.mediaVersion === record.info.mediaVersion && hasTranscript(stored, lang)) return ok(viewOf(video, stored, true, { refreshMismatched: true }));
       return { ...fail("SUBTITLE_MISMATCH"), info: infoView(record.info), tracks: tracksView(record.tracks), chapters: chaptersView(record.chapters) };
     }
+    const fallback = await officials.forMismatch(video, record, lang, late);
+    if (fallback) return save(fallback, keepsCaptions);
     if (!stale()) {
       memory.remember(video, record, start.since);
       // 官方总结可能在上面核对缓存的工夫回来了：那时内存里还没有这份，回填落了空，这里补上。
@@ -257,8 +260,7 @@ export function createTranscriptService(deps: TranscriptDeps): TranscriptService
     tabId: number | undefined,
   ): Promise<TranscriptReply> {
     const official = read.official ? await read.official : undefined;
-    // 平台这次拒绝过就停下，不拿附带的字幕顶上。
-    const fallback = official && !read.failure.rejected ? await officials.fallback(video, read.failure, official, lang, read.guides) : null;
+    const fallback = official ? await officials.fallback(video, read.failure, official, lang, read.guides) : null;
     if (fallback && !keepsCaptions(await cache.load(video))) return settle(video, fallback, "", start, { persist: true, keep: keepsCaptions });
     const failure = await guidesFailure(read.failure, read.guides, cached, tabId);
     return official ? { ...failure, official: officialView(official.record) } : failure;
