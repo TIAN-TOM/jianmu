@@ -687,3 +687,33 @@
 .reader-done {
   font-variant-numeric: tabular-nums;
 }
+
+.reader-selection {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  border-top: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+  padding: var(--space-1) var(--space-2);
+}
+
+.reader-selection-time {
+  padding-inline-start: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: auto;
+}
+
+@media (max-width: 360px) {
+  .reader-selection .reader-button {
+    padding-inline: var(--space-1);
+  }
+
+  .reader-selection .reader-button:not([aria-label]) .icon {
+    display: none;
+  }
+}

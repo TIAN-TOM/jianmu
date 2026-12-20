@@ -5,10 +5,12 @@ import { cardPanelText } from "../shared/card-panel-text.ts";
 import { uiLang } from "../shared/ui-lang.ts";
 import { CardAnswer, CardAskBox } from "./ask-view.tsx";
 import type { AskState } from "./ask.ts";
+import { CaptionActions } from "./caption-actions.tsx";
 import { LanguageProgress } from "./language-bar.tsx";
 import { CardFrames } from "./card-frames.tsx";
 import type { CardActions } from "./card.tsx";
 import type { Reader, ReaderSource, Section } from "./reader.ts";
+import { quoteQuestion } from "./quote-question.ts";
 import { readerText } from "./reader-text.ts";
 import { CardNotes } from "./notes-pane.tsx";
 import { ReaderNav } from "./reader-nav.tsx";
@@ -67,7 +69,7 @@ function Questions({ reader, view, ask, actions, ready, setup, onNote }: Omit<Pr
             reader.suggested.value = old;
             document.getElementById("card-ask-input")?.focus({ preventScroll: true });
           }}>{t.swapDraft}</button>
-          <button type="button" class="reader-button" onClick={() => { reader.suggested.value = ""; }}>{t.dismiss}</button>
+          <button type="button" class="reader-button" onClick={() => { reader.suggested.value = ""; }}>{t.discardQuote}</button>
         </div>
       ) : null}
       {form ? (
@@ -86,12 +88,13 @@ function Questions({ reader, view, ask, actions, ready, setup, onNote }: Omit<Pr
   );
 }
 
-function Pane({ name, active, children }: { name: Section; active: Section; children: ComponentChildren }) {
+function Pane({ name, active, children, footer }: { name: Section; active: Section; children: ComponentChildren; footer?: ComponentChildren }) {
   const seen = useRef(false);
   if (name === active) seen.current = true;
   return (
     <div class="reader-pane" id={`pane-${name}`} role="tabpanel" aria-labelledby={`tab-${name}`} hidden={name !== active}>
       {seen.current ? <ScrollBody id={name === "overview" ? "card-body" : `body-${name}`} label={readerText().tabs[name]}>{children}</ScrollBody> : null}
+      {footer}
     </div>
   );
 }
@@ -116,9 +119,9 @@ export function ReaderPanes({ reader, source, actions, view, ready, setup, ask, 
   };
   const onAsk = (text: string) => {
     const existing = reader.question.peek();
-    const quote = text.length > 420 ? text.slice(0, 419) + "…" : text;
-    if (!existing.trim()) reader.question.value = t.askPrompt(quote);
-    else if (!existing.includes(quote)) reader.suggested.value = t.askPrompt(quote);
+    const next = quoteQuestion(text, t.askPrompt);
+    reader.suggested.value = existing.trim() && existing.trim() !== next ? next : "";
+    if (!existing.trim()) reader.question.value = next;
     target.current = "questions";
     reader.show("questions");
   };
@@ -127,7 +130,9 @@ export function ReaderPanes({ reader, source, actions, view, ready, setup, ask, 
       <ReaderNav active={active} onChange={reader.show} />
       {active !== "transcript" ? <LanguageProgress model={reader.languages} /> : null}
       <Pane name="overview" active={active}>{children}</Pane>
-      <Pane name="transcript" active={active}>
+      <Pane name="transcript" active={active} footer={active === "transcript" ? (
+        <CaptionActions reader={reader} onAsk={onAsk} onNote={onNote} />
+      ) : null}>
         <TranscriptPane ready={ready} setup={setup} openSettings={actions.openSettings} reader={reader} source={source} active={active === "transcript"}
           onSeek={actions.seek} onAsk={onAsk} onNote={onNote} />
       </Pane>

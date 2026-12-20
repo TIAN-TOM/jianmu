@@ -15,7 +15,7 @@ import type { AskState } from "./ask.ts";
 import { cardText } from "./text.ts";
 
 /** 问题最长多少字：再长的不像是在卡片上随手问的。 */
-const QUESTION_MAX = 500;
+import { QUESTION_MAX } from "./quote-question.ts";
 
 export function CardAnswer({ entry, current, onSeek, onNote }: {
   entry: QaRecord; current: string | null; onSeek: (atSec: number) => void; onNote: (at: number | null, text: string) => void;

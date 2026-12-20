@@ -155,6 +155,54 @@ test("卡片：看已有译文、切换双语、取消确认都不花额度。�
   await confirm();
   await card.waitFor("出现双语字幕", `document.querySelector(".reader-line-extra")?.innerText === ${JSON.stringify(translated)}`);
   assert.equal(billable(), before + 1);
+  const select = async (from, startOffset, to, endOffset) => {
+    await card.call(`(from, startOffset, to, endOffset) => {
+      const lines = document.querySelectorAll(".reader-line [data-caption-text]");
+      const selection = getSelection();
+      selection.removeAllRanges();
+      const range = document.createRange();
+      range.setStart(lines[from].firstChild, startOffset);
+      range.setEnd(lines[to].firstChild, endOffset);
+      selection.addRange(range);
+    }`, from, startOffset, to, endOffset);
+    await card.waitFor("选区操作在字幕下方", '!!document.querySelector(".reader-selection")');
+  };
+  await select(1, 2, 1, 6);
+  assert.equal(await card.evaluate('getSelection().toString()'), "line");
+  await card.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))');
+  await card.waitFor("Esc 收起操作", '!document.querySelector(".reader-selection")');
+  assert.equal(await card.evaluate('getSelection().toString()'), "line", "关闭操作不破坏原生选区");
+  await select(1, 2, 1, 6);
+  await card.click(".reader-selection button:first-of-type");
+  await card.waitFor("解释只预填选中的几个词", 'document.getElementById("card-ask-input")?.value.includes("line") && !document.getElementById("card-ask-input")?.value.includes("sample")');
+  await card.evaluate(`(() => {
+    const input = document.getElementById("card-ask-input");
+    input.value = "deadline";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await card.click("#tab-transcript");
+  await select(1, 2, 1, 6);
+  await card.click(".reader-selection button:first-of-type");
+  await card.waitFor("line 不是 deadline 里已经准备好的引用", '!!document.querySelector(".reader-suggest") && document.getElementById("card-ask-input").value === "deadline"');
+  await card.click(".reader-suggest button:first-of-type");
+  assert.ok(await card.evaluate('document.querySelector(".reader-suggest p").textContent === "deadline"'));
+  await card.evaluate(`(() => {
+    const input = document.getElementById("card-ask-input");
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await card.click("#tab-transcript");
+  await select(1, 2, 1, 6);
+  await card.click(".reader-selection button:first-of-type");
+  await card.waitFor("新的提问不保留旧的候选草稿", '!document.querySelector(".reader-suggest") && document.getElementById("card-ask-input").value.includes("line")');
+  await card.click("#tab-transcript");
+  await select(0, 1, 1, 6);
+  await card.click(".reader-selection button:nth-of-type(2)");
+  await card.waitFor("跨原文和译文的选区按行放进草稿，排除时间和按钮", `document.querySelector(".card-notes-input")?.value === ${JSON.stringify(original.slice(1) + "\nA line")}`);
+  assert.equal(await card.evaluate('document.querySelectorAll(".card-notes-item").length'), 0);
+  assert.equal(billable(), before + 1);
+  await card.click("#tab-transcript");
+  assert.equal(await card.evaluate('!!document.querySelector(".reader-selection")'), false);
   await card.click(".reader-search input");
   await host.insertText("sample");
   await card.waitFor("可以检索译文", 'document.querySelector(".reader-line-extra mark")?.innerText === "sample"');

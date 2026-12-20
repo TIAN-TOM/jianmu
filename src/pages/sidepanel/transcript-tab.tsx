@@ -1,3 +1,4 @@
+import { selectedLines } from "../shared/selected-lines.ts";
 // 字幕列表：精读的主体，速读里还没有概览时也摆在下面。逐段字幕，点一段跳到那里，跟着播放位置滚动；搜索高亮、换原文译文双语、导入导出字幕文件。
 // 读不到字幕时说明原因，视频网站给的导读照样摆出来；选中一段文字可以请模型解释。
 import { computed } from "@preact/signals";
@@ -73,31 +74,6 @@ function followBehavior(node: Element): ScrollBehavior {
   if (!view || view.matchMedia("(prefers-reduced-motion: reduce)").matches) return "instant";
   const box = node.getBoundingClientRect();
   return Math.abs(box.top + box.height / 2 - view.innerHeight / 2) < view.innerHeight * 1.5 ? "smooth" : "instant";
-}
-
-/** 跨段时只取落在选区里的字幕，不夹带相邻的时间按钮。 */
-function selectedLines(selection: Selection, range: Range, first: Element, last: Element, sourceOf: (node: Element) => string) {
-  if (first === last) return { text: selection.toString(), source: sourceOf(first), start: first };
-  const lines: string[] = [];
-  const sources = new Set<string>();
-  let start: Element | undefined;
-  const end = last.closest(".cue");
-  for (let cue = first.closest(".cue"); cue; cue = cue.nextElementSibling) {
-    for (const line of cue.querySelectorAll(".cue-text, .cue-sub")) {
-      if (!range.intersectsNode(line)) continue;
-      const part = document.createRange();
-      part.selectNodeContents(line);
-      if (line === first) part.setStart(range.startContainer, range.startOffset);
-      if (line === last) part.setEnd(range.endContainer, range.endOffset);
-      const text = part.toString().trim();
-      if (!text) continue;
-      start ??= line;
-      lines.push(text);
-      sources.add(sourceOf(line));
-    }
-    if (cue === end) break;
-  }
-  return { text: lines.join("\n"), source: [...sources].join(" / "), start };
 }
 
 function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: TranscriptView; readonly follow: boolean }) {
@@ -255,7 +231,7 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
       }
       if (view.transcript.ref.kind === "official-ai") return sourceLabel("official-ai", uiLang.value) ?? OFFICIAL_SUBTITLE_LABEL;
       return view.transcript.ref.kind === "imported" ? t.importedSource : t.modes.original;
-    });
+    }, ".cue", ".cue-text, .cue-sub");
     const cue = part.start?.closest<HTMLElement>(".cue");
     if (!cue) return setPick(null);
     const segment = segments[Number(cue.dataset.index)];

@@ -298,17 +298,17 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, set
       {view.refreshMismatched ? <p class="card-note" role="status">{t.originalKept}</p> : null}
       {needle && found.length === 0 ? <p class="card-note">{t.noMatches}</p> : null}
       <ol class="reader-lines" ref={list}>
-        {rows.map(({ segment, main, sub, extra }) => {
+        {rows.map(({ segment, index, main, sub, extra }) => {
           const text = [main, sub, ...extra].filter(Boolean).join("\n");
           const time = formatDuration(segment.start);
           const open = tools === segment.id;
           return (
-            <li key={segment.id} data-located={segment === segments[located] ? "" : undefined} aria-current={segment === segments[current] ? "true" : undefined}>
+            <li key={segment.id} data-line-index={index} data-located={segment === segments[located] ? "" : undefined} aria-current={segment === segments[current] ? "true" : undefined}>
               <button type="button" class="reader-time" aria-label={sharedText().jumpTo(time)} onClick={() => onSeek(segment.start)}>{time}</button>
-              <span class="reader-line">
-                {marked(main, needle)}
-                {sub && <span class="reader-line-extra">{marked(sub, needle)}</span>}
-                {extra.map((line) => <span class="reader-line-extra" key={line}>{marked(line, needle)}</span>)}
+              <span class="reader-line" onPointerDown={browse}>
+                <span data-caption-text="">{marked(main, needle)}</span>
+                {sub && <span data-caption-text="" class="reader-line-extra">{marked(sub, needle)}</span>}
+                {extra.map((line) => <span data-caption-text="" class="reader-line-extra" key={line}>{marked(line, needle)}</span>)}
               </span>
               <button type="button" class="reader-dot" aria-expanded={open} aria-label={`${t.tools} ${time}`} title={t.tools}
                 onClick={() => { browse(); setTools(open ? null : segment.id); }}>
