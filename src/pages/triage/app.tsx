@@ -2,7 +2,8 @@
 // 没确认启用时给一个去设置页启用的按钮，这一页不能确认。状态和动作都在 state.ts，这里只渲染。
 // 第二步没有可写的视频时不摆按钮，只说为什么；「关掉这个页面……」是费用提示，只在第二步（写结论）在跑或在等确认时显示。
 import { hasOfficialContent, isOfficialDone } from "../../core/triage/batch.ts";
-import { useLayoutEffect, useRef } from "preact/hooks";
+import { signal } from "@preact/signals";
+import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { formatDuration, progressText } from "../../core/triage/export.ts";
 import { GROUPS, groupItems, groupKeyOf, groupName, hasVerdict, type TriageVerdict } from "../../core/triage/groups.ts";
 import type { TriageItem } from "../../core/triage/state.ts";
@@ -133,7 +134,24 @@ function Steps({ state, optionsUrl }: { readonly state: TriageState; readonly op
 
 const sourceOf = (verdict: TriageVerdict) => (verdict.source === "official" ? "official-summary" : "transcript");
 
-function Row({ state, item, score }: { readonly state: TriageState; readonly item: TriageItem; readonly score?: number | null }) {
+function CoverImage({ src, failed }: { readonly src?: string; readonly failed: Set<string> }) {
+  // 局部更新这一张。换地址时换节点，旧图迟到的错误不会盖掉新图。
+  const missing = useMemo(() => signal(!src || failed.has(src)), [src, failed]);
+  if (!src || missing.value) return <span class="cover-placeholder"><Icon name="play" size={20} /></span>;
+  return (
+    <img key={src} src={src} alt="" loading="lazy" referrerpolicy="no-referrer" onError={() => {
+      failed.add(src);
+      missing.value = true;
+    }} />
+  );
+}
+
+function Row({ state, item, score, failedCovers }: {
+  readonly state: TriageState;
+  readonly item: TriageItem;
+  readonly score?: number | null;
+  readonly failedCovers: Set<string>;
+}) {
   const snapshot = state.snapshot.value;
   const record = snapshot?.official[item.videoKey];
   const verdict = snapshot?.verdicts[item.videoKey];
@@ -169,7 +187,7 @@ function Row({ state, item, score }: { readonly state: TriageState; readonly ite
         </div>
       ) : (
         <a class="cover" href={url} target="_blank" rel="noopener noreferrer" tabIndex={-1} aria-hidden="true">
-          {item.cover ? <img src={item.cover} alt="" loading="lazy" referrerpolicy="no-referrer" /> : null}
+          <CoverImage src={item.cover} failed={failedCovers} />
           {item.duration ? <span class="cover-duration">{formatDuration(item.duration)}</span> : null}
         </a>
       )}
@@ -203,6 +221,8 @@ function Row({ state, item, score }: { readonly state: TriageState; readonly ite
 
 function Results({ state }: { readonly state: TriageState }) {
   const items = state.items.value;
+  // 仅在本页当前这份列表记住失败的地址。切换筛选或排序后不重试坏图。
+  const failedCovers = useMemo(() => new Set<string>(), [state.snapshot.value?.list?.fetchedAt]);
   const verdicts = state.snapshot.value?.verdicts ?? {};
   const groups = groupItems(items, verdicts);
   const filter = state.filter.value;
@@ -247,8 +267,8 @@ function Results({ state }: { readonly state: TriageState }) {
       {shown.length ? (
         <ul class="video-list">
           {ranked
-            ? ranked.map(({ item, score }) => <Row key={item.videoKey} state={state} item={item} score={score} />)
-            : shown.map((item) => <Row key={item.videoKey} state={state} item={item} />)}
+            ? ranked.map(({ item, score }) => <Row key={item.videoKey} state={state} item={item} score={score} failedCovers={failedCovers} />)
+            : shown.map((item) => <Row key={item.videoKey} state={state} item={item} failedCovers={failedCovers} />)}
         </ul>
       ) : (
         <p class="hint">{items.length ? t.emptyGroup : t.emptyList}</p>

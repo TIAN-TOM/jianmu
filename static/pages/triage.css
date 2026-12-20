@@ -215,6 +215,21 @@
   object-fit: cover;
 }
 
+.cover-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+}
+
+.cover-placeholder .icon {
+  padding: var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+}
+
 /* 封面上的时长：压在图片上，固定深底白字 */
 .cover-duration {
   position: absolute;
