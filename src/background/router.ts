@@ -67,6 +67,8 @@ export interface PortHandle<Out = unknown> {
   /** 后台收到连接时的清除代数。 */
   readonly since?: ClearEpoch | undefined;
   readonly id: string;
+  /** 仅卡片可用。按连接时的发送方和实时标签页地址重新核对。 */
+  readonly checkCard?: (video: VideoKey) => Promise<ErrorCode | null>;
   post(message: Out): void;
   close(): void;
 }
@@ -111,6 +113,7 @@ export interface RouterDeps {
   readonly enabled: () => Promise<boolean>;
   /** 播放页卡片的开关。 */
   readonly cardEnabled: () => Promise<boolean>;
+  readonly cardUrl?: (tabId: number) => Promise<string | null>;
   /** 要用户另外授权的站现在授权了没有；撤了权，那个站上残留的内容脚本发来的请求一律不放行。 */
   readonly siteGranted?: (platform: Platform) => Promise<boolean>;
   /** 叫撤了权的站上残留的内容脚本整套撤下：后台刚醒时不知道哪些页面开着，靠它们自己发来的消息找到。 */
@@ -188,6 +191,22 @@ export function createRouter(deps: RouterDeps): Router {
     }
   }
 
+  async function checkCard(sender: MessageSender | undefined, ctx: SenderCtx, video: VideoKey): Promise<ErrorCode | null> {
+    const denied = await gate();
+    if (denied) return denied;
+    if (!sender || ctx.tabId === undefined || ctx.kind !== "card") return "FORBIDDEN";
+    if (!(await deps.cardEnabled())) return "CARD_DISABLED";
+    if (!sender.tab?.url) return "NOT_ENABLED";
+    const connected = senders.cardTarget(sender);
+    if (!connected || connected.video !== video) return "VIDEO_CHANGED";
+    if (connected.optional && !(await deps.siteGranted?.(connected.platform))) return "NOT_ENABLED";
+    // 端口的发送方只反映连接那一刻。换页、标签页消失或正在跳转时，都不能继续。
+    const url = await deps.cardUrl?.(ctx.tabId);
+    if (!url) return "VIDEO_CHANGED";
+    const current = senders.cardTarget({ frameId: ctx.frameId, tab: { id: ctx.tabId, url } });
+    return current?.video === video ? null : "VIDEO_CHANGED";
+  }
+
   function connect(port: PortLike): void {
     const ctx = senders.authenticate(port.sender as MessageSender | undefined);
     if (!ctx) {
@@ -226,9 +245,11 @@ export function createRouter(deps: RouterDeps): Router {
       quietly(() => port.disconnect());
       end();
     };
+    const connectedSender = port.sender as MessageSender | undefined;
     const handle: PortHandle<unknown> = {
       id,
       since: deps.clearEpoch(),
+      ...(ctx.kind === "card" ? { checkCard: (video: VideoKey) => checkCard(connectedSender, ctx, video) } : {}),
       post: (message) => {
         if(state!=="open")return;
         try {port.postMessage(jsonCopy(message));} catch {

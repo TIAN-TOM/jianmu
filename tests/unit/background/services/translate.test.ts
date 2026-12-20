@@ -878,7 +878,7 @@ test("翻译批次自己重发过、回来的还是读不出的 JSON：补轮不
   assert.equal(end?.type === "translate.done" && end.failedBatches, 1);
 });
 
-test("翻译端口只收侧边栏：放行规则等于允许矩阵里那一行，别的页面连上就断开", async () => {
+test("翻译端口接收侧边栏和卡片：放行规则等于允许矩阵，其他页面连上就断开", async () => {
   const spec = createPorts({ translate: { start: async () => {}, stop() {}, leave() {} }, batch: { handle: async () => {}, leave() {}, state: async () => assert.fail() }, data: { openExport: () => assert.fail(), openImport: () => assert.fail(), clear: async () => assert.fail(), busy: () => false }, log: { error: () => assert.fail() } }).translate;
   const expected = ROUTE_MATRIX.find((row) => row.name === "translate" && row.port);
   assert.ok(spec && expected);
@@ -888,7 +888,7 @@ test("翻译端口只收侧边栏：放行规则等于允许矩阵里那一行�
   );
 
   const bg = background((request) => translatedReply(request));
-  for (const sender of [senders.options(), senders.triage(), senders.card(), senders.content()]) {
+  for (const sender of [senders.options(), senders.triage(), senders.content()]) {
     const port = bg.fake.connect("translate", sender);
     assert.equal(port.disconnected, true);
   }

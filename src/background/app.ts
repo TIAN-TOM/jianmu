@@ -1,6 +1,6 @@
 import {startRecovery} from "./study/startup.ts";
 import {observeImport} from "./stores/import-guard.ts";
-import {KEY_EPOCH} from "../shared/names.ts";
+import { KEY_EPOCH, SETTINGS_STORAGE_KEY } from "../shared/names.ts";
 /// <reference types="chrome" />
 // 后台的依赖在这里拼起来：第一个事件来了才建，业务消息等未完成的清除先收尾；按领域拆装配函数，这里只汇总，服务还没接上的事件什么都不做。
 import { createClearGuard, type ClearGuard } from "../core/clear-guard.ts";
@@ -288,15 +288,9 @@ function assembleStudy(deps: AppDeps, parts: OverviewParts, keepAlive: KeepAlive
 // 翻译：译文按字幕版本单独存，清除全部数据时才清；分批的并发按自己的上限，不排概览那道闸门。
 function assembleTranslate(deps: AppDeps, parts: OverviewParts, translations: TranslationStore): TranslateService {
   return createTranslateService({
-    tasks: parts.tasks,
-    transcript: parts.transcript,
-    translations,
-    freeze: parts.ai.freeze,
-    prompt: parts.ai.prompt,
-    outputLang: parts.ai.outputLang,
-    guard: parts.clearGuard,
-    timers: deps.timers,
-    log: deps.log,
+    tasks: parts.tasks, transcript: parts.transcript, translations,
+    freeze: parts.ai.freeze, prompt: parts.ai.prompt, outputLang: parts.ai.outputLang,
+    guard: parts.clearGuard, timers: deps.timers, log: deps.log,
   });
 }
 function assembleBatch(deps: AppDeps, parts: OverviewParts, tabs: Tabs, keepAlive: KeepAlive, services: { readonly overview: OverviewService; readonly verdict: VerdictService; readonly pageTranscript: ReturnType<typeof pageTranscriptOf> }, watchPages: () => Promise<readonly string[]>): BatchService {
@@ -412,7 +406,8 @@ function assembleRouter(deps: AppDeps, core: Core,ready?:(action?:string)=>Promi
     ready,observeImport:since=>observeImport(core.clearGuard,since).release,
     clearEpoch: core.clearGuard.epoch,
     routes: createRoutes({ ...core, sessionStorage: deps.storage.session, now: deps.timers.now, pageTranscript: pageTranscriptOf({ ask: core.tabs.ask, transcript: core.transcript, sites: deps.sites }), frame: FEATURE_FRAME_EXPLAIN ? createFrameParts({ ...core, storage: deps.storage.local, session: deps.storage.session, keepAlive: core.keepAlive, log: deps.log, now: deps.timers.now }) : null }),
-    ports: deps.ports ?? createPorts({ ...core, log: deps.log }),
+    ports: deps.ports ?? createPorts({ ...core, log: deps.log, cardTranslate: { ...core, uiLanguage: deps.uiLanguage } }),
+    cardUrl: tabs.currentUrl,
     senders: createSenders({ extensionId: deps.runtime.id, extensionUrl: (path) => deps.runtime.getURL(path), rules: deps.siteRules }),
     enabled: async () => (await settings.activation()).state === "current",
     ...(core.siteSwitch ? { siteGranted: core.siteSwitch.granted, retireSite: core.siteSwitch.retire } : {}),
@@ -457,6 +452,7 @@ export function createApp(deps: AppDeps): App {
     },
     async onPermissionsChanged() {
       await core.siteSwitch?.permissionsChanged();
+      await core.translate.recheckCards();
     },
     onTabActivated: () => consider(),
     // 后台打开的标签页也算：地址变了或加载完成就把开着的视频标签页再过一遍；从它发起的翻译和整理字幕换了视频就停。
@@ -481,10 +477,11 @@ export function createApp(deps: AppDeps): App {
       const dropped = activationDropped(changes, area);
       const lost = { type: "activation.changed", confirmed: false } as const;
       if (dropped) void core.messenger.toPages(lost);
+      const recheck = area === "local" && changes[SETTINGS_STORAGE_KEY] ? core.translate.recheckCards() : undefined;
       // 存储事件中只响应用户切换自动生成开关。修订号可能先于密钥写入，不能据此恢复付费请求。
       if (autoSwitchToggled(changes, area)) await core.auto.resume().then(consider, (error: unknown) => deps.log.error("恢复自动生成失败", errorLabel(error)));
       // 内容脚本只按已登记的编号通知，不再按地址查标签页。
-      await Promise.all([dropped ? core.messenger.toTabs(core.contentTabs.list(), lost) : undefined, activationFlipped(changes, area) ? core.siteSwitch?.sync() : undefined]);
+      await Promise.all([dropped ? core.messenger.toTabs(core.contentTabs.list(), lost) : undefined, activationFlipped(changes, area) ? core.siteSwitch?.sync() : undefined, recheck]);
       await menu.settingsChanged(changes, area);
       const message = appearanceChange(changes, area);
       if (!message) return;

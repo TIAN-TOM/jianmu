@@ -11,24 +11,24 @@ import { extractPromptSection, LANG_SECTIONS } from "../../core/ai/prompt.ts";
 import { SEGMENT_BATCH } from "../../core/ai/schemas.ts";
 import { taskCanceledError, throwIfTaskCanceled } from "../../core/ai/transport/index.ts";
 import { alignTranslatedSegments } from "../../core/ai/validate.ts";
-import type { ClearEpoch, ClearGuard } from "../../core/clear-guard.ts";
+import type { ClearGuard } from "../../core/clear-guard.ts";
 import { mapWithConcurrency, waitOrStop } from "../../core/concurrency.ts";
 import { fail, ok, type Result } from "../../core/errors.ts";
-import type { Basis, Derived, TextTarget, TranscriptRef } from "../../core/notes/records.ts";
+import type { Derived, TextTarget } from "../../core/notes/records.ts";
 import { outputLangOf, type OutputLang } from "../../core/output-lang.ts";
-import type { FrozenGen, TaskOrigin, TaskView } from "../../core/tasks.ts";
-import { textFingerprint } from "../../core/transcript/fingerprint.ts";
+import type { FrozenGen, TaskView } from "../../core/tasks.ts";
+import { registerTranslation, translationInput, TIDY_FEATURE, TRANSLATE_FEATURE, type CardTranslation, type Job, type TranslateListener, type TranslateStart } from "./translate-input.ts";
 import type { TranscriptSegment } from "../../core/transcript/segment.ts";
-import { parseVideoKey, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
-import type { TextPurpose, TranslateFailure, TranslateOut } from "../../shared/messages/translate.ts";
+import type { VideoKey } from "../../core/video-ref.ts";
+import type { TranslateFailure, TranslateOut } from "../../shared/messages/translate.ts";
 import { AI_CONCURRENCY } from "../../shared/settings-schema.ts";
 import { pauseReasonOf } from "./auto-generate.ts";
 import { errorLabel, type Log } from "../log.ts";
 import { progressText } from "../progress-text.ts";
-import { failureOf, fromPlayback, genInfo, parseFailed, targetOf, tidiedOf, toTranslateFailure, videoOfUrl } from "./translate-parts.ts";
+import { failureOf, genInfo, parseFailed, targetOf, tidiedOf, toTranslateFailure, videoOfUrl } from "./translate-parts.ts";
 
-export { targetOf };
-import { translationId, type TranslationStore } from "../stores/translations.ts";
+export { targetOf, TIDY_FEATURE, TRANSLATE_FEATURE };
+import type { TranslationStore } from "../stores/translations.ts";
 import { PAGES_LEFT, type TaskRun, type TaskRunner, type Timers } from "../tasks.ts";
 import { isTransientChunkFailure, promptMessages } from "./overview/chunks.ts";
 import type { TranscriptService } from "./transcript/index.ts";
@@ -37,11 +37,7 @@ import type { TranscriptService } from "./transcript/index.ts";
 const TARGET_LANG_NAMES: Readonly<Record<OutputLang, string>> = { zh: "简体中文", "zh-Hant": "繁体中文", en: "英文" };
 
 export const TRANSLATE_PROMPT = "study/translation.md";
-/** 设置里「翻译」这一项的模型槽，沿用旧名。 */
-export const TRANSLATE_FEATURE = "rewrite";
 export const TIDY_PROMPT = "study/tidy.md";
-/** 设置里「整理字幕」这一项的模型槽。 */
-export const TIDY_FEATURE = "tidy";
 /** 偶发失败（限流、超时抖动）补一轮之前的等待。太短会撞回同一次限流窗口。 */
 export const TRANSLATE_RETRY_DELAY_MS = 1500;
 /** 一次请求最多带几段：和分批的条数上限一致，这里再兜一道。 */
@@ -49,25 +45,7 @@ const MAX_SEGMENTS_PER_REQUEST = TRANSLATION_BATCH_MAX_SEGMENTS;
 /** 一批最多 4000 字，中英互译按两倍估输出，默认 8192 的上限会截断，放到 16384。上限本身不收费，按实际生成计费。 */
 const BATCH_OUTPUT_CEILING = 16384;
 
-/** 收这一轮翻译消息的一方：经端口连着的页面。 */
-export interface TranslateListener {
-  readonly id: string;
-  readonly post: (event: TranslateOut) => void;
-}
-
-export interface TranslateStart {
-  readonly origin: Extract<TaskOrigin, "user" | "auto">;
-  /** 从这一秒往后的先译，前面的随后补齐。 */
-  readonly fromSec?: number | undefined;
-  /** 经端口发起的页面；自动生成发起的没有，也不跟着页面走。 */
-  readonly listener?: TranslateListener | undefined;
-  /** 不写是翻译；tidy 是整理字幕，只由用户点按钮发起。 */
-  readonly purpose?: TextPurpose | undefined;
-  /** 只交回本机已经存着的，不请求模型；同一份正在后台跑时接上它的进度。 */
-  readonly storedOnly?: boolean | undefined;
-  /** 发起的视频所在的标签页：它换了视频或关掉就停。 */
-  readonly tabId?: number | undefined;
-}
+export type { TranslateListener, TranslateStart } from "./translate-input.ts";
 
 export interface TranslateService {
   /** 翻译这个视频现在的字幕：结果经 listener 推回去，一轮结束才返回。 */
@@ -78,6 +56,7 @@ export interface TranslateService {
   leave(listenerId: string): void;
   /** 标签页换了地址或关掉（url 为 null）：从这个标签页发起、地址上的视频对不上的停下。没给标签页或地址没变（undefined）时什么都不做。 */
   tabChanged(tabId: number | undefined, url: string | null | undefined): void;
+  recheckCards(): Promise<void>;
 }
 
 export interface TranslateServiceDeps {
@@ -85,7 +64,7 @@ export interface TranslateServiceDeps {
   readonly transcript: Pick<TranscriptService, "ensure" | "generation">;
   readonly translations: TranslationStore;
   /** 登记任务时取定「翻译」或「整理字幕」这一项的生成配置。 */
-  readonly freeze: (feature: typeof TRANSLATE_FEATURE | typeof TIDY_FEATURE) => Promise<FrozenGen>;
+  readonly freeze: (feature: typeof TRANSLATE_FEATURE | typeof TIDY_FEATURE, options?: { readonly localOnly?: boolean }) => Promise<FrozenGen>;
   readonly prompt: (file: string) => string;
   /** 现在设置的语言，定翻译方向用。 */
   readonly outputLang: () => Promise<OutputLang>;
@@ -105,28 +84,19 @@ interface Session {
   started?: { readonly video: VideoKey; readonly target: TextTarget; readonly event: Extract<TranslateOut, { type: "translate.started" }> };
   /** 发起的标签页。 */
   readonly tabIds: Set<number>;
+  cardOwner?: CardTranslation;
+  /** 同一时刻只允许最初发起的那张卡片，或它断开后同一标签页重新连上的卡片，停止本任务。 */
+  controller?: string;
 }
 
 /** 停下的原因：发起的标签页换了视频或关掉了。 */
 const VIDEO_LEFT = Object.freeze({ code: "VIDEO_CHANGED" });
-
-/** 一轮翻译要用的：这一版字幕、目标语言、每段原文的指纹，以及写回前的核对。 */
-interface Job {
-  readonly ref: VideoRef;
-  readonly transcript: TranscriptRef;
-  readonly target: TextTarget;
-  readonly title: string;
-  /** 段编号 → 原文：整理字幕改得太多时照旧用原文。 */
-  readonly sources: ReadonlyMap<string, string>;
-  readonly hashes: ReadonlyMap<string, string>;
-  readonly since: ClearEpoch | undefined;
-  /** 清除过全部数据、换过字幕文件就不再写。 */
-  readonly current: () => boolean;
-}
+const canceled = (): TranslateOut => ({ type: "translate.done", state: "canceled", totalBatches: 0, failedBatches: 0 });
 
 /** 一次还在准备的发起：准备期间点了停止就记下。 */
 interface Preparing {
   halted: boolean;
+  readonly card?: CardTranslation;
   /** 发起的标签页和视频：准备的工夫它换了视频或关掉，就不登记、不发。 */
   readonly tabId?: number | undefined;
   readonly video?: VideoKey;
@@ -143,7 +113,7 @@ interface BatchOutcome {
 }
 
 export function createTranslateService(deps: TranslateServiceDeps): TranslateService {
-  const { guard, log } = deps;
+  const { log } = deps;
   const concurrency = deps.concurrency ?? AI_CONCURRENCY;
   const sessions = new Map<string, Session>();
   /** 每个页面发起或接上了哪些翻译；断开以后就不在这里。 */
@@ -166,6 +136,7 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     const session = sessionOf(taskId);
     if (listener) {
       session.listeners.set(listener.id, listener);
+      if (listener.card && !session.controller && session.cardOwner?.tabId === listener.card.tabId) session.controller = listener.id;
       joined.get(listener.id)?.add(taskId);
     }
     return session;
@@ -175,29 +146,12 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     for (const listener of session.listeners.values()) listener.post(event);
   };
 
-  // 本机存着的这一版译文；缺的段再从同视频、同目标语言的别的版本按原文指纹找，找到的先存下。读不出来就当没有。
-  async function storedFor(job: Job, wanted: ReadonlySet<string>): Promise<Readonly<Record<string, string>>> {
-    try {
-      const own = await deps.translations.find(job.transcript, job.target);
-      const have = own?.segments ?? {};
-      const gaps = new Set([...wanted].filter((hash) => !have[hash]));
-      if (!gaps.size) return have;
-      const id = translationId(job.transcript, job.target);
-      const others = (await deps.translations.byVideo(job.transcript.video)).filter((record) => record.target === job.target && record.id !== id);
-      const carried: Record<string, string> = {};
-      for (const record of others) for (const [hash, text] of Object.entries(record.segments)) if (gaps.has(hash)) carried[hash] = text;
-      const gen = own?.derived.gen ?? others.at(-1)?.derived.gen;
-      if (gen && Object.keys(carried).length) {
-        const derived: Derived = own?.derived ?? { basis: { source: "transcript", transcript: job.transcript }, gen };
-        // 带过来的存不下也照样用：已经在本机的译文，不该因为没存成又付一次钱。
-        await deps.translations
-          .merge({ transcript: job.transcript, target: job.target, segments: carried, derived }, { since: job.since, still: job.current })
-          .catch((error: unknown) => log.warn("带过来的译文没存上", errorLabel(error)));
-      }
-      return { ...carried, ...have };
-    } catch (error) {
-      log.warn("读本机译文失败", errorLabel(error));
-      return {};
+  async function checkCardBatch(job: Job, session: Session): Promise<void> {
+    if (!job.card) return;
+    const refused = await job.card.check(true);
+    if (refused || !job.current()) {
+      deps.tasks.cancel(session.taskId, VIDEO_LEFT);
+      throw taskCanceledError();
     }
   }
 
@@ -207,6 +161,7 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     throwIfTaskCanceled(run.signal);
     // 等着的工夫换过字幕文件或清除了全部数据：这一版的译文存不下，页面也不再显示它，不为它再花钱。
     if (!job.current()) throw taskCanceledError();
+    if (job.card) await checkCardBatch(job, session);
     const tidy = job.target === "tidy";
     const markdown = deps.prompt(tidy ? TIDY_PROMPT : TRANSLATE_PROMPT);
     const segmentsJson = JSON.stringify({ segments: batch.map(({ id, text }) => ({ id, text })) });
@@ -227,9 +182,12 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
       signal: requests,
       // 限流、过载后的自动重发还没发出去：页面都走了也一并撤掉。
       retrySignal: run.signal,
+      ...(job.card ? { stillWanted: job.current } : {}),
       selfRetry: !retryRound,
       messages: promptMessages(markdown, variables),
     });
+    throwIfTaskCanceled(requests);
+    if (job.card) await checkCardBatch(job, session);
     throwIfTaskCanceled(requests);
     let parsed: unknown;
     try {
@@ -256,6 +214,7 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
         saveFailed = true;
       }
     }
+    if (job.card && (!job.current() || requests.aborted)) throw taskCanceledError();
     Object.assign(session.translated, translated);
     if (saveFailed) session.saveFailed = true;
     broadcast(session, {
@@ -359,83 +318,68 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     for (const tasks of joined.values()) tasks.delete(session.taskId);
   }
 
-  async function start(video: VideoKey, { origin, fromSec, listener, purpose, storedOnly, tabId }: TranslateStart, mine: Preparing, prepared: () => void): Promise<void> {
+  async function start(video: VideoKey, options: TranslateStart, mine: Preparing, prepared: () => void): Promise<void> {
+    const { listener, storedOnly, tabId } = options;
+    const card = listener?.card;
     // 页面已经断开的不再推：断开的端口收不到，也省得把后来的消息记到别的页面头上。
     const post = (event: TranslateOut): void => {
-      if (listener && joined.has(listener.id)) listener.post(event);
+      if (!listener || !joined.has(listener.id)) return;
+      if (card && event.type === "translate.started") {
+        listener.post({ ...event, canStop: sessions.get(event.task.id)?.controller === listener.id });
+      } else listener.post(event);
     };
     const refuse = (failure: TranslateFailure, task?: TaskView): void =>
       post({ type: "translate.refused", failure, ...(task ? { task } : {}) });
     if (listener && !joined.has(listener.id)) joined.set(listener.id, new Set());
-    const ref = parseVideoKey(video);
-    if (!ref) return refuse({ code: "INVALID_REQUEST" });
-    const since = guard.epoch();
-    // 缓存优先：侧边栏已经读过字幕，这里多半不向平台发请求。
-    let snapshot = await deps.transcript.ensure(ref);
-    // 读的工夫换过字幕文件：快照记的是换之前的代数，再读一次，拿前后一致的那一份。
-    if (snapshot.ok && deps.transcript.generation(ref) !== snapshot.value.generation) snapshot = await deps.transcript.ensure(ref);
-    if (!snapshot.ok) return refuse(toTranslateFailure(snapshot));
-    const { view, generation } = snapshot.value;
-    const transcript = view.transcript.ref;
-    const segments = view.transcript.segments.filter((segment) => segment.text.trim() !== "");
-    const hashes = new Map<string, string>();
-    for (const segment of segments) hashes.set(segment.id, await textFingerprint(segment.text));
-    const job: Job = {
-      ref,
-      transcript,
-      target: purpose === "tidy" ? "tidy" : targetOf(transcript.lang, await deps.outputLang()),
-      title: view.info.title,
-      sources: new Map(segments.map((segment) => [segment.id, segment.text])),
-      hashes,
-      since,
-      current: () => !guard.clearedSince(since, "all") && deps.transcript.generation(ref) === generation,
-    };
-    const stored = await storedFor(job, new Set(hashes.values()));
-    const known: Record<string, string> = {};
-    for (const segment of segments) {
-      const text = stored[hashes.get(segment.id) ?? ""];
-      if (text) known[segment.id] = text;
-    }
+    const input = await translationInput(deps, video, options);
+    if (!input.ok) return refuse(toTranslateFailure(input));
+    const { job, known, todo } = input.value;
+    const { transcript } = job;
+    const finishRead = (): void => post({
+      type: "translate.done", state: "completed", totalBatches: 0, failedBatches: 0,
+      ...(card ? { fingerprint: transcript.fingerprint, target: job.target, pending: todo.length } : {}),
+    });
+    if (card && (mine.halted || mine.left)) return post(canceled());
+    if (card && !job.current()) return refuse({ code: "VIDEO_CHANGED" });
     if (Object.keys(known).length) post({ type: "translate.segments", fingerprint: transcript.fingerprint, translated: known, stored: true });
     if (storedOnly) {
       // 同一份正在后台跑（比如关掉侧边栏以前点的）：接上它，之后的批次照常推过来。
       const running = [...sessions.values()].find(
         (item) => item.started?.video === video && item.started.target === job.target && item.started.event.transcript.fingerprint === transcript.fingerprint,
       );
-      if (!running?.started) return post({ type: "translate.done", state: "completed", totalBatches: 0, failedBatches: 0 });
+      if (!running?.started) return finishRead();
       attach(running.taskId, listener);
       post({ ...running.started.event, joined: true });
       if (Object.keys(running.translated).length) post({ type: "translate.segments", taskId: running.taskId, fingerprint: transcript.fingerprint, translated: { ...running.translated } });
       return;
     }
-    const todo = fromPlayback(
-      segments.filter((segment) => !known[segment.id]),
-      fromSec,
-    );
-    if (!todo.length) return post({ type: "translate.done", state: "completed", totalBatches: 0, failedBatches: 0 });
-
-    let gen: FrozenGen;
-    try {
-      gen = await deps.freeze(purpose === "tidy" ? TIDY_FEATURE : TRANSLATE_FEATURE);
-    } catch (error) {
-      log.error("读取翻译或整理字幕的模型配置失败", errorLabel(error));
-      return refuse({ code: "BACKGROUND_FAILED" });
+    if (!todo.length) return finishRead();
+    const registered = await registerTranslation(deps, input.value, options, () => mine.left || mine.halted);
+    if ("error" in registered) return registered.error === "TASK_CANCELED" ? post(canceled()) : refuse({ code: registered.error });
+    if ("refused" in registered) {
+      if (mine.halted || mine.left || !job.current()) return post(canceled());
+      return refuse({ code: card ? "CARD_RATE_LIMITED" : "TASK_ALREADY_RUNNING" });
     }
-    // 准备的工夫页面点了停止，或者发起的标签页换了视频、关掉了：不登记，一个模型请求都不发。
-    if (mine.halted || mine.left) return post({ type: "translate.done", state: "canceled", totalBatches: 0, failedBatches: 0 });
-    const basis: Basis = { source: "transcript", transcript };
-    // 点了就做完：不跟着页面走，关掉侧边栏照常跑。
-    const registered = await deps.tasks.register(
-      { kind: "translate", origin, video, lang: job.target, basis, gen, followsPage: false },
-      listener ? { port: listener.id } : {},
-    );
-    if ("refused" in registered) return refuse({ code: "TASK_ALREADY_RUNNING" });
     if ("conflict" in registered) return refuse({ code: "TASK_ALREADY_RUNNING" }, registered.conflict);
     const { task } = registered;
     // 登记的工夫页面已经关了：照常做完，只是不再推给它。
     const departed = listener !== undefined && !joined.has(listener.id);
     const session = attach(task.id, departed ? undefined : listener);
-    if (tabId !== undefined) session.tabIds.add(tabId);
+    // 观察者没有取消别人的权限。卡片与侧边栏互相接上时，只按最初发起的标签页跟踪离开。
+    if (!registered.joined && card) {
+      session.cardOwner = card;
+      if (!departed) session.controller = listener?.id;
+    }
+    if (tabId !== undefined && (!registered.joined || (!card && !session.cardOwner))) session.tabIds.add(tabId);
+    if (registered.joined && card && (mine.halted || mine.left)) {
+      if (listener) {
+        session.listeners.delete(listener.id);
+        if (session.controller === listener.id) session.controller = undefined;
+        joined.get(listener.id)?.delete(task.id);
+        deps.tasks.unsubscribe(listener.id);
+      }
+      return post(canceled());
+    }
     // 登记的工夫点了停止：和登记好以后点停止一样，停掉这个任务。
     // 点过停止就停，页面后来关了也一样。
     if (mine.halted) deps.tasks.cancel(task.id);
@@ -456,7 +400,7 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
   return {
     async start(video, options) {
       const id = options.listener?.id;
-      const mine: Preparing = { halted: false, tabId: options.tabId, video, left: false };
+      const mine: Preparing = { halted: false, card: options.listener?.card, tabId: options.tabId, video, left: false };
       if (id !== undefined) preparing.set(id, (preparing.get(id) ?? new Set()).add(mine));
       preparingTabs.add(mine);
       // 准备阶段一结束（登记好、或者没登记就结束了）就不再算在准备里，之后的停止按任务来。
@@ -478,20 +422,52 @@ export function createTranslateService(deps: TranslateServiceDeps): TranslateSer
     },
     stop(listenerId) {
       for (const pending of preparing.get(listenerId) ?? []) pending.halted = true;
-      for (const taskId of joined.get(listenerId) ?? []) deps.tasks.cancel(taskId);
+      for (const taskId of joined.get(listenerId) ?? []) {
+        const session = sessions.get(taskId);
+        const listener = session?.listeners.get(listenerId);
+        if (!listener || !session) continue;
+        if (listener.card && session.controller !== listenerId) {
+          session.listeners.delete(listenerId);
+          joined.get(listenerId)?.delete(taskId);
+          listener.post(canceled());
+        } else deps.tasks.cancel(taskId);
+      }
     },
     leave(listenerId) {
+      // 尚未登记的卡片操作随端口离开而失效；已经开始的任务仍以发起标签页为准。
+      for (const pending of preparing.get(listenerId) ?? []) if (pending.card) pending.halted = true;
       joined.delete(listenerId);
-      for (const session of sessions.values()) session.listeners.delete(listenerId);
+      for (const session of sessions.values()) {
+        session.listeners.delete(listenerId);
+        if (session.controller === listenerId) session.controller = undefined;
+      }
       deps.tasks.unsubscribe(listenerId);
     },
     tabChanged(tabId, url) {
       if (tabId === undefined || url === undefined) return;
       const video = videoOfUrl(url);
-      for (const pending of preparingTabs) if (pending.tabId === tabId && pending.video !== video) pending.left = true;
-      for (const session of sessions.values()) {
-        if (session.tabIds.has(tabId) && session.started?.video !== video) deps.tasks.cancel(session.taskId, VIDEO_LEFT);
+      for (const pending of preparingTabs) {
+        if (pending.tabId !== tabId || pending.video === video) continue;
+        pending.left = true;
+        pending.card?.invalidate("VIDEO_CHANGED");
       }
+      for (const session of sessions.values()) {
+        if (session.started?.video === video) continue;
+        for (const listener of session.listeners.values()) {
+          if (listener.card?.tabId === tabId) listener.card.invalidate("VIDEO_CHANGED");
+        }
+        if (session.tabIds.has(tabId)) {
+          session.cardOwner?.invalidate("VIDEO_CHANGED");
+          deps.tasks.cancel(session.taskId, VIDEO_LEFT);
+        }
+      }
+    },
+    async recheckCards() {
+      await Promise.all([...sessions.values()].map(async (session) => {
+        if (session.cardOwner && await session.cardOwner.check(true) && sessions.get(session.taskId) === session) {
+          deps.tasks.cancel(session.taskId, VIDEO_LEFT);
+        }
+      }));
     },
   };
 }

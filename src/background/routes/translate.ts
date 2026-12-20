@@ -1,11 +1,13 @@
-// 翻译端口（整理字幕也走这条）：只收侧边栏。发起翻译的消息每条都重查一次启用；页面断开只退订它自己。
+// 翻译和整理共用端口。卡片有独立的字段白名单和核对流程，侧边栏照常发起或接上任务。
 import type { PortSpec } from "../router.ts";
 import type { TranslateService } from "../services/translate.ts";
 import type { TranslateIn } from "../../shared/messages/translate.ts";
 import { hasOnly, isPlainObject, isSeconds, isVideoKey } from "./validate.ts";
+import { isCardTranslation, openCardTranslation, type CardTranslateDeps } from "./translate-card.ts";
 
 export interface TranslatePortDeps {
   readonly translate: Pick<TranslateService, "start" | "stop" | "leave">;
+  readonly cardTranslate?: CardTranslateDeps;
 }
 
 function isTranslateIn(message: unknown): message is TranslateIn {
@@ -22,13 +24,14 @@ function isTranslateIn(message: unknown): message is TranslateIn {
   );
 }
 
-export function translatePort({ translate }: TranslatePortDeps): { readonly translate: PortSpec<"translate"> } {
+export function translatePort({ translate, cardTranslate }: TranslatePortDeps): { readonly translate: PortSpec<"translate"> } {
   return {
     translate: {
-      senders: ["panel"],
-      validate: isTranslateIn,
+      senders: ["panel", "card"],
+      validate: (message, ctx): message is TranslateIn => ctx.kind === "card" ? isCardTranslation(message) : isTranslateIn(message),
       starts: (message) => message.type === "translate.start",
-      onConnect(port) {
+      onConnect(port, ctx) {
+        if (ctx.kind === "card") return openCardTranslation(port, ctx.tabId, translate, cardTranslate);
         const listener = { id: port.id, post: port.post };
         return {
           onMessage(message) {

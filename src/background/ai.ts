@@ -102,7 +102,7 @@ export interface AiWiring {
   /** 按当前设置发一次模型请求，功能另选了模型就用那个；推理强度按请求里给的，不给就是关。 */
   readonly requestAiCompletion: (request: CompletionRequest) => Promise<CompletionResult>;
   /** 建任务时取定这项功能的生成配置：服务地址、实际要用的模型、实际生效的推理档位、提示词版本、写内容用的语言。档位按发请求时同一份模型能力算。 */
-  readonly freeze: (feature: FeatureSlotId) => Promise<FrozenGen>;
+  readonly freeze: (feature: FeatureSlotId, options?: { readonly localOnly?: boolean }) => Promise<FrozenGen>;
   /** 给一个任务的入口：地址、模型、推理档位按冻结的那份，跑到一半改设置不跟着变。 */
   readonly forTask: (frozen: FrozenGen) => TaskAi;
   /**
@@ -350,11 +350,12 @@ export function createAiWiring(deps: AiWiringDeps): AiWiring {
       return { ready, errors: [...errors], ...(missing ? { missing } : {}), ...(needsConsent ? { needsConsent } : {}) };
     },
     requestAiCompletion: (request) => transport.requestAiCompletion(request),
-    async freeze(feature) {
+    async freeze(feature, { localOnly = false } = {}) {
       const current = await load();
       const model = modelForFeature(current, feature);
       const requested = effortForFeature(current, feature);
-      const { effective } = await sendPlan(current, model, requested);
+      // 卡片翻译尚未登记和限频时只看本机能力，不能为准备一项可能被拒绝的任务联网。
+      const { effective } = await (localOnly ? localPlan : sendPlan)(current, model, requested);
       return {
         feature,
         ...(current.keyEpoch ? {keyEpoch:current.keyEpoch} : {}),
