@@ -131,8 +131,11 @@ test("卡片：看已有译文、切换双语、取消确认都不花额度。�
     await card.evaluate('new Promise(resolve => setTimeout(() => resolve(true), 430))');
     await card.click(start);
   };
+  const sizeOfControls = () => card.evaluate('[...document.querySelectorAll(".reader-filter > *")].map(n => [n.clientWidth, n.clientHeight])');
+  const firstLayout = await sizeOfControls();
   await display("bilingual");
   await card.click(".reader-begin");
+  assert.deepEqual(await sizeOfControls(), firstLayout);
   assert.equal(await card.evaluate('document.activeElement.id'), "reader-cost");
   await card.evaluate(`document.querySelector("${start}").click()`);
   assert.equal(await card.evaluate('!!document.getElementById("reader-cost")'), true);
@@ -167,6 +170,7 @@ test("卡片：看已有译文、切换双语、取消确认都不花额度。�
   assert.equal(billable(), before + 1);
   await display("tidy");
   await card.click(".reader-begin");
+  assert.deepEqual(await sizeOfControls(), firstLayout, "整理版标签不折行，搜索框不跳动");
   await card.waitFor("整理另行确认", 'document.getElementById("reader-cost")?.textContent.includes("补标点")');
   await card.click(".reader-language-confirm .reader-button");
   await display("bilingual");

@@ -386,7 +386,8 @@
 }
 
 .reader-filter .reader-mode {
-  width: 5.25em;
+  width: 6.1em;
+  white-space: nowrap;
   field-sizing: fixed;
   padding-inline-start: var(--space-2);
 }
