@@ -112,6 +112,11 @@ export interface TranscriptFailure extends Failure {
   readonly official?: OfficialSummaryView;
 }
 
+/** 这类失败可能只影响字幕。身份冲突、未获授权、平台拒绝或限流时不借用分段。 */
+export function canKeepCreatorChapters(failure: Failure): boolean {
+  return !failure.rejected && ["NO_CAPTIONS", "SUBTITLE_TRACK_MISSING", "EMPTY_CAPTION_FILE", "NETWORK", "TIMEOUT"].includes(failure.code);
+}
+
 export type TranscriptReply = { readonly ok: true; readonly value: TranscriptView } | TranscriptFailure;
 
 /** 本机已有的概览和结论。 */

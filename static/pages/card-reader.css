@@ -164,6 +164,106 @@
   padding-inline-start: var(--space-1);
 }
 
+/* 字幕的读取途径和 UP 主分段。展开后沿用正文的滚动和吸顶位置。 */
+.reader-evidence,
+.reader-transcript-head.reader-creator-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+  line-height: var(--lh-tight);
+}
+
+.reader-evidence {
+  margin-block: calc(-1 * var(--space-1));
+}
+
+.reader-origin {
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.reader-creator-label {
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+
+.reader-creator-label > span {
+  display: inline-block;
+  padding: 0 0.3em;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, currentColor 12%, transparent);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+
+.card .reader-button.reader-creator-open,
+.reader-creator-head .reader-button {
+  padding-inline: 0;
+}
+
+.reader-creator-open[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+.reader-creator,
+.reader-available {
+  min-width: 0;
+}
+
+.reader-available {
+  width: 100%;
+}
+
+.reader-creator-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  list-style: none;
+}
+
+.reader-creator-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.reader-creator-jump {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 2.5rem;
+  padding: var(--space-2) 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+  text-align: start;
+  cursor: pointer;
+  /* 反向逐个聚焦时给吸顶的返回按钮留出位置，英文大字号下标题会另起一行。 */
+  scroll-margin-block-start: 6rem;
+}
+
+.reader-creator-jump:hover {
+  background: var(--bg-hover);
+}
+
+.reader-creator-jump .stamp {
+  min-width: 3.75em;
+}
+
+.reader-creator-jump > span:last-child,
+.reader-source-note {
+  text-wrap: balance;
+}
+
 .reader-file-tools {
   display: contents;
 }

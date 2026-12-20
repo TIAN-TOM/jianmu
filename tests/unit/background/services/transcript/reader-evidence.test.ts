@@ -144,3 +144,16 @@ test("本次视频时长未知，不用分段推测可跳转的位置", async ()
   assert.ok(!reply.ok);
   assert.equal(reply.chapterVideo, undefined);
 });
+
+test("点名语言后文件失效，沿用既有重新列轨行为，只有最后成功的文件能标为本次读取", async () => {
+  let count = 0;
+  const h = harness({ site: {
+    tracks: () => ({ ok: true, value: [EN] }),
+    captions: () => ({ ok: true, value: ++count === 1 ? [] : sampleCues(EN.lang) }),
+  } });
+  const selected = view(await h.service.get(REF, { mode: "full", lang: EN.lang }));
+  assert.equal(selected.readVia, "track");
+  assert.equal(h.site.count("listCaptionTracks"), 2);
+  assert.equal(h.site.count("readCaptions"), 2);
+  assert.doesNotMatch(JSON.stringify(await h.rows()), /readVia/);
+});

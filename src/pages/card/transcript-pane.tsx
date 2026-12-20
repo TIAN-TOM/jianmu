@@ -19,6 +19,8 @@ import type { Lines as ResultLines } from "./languages.ts";
 import { readerText } from "./reader-text.ts";
 import type { Reader, ReaderSource } from "./reader.ts";
 import { cardText } from "./text.ts";
+import { AvailableChapters, useTranscriptEvidence } from "./transcript-evidence.tsx";
+import { evidenceText } from "./evidence-text.ts";
 
 // 长视频只挂当前这一页。搜索、导出和播放位置都使用完整列表。
 const PAGE_SIZE = 80;
@@ -131,6 +133,8 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, set
   const list = useRef<HTMLOListElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
   const current = usePlayhead(source, segments, active);
+  const evidence = useTranscriptEvidence(reader, view, active, onSeek);
+  const browsing = evidence.panel !== null;
   const requested = reader.sourceAt.value;
   const [located, setLocated] = useState(-1);
   const needle = query.trim();
@@ -180,7 +184,7 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, set
     if (row && body) body.scrollTop += row.getBoundingClientRect().top - body.getBoundingClientRect().top - (toolbar.current?.offsetHeight ?? 0) - 8;
   }, [active, located, part, needle]);
   useLayoutEffect(() => {
-    if (!active || !follow || current < 0 || needle) return;
+    if (!active || browsing || !follow || current < 0 || needle) return;
     const row = list.current?.querySelector<HTMLElement>('[aria-current="true"]');
     const body = list.current?.closest<HTMLElement>(".card-body");
     if (!row || !body) return;
@@ -190,9 +194,9 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, set
     if (area.top < top || area.bottom > bounds.bottom) {
       body.scrollTop += area.top - top - Math.max(0, (bounds.bottom - top - area.height) / 3);
     }
-  }, [active, follow, current, needle, display, translated, tidied]);
+  }, [active, browsing, follow, current, needle, display, translated, tidied]);
   useEffect(() => {
-    if (!active) return;
+    if (!active || browsing) return;
     const node = list.current?.closest<HTMLElement>(".card-body");
     if (!node) return;
     const key = (event: KeyboardEvent) => {
@@ -210,7 +214,7 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, set
       node.removeEventListener("touchstart", scroll);
       node.removeEventListener("keydown", key);
     };
-  }, [active, follow, part]);
+  }, [active, browsing, follow, part]);
   useEffect(() => {
     if (!copied) return;
     const timer = setTimeout(() => setCopied(""), 3200);
@@ -239,6 +243,7 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, set
       if (ticket === copying.current) setManual(text);
     }
   };
+  if (evidence.panel) return evidence.panel;
   return (
     <>
       <div class="reader-transcript-head" ref={toolbar}>
@@ -249,16 +254,17 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, set
                 const track = tracks.find((item) => item.trackId === event.currentTarget.value);
                 if (track && event.isTrusted) void reader.read(track.lang);
               }}>
-              {!tracks.some((item) => item.trackId === transcript.trackId) ? <option value={transcript.trackId}>{transcript.label}</option> : null}
+              {!tracks.some((item) => item.trackId === transcript.trackId) ? <option value={transcript.trackId}>{evidence.name}</option> : null}
               {tracks.map((track) => <option key={track.trackId} value={track.trackId}>{trackLabel(video, track, uiLang.value)}</option>)}
             </select>
-          ) : <span class="reader-source-name">{transcript.fileName || trackLabel(video, transcript, uiLang.value)}</span>}
+          ) : <span class="reader-source-name">{evidence.name}</span>}
           <button class="reader-button follow-line" type="button" aria-label={t.follow} title={t.follow} aria-pressed={follow && !needle} onClick={() => {
               if (current < 0) { setCopied(t.positionUnknown); return; }
               setTools(null); setQuery(""); setLocated(-1); setFollow(true); setPage(Math.floor(current / PAGE_SIZE));
           }}><Icon name="target" /></button>
           <FileTools reader={reader} view={view} onCopy={copy} shown={shown} />
         </div>
+        {evidence.row}
         <div class="reader-filter">
           <div class="reader-search" role="search">
             <Icon name="search" />
@@ -335,17 +341,22 @@ export function TranscriptPane(props: Props) {
   const t = readerText();
   const view = reader.transcript.value;
   const error = reader.readError.value;
-  const busy = reader.reading.value || reader.changing.value;
+  const hasAlternative = error?.code === "NO_CAPTIONS" && reader.creator.value.length > 0;
+  // 仅核对本机时，分段列表里的焦点和展开状态仍然有效。
+  const keepingChapters = !view && !!error && reader.creator.value.length > 0;
+  const busy = (reader.reading.value && !keepingChapters) || reader.changing.value;
   return (
     <>
       {busy ? <p class="card-note" role="status">{t.reading}</p> : null}
-      {error ? <p class="card-status" data-tone="error" role="alert">{describe(error.code, error.detail, uiLang.value)}</p> : null}
+      {hasAlternative ? <p class="card-note reader-source-note" role="status">{evidenceText().missing}</p> :
+        error ? <p class="card-status" data-tone="error" role="alert">{describe(error.code, error.detail, uiLang.value)}</p> : null}
       {reader.fileError.value ? <p class="card-status" data-tone="error" role="alert">{reader.fileError.value}</p> : null}
       {view ? <Lines key={view.transcript.ref.fingerprint} view={view} {...props} /> : !busy ? (
         <div class="reader-empty">
           {!error ? <p>{t.readHint}</p> : null}
+          <AvailableChapters reader={reader} active={props.active} onSeek={props.onSeek} prominent={hasAlternative} />
           <div class="reader-row">
-            <button class="button" data-variant="primary" type="button" id="read-subtitles" onClick={(event) => {
+            <button class="button" data-variant={hasAlternative ? "text" : "primary"} type="button" id="read-subtitles" disabled={reader.reading.value} onClick={(event) => {
               if (event.isTrusted) void reader.read();
             }}>{t.load}</button>
             <ImportButton reader={reader} />

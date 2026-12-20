@@ -1,15 +1,16 @@
 // 这张卡片只认识所在页的视频。切换视频时换整个实例，旧请求、草稿和选中段落都不带过去。
-import { signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import { describe, type Failure } from "../../core/errors.ts";
 import type { QaRecord } from "../../core/notes/records.ts";
 import { EXTENSIONS, MAX_FILE_BYTES } from "../../core/transcript/import-file.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
-import type { CardTranscriptRequest, TranscriptView } from "../../shared/messages/transcript.ts";
+import type { CardTranscriptRequest, TranscriptFailure, TranscriptView } from "../../shared/messages/transcript.ts";
 import type { PageApi } from "../shared/api.ts";
 import { downloadFile } from "../shared/download.ts";
 import { learningExport } from "../sidepanel/files.ts";
 import { createCardLanguages } from "./languages.ts";
 import { createCardNotes, readAllCardNotes } from "./notes-pane-model.ts";
+import { creatorSections, lineOrigin } from "./reader-evidence.ts";
 import type { CardView } from "./view.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
 
@@ -31,11 +32,14 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
   let stopNotes: (() => void) | undefined;
   const transcript = signal<TranscriptView | null>(null);
   const reading = signal(false);
-  const readError = signal<Failure | null>(null);
+  const readError = signal<TranscriptFailure | null>(null);
   const history = signal<readonly QaRecord[]>([]);
   const historyError = signal<Failure | null>(null);
   const historyReady = signal(false);
   const changing = signal(false);
+  const origin = computed(() => lineOrigin(video, transcript.value));
+  const creator = computed(() => changing.value || (reading.value && !readError.value)
+    ? [] : creatorSections(video, transcript.value ?? readError.value, readError.value));
   const fileError = signal("");
   const note = signal<Draft | undefined>(undefined);
   const question = signal("");
@@ -58,14 +62,21 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
 
   async function load(req: CardTranscriptRequest) {
     const request = ++readId;
+    // 无字幕时再次回到此页签仍先查本机。没有新内容就保留这次完整读取已核对过的分段。
+    const previous = req.mode === "local" && creator.peek().length ? readError.peek() : null;
     reading.value = true;
-    readError.value = null;
+    readError.value = previous;
     const reply = await api.send("card.transcript", req);
     if (!alive || request !== readId) return;
     reading.value = false;
     if (!reply.ok) {
       if (req.mode === "local") clearTranscript();
-      if (reply.code !== "NOT_CACHED") readError.value = reply;
+      const failure: TranscriptFailure = reply;
+      if (failure.chapterVideo !== undefined && failure.chapterVideo !== video) {
+        readError.value = { ok: false, code: "VIDEO_CHANGED" };
+        return;
+      }
+      readError.value = failure.code === "NOT_CACHED" ? previous : failure;
       return;
     }
     if (reply.value.video !== video || reply.value.transcript.ref.video !== video) {
@@ -73,6 +84,7 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
       readError.value = { ok: false, code: "VIDEO_CHANGED" };
       return;
     }
+    readError.value = null;
     languages.bind(reply.value.transcript.ref.fingerprint);
     transcript.value = reply.value;
     onTranscript(reply.value);
@@ -191,7 +203,7 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
   }
   return {
     section, notesModel, languages, transcript, reading, readError, history, historyReady, historyError, changing, fileError, note, question, suggested,
-    show, listen, sourceBusy, readHistory, changeFile, sourceAt, exporting, exportFailed,
+    show, listen, sourceBusy, readHistory, changeFile, sourceAt, exporting, exportFailed, origin, creator,
     async exportStudy(view: CardView) {
       if (!alive || exporting.peek() || view.task) return;
       const request = ++exportId;

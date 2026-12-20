@@ -37,6 +37,11 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
   await card.click(".reader-search input");
   await host.insertText("台词");
   await card.waitFor("搜索高亮", '!!document.querySelector(".reader-line mark")');
+  assert.match(await card.evaluate('document.querySelector("#pane-transcript .reader-origin")?.textContent ?? ""'), /B 站播放器字幕/);
+  await card.click("#pane-transcript .reader-creator-open");
+  await card.waitFor("查看平台已经给出的分段", 'document.querySelector("#pane-transcript .reader-creator-list")?.innerText.includes("样例分段二")');
+  await card.click("#pane-transcript .reader-creator-head button");
+  await card.waitFor("返回字幕保留搜索和焦点", 'document.querySelector("#pane-transcript .reader-search input")?.value === "台词" && document.activeElement === document.querySelector("#pane-transcript .reader-creator-open")');
   await card.click(".reader-dot");
   await card.click('.reader-line-actions button:last-child');
   await selected("notes");
@@ -91,6 +96,7 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
   await card.click(".reader-file-tools summary");
   await card.chooseFile('.reader-file-actions input[type="file"]', srt);
   await card.waitFor("手动导入覆盖显示", 'document.querySelector(".reader-line")?.innerText.includes("新导入的一句话")');
+  await card.waitFor("明确标为用户导入的文件", 'document.querySelector("#pane-transcript .reader-origin")?.textContent.includes("导入的文件")');
   await card.click(".reader-file-tools summary");
   await card.click(".reader-file-actions button:last-child");
   await card.waitFor("清除单份字幕需要再次确认", '!!document.querySelector(".reader-confirm")');
