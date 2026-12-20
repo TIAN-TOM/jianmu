@@ -13,8 +13,6 @@ import { StaleTranscriptLine } from "../shared/ui/verdict-block.tsx";
 import { readerText } from "./reader-text.ts";
 import type { AskState } from "./ask.ts";
 import { cardText } from "./text.ts";
-
-/** 问题最长多少字：再长的不像是在卡片上随手问的。 */
 import { QUESTION_MAX } from "./quote-question.ts";
 
 export function CardAnswer({ entry, current, onSeek, onNote }: {

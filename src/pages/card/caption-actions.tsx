@@ -83,7 +83,8 @@ export function CaptionActions({ reader, onNote, onAsk }: {
     const key = (event: KeyboardEvent) => {
       if (!group.current || event.defaultPrevented || event.isComposing) return;
       if (event.key === "Tab" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey &&
-          document.activeElement?.closest("#body-transcript") && !document.getSelection()?.isCollapsed) {
+          (document.activeElement === document.body || document.activeElement?.closest("#body-transcript")) &&
+          !document.getSelection()?.isCollapsed) {
         event.preventDefault();
         group.current.querySelector("button")?.focus({ preventScroll: true });
         return;

@@ -167,13 +167,25 @@ test("卡片：看已有译文、切换双语、取消确认都不花额度。�
     }`, from, startOffset, to, endOffset);
     await card.waitFor("选区操作在字幕下方", '!!document.querySelector(".reader-selection")');
   };
+  // 整行边界可以落在行元素本身；右键不能把下一次划选卡在拖动状态。
+  await card.evaluate(`(() => {
+    const area = document.querySelector(".reader-lines li");
+    area.dispatchEvent(new PointerEvent("pointerdown", { button: 2, bubbles: true }));
+    getSelection().selectAllChildren(area);
+  })()`);
+  await card.waitFor("整行选区仍有工具条", '!!document.querySelector(".reader-selection")');
+  await card.evaluate('getSelection().removeAllRanges()');
+  await card.waitFor("取消整行选区", '!document.querySelector(".reader-selection")');
   await select(1, 2, 1, 6);
   assert.equal(await card.evaluate('getSelection().toString()'), "line");
   await card.evaluate('document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }))');
   await card.waitFor("Esc 收起操作", '!document.querySelector(".reader-selection")');
   assert.equal(await card.evaluate('getSelection().toString()'), "line", "关闭操作不破坏原生选区");
+  await card.evaluate('document.getElementById("body-transcript").focus({preventScroll:true})');
   await select(1, 2, 1, 6);
-  await card.click(".reader-selection button:first-of-type");
+  await host.press("Tab");
+  await card.waitFor("一次 Tab 直接到选区操作", 'document.activeElement === document.querySelector(".reader-selection button")');
+  await host.pressEnter();
   await card.waitFor("解释只预填选中的几个词", 'document.getElementById("card-ask-input")?.value.includes("line") && !document.getElementById("card-ask-input")?.value.includes("sample")');
   await card.evaluate(`(() => {
     const input = document.getElementById("card-ask-input");
