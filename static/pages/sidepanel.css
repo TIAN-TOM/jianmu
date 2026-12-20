@@ -275,7 +275,6 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin: 0 0 var(--space-2);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-md);
   background: var(--accent-soft);
@@ -292,36 +291,87 @@ body {
   min-width: 0;
 }
 
-.panel .layer .layer-toast {
+.layer-status {
+  display: block;
+  flex: 1;
   min-width: 0;
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 
-.layer-toast > .control {
+.sheet-body > .layer-status {
   flex: none;
-  white-space: nowrap;
+  padding: var(--space-2) var(--panel-pad) 0;
 }
 
-.layer-toast > span:first-child {
-  min-width: 0;
+/* 反馈正文单独滚动，按钮留在外面。浏览器支持整行取整时，不在半行文字处切断。 */
+.panel [data-id^="toast-"] .notice-text {
+  max-block-size: max(1lh, round(down, min(12lh, 40vh), 1lh));
 }
 
-/* 切换频道后的可撤销提示比「已删除」长。窄栏把它放到标题下面，不把一个词拆成几行。 */
-@media (max-width: 440px) {
-  .layer .overlay-head:has(.layer-toast .control) {
-    flex-wrap: wrap;
-    gap: var(--space-1) var(--space-2);
-    padding-block: var(--space-1) var(--space-2);
+.panel .notice[data-pinned]:has(.notice-action) .notice-text,
+.panel .layer-toast[data-id] .notice-text {
+  max-block-size: min(7lh, 25vh);
+  max-block-size: max(1lh, round(down, min(7lh, 25vh), 1lh));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* 系统的浮动滚动条通常要先滚动才出现。长提示一开始就标出还有下文。 */
+@media (forced-colors: none) {
+  .panel [data-id^="toast-"] .notice-text {
+    scrollbar-color: auto;
   }
 
-  .layer .overlay-actions:has(.layer-toast .control) {
-    flex-basis: 100%;
+  .panel [data-id^="toast-"] .notice-text::-webkit-scrollbar {
+    width: 0.45rem;
   }
 
-  .layer .layer-toast {
-    flex: 1;
+  .panel [data-id^="toast-"] .notice-text::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: var(--radius-pill);
   }
+
+  .panel [data-id^="toast-"] .notice-text::-webkit-scrollbar-track {
+    background: var(--accent-soft);
+    border-radius: var(--radius-pill);
+  }
+}
+
+.notice-text:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+
+:is(.notice, .layer-toast) > .icon-button {
+  width: 1.625rem;
+  height: 1.625rem;
+}
+
+:is(.notice, .layer-toast)[data-pinned] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+:is(.notice, .layer-toast)[data-pinned] > .icon-button {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.panel :is(.notice, .layer-toast)[data-pinned] .notice-action {
+  grid-column: 1 / -1;
+  justify-self: start;
+  max-width: 100%;
+}
+
+/* 长提示和操作放在笔记标题下方。「已删除」等短提示仍在标题旁，不推移列表。 */
+.layer .overlay-head:has(.layer-toast[data-pinned], .layer-toast .notice-action) {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding-block: var(--space-1) var(--space-2);
+}
+
+.layer .overlay-actions:has(.layer-toast[data-pinned], .layer-toast .notice-action) {
+  flex-basis: 100%;
 }
 
 .mode-view {

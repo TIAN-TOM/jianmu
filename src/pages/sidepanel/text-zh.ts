@@ -54,6 +54,7 @@ export const PANEL_ZH = {
   },
 
   notices: {
+    dismiss: "关闭提示",
     connect: "正在等待视频页连接。若已加载完，请刷新。",
     reloadPage: "刷新",
     switchedToStudy: "已切到精读",

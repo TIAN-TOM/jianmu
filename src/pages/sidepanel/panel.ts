@@ -17,6 +17,7 @@ import { createFollow, type Follow } from "./follow.ts";
 import { createFrameStore, type FrameStore } from "./frame.ts";
 import { createModeStore, type ModeStore } from "./mode.ts";
 import { createUndoLine, type UndoLine } from "./undo-line.ts";
+import { createToastClock } from "./toast.ts";
 import { createNotesStore, type NotesStore } from "./notes.ts";
 import { createOverviewStore, type OverviewStore } from "./overview.ts";
 import { createPlayer, playerFailureText, type Player } from "./player.ts";
@@ -29,7 +30,8 @@ import type { OptionsSection } from "../../shared/messages/core.ts";
 export interface Toast {
   readonly id: number;
   readonly text: string;
-  /** 跟在这句话后面的一个按钮，比如记住了频道以后的「不记」。 */
+  readonly clock: ReturnType<typeof createToastClock>;
+  /** 跟在这句话后面的一个按钮，比如记住了频道以后的「清除偏好」。 */
   readonly action?: NoticeAction;
 }
 
@@ -67,9 +69,9 @@ export interface Panel {
   /** 字幕不再跟着播放滚动的次数：别处要把视野留给别的内容（比如新出的画面解释）时加一，字幕列表看到变了就停下跟随。 */
   readonly followHold: ReadonlySignal<number>;
   holdFollow(): void;
-  /** 主动切换模式：记住这个频道，记住了就说一声，旁边给「不记」。 */
+  /** 主动切换模式：记住这个频道，记住了就说一声，旁边给「清除偏好」。 */
   chooseMode(mode: Mode): Promise<void>;
-  /** 一闪而过的一句提示：存好了、导出了、跳转失败的原因。带按钮的多留一会儿，够人看完再点。 */
+  /** 简短的结果自动收起，长提示由用户关闭。 */
   say(text: string, action?: NoticeAction): void;
   /** 跳到当前视频的这一秒；跳不了时提示原因。 */
   seek(atSec: number): Promise<void>;
@@ -80,9 +82,6 @@ export interface Panel {
   resumeAuto(): Promise<void>;
   stop(): void;
 }
-
-const TOAST_MS = 4000;
-const TOAST_WITH_ACTION_MS = 6000;
 
 export function createPanel(api: PageApi, storageChanged?: Parameters<typeof createConfigWatch>[0]["storageChanged"]): Panel {
   const activation = createActivation({ api });
@@ -121,21 +120,22 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
   const message = signal<(() => Toast) | null>(null);
   const toast = computed(() => message.value?.() ?? null);
   const followHold = signal(0);
-  let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let toastId = 0;
 
   const clearToast = (): void => {
-    if (toastTimer !== null) clearTimeout(toastTimer);
-    toastTimer = null;
+    toast.peek()?.clock.stop();
     message.value = null;
   };
 
   // 文案和按钮随界面语言一起更新。切换语言不重置提示时限，也不重新记一次频道。
-  const announce = (render: (t: PanelText) => Omit<Toast, "id">): void => {
+  const announce = (render: (t: PanelText) => Omit<Toast, "id" | "clock">): void => {
+    toast.peek()?.clock.stop();
     const id = ++toastId;
-    message.value = () => ({ id, ...render(panelText()) });
-    if (toastTimer !== null) clearTimeout(toastTimer);
-    toastTimer = setTimeout(clearToast, toast.peek()?.action ? TOAST_WITH_ACTION_MS : TOAST_MS);
+    const first = render(panelTextOf(lang()));
+    const clock = createToastClock(first.text, Boolean(first.action), () => {
+      if (toast.peek()?.id === id) clearToast();
+    });
+    message.value = () => ({ id, clock, ...render(panelText()) });
   };
 
   const say = (text: string, action?: NoticeAction): void => {
@@ -178,11 +178,15 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
       overview.bind(active);
       notes.bind(active);
       qa.bind(active);
+      // 无视频时笔记层会被卸载，不能等旧对话框的 close 事件才恢复顶部提示。
+      if (active === null) notesOpen.value = false;
+      // 切换目标时不把旧视频的提示或操作带到新标签页。
+      clearToast();
       if (sameVideo) {
         overview.refresh();
         qa.refresh();
       } else {
-        // 换了视频：给上一个视频打的问题不带过来；带按钮的提示（「不记」）说的是上一个视频，也撤下。
+        // 换了视频：给上一个视频打的问题不带过来。
         const restore = active && away?.target === current.peek() ? away : null;
         draft.value = restore?.question ?? "";
         qaOpen.value = restore?.open ?? false;
@@ -190,7 +194,6 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
           requestAnimationFrame(() => document.querySelector<HTMLInputElement>(restore.open ? ".qa-form input" : ".ask-entry input")?.focus());
         }
         if (active || !enabled) away = null;
-        if (toast.peek()?.action) clearToast();
       }
       if (active) void transcript.load(active, tabId, readsOnClick(active) ? { localOnly: true } : {});
       else transcript.clear();
