@@ -551,6 +551,7 @@ async function cardGenerateFlow(launcher, panel, worker, windowId) {
   await until("简幕读完关上了文字稿", () => evaluate(page, `document.body.hasAttribute("data-e2e-panel-closed")`));
   const cached = await evaluate(panel, `chrome.runtime.sendMessage(${JSON.stringify({ type: "transcript.get", req: { video, mode: "cache-only" } })})`);
   if (!cached?.ok || !cached.value.transcript.cues.some((cue) => cue.text === TUBE_VIDEOS[CARD_ID]?.lines.at(-1))) throw new Error(`字幕没读对：${JSON.stringify(cached)}`);
+  if (cached.value.info.title !== TUBE_VIDEOS[CARD_ID]?.title) throw new Error("标题区还没有文字，没从同一视频的页面标记补齐标题");
   await cdp.send("Browser.setWindowBounds", { windowId: browserWindow, bounds: { width: bounds.width, height: bounds.height } });
   console.log("✓ 卡片上点「生成概览」：本机还没有字幕，简幕经视频页替用户点开文字稿读完、关上，生成后结论摆在卡片上");
 }

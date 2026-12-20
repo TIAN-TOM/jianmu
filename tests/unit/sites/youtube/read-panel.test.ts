@@ -165,6 +165,105 @@ test("读到面板时才问一次播放器上的字幕轨列表，原样放进�
   assert.equal(asked, 1);
 });
 
+const META_TITLE = "ytd-watch-metadata h1";
+const META_AUTHOR = "ytd-watch-metadata ytd-channel-name a";
+const META_DESCRIPTION = "ytd-watch-metadata #description-inline-expander";
+const OBJECTS = '[itemscope][itemtype$="/VideoObject"]';
+const watch = (id: string) => `https://www.youtube.com/watch?v=${id}`;
+
+function meta(node: FakeNode, selector: string, content: string, attribute = "content"): void {
+  const tag = new FakeNode();
+  tag.attributes.set(attribute, content);
+  node.found.set(selector, tag);
+}
+
+function withBackup() {
+  const w = world();
+  const extra = new FakeNode();
+  w.document.lists.set(OBJECTS, [extra]);
+  meta(extra, ':scope > link[itemprop="url"]', watch(ID), "href");
+  meta(extra, ':scope > meta[itemprop="videoId"]', ID);
+  meta(extra, ':scope > meta[itemprop="name"]', "自造的标题");
+  meta(extra, ':scope > [itemprop="author"] [itemprop="name"]', "自造频道");
+  meta(extra, ':scope > meta[itemprop="channelId"]', "UCsample0000000000000001");
+  meta(extra, ':scope > meta[itemprop="description"]', "备注中已有的简介");
+  meta(extra, ':scope > meta[itemprop="duration"]', "PT2M0S");
+  return { ...w, extra };
+}
+
+test("观看页的标题、作者、简介和时长还没显示：同一视频的页面标记可以补齐", async () => {
+  const w = withBackup();
+  w.document.found.delete(META_TITLE);
+  w.document.found.delete(META_AUTHOR);
+  w.document.found.delete(META_DESCRIPTION);
+  w.video.duration = Number.NaN;
+  const { info } = await w.ask(w.makeReader());
+  assert.deepEqual(info, { title: "自造的标题", author: "自造频道", description: "备注中已有的简介", channelId: "UCsample0000000000000001", durationSec: 120 });
+});
+
+test("视频编号、链接、标题、作者、频道或时长不符：不采纳冲突的补充信息，保留看得见的内容", async () => {
+  for (const conflict of [
+    (extra: FakeNode) => meta(extra, ':scope > meta[itemprop="videoId"]', OTHER),
+    (extra: FakeNode) => meta(extra, ':scope > link[itemprop="url"]', watch(OTHER), "href"),
+    (extra: FakeNode) => meta(extra, ':scope > link[itemprop="url"]', "https://example.test/watch?v=" + ID, "href"),
+    (extra: FakeNode) => meta(extra, ':scope > meta[itemprop="name"]', "上一条视频"),
+    (extra: FakeNode) => meta(extra, ':scope > [itemprop="author"] [itemprop="name"]', "另一个频道"),
+    (extra: FakeNode) => meta(extra, ':scope > meta[itemprop="channelId"]', "UCsample0000000000000002"),
+    (extra: FakeNode) => meta(extra, ':scope > meta[itemprop="duration"]', "PT1H3M"),
+  ]) {
+    const w = withBackup();
+    w.document.found.delete(META_DESCRIPTION);
+    conflict(w.extra);
+    const { info } = await w.ask(w.makeReader());
+    assert.deepEqual(info, { title: "自造的标题", author: "自造频道", description: "", channelId: "UCsample0000000000000001", durationSec: 120 });
+  }
+});
+
+test("站内换视频、广告或直播：不把上一个视频的资料或不确定的时长拿来判断", async () => {
+  const w = withBackup();
+  w.document.found.delete(META_TITLE);
+  w.video.duration = Number.POSITIVE_INFINITY;
+  const reader = w.makeReader();
+  assert.equal((await w.ask(reader)).info.durationSec, 0);
+  w.video.duration = 15;
+  w.document.found.set("ytd-watch-flexy .html5-video-player", Object.assign(new FakeNode(), { classList: { contains: (name: string) => name === "ad-showing" } }));
+  assert.equal((await w.ask(reader)).info.durationSec, 0);
+  w.go(OTHER);
+  assert.equal((await w.ask(reader, OTHER)).info.title, "");
+});
+
+test("没有结构化条目时，页头标题仅在链接确实指向当前视频时可用", async () => {
+  const w = world();
+  w.document.found.delete(META_TITLE);
+  meta(w.document, 'head meta[property="og:title"]', "页头标题");
+  const reader = w.makeReader();
+  assert.equal((await w.ask(reader)).info.title, "");
+  meta(w.document, 'head meta[property="og:url"]', watch(ID));
+  assert.equal((await w.ask(reader)).info.title, "页头标题");
+  w.go(OTHER);
+  assert.equal((await w.ask(reader, OTHER)).info.title, "");
+});
+
+test("两个备用标题冲突、同一编号有多个结构化条目或时长不合理时不选一个猜", async () => {
+  const w = withBackup();
+  w.document.found.delete(META_TITLE);
+  const reader = w.makeReader();
+  meta(w.document, 'head meta[property="og:url"]', watch(ID));
+  meta(w.document, 'head meta[property="og:title"]', "不同的标题");
+  assert.equal((await w.ask(reader)).info.title, "");
+  w.document.found.delete('head meta[property="og:title"]');
+  w.document.lists.set(OBJECTS, [w.extra, w.extra]);
+  assert.equal((await w.ask(reader)).info.title, "");
+  w.document.lists.set(OBJECTS, [w.extra]);
+  w.video.duration = Number.NaN;
+  for (const duration of ["PT25H", "0:10", "PT-1M", "PT", "PT0S"]) {
+    meta(w.extra, ':scope > meta[itemprop="duration"]', duration);
+    assert.equal((await w.ask(reader)).info.durationSec, 0);
+  }
+  meta(w.extra, ':scope > meta[itemprop="duration"]', "PT1H3M4.5S");
+  assert.equal((await w.ask(reader)).info.durationSec, 3784.5);
+});
+
 test("后台只问字幕轨：有文字稿面板时即使播放器轨道表是空的也不报没有字幕，不打开面板", async () => {
   const w = world();
   const player: PlayerTracks = { videoId: ID, tracks: [], defaultIndex: null, hasDefault: null, playable: true };

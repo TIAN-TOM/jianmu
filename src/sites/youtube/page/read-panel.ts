@@ -10,7 +10,6 @@ import {
   PANEL_LIMITS,
   type PanelCue,
   type PanelCurrent,
-  type PanelInfo,
   type PanelRequest,
   type PanelSnapshot,
   type PanelState,
@@ -18,12 +17,9 @@ import {
   type PlayerTracks,
 } from "./panel-types.ts";
 import { squash } from "./values.ts";
+import { mediaDuration, pageInfo } from "./video-info.ts";
 
-// 观看页的标题、作者和简介。
-const TITLE = "ytd-watch-metadata h1";
-const AUTHOR = "ytd-watch-metadata ytd-channel-name a";
 const METADATA = "ytd-watch-metadata";
-const DESCRIPTION = "ytd-watch-metadata #description-inline-expander";
 
 const TIME = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/;
 // 段落签名的校验和：32 位 FNV-1a。只用来看出变没变，不防伪造。
@@ -227,23 +223,8 @@ export function createPanelReader({
   attached = true;
   const stopAttach = every(ATTACH_MS, attach);
 
-  function durationOf(videoId: string): number {
-    const video = videoId && !advertising(document) ? document.querySelector<HTMLVideoElement>(MAIN_VIDEO) : null;
-    return video && Number.isFinite(video.duration) && video.duration > 0 && video.duration <= PANEL_LIMITS.seconds ? video.duration : 0;
-  }
-
-  function info(videoId: string): PanelInfo {
-    const title = squash(document.querySelector(TITLE)?.textContent);
-    const author = squash(document.querySelector(AUTHOR)?.textContent);
-    const channel = channelId();
-    return {
-      title: clip(title, PANEL_LIMITS.title),
-      author: clip(author, PANEL_LIMITS.author),
-      channelId: channel && channel.length <= PANEL_LIMITS.channelId ? channel : null,
-      description: clip((document.querySelector(DESCRIPTION)?.textContent ?? "").trim(), PANEL_LIMITS.description),
-      durationSec: durationOf(videoId),
-    };
-  }
+  const mainVideo = (videoId: string): HTMLVideoElement | null =>
+    videoId && !advertising(document) ? document.querySelector<HTMLVideoElement>(MAIN_VIDEO) : null;
 
   function closedState(panels: readonly Element[]): "loading" | "closed" | "no-entry" {
     // 观看页的标题区都还没出来时只是没加载完，不说没有入口。
@@ -314,7 +295,7 @@ export function createPanelReader({
         await sleep(SETTLE_MS / 2);
         continue;
       }
-      const details = info(videoId);
+      const details = pageInfo(document, videoId, channelId(), mainVideo(videoId));
       const usable = videoId === asked && state === "ready" && plausible(cues, details.durationSec);
       const shown: PanelState = state === "ready" && !usable ? "stale" : state;
       const ready = shown === "ready";
@@ -331,7 +312,7 @@ export function createPanelReader({
       if (request?.type === "youtube.current") {
         changed();
         const current = videoNow();
-        return Promise.resolve({ videoId: current, stamp, label: lastLabel, durationSec: durationOf(current) });
+        return Promise.resolve({ videoId: current, stamp, label: lastLabel, durationSec: mediaDuration(mainVideo(current)) });
       }
       if (request?.type === "youtube.tracks") return Promise.resolve(tracksForCard(videoId));
       return null;
