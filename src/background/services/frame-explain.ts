@@ -1,5 +1,5 @@
 // 解释当前画面：只在构建开关 FEATURE_FRAME_EXPLAIN 打开时进包，只从开关分支引用。
-// 两个入口共用一条路：先查模型配置和看图能力（不能看图就不截、不发），再读视频信息确认不是付费内容
+// 三个入口共用一条路：先查模型配置和看图能力（不能看图就不截、不发），再读视频信息确认不是付费内容
 // （确认是付费的、没登录读不到的都不截，确认不了是否付费的照截），再向那个标签页的内容脚本要当前一帧，核对截图（前缀、大小、尺寸、
 // 视频身份），登记任务，连同这一刻前后几句字幕交给画面分析的模型。途中清除了本机数据就停下，不截、不发。
 // YouTube 的字幕只在用户点读取时读：解释画面不核对视频信息、不读页面，只用本机已有的字幕，没有就只发画面。
@@ -129,7 +129,7 @@ function verifiedCues(video: VideoKey, view: TranscriptView | null, durationSec?
 }
 
 export interface FrameExplainDeps {
-  readonly tasks: Pick<TaskRunner, "register" | "run">;
+  readonly tasks: Pick<TaskRunner, "register" | "run" | "unsubscribe">;
   readonly ai: Pick<AiWiring, "freeze" | "configCheck">;
   readonly images: Pick<ImageSupport, "ensure" | "probe">;
   readonly transcript: Pick<TranscriptService, "get" | "verify">;
@@ -149,10 +149,13 @@ export interface FrameExplainDeps {
 }
 
 export interface FrameExplainService {
-  /** 这个标签页额度够就记一次。播放页图标和侧边栏共用一份。 */
+  /** 这个标签页额度够就记一次。播放页图标、卡片和侧边栏共用一份。 */
   readonly admit: (tabId: number) => boolean;
   /** 开始解释，马上交回这一次的记录；之后每一步变化都广播 frame.changed，侧边栏重读。 */
-  readonly start: (tabId: number, video: VideoKey) => Promise<FrameEntryView>;
+  readonly start: (tabId: number, video: VideoKey, origin?: "card" | "user") => Promise<FrameEntryView>;
+  /** 只允许卡片停止自己发起的解释。其他入口或标签页接上同一帧时，继续等他们的结果。 */
+  readonly canStop: (tabId: number, video: VideoKey, id: string) => boolean;
+  readonly stop: (tabId: number, video: VideoKey, id: string) => boolean;
   /** 这个标签页最近几次，新的在前。 */
   readonly recent: (tabId: number) => Promise<readonly FrameEntryView[]>;
   /** 等这一次跑完，测试用。 */
@@ -160,7 +163,10 @@ export interface FrameExplainService {
 }
 
 const isEntry = (value: unknown): value is FrameEntryView =>
-  isObjectLike(value) && typeof value.id === "string" && Number.isInteger(value.tabId) && typeof value.video === "string" && typeof value.createdAt === "number";
+  isObjectLike(value) && typeof value.id === "string" && Number.isInteger(value.tabId) && typeof value.video === "string" &&
+  Number.isFinite(value.createdAt) &&
+  (value.state === "running" ? value.phase === "checking" || value.phase === "capturing" || value.phase === "thinking" :
+    (value.state === "done" || value.state === "failed") && value.phase === "finished");
 
 export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainService {
   let entries = new Map<string, FrameEntryView>();
@@ -168,6 +174,8 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
   let loadedAt = deps.clearGuard.epoch();
   const write = createWriteGate(deps.clearGuard, "cache");
   const running = new Map<string, Promise<void>>();
+  const cardJobs = new Map<string, AbortController>();
+  const cardPort = (id: string): string => `frame-card:${id}`;
   const limits = new Map<number, () => boolean>();
   // 同一帧连点接上同一个任务时，等那一次的结果，不另跑。
   const byTask = new Map<string, Promise<Result<{ explanation: string; truncated?: true }>>>();
@@ -197,14 +205,16 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
   function ensureLoaded(): Promise<void> {
     if (loaded && !deps.clearGuard.clearedSince(loadedAt, "cache")) return loaded;
     loadedAt = deps.clearGuard.epoch();
+    const since = loadedAt;
     entries = new Map();
     loaded = (async () => {
       let stored: unknown;
       try {
-        stored = (await deps.session.get(FRAME_RESULTS_KEY))[FRAME_RESULTS_KEY];
+        stored = (await deps.clearGuard.track(() => deps.session.get(FRAME_RESULTS_KEY)))[FRAME_RESULTS_KEY];
       } catch {
         stored = undefined;
       }
+      if (deps.clearGuard.clearedSince(since, "cache")) return;
       for (const item of Array.isArray(stored) ? stored : []) {
         if (!isEntry(item) || entries.has(item.id)) continue;
         entries.set(item.id, item.state === "running" && !running.has(item.id) ? { ...item, state: "failed", phase: "finished", error: { code: "FRAME_INTERRUPTED" } } : item);
@@ -222,7 +232,7 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
 
   function update(id: string, patch: Partial<FrameEntryView>): void {
     const entry = entries.get(id);
-    if (!entry) return;
+    if (entry?.state !== "running" || deps.clearGuard.clearedSince(loadedAt, "cache")) return;
     entries.set(id, { ...entry, ...patch });
     persist();
     deps.broadcast({ type: "frame.changed", tabId: entry.tabId });
@@ -231,15 +241,22 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
   const failed = (id: string, failure: Failure): void =>
     update(id, { state: "failed", phase: "finished", error: failure.detail === undefined ? { code: failure.code } : { code: failure.code, detail: failure.detail } });
 
+  function canStop(tabId: number, video: VideoKey, id: string): boolean {
+    const entry = entries.get(id);
+    return cardJobs.has(id) && entry?.state === "running" && entry.video === video && entry.tabId === tabId &&
+      !deps.clearGuard.clearedSince(loadedAt, "cache");
+  }
+
   // 截帧之前每次都向平台重新读一次视频信息：确认已登录、不是付费内容（确认是付费的不截），不看缓存，
   // 导入了字幕文件也一样。读不成就按那个原因拒，不截。字幕只当上下文：这个视频本来就没有字幕、字幕是空的、
   // 对不上这个视频时照样解释，只是不带字幕；被平台限流、拒绝或者读出错就停下，不截、不发，也不接着读。
-  async function material(video: VideoKey, tabId: number): Promise<Result<Material>> {
+  async function material(video: VideoKey, tabId: number, canceled: () => boolean): Promise<Result<Material>> {
     const ref = parseVideoKey(video);
     if (!ref) return fail("FRAME_VIDEO_CHANGED");
     if (captionsInPage(ref.platform)) return localMaterial(ref, tabId, video);
     const verified = await deps.transcript.verify(ref);
     if (!verified.ok) return verified;
+    if (canceled()) return fail("TASK_CANCELED");
     let reply: Awaited<ReturnType<FrameExplainDeps["transcript"]["get"]>>;
     try {
       reply = await deps.transcript.get(ref, { mode: "full", tabId });
@@ -269,10 +286,21 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
     return ok({ videoTitle, cues: cues.value });
   }
 
-  async function explain(gen: FrozenGen, video: VideoKey, capture: FrameCapture, found: Material, id: string): Promise<Result<{ explanation: string; truncated?: true }>> {
+  async function explain(gen: FrozenGen, video: VideoKey, capture: FrameCapture, found: Material, id: string, canceled: () => boolean): Promise<Result<{ explanation: string; truncated?: true }>> {
     // 画面时间取到 0.5 秒一档，加上截图内容的哈希：同一帧连点接上同一个任务，播放中截到不同的帧各解释各的。
     const input = { at: Math.round(capture.atSec * 2) / 2, image: await sha256Hex(capture.dataUrl) };
-    const registered = await deps.tasks.register({ kind: "frame-explain", origin: "user", video, input, gen, stages: [], followsPage: false }, {});
+    if (canceled()) return fail("TASK_CANCELED");
+    // 每次卡片请求独立订阅，停止只退这一份。侧边栏和图标继续用原来的常驻订阅。
+    const card = cardJobs.has(id);
+    const registered = await deps.tasks.register(
+      { kind: "frame-explain", origin: card ? "card" : "user", video, input, gen, stages: [], followsPage: card },
+      card ? { port: cardPort(id) } : {},
+      { admit: () => !canceled() },
+    );
+    if (canceled()) {
+      if (card) deps.tasks.unsubscribe(cardPort(id));
+      return fail("TASK_CANCELED");
+    }
     if (!("task" in registered)) return fail("TASK_ALREADY_RUNNING");
     const taskId = registered.task.id;
     const joined = byTask.get(taskId);
@@ -313,7 +341,7 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
           if (run.signal.aborted || (error as { readonly code?: unknown } | null)?.code === "TASK_CANCELED") return fail("TASK_CANCELED");
           // 像是看不了图被拒：拿探测图复核一次，复核也说不能看才这么报（并记下）；能看就是别的原因，照常报失败。
           if (isImageRejection(error)) {
-            const probed = await deps.images.probe(gen);
+            const probed = await deps.images.probe(gen, run.signal);
             if (probed.ok && !probed.value.imageInput) return fail("AI_IMAGE_UNSUPPORTED");
           }
           deps.log.error("解释画面失败", errorLabel(error));
@@ -329,15 +357,17 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
   async function work(id: string, tabId: number, video: VideoKey): Promise<void> {
     // 清除本机数据会停掉所有任务，这时这一次还没登记任务：每过一道等待查一次，清过就不再往下。
     const since = deps.clearGuard.epoch();
-    const canceled = (): boolean => deps.clearGuard.clearedSince(since, "cache");
+    const canceled = (): boolean => deps.clearGuard.clearedSince(since, "cache") || entries.get(id)?.state !== "running";
     const config = await deps.ai.configCheck();
+    if (canceled()) return;
     if (!config.ready) return failed(id, configFailure(config));
     const gen = await deps.ai.freeze("frame");
-    // 不能看图就不截、不发。说不准时发一张 8×8 的图探一次，结果记在本机。
-    const image = requireImage(await deps.images.ensure(gen));
+    if (canceled()) return;
+    // 不能看图就不截、不发。说不准时发内置小图探一次，结果记在本机。
+    const image = requireImage(await deps.images.ensure(gen, cardJobs.get(id)?.signal));
     if (!image.ok) return failed(id, image);
     if (canceled()) return failed(id, fail("TASK_CANCELED"));
-    const found = await material(video, tabId);
+    const found = await material(video, tabId, canceled);
     if (!found.ok) return failed(id, found);
     if (canceled()) return failed(id, fail("TASK_CANCELED"));
     update(id, { phase: "capturing" });
@@ -352,7 +382,7 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
     if (canceled()) return failed(id, fail("TASK_CANCELED"));
     const { atSec, width, height } = capture.value;
     update(id, { atSec, width, height, phase: "thinking" });
-    const result = await explain(gen, video, capture.value, found.value, id);
+    const result = await explain(gen, video, capture.value, found.value, id, canceled);
     if (!result.ok) return failed(id, result);
     update(id, { state: "done", phase: "finished", explanation: result.value.explanation, ...(result.value.truncated ? { truncated: true as const } : {}) });
   }
@@ -366,10 +396,21 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
       }
       return limit();
     },
-    async start(tabId, video) {
+    canStop,
+    stop(tabId, video, id) {
+      if (!canStop(tabId, video, id)) return false;
+      failed(id, fail("TASK_CANCELED"));
+      cardJobs.get(id)?.abort();
+      deps.tasks.unsubscribe(cardPort(id));
+      return true;
+    },
+    async start(tabId, video, origin = "user") {
+      const since = deps.clearGuard.epoch();
       await ensureLoaded();
-      prune();
       const entry: FrameEntryView = { id: deps.newId(), tabId, video, state: "running", phase: "checking", createdAt: deps.now() };
+      if (deps.clearGuard.clearedSince(since, "cache")) return { ...entry, state: "failed", phase: "finished", error: { code: "LOCAL_DATA_CLEARED" } };
+      prune();
+      if (origin === "card") cardJobs.set(entry.id, new AbortController());
       entries.set(entry.id, entry);
       persist();
       deps.broadcast({ type: "frame.changed", tabId });
@@ -380,12 +421,17 @@ export function createFrameExplainService(deps: FrameExplainDeps): FrameExplainS
           deps.log.error("解释画面出错", errorLabel(error));
           failed(entry.id, fail("AI_REQUEST_FAILED"));
         })
-        .finally(() => running.delete(entry.id));
+        .finally(() => {
+          cardJobs.delete(entry.id);
+          running.delete(entry.id);
+        });
       running.set(entry.id, done);
       return entry;
     },
     async recent(tabId) {
+      const since = deps.clearGuard.epoch();
       await ensureLoaded();
+      if (deps.clearGuard.clearedSince(since, "cache")) return [];
       // 过期删掉的也从会话存储里删，不只是不再显示。
       if (prune()) persist();
       return [...entries.values()].filter((entry) => entry.tabId === tabId).sort((a, b) => b.createdAt - a.createdAt);

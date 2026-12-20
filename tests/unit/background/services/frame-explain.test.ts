@@ -21,6 +21,7 @@ import type { Broadcast } from "../../../../src/shared/messages.ts";
 import type { FrameEntryView } from "../../../../src/shared/messages/frame.ts";
 import type { TranscriptView } from "../../../../src/shared/messages/transcript.ts";
 import { createFakeAi, type FakeAiOptions } from "../../../helpers/fake-ai.ts";
+import { deferred } from "../../../helpers/deferred.ts";
 import { manualTimers } from "../../../helpers/manual-timers.ts";
 import { holdWrites } from "../../../helpers/held-writes.ts";
 import { memoryStorage } from "../../../helpers/memory-storage.ts";
@@ -388,6 +389,43 @@ test("清除本机数据以后，之前的解释不再列出，也不写回会�
   await h.clearGuard.clear("all", () => h.session.remove(FRAME_RESULTS_KEY));
   assert.deepEqual(await h.service.recent(TAB), []);
   assert.equal(h.session.data[FRAME_RESULTS_KEY], undefined);
+});
+
+test("画面还没截好就点停止，迟到的截图不会发给模型，也不能重开已经停掉的请求", async (t) => {
+  const gate = deferred();
+  t.after(gate.resolve);
+  const h = setup({ duringCapture: () => gate.promise });
+  const { id } = await h.service.start(TAB, VIDEO, "card");
+  assert.ok(await until(() => h.asked.length === 1));
+  assert.ok(h.service.stop(TAB, VIDEO, id));
+  assert.equal(h.service.stop(TAB, VIDEO, id), false);
+  gate.resolve();
+  await h.service.settled(id);
+  assert.equal(h.fake.count(), 0);
+  assert.equal((await h.service.recent(TAB))[0]?.error?.code, "TASK_CANCELED");
+});
+
+test("读取会话记录期间清空缓存：旧结果不回到新卡片，也不继续刚发起的截帧", async (t) => {
+  const done = await setup().run();
+  const h = setup({ session: { [FRAME_RESULTS_KEY]: [done] } });
+  const gate = deferred(), started = deferred();
+  t.after(gate.resolve);
+  const read = h.session.get;
+  Object.assign(h.session, { get: async () => {
+    const old = await read(FRAME_RESULTS_KEY);
+    started.resolve();
+    await gate.promise;
+    return old;
+  } });
+  const old = h.service.recent(TAB), pending = h.service.start(TAB, VIDEO, "card");
+  await started.promise;
+  const clearing = h.clearGuard.clear("cache", () => h.session.remove(FRAME_RESULTS_KEY));
+  const current = h.service.recent(TAB);
+  gate.resolve();
+  await clearing;
+  assert.deepEqual([await old, await current], [[], []]);
+  assert.equal((await pending).error?.code, "LOCAL_DATA_CLEARED");
+  assert.equal(h.asked.length + h.fake.count(), 0);
 });
 
 test("会话存储写不进去：解释照常列出，后面的写入不受影响", async () => {

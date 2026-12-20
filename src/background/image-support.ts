@@ -56,10 +56,10 @@ export interface ImageSupportDeps {
 export interface ImageSupport {
   /** 已知的看图能力：探测记下的优先，再看本机的模型能力；说不准时是 unknown，不发请求。 */
   readonly known: (gen: FrozenGen) => Promise<boolean | "unknown">;
-  /** 发一张 8×8 的图探一次并记下。连不上、密钥不对这类和看图无关的失败照常报错，不记。 */
-  readonly probe: (gen: FrozenGen) => Promise<Result<{ readonly imageInput: boolean }>>;
+  /** 发一张内置的红色小图探一次并记下。主动停止、连不上、密钥不对这类和看图无关的失败不记。 */
+  readonly probe: (gen: FrozenGen, signal?: AbortSignal) => Promise<Result<{ readonly imageInput: boolean }>>;
   /** 说不准就探一次。 */
-  readonly ensure: (gen: FrozenGen) => Promise<Result<{ readonly imageInput: boolean }>>;
+  readonly ensure: (gen: FrozenGen, signal?: AbortSignal) => Promise<Result<{ readonly imageInput: boolean }>>;
 }
 
 export function createImageSupport({ storage, clearGuard, ai, now }: ImageSupportDeps): ImageSupport {
@@ -101,7 +101,8 @@ export function createImageSupport({ storage, clearGuard, ai, now }: ImageSuppor
     return (await ai.capabilities(gen)).imageInput;
   }
 
-  async function probe(gen: FrozenGen): Promise<Result<{ readonly imageInput: boolean }>> {
+  async function probe(gen: FrozenGen, signal?: AbortSignal): Promise<Result<{ readonly imageInput: boolean }>> {
+    if (signal?.aborted) return fail("TASK_CANCELED");
     const since = clearGuard.epoch();
     let answer: string;
     try {
@@ -109,8 +110,10 @@ export function createImageSupport({ storage, clearGuard, ai, now }: ImageSuppor
         messages: [{ role: "user", content: [{ type: "image", dataUrl: PROBE_IMAGE }, { type: "text", text: PROBE_QUESTION }] }],
         maxTokens: PROBE_MAX_TOKENS,
         selfRetry: false,
+        ...(signal ? { signal } : {}),
       }));
     } catch (error) {
+      if (signal?.aborted) return fail("TASK_CANCELED");
       const answered = ANSWERED.has((error as { readonly code?: unknown } | null)?.code);
       if (answered) {
         await remember(gen, true, since);
@@ -121,6 +124,7 @@ export function createImageSupport({ storage, clearGuard, ai, now }: ImageSuppor
       await remember(gen, false, since);
       return ok({ imageInput: false });
     }
+    if (signal?.aborted) return fail("TASK_CANCELED");
     // 回话了但说不出是红色：多半是图被丢掉了，按不能看记。
     const saw = SAW_RED.test(answer);
     await remember(gen, saw, since);
@@ -130,9 +134,11 @@ export function createImageSupport({ storage, clearGuard, ai, now }: ImageSuppor
   return {
     known,
     probe,
-    async ensure(gen) {
+    async ensure(gen, signal) {
+      const since = clearGuard.epoch();
       const value = await known(gen);
-      return value === "unknown" ? probe(gen) : ok({ imageInput: value });
+      if (signal?.aborted || clearGuard.clearedSince(since, "cache")) return fail("TASK_CANCELED");
+      return value === "unknown" ? probe(gen, signal) : ok({ imageInput: value });
     },
   };
 }

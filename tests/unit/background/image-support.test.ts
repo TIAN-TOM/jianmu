@@ -73,6 +73,16 @@ test("本机认得出的型号不探：能看就直接放行", async () => {
   assert.equal(fake.calls.length, 0);
 });
 
+test("本机还在查型号时停止，未知型号不再向模型发送检测图", async () => {
+  const { fake, images } = setup();
+  const controller = new AbortController();
+  const pending = images.ensure(GEN, controller.signal);
+  controller.abort();
+  assert.deepEqual(await pending, { ok: false, code: "TASK_CANCELED" });
+  assert.deepEqual(await images.probe(GEN, controller.signal), { ok: false, code: "TASK_CANCELED" });
+  assert.equal(fake.calls.length, 0);
+});
+
 test("探测结果按地址加模型记，过期以后重新看", async () => {
   const { images, tick } = setup({ imageInput: true, replies: { frame: httpError(400, "image input is not supported") } });
   await images.probe(GEN);
