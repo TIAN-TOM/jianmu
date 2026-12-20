@@ -130,10 +130,10 @@ export function ReaderPanes({ reader, source, actions, view, ready, setup, ask, 
       <ReaderNav active={active} onChange={reader.show} />
       {active !== "transcript" ? <LanguageProgress model={reader.languages} /> : null}
       <Pane name="overview" active={active}>{children}</Pane>
-      <Pane name="transcript" active={active} footer={active === "transcript" ? (
+      <Pane name="transcript" active={active} footer={active === "transcript" && !reader.importPreview.value ? (
         <CaptionActions reader={reader} onAsk={onAsk} onNote={onNote} />
       ) : null}>
-        <TranscriptPane ready={ready} setup={setup} openSettings={actions.openSettings} reader={reader} source={source} active={active === "transcript"}
+        <TranscriptPane ready={ready} setup={setup} openSettings={actions.openSettings} reader={reader} source={source} card={view} active={active === "transcript"}
           onSeek={actions.seek} onAsk={onAsk} onNote={onNote} />
       </Pane>
       <Pane name="questions" active={active}>

@@ -16,6 +16,9 @@ import { safeFileName, trackLabel } from "../sidepanel/files.ts";
 import { LanguageBar, LanguagePicker, type LanguageSetup } from "./language-bar.tsx";
 import { languageText } from "./language-text.ts";
 import type { Lines as ResultLines } from "./languages.ts";
+import type { VideoDetails } from "./import-preview.ts";
+import { ImportReview } from "./import-review.tsx";
+import { importText } from "./import-text.ts";
 import { readerText } from "./reader-text.ts";
 import type { Reader, ReaderSource } from "./reader.ts";
 import { cardText } from "./text.ts";
@@ -27,6 +30,7 @@ const PAGE_SIZE = 80;
 
 interface Props extends LanguageSetup {
   readonly reader: Reader;
+  readonly card: VideoDetails;
   readonly source: ReaderSource;
   readonly active: boolean;
   readonly onSeek: (at: number) => void;
@@ -54,19 +58,23 @@ function usePlayhead(source: ReaderSource, segments: readonly TranscriptSegment[
   return index;
 }
 
-function ImportButton({ reader }: Pick<Props, "reader">) {
+function ImportButton({ reader, card, onPick }: Pick<Props, "reader" | "card"> & { onPick?: () => void }) {
   const file = useRef<HTMLInputElement>(null);
   const t = readerText();
+  const label = reader.transcript.value?.transcript.fileName ? importText().choose : t.importFile;
   return (
     <>
-      <button type="button" class="reader-button" title={t.importHint} disabled={reader.sourceBusy()}
+      <button type="button" class="reader-button reader-import-button" title={t.importHint} disabled={reader.sourceBusy()}
         onClick={(event) => { if (event.isTrusted) file.current?.click(); }}>
-        <Icon name="upload" />{t.importFile}
+        <Icon name="upload" />{label}
       </button>
-      <input type="file" ref={file} hidden accept=".srt,.vtt" aria-label={t.importFile} onChange={(event) => {
+      <input type="file" ref={file} hidden accept=".srt,.vtt" aria-label={label} onChange={(event) => {
         const picked = event.currentTarget.files?.[0];
         event.currentTarget.value = "";
-        if (event.isTrusted && picked) void reader.changeFile(picked);
+        if (event.isTrusted && picked) {
+          onPick?.();
+          void reader.changeFile(picked, card);
+        }
       }} />
     </>
   );
@@ -78,7 +86,7 @@ interface Shown {
   readonly tidied: ResultLines;
 }
 
-function FileTools({ reader, view, onCopy, shown }: { reader: Reader; view: TranscriptView; onCopy: (text: string) => void; shown: Shown }) {
+function FileTools({ reader, card, view, onCopy, shown }: Pick<Props, "reader" | "card"> & { view: TranscriptView; shown: Shown; onCopy: (text: string) => void }) {
   const t = readerText();
   const [confirm, setConfirm] = useState(false);
   const menu = useRef<HTMLDetailsElement>(null);
@@ -98,17 +106,18 @@ function FileTools({ reader, view, onCopy, shown }: { reader: Reader; view: Tran
           downloadFile(`${safeFileName(info.title, video)}.srt`, [srtOf(segments, cues, info.durationSec, shown.mode, shown.translated, shown.tidied)], "text/plain;charset=utf-8");
           close();
         }}><Icon name="download" />{t.srt}</button>
+        {!confirm ? <ImportButton reader={reader} card={card} onPick={close} /> : null}
         {transcript.fileName ? (
           confirm ? (
             <div class="reader-confirm">
               <p>{t.confirmRemove}</p>
               <button type="button" class="reader-button" onClick={() => setConfirm(false)}>{cardText().cancel}</button>
               <button type="button" class="reader-button" disabled={reader.sourceBusy()} onClick={(event) => {
-                if (event.isTrusted) void reader.changeFile(null);
+                if (event.isTrusted && reader.transcript.peek() === view) void reader.changeFile(null);
               }}>{t.remove}</button>
             </div>
           ) : <button type="button" class="reader-button" disabled={reader.sourceBusy()} onClick={() => setConfirm(true)}>{t.removeImport}</button>
-        ) : <ImportButton reader={reader} />}
+        ) : null}
       </div>
     </details>
   );
@@ -118,7 +127,7 @@ function marked(text: string, query: string) {
   return query ? splitMatches(text, query).map((part, key) => part.hit ? <mark key={key}>{part.text}</mark> : part.text) : text;
 }
 
-function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, setup, openSettings }: Props & { view: TranscriptView }) {
+function Lines({ reader, card, view, source, active, onSeek, onAsk, onNote, ready, setup, openSettings }: Props & { view: TranscriptView }) {
   const t = readerText();
   const { transcript, tracks, video } = view;
   const { segments } = transcript;
@@ -262,7 +271,7 @@ function Lines({ reader, view, source, active, onSeek, onAsk, onNote, ready, set
               if (current < 0) { setCopied(t.positionUnknown); return; }
               setTools(null); setQuery(""); setLocated(-1); setFollow(true); setPage(Math.floor(current / PAGE_SIZE));
           }}><Icon name="target" /></button>
-          <FileTools reader={reader} view={view} onCopy={copy} shown={shown} />
+          <FileTools reader={reader} card={card} view={view} onCopy={copy} shown={shown} />
         </div>
         {evidence.row}
         <div class="reader-filter">
@@ -345,24 +354,42 @@ export function TranscriptPane(props: Props) {
   // 仅核对本机时，分段列表里的焦点和展开状态仍然有效。
   const keepingChapters = !view && !!error && reader.creator.value.length > 0;
   const busy = (reader.reading.value && !keepingChapters) || reader.changing.value;
+  const preview = reader.importPreview.value;
+  const fileError = reader.fileError.value;
+  const canceled = useRef(false);
+  useLayoutEffect(() => () => reader.cancelImport(), [reader]);
+  useLayoutEffect(() => {
+    if (!fileError || !props.active) return;
+    const body = document.getElementById("body-transcript");
+    if (body) body.scrollTop = 0;
+  }, [fileError, props.active]);
+  useLayoutEffect(() => {
+    if (preview || !canceled.current) return;
+    canceled.current = false;
+    if (props.active) document.querySelector<HTMLElement>("#pane-transcript .reader-file-tools summary, #pane-transcript .reader-empty .reader-import-button")?.focus({ preventScroll: true });
+  }, [preview, props.active]);
   return (
     <>
-      {busy ? <p class="card-note" role="status">{t.reading}</p> : null}
-      {hasAlternative ? <p class="card-note reader-source-note" role="status">{evidenceText().missing}</p> :
-        error ? <p class="card-status" data-tone="error" role="alert">{describe(error.code, error.detail, uiLang.value)}</p> : null}
-      {reader.fileError.value ? <p class="card-status" data-tone="error" role="alert">{reader.fileError.value}</p> : null}
-      {view ? <Lines key={view.transcript.ref.fingerprint} view={view} {...props} /> : !busy ? (
-        <div class="reader-empty">
-          {!error ? <p>{t.readHint}</p> : null}
-          <AvailableChapters reader={reader} active={props.active} onSeek={props.onSeek} prominent={hasAlternative} />
-          <div class="reader-row">
-            <button class="button" data-variant={hasAlternative ? "text" : "primary"} type="button" id="read-subtitles" disabled={reader.reading.value} onClick={(event) => {
-              if (event.isTrusted) void reader.read();
-            }}>{t.load}</button>
-            <ImportButton reader={reader} />
+      {preview ? <ImportReview preview={preview} onConfirm={reader.confirmImport}
+        onCancel={() => { canceled.current = true; reader.cancelImport(); }} /> : null}
+      <div class="reader-transcript-content" hidden={!!preview}>
+        {busy ? <p class="card-note" role="status">{t.reading}</p> : null}
+        {hasAlternative ? <p class="card-note reader-source-note" role="status">{evidenceText().missing}</p> :
+          error ? <p class="card-status" data-tone="error" role="alert">{describe(error.code, error.detail, uiLang.value)}</p> : null}
+        {fileError ? <p class="card-status" data-tone="error" role="alert">{fileError}</p> : null}
+        {view ? <Lines key={view.transcript.importId ?? view.transcript.ref.fingerprint} view={view} {...props} active={props.active && !preview} /> : !busy ? (
+          <div class="reader-empty">
+            {!error ? <p>{t.readHint}</p> : null}
+            <AvailableChapters reader={reader} active={props.active && !preview} onSeek={props.onSeek} prominent={hasAlternative} />
+            <div class="reader-row">
+              <button class="button" data-variant={hasAlternative ? "text" : "primary"} type="button" id="read-subtitles" disabled={reader.reading.value} onClick={(event) => {
+                if (event.isTrusted) void reader.read();
+              }}>{t.load}</button>
+              <ImportButton reader={reader} card={props.card} />
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </>
   );
 }

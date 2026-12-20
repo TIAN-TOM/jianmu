@@ -7,15 +7,14 @@ import { describe, type ErrorCode } from "../../core/errors.ts";
 import { fixedInSettings } from "../../core/errors/settings-codes.ts";
 import type { LearningAnalysis, OverviewTranscriptBasis } from "../../core/notes/records.ts";
 import type { TaskKind, TaskView } from "../../core/tasks.ts";
-import { parseVideoKey, videoKeyOrNull, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
+import { videoKeyOrNull, type VideoKey, type VideoRef } from "../../core/video-ref.ts";
 import type { GuidesFailure, TranscriptView } from "../../shared/messages/transcript.ts";
-import { captionsInPage } from "../../sites/rules.ts";
 import type { PageApi } from "../shared/api.ts";
 import type { ConfigState } from "../shared/config.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
 import { createCardAsk } from "./ask.ts";
 import { createFold } from "./fold.ts";
-import { INITIAL, transcriptPatch, type CardView, type TaskProgress, type Tone } from "./view.ts";
+import { fileChangePatch, INITIAL, serviceReads, transcriptPatch, videoDetails, type CardView, type TaskProgress, type Tone } from "./view.ts";
 import { canWriteFromOfficial, writeFromOfficial } from "./official-verdict.ts";
 import { chaptersInOrder, hasOverview } from "./rows.ts";
 import { createGlance } from "./glance.ts";
@@ -63,12 +62,6 @@ const HIDDEN_CODES: ReadonlySet<ErrorCode> = new Set(["NOT_ENABLED", "CARD_DISAB
 export const NO_CAPTIONS_TEXT = CARD_ZH.noCaptions;
 export const NEED_LOGIN_TEXT = CARD_ZH.needLogin;
 export const NOT_READ_TEXT = CARD_ZH.notRead;
-
-/** 这个视频的字幕后台会自己去读（登录着时）；要用户点了才经页面读的站和认不出的视频键都不算。 */
-const serviceReads = (video: VideoKey): boolean => {
-  const ref = parseVideoKey(video);
-  return ref !== null && !captionsInPage(ref.platform);
-};
 
 export function createCardModel(deps: CardDeps) {
   const { api, timers = realTimers, position, lang } = deps;
@@ -166,6 +159,7 @@ export function createCardModel(deps: CardDeps) {
   }
 
   let loadSequence = 0;
+  let fileVersion = 0;
   async function load(quiet = false): Promise<void> {
     const v = view.peek();
     if (!visible.peek() || !seen || !video || (!quiet && loadedTicket === ticket)) return;
@@ -185,9 +179,12 @@ export function createCardModel(deps: CardDeps) {
       actionHold.hold();
       patch({ phase: "loading", ...notice(t().loading) });
     }
+    const previousFile = fileVersion;
     const reply = await timers.timeout(api.send("transcript.get", { video: current, mode: "light" }), LOAD_TIMEOUT_MS);
     // 同一视频也可能刚刚换过字幕。只采纳最新一次读取，晚到的旧回复不能再挡住生成。
     if (asked !== ticket || sequence !== loadSequence) return;
+    const changed = previousFile !== fileVersion;
+    if (changed && (reply === "timeout" || !reply.ok)) return;
     // 读取期间收到了资料更新通知，新的一次还得接手撤下加载提示、跟进在跑的任务。
     const silent = quiet && view.peek().phase === "loaded";
     if (reply === "timeout") return failLoad(t().loadTimeout);
@@ -200,6 +197,7 @@ export function createCardModel(deps: CardDeps) {
     const value = reply.value;
     if (!("mode" in value) || value.video !== current) return failLoad(t().wrongVideo);
     keep(value.overview?.analysis ?? null, value.overview?.transcriptBasis, value.overview?.analysisFailures);
+    if (changed) return patch({ ...videoDetails(value), ...(view.peek().task ? {} : shownSaved()) });
     const needLogin = !value.hasTranscript && value.transcriptError === "NEED_LOGIN";
     // 仅刷新概览时，没有字幕正文不等于字幕后来可用了。手动重读或重新展开时重新判断。
     const noCaptions = !value.hasTranscript && !needLogin && (value.transcriptError === "NO_CAPTIONS" || (silent && view.peek().noCaptions));
@@ -209,9 +207,7 @@ export function createCardModel(deps: CardDeps) {
     const blocked = hasOverview(saved) ? "" : needLogin ? t().needLogin : notRead ? t().notRead : noCaptions ? t().noCaptions : "";
     patch({
       phase: "loaded",
-      title: value.info.title, author: value.info.author, durationSec: value.info.durationSec,
-      channelId: value.info.channel?.channelId ?? null,
-      official: value.official ?? null,
+      ...videoDetails(value),
       noCaptions,
       needLogin,
       notRead,
@@ -387,9 +383,14 @@ export function createCardModel(deps: CardDeps) {
         if (view.peek().task && message.verdictPending) patch({ ...shownSaved(), verdictPending: true });
       });
     }),
-    // 侧边栏给这个视频导入或移除了字幕文件：重读，看结论是不是基于旧字幕。收着时等展开再读。
+    // 卡片的文件操作由阅读页签读回本机。不能为更新旧字幕标记再去站点取视频信息或官方总结。
     api.on("transcript.changed", (message) => {
       if (message.video !== video) return;
+      if (message.local) {
+        ++fileVersion;
+        actionHold.show();
+        return patch(fileChangePatch(view.peek(), video));
+      }
       loadedTicket = -1;
       void load(true);
     }),
@@ -414,6 +415,8 @@ export function createCardModel(deps: CardDeps) {
     // 用户在本片的字幕页签里主动完成了一次读取。无需为更新入口再访问一次站点。
     transcriptReady(result: TranscriptView): void {
       if (!video || result.video !== video || result.transcript.ref.video !== video) return;
+      // 之前没有平台字幕时，展开会重试。用户已经改用本机文件，就不用再为它重问平台。
+      if (seen && !view.peek().collapsed && result.transcript.ref.kind === "imported") loadedTicket = ticket;
       patch(transcriptPatch(view.peek(), result));
       actionHold.show();
     },

@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { createApp } from "../../../../src/background/app.ts";
 import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
+import type { TranscriptView } from "../../../../src/shared/messages/transcript.ts";
 import { SETTINGS_STORAGE_KEY } from "../../../../src/shared/names.ts";
 import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, TUBE_ORIGIN, tubeUrl, type FakeChromeOptions } from "../../../helpers/chrome.ts";
 import { deferred } from "../../../helpers/deferred.ts";
@@ -129,17 +130,23 @@ for (const platform of ["bilibili", "youtube"] as const) {
 }
 
 test("卡片只能导入和移除本视频的字幕，读取导入文件无需平台请求", async () => {
-  const { site, send } = appOn();
+  const { site, send, fake } = appOn();
   const card = senders.cardFor(VIDEO);
   const req = { video: VIDEO };
-  assert.deepEqual(await send("imports.add", ADD, senders.card()), { ok: false, code: "VIDEO_CHANGED" });
-  assert.equal((await send("imports.add", ADD, card) as {ok: boolean}).ok, true);
-  assert.deepEqual(await send("imports.remove", req, senders.card()), { ok: false, code: "VIDEO_CHANGED" });
-  const stored = await send("card.transcript", { ...req, mode: "local" }, card);
-  assert.equal((stored as {value: {transcript: {fileName: string}}}).value.transcript.fileName, ADD.fileName);
-  assert.deepEqual(await send("imports.remove", req, card), { ok: true, value: {} });
+  const add = { ...ADD, expect: null };
+  assert.deepEqual(await send("imports.add", add, senders.card()), { ok: false, code: "VIDEO_CHANGED" });
+  assert.equal((await send("imports.add", add, card) as {ok: boolean}).ok, true);
+  const body = await localFile(send);
+  const remove = { ...req, expect: version(body) };
+  assert.deepEqual(await send("imports.remove", remove, senders.card()), { ok: false, code: "VIDEO_CHANGED" });
+  assert.equal(body.fileName, ADD.fileName);
+  assert.deepEqual(await send("imports.remove", remove, card), { ok: true, value: {} });
   assert.deepEqual(await send("card.transcript", { ...req, mode: "local" }, card), { ok: false, code: "NOT_CACHED" });
   assert.equal(site.calls.length, 0);
+  assert.deepEqual(fake.calls.broadcasts.filter((m) => (m as { type?: string }).type === "transcript.changed"), [
+    { type: "transcript.changed", video: VIDEO, local: true },
+    { type: "transcript.changed", video: VIDEO, local: true },
+  ]);
 });
 
 test("卡片正等待站点授权核对时清空本机，先前的导入和移除都不能影响清空后新存的字幕", async () => {
@@ -157,7 +164,8 @@ test("卡片正等待站点授权核对时清空本机，先前的导入和移�
       await proceed.promise;
       return contains(query);
     };
-    const old = action === "add" ? send("imports.add", { ...ADD, video }, sender) : send("imports.remove", { video }, sender);
+    const old = action === "add" ? send("imports.add", { ...ADD, video, expect: null }, sender)
+      : send("imports.remove", { video, expect: { fileName: ADD.fileName, fingerprint: "a".repeat(16) } }, sender);
     await checking.promise;
     assert.equal((await send("data.clear", { scope: "all" }, senders.options()) as { ok: boolean }).ok, true);
     assert.equal((await send("activation.confirm", {}) as { ok: boolean }).ok, true);
@@ -166,5 +174,63 @@ test("卡片正等待站点授权核对时清空本机，先前的导入和移�
     assert.deepEqual(await old, { ok: false, code: "LOCAL_DATA_CLEARED" });
     const result = await send("transcript.get", { video, mode: "full" }) as { value: { transcript: { fileName: string } } };
     assert.equal(result.value.transcript.fileName, "新的.srt");
+  }
+});
+
+async function localFile(send: ReturnType<typeof appOn>["send"]) {
+  const stored = await send("card.transcript", { video: VIDEO, mode: "local" }, senders.cardFor(VIDEO)) as { ok: boolean; value: TranscriptView };
+  assert.ok(stored.ok, JSON.stringify(stored));
+  return stored.value.transcript;
+}
+const version = ({ fileName, ref, importId }: TranscriptView["transcript"]) => ({ fileName, fingerprint: ref.fingerprint, importId });
+
+test("卡片没有看到文件时只能新增；并发导入只写入第一份，另一个请求不发通知", async () => {
+  const { send, fake, site } = appOn();
+  const add = (fileName: string) => send("imports.add", { ...ADD, fileName, expect: null }, senders.cardFor(VIDEO));
+  const results = await Promise.all([add("甲.srt"), add("乙.srt")]);
+  assert.deepEqual(results, [
+    { ok: true, value: { fileName: "甲.srt", entries: 1 } }, { ok: false, code: "IMPORT_CHANGED" },
+  ]);
+  const file = await localFile(send);
+  assert.equal(file.fileName, "甲.srt");
+  assert.ok(file.importId);
+  assert.equal(fake.calls.broadcasts.filter((message) => (message as { type?: string }).type === "transcript.changed").length, 1);
+  assert.deepEqual(site.calls, []);
+});
+
+test("卡片按版本替换，侧边栏随后重新导入同名同内容的文件时，旧卡片不能再改动它", async () => {
+  const { send, site } = appOn();
+  const card = senders.cardFor(VIDEO);
+  const snapshot = async () => version(await localFile(send));
+  const file = { ...ADD, fileName: "新文件.srt" };
+  await send("imports.add", ADD);
+  const old = await snapshot();
+  assert.deepEqual(await send("imports.add", { ...file, expect: old }, card), { ok: true, value: { fileName: file.fileName, entries: 1 } });
+  const before = await snapshot();
+  assert.equal(before.fileName, file.fileName);
+  await send("imports.add", file);
+  const current = await snapshot();
+  assert.notEqual(current.importId, before.importId);
+  for (const expect of [old, before, { ...current, fileName: "错.srt" }, { ...current, fingerprint: "0".repeat(16) }]) {
+    assert.deepEqual(await send("imports.remove", { video: VIDEO, expect }, card), { ok: false, code: "IMPORT_CHANGED" });
+    assert.deepEqual(await send("imports.add", { ...ADD, expect }, card), { ok: false, code: "IMPORT_CHANGED" });
+  }
+  assert.deepEqual(await snapshot(), current);
+  assert.deepEqual(site.calls, []);
+});
+
+test("只有卡片需要附上文件版本，不能省略、伪造结构或给移除请求填空值", async () => {
+  const { send } = appOn();
+  const card = senders.cardFor(VIDEO);
+  const invalid = { ok: false, code: "INVALID_REQUEST" };
+  assert.deepEqual(await send("imports.add", ADD, card), invalid);
+  assert.deepEqual(await send("imports.remove", { video: VIDEO }, card), invalid);
+  assert.deepEqual(await send("imports.add", { ...ADD, expect: null }), invalid);
+  assert.deepEqual(await send("imports.remove", { video: VIDEO, expect: null }, card), invalid);
+  const valid = { fileName: "字幕.srt", fingerprint: "1".repeat(16) };
+  for (const expect of [{}, [], "", 1, false, { ...valid, other: "xx" }, { ...valid, importId: "" },
+    { ...valid, importId: null }, { ...valid, fingerprint: "x" }, { ...valid, fileName: "" }]) {
+    assert.deepEqual(await send("imports.add", { ...ADD, expect }, card), invalid);
+    assert.deepEqual(await send("imports.remove", { video: VIDEO, expect }, card), invalid);
   }
 });

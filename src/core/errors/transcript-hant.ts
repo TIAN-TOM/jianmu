@@ -15,6 +15,11 @@ export const TRANSCRIPT_ERROR_TEXT_HANT: Readonly<Record<TranscriptErrorCode, Er
     next: "換回原來的語言，或者稍後再試。",
   },
   UNSUPPORTED_FILE: { cause: "只支援 .srt 和 .vtt 格式的字幕檔案。", impact: NOT_IMPORTED, next: OTHER_FILE },
+  IMPORT_CHANGED: { cause: "字幕剛剛變了。", impact: "這次操作已取消。", next: "請確認目前的字幕後再試。" },
+  IMPORT_UNREADABLE: {
+    cause: "簡幕無法讀取先前匯入的字幕。", impact: "這次沒有更換字幕。",
+    next: "從側邊欄重新匯入會覆寫這份舊字幕，請先確認電腦上還有原始檔案。",
+  },
   CACHE_WRITE_FAILED: {
     cause: "無法清除快取中的舊字幕，瀏覽器儲存空間可能已滿。",
     impact: "原本的字幕不受影響。",

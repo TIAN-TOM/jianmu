@@ -6,12 +6,12 @@
 import type { ClearEpoch, ClearGuard } from "../../../core/clear-guard.ts";
 import { fail, ok, type Result } from "../../../core/errors.ts";
 import { transcriptFingerprint } from "../../../core/transcript/fingerprint.ts";
-import { isSupportedFileName, parseSubtitleFile } from "../../../core/transcript/import-file.ts";
+import { isSupportedFileName, MAX_FILE_NAME, parseSubtitleFile } from "../../../core/transcript/import-file.ts";
 import { guessSubtitleLanguage } from "../../../core/transcript/language.ts";
 import { IMPORTED_SUBTITLE_LABEL } from "../../../core/transcript/sources.ts";
 import type { VideoKey, VideoRef } from "../../../core/video-ref.ts";
 import type { EmptyRequest } from "../../../shared/messages/core.ts";
-import type { ImportReceipt } from "../../../shared/messages/imports.ts";
+import type { ImportReceipt, ImportVersion } from "../../../shared/messages/imports.ts";
 import type { VideoInfo } from "../../../sites/types.ts";
 import { errorLabel, type Log } from "../../log.ts";
 import type { ImportRecord, ImportStore } from "../../stores/imports.ts";
@@ -19,7 +19,6 @@ import { cleanRecord, recordOf, type CachedTranscript, type TranscriptCache, typ
 
 /** 导入的字幕在字幕轨里的编号：不是平台列出的哪一条。 */
 const IMPORTED_TRACK_ID = "imported";
-const MAX_FILE_NAME = 200;
 
 export interface ImportDeps {
   readonly store: ImportStore;
@@ -37,8 +36,8 @@ export interface Imports {
   pending(video: VideoKey): Promise<void> | null;
   /** 读取用：读不出来当作没有导入。 */
   load(video: VideoKey): Promise<ImportRecord | null>;
-  add(video: VideoKey, file: { readonly name: string; readonly text: string }): Promise<Result<ImportReceipt>>;
-  remove(video: VideoKey): Promise<Result<EmptyRequest>>;
+  add(video: VideoKey, file: { readonly name: string; readonly text: string }, expect?: ImportVersion | null): Promise<Result<ImportReceipt>>;
+  remove(video: VideoKey, expect?: ImportVersion): Promise<Result<EmptyRequest>>;
 }
 
 /**
@@ -61,6 +60,7 @@ export async function assembleImported(
     label: IMPORTED_SUBTITLE_LABEL,
     cues: imported.cues,
     fileName: imported.fileName,
+    ...(imported.importId ? { importId: imported.importId } : {}),
   };
   return { record: recordOf(info, transcript, [], stored?.chapters ?? [], stored?.official), known: knownInfo !== undefined };
 }
@@ -101,9 +101,10 @@ export function createImports({ store, cache, writer, guard, now, log, changed }
     }
   }
 
-  async function replace(video: VideoKey, record: ImportRecord | null, since: ClearEpoch | undefined): Promise<"saved" | "cleared" | "stale-cache"> {
-    const written = await store.replace(video, record, { since });
+  async function replace(video: VideoKey, record: ImportRecord | null, since: ClearEpoch | undefined, expect?: ImportVersion | null) {
+    const written = await store.replace(video, record, { since, expect });
     if (!written) return "cleared";
+    if (typeof written === "string") return written;
     if (await invalidate(video)) return "saved";
     await store.restore(video, written.previous, { since });
     return "stale-cache";
@@ -126,7 +127,7 @@ export function createImports({ store, cache, writer, guard, now, log, changed }
       }
     },
 
-    async add(video, file) {
+    async add(video, file, expect) {
       const fileName = file.name.slice(0, MAX_FILE_NAME);
       if (!isSupportedFileName(fileName)) return fail("UNSUPPORTED_FILE");
       const parsed = parseSubtitleFile(file.text, fileName);
@@ -135,20 +136,24 @@ export function createImports({ store, cache, writer, guard, now, log, changed }
       return change(video, async () => {
         // 导入时本机已经知道的视频信息一起记下；不为它去问平台，没登录、被限流时导入照样能用。
         const known = await cache.load(video);
-        const base = { videoKey: video, fileName, format: parsed.format, cues: parsed.entries, importedAt: now() };
+        const base = { videoKey: video, fileName, format: parsed.format, cues: parsed.entries, importedAt: now(), importId: crypto.randomUUID() };
         const record: ImportRecord = known ? { ...base, info: cleanRecord(known).info } : base;
-        const outcome = await replace(video, record, since);
+        const outcome = await replace(video, record, since, expect);
+        if (outcome === "unreadable") return fail("IMPORT_UNREADABLE");
+        if (outcome === "changed") return fail("IMPORT_CHANGED");
         if (outcome === "cleared") return fail("LOCAL_DATA_CLEARED");
         if (outcome === "stale-cache") return fail("CACHE_WRITE_FAILED");
         return ok({ fileName, entries: parsed.entries.length });
       });
     },
 
-    remove(video) {
+    remove(video, expect) {
       const since = guard.epoch();
       return change(video, async () => {
         // 清除全部数据时导入的文件已经一起清掉了，移除照样算成。
-        const outcome = await replace(video, null, since);
+        const outcome = await replace(video, null, since, expect);
+        if (outcome === "unreadable") return fail("IMPORT_UNREADABLE");
+        if (outcome === "changed") return fail("IMPORT_CHANGED");
         return outcome === "stale-cache" ? fail("CACHE_WRITE_FAILED") : ok({});
       });
     },

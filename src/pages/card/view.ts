@@ -1,6 +1,8 @@
 // 卡片的状态长什么样，和刚插进页面时的初始值。状态怎么变在 model.ts。
 import type { LearningAnalysis, OverviewTranscriptBasis } from "../../core/notes/records.ts";
-import type { OfficialSummaryView, TranscriptView } from "../../shared/messages/transcript.ts";
+import { parseVideoKey, type VideoKey } from "../../core/video-ref.ts";
+import type { GuidesView, OfficialSummaryView, TranscriptView } from "../../shared/messages/transcript.ts";
+import { captionsInPage } from "../../sites/rules.ts";
 
 export type Tone = "" | "warn" | "error";
 
@@ -94,12 +96,38 @@ export const INITIAL: CardView = {
   headNote: "",
 };
 
+/** 用户在卡片里提问时，后台能否自行取字幕。需要先经播放页读取的站点不算。 */
+export function serviceReads(video: VideoKey): boolean {
+  const ref = parseVideoKey(video);
+  return ref !== null && !captionsInPage(ref.platform);
+}
+
+/** 同一视频换了字幕也仍然适用的资料，不带旧字幕状态或指纹。 */
+export function videoDetails({ info, official }: GuidesView): Partial<CardView> {
+  return {
+    title: info.title, author: info.author, durationSec: info.durationSec,
+    channelId: info.channel?.channelId ?? null, official: official ?? null,
+  };
+}
+
+/** 本机字幕有变动，旧指纹立即失效。读取到新字幕后由 transcriptPatch 补上，移除后仍能手动读取。 */
+export function fileChangePatch(before: CardView, video: VideoKey): Partial<CardView> {
+  const canRead = serviceReads(video);
+  return {
+    transcriptFingerprint: null,
+    canAsk: canRead && !before.noCaptions && !before.needLogin,
+    notRead: !canRead && !FEATURE_YOUTUBE_OPEN_PANEL,
+    ...(before.phase === "loading" ? { phase: "loaded", notice: null } : {}),
+  };
+}
+
 /** 主动读到字幕后只消除和字幕有关的阻塞，保留生成和保存失败等独立提示。 */
 export function transcriptPatch(before: CardView, result: TranscriptView): Partial<CardView> {
   const blocked = before.needLogin || before.noCaptions || before.notRead || before.phase === "failed";
+  const title = result.info.title === result.transcript.fileName && before.title ? before.title : result.info.title;
   return {
     phase: "loaded", canAsk: true, notRead: false, needLogin: false, noCaptions: false,
-    title: result.info.title || before.title, author: result.info.author || before.author || "",
+    title: title || before.title, author: result.info.author || before.author || "",
     durationSec: result.info.durationSec || before.durationSec || 0, official: result.official ?? before.official,
     transcriptFingerprint: result.transcript.ref.fingerprint,
     ...(blocked ? { notice: null } : {}),

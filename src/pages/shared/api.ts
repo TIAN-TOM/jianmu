@@ -103,7 +103,7 @@ const BROADCAST_SHAPES: BroadcastChecks = {
   "overview.updated": ({ video, verdictPending }) => isText(video) && typeof verdictPending === "boolean",
   "notes.changed": ({ video,id,deleted }) => (deleted===undefined||deleted===true)&& (video === undefined || isText(video)) && (id===undefined||isText(id)),
   "ratings.changed": (message) => Object.keys(message).length === 1,
-  "transcript.changed": ({ video }) => isText(video),
+  "transcript.changed": ({ video, local }) => isText(video) && (local === undefined || local === true),
   "session.changed": ({ tabId, session }) => isTabId(tabId) && isObjectLike(session),
   "data.cleared": ({ scope }) => scope === "cache" || scope === "all",
   "panel.follow": ({ tabId }) => isTabId(tabId),
