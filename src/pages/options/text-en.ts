@@ -245,7 +245,10 @@ export const OPTIONS_EN: OptionsText = {
     notListed: (model) => `“${model}” isn't in the list. It may be an old name or a typo, so check it. Some services also accept aliases that aren't listed.`,
     notReady: (errors) => `AI features can't be used yet: ${errors}`,
     keyMissing: "Enter an API key. Session keys are cleared on restart or update.",
-    connected: (feature, model, reply, truncated) => `${feature} (${model}) is connected. Reply: “${reply}”${truncated ? " (cut short)" : ""}`,
+    connected: (feature, model, reply, truncated) =>
+      !truncated && reply === "OK"
+        ? `${feature} (${model}) is connected.`
+        : `${feature} (${model}) returned “${reply}”${truncated ? " (response cut short)" : ""}.`,
     testFailed: (feature, reason) => `${feature}: ${reason}`,
     rememberAfterSave: "The key will be remembered on this computer once you click “Save”.",
     rememberOff: "The key is no longer remembered. The copy on this computer has been deleted, and the key stays in this browser session only.",

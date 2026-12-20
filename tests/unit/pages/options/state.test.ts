@@ -12,6 +12,7 @@ import { pageApiOver } from "../../../helpers/backup-port.ts";
 import { senders } from "../../../helpers/chrome.ts";
 import { SAMPLE_ID } from "../../../helpers/fake-site-service.ts";
 import { studyBackground } from "../../../helpers/study-background.ts";
+import { textOf } from "../../../../src/pages/options/text.ts";
 import { createOptionsState } from "../../../../src/pages/options/state.ts";
 import type { UiLang } from "../../../../src/pages/shared/ui-lang.ts";
 import type { LoadedSettings, WrittenSettings } from "../../../../src/platform/settings-store.ts";
@@ -274,6 +275,15 @@ test("不带码的错误（浏览器自己报的）不把原话放进状态行�
   assert.equal(warned.mock.callCount(), 3, "原话留在控制台里");
 });
 
+test("测试连接只省略约定的简短回复，其他内容和截断提示仍可见", () => {
+  for (const [lang, expected, cut] of [["zh", "可用", "截断"], ["zh-Hant", "可用", "截斷"], ["en", "OK", "cut short"]] as const) {
+    const { connected } = textOf(lang).status;
+    assert.ok(!connected("QA", "sample", expected, false).includes(expected));
+    assert.ok(connected("QA", "sample", "unexpected", false).includes("unexpected"));
+    assert.ok(connected("QA", "sample", expected, true).includes(cut));
+  }
+});
+
 test("AI 服务一节的状态行落在点的那个控件下面：记住密钥、清除密钥、拉取模型各在自己那里，保存和测试连接在按钮下面", async () => {
   const w = world({ ...GATEWAY, aiApiKey: "sk-old", aiApiKeyOrigin: "https://gateway.example.com/" });
   w.permission.resolve();
@@ -292,7 +302,7 @@ test("AI 服务一节的状态行落在点的那个控件下面：记住密钥�
 
   await w.state.testConnection(false);
   assert.equal(at(), "actions");
-  assert.match(text(), /连接正常/);
+  assert.equal(text(), "默认模型（m）连接正常。");
 
   assert.equal(await w.state.save(), true);
   assert.equal(at(), "actions");

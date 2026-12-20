@@ -354,7 +354,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true, "答过不用，不再问");
   assert.equal((await placedStatus(page, "#aiModel")).at, "actions");
   await clickButton(page, "测试连接");
-  assert.equal(await statusStarts(page, "ai-service", "默认模型"), `默认模型（${ANTHROPIC.model}）连接正常，回复「可用」`);
+  assert.equal(await statusStarts(page, "ai-service", "默认模型"), `默认模型（${ANTHROPIC.model}）连接正常。`);
   assert.deepEqual((({ at, shown }) => ({ at, shown }))(await placedStatus(page, "#aiModel")), { at: "actions", shown: 1 });
   // 框里换成列表里有的型号以后再拉，不再提醒。
   await clickButton(page, "获取模型列表");
@@ -575,7 +575,7 @@ test("设置页：自定义填本机 http 地址、密钥留空，保存、拉�
     await clickButton(page, "保存");
     await page.waitFor("模型存下", `chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}]?.aiModel === "local-model")`);
     await clickButton(page, "测试连接");
-    assert.equal(await statusStarts(page, "ai-service", "默认模型"), "默认模型（local-model）连接正常，回复「可用」");
+    assert.equal(await statusStarts(page, "ai-service", "默认模型"), "默认模型（local-model）连接正常。");
 
     const stored = await page.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}])`);
     assert.equal(stored.aiBaseUrl, undefined);
@@ -1041,14 +1041,14 @@ test("设置页：繁体下数据说明的条目、勾选框、校验提示和�
     for (const word of ["21 條字幕", "背景", "已開啟", "費用"]) assert.ok(line.includes(word), word);
   }
 
-  // 测试连接（放在整页检查之前，状态行也算在整页里）：发给模型的是繁体那句，模型回的词显示在状态行里。
+  // 测试连接（放在整页检查之前，状态行也算在整页里）：状态行用繁体，不重复显示测试用的回覆。
   await page.click("#dataConsent");
   await clickButton(page, "儲存");
   assert.equal(await statusStarts(page, "ai-service", OPTIONS_HANT.status.saved), OPTIONS_HANT.status.saved);
   await clickButton(page, OPTIONS_HANT.ai.test);
   // 这里没选型号，用的是服务商预设的默认型号。
   const connected = await statusStarts(page, "ai-service", OPTIONS_HANT.ai.defaultModel);
-  assert.match(connected, /^預設模型（[^）]+）連線正常，回覆「可用」$/);
+  assert.match(connected, /^預設模型（[^）]+）連線正常。$/);
   assert.deepEqual(simplified(connected), [], connected);
 
   const visible = await page.evaluate(`document.body.innerText`);
@@ -1112,13 +1112,13 @@ test("设置页：English 下数据说明的条目、勾选框和校验提示都
     for (const word of ["21 subtitle", "Background", "already open", "charges"]) assert.ok(line.includes(word), word);
   }
 
-  // 测试连接（放在整页检查之前，状态行也算在整页里）：发给模型的那句话是英文，模型回的词显示在状态行里，也是英文。
+  // 测试连接（放在整页检查之前，状态行也算在整页里）：状态行用英文，不重复显示测试用的回复。
   await page.click("#dataConsent");
   await clickButton(page, "Save");
   assert.equal(await statusStarts(page, "ai-service", "Saved"), "Saved.");
   await clickButton(page, "Test connection");
   // 这里没选型号，用的是服务商预设的默认型号。
-  assert.match(await statusStarts(page, "ai-service", "Default model"), /^Default model \([^)]+\) is connected\. Reply: “OK”$/);
+  assert.match(await statusStarts(page, "ai-service", "Default model"), /^Default model \([^)]+\) is connected\.$/);
 
   // 整页：语言下拉里「简体中文」「繁體中文」两项用自己的语言写，别处不该有汉字。
   const visible = await page.evaluate(`document.body.innerText`);
@@ -1140,7 +1140,7 @@ test("设置页：简体下测试连接的结果是简体；整页可见文字�
   assert.equal(await statusStarts(page, "ai-service", OPTIONS_ZH.status.saved), OPTIONS_ZH.status.saved);
   await clickButton(page, OPTIONS_ZH.ai.test);
   // 这里没选型号，用的是服务商预设的默认型号。
-  assert.match(await statusStarts(page, "ai-service", OPTIONS_ZH.ai.defaultModel), /^默认模型（[^）]+）连接正常，回复「可用」$/);
+  assert.match(await statusStarts(page, "ai-service", OPTIONS_ZH.ai.defaultModel), /^默认模型（[^）]+）连接正常。$/);
 
   const visible = await page.evaluate(`document.body.innerText`);
   const lines = visible.split("\n").map((line) => line.trim()).filter(Boolean);

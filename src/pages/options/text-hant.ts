@@ -244,7 +244,10 @@ export const OPTIONS_HANT: OptionsText = {
     notListed: (model) => `模型欄裡的「${model}」不在清單裡，可能是舊名稱或打錯了，請核對一下；有些服務也接受清單以外的別名。`,
     notReady: (errors) => `AI 功能暫時無法使用：${errors}`,
     keyMissing: "請輸入 API 金鑰。僅本次使用的金鑰會在重新啟動或更新後清除。",
-    connected: (feature, model, reply, truncated) => `${feature}（${model}）連線正常，回覆「${reply}」${truncated ? "（回覆被截斷）" : ""}`,
+    connected: (feature, model, reply, truncated) =>
+      !truncated && reply === "可用"
+        ? `${feature}（${model}）連線正常。`
+        : `${feature}（${model}）回傳了「${reply}」${truncated ? "（回覆已截斷）" : ""}。`,
     testFailed: (feature, reason) => `${feature}：${reason}`,
     rememberAfterSave: "點選「儲存」以後，金鑰才會記在這台電腦上。",
     rememberOff: "已不再記住金鑰：這台電腦上存的那份已刪除，金鑰只留在這次瀏覽器工作階段裡。",
