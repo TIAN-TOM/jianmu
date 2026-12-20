@@ -2,6 +2,7 @@
 // 换语言和刷新都重新列轨；一次读取一个读取环境，只用这次核对过的视频信息；本机已有的内容不登录也照常用。
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createClearGuard } from "../../../../../src/core/clear-guard.ts";
 import { describe, errorCopy } from "../../../../../src/core/errors.ts";
 import type { CaptionTrack, Chapter, SiteResult } from "../../../../../src/sites/types.ts";
 import { deferred } from "../../../../helpers/deferred.ts";
@@ -35,6 +36,26 @@ test("读到了视频信息、或者请求没带标签页，就不去读标签�
   const noTab = harness({ site: { videoInfo: () => failed("NEED_LOGIN") } });
   await noTab.service.get(REF, { mode: "full" });
   assert.deepEqual(noTab.titleReads, []);
+});
+
+test("等平台或标签页回话时清除本机数据：不再查标题，已经查的也不交出去", async () => {
+  for (const clearFirst of [true, false]) {
+    const guard = createClearGuard();
+    const h = harness({
+      guard,
+      site: { videoInfo: async () => {
+        if (clearFirst) await guard.clear("all", () => undefined);
+        return failed("NETWORK");
+      } },
+      tabTitles: { get [TAB]() {
+        void guard.clear("all", () => undefined);
+        return "旧标题";
+      } },
+    });
+    const result = await h.service.get(REF, { mode: "full", tabId: TAB });
+    assert.deepEqual(result, { ok: false, code: "NETWORK" });
+    assert.deepEqual(h.titleReads, clearFirst ? [] : [TAB]);
+  }
 });
 
 test("字幕文件被限流：不试下一条、不重新列轨，服务自己也不重发", async () => {

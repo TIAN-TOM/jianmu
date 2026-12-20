@@ -31,6 +31,7 @@ export interface StudyBackgroundOptions {
   readonly grantedOrigins?: readonly string[];
   /** tabs.get 回的标题。 */
   readonly tabTitles?: Readonly<Record<number, string>>;
+  readonly urlTabs?: Readonly<Record<number, string>>;
 }
 
 export function studyBackground(options: StudyBackgroundOptions = {}) {
@@ -46,6 +47,7 @@ export function studyBackground(options: StudyBackgroundOptions = {}) {
     ...(options.tabReply ? { tabReply: options.tabReply } : {}),
     ...(options.panelOpenRefused ? { panelOpenRefused: true } : {}),
     ...(options.tabTitles ? { tabTitles: options.tabTitles } : {}),
+    ...(options.urlTabs ? { urlTabs: options.urlTabs } : {}),
   });
   const logged: unknown[][] = [];
   const deps = fake.deps({ warn: (...args: unknown[]) => void logged.push(args), error: (...args: unknown[]) => void logged.push(args) });

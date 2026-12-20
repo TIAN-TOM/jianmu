@@ -29,7 +29,7 @@ const answering = (request: SentRequest) =>
 
 function background(
   handler: (request: SentRequest) => ReturnType<typeof chatReply> = answering,
-  options: { readonly panelOpenRefused?: boolean; readonly grantedOrigins?: readonly string[]; readonly tabTitles?: Readonly<Record<number, string>> } = {},
+  options: { readonly panelOpenRefused?: boolean; readonly grantedOrigins?: readonly string[]; readonly tabTitles?: Readonly<Record<number, string>>; readonly urlTabs?: Readonly<Record<number, string>> } = {},
 ) {
   return studyBackground({ handler, tabReply: capture, ...options });
 }
@@ -79,7 +79,7 @@ const TUBE: VideoKey = videoKey({ platform: "youtube", videoId: "tube-sample" })
 const TUBE_GRANT = [`${TUBE_ORIGIN}/*`];
 
 test("YouTube 的播放页图标同样收：先打开侧边栏，不向平台核对、不读字幕，只发画面，标题用标签页的", async () => {
-  const bg = background(undefined, { grantedOrigins: TUBE_GRANT, tabTitles: { [TAB]: "样例观看页的标题" } });
+  const bg = background(undefined, { grantedOrigins: TUBE_GRANT, tabTitles: { [TAB]: "样例观看页的标题" }, urlTabs: { [TAB]: tubeUrl() } });
   const here = await bg.send<FrameHereView>("frame.explainHere", { video: TUBE }, senders.content(tubeUrl(), TAB));
   assert.deepEqual(here, { ok: true, value: { opened: true } });
   assert.deepEqual(bg.fake.calls.panelOpens, [3]);
@@ -97,6 +97,14 @@ test("YouTube 的播放页图标同样收：先打开侧边栏，不向平台核
   // 地址上的视频和消息里的对不上就拒。
   const other = videoKey({ platform: "youtube", videoId: "tube-other" });
   assert.deepEqual(await bg.send("frame.explainHere", { video: other }, senders.content(tubeUrl(), TAB)), FORBIDDEN);
+});
+
+test("解释画面时标签页已在导航：即使截图仍对应原视频，也不能把新标题发给模型", async () => {
+  const bg = background(undefined, { grantedOrigins: TUBE_GRANT, tabTitles: { [TAB]: "另一条视频的标题" }, urlTabs: { [TAB]: tubeUrl("tube-other") } });
+  await bg.send("frame.explainHere", { video: TUBE }, senders.content(tubeUrl(), TAB));
+  const entry = await finished(bg);
+  assert.equal(entry.state, "done", "截图替身仍然返回原视频");
+  assert.ok(bg.ai.posts().every((request) => !JSON.stringify(request.body).includes("另一条视频的标题")));
 });
 
 test("没授权 YouTube 时，残留的内容脚本点图标不收，不截、不发", async () => {
