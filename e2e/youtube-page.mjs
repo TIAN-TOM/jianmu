@@ -7,7 +7,7 @@
 // 文字稿入口在页面上有两份：简介里一份，一直关着的简介面板里一份；点了后面那份，页面记一笔，测试据此判点错了。
 // 新式面板的页面另有播放器自己的数据：字幕轨列表和默认音轨里的默认字幕轨，交给页面主世界的小桥读。
 // 另有一个入口晚出来的视频：简介里起初没有文字稿入口，测试叫页面过一会儿再放上去，扮演页面还在加载。
-// 另有一个页面上没有文字稿的视频：播放器上有字幕按钮，点开时播放器自己取回带时间轴的字幕，页面记下取了几次、按钮现在开没开。
+// 没有文字稿的样例由播放器自己取回带时间轴的字幕，覆盖文本、浏览器已解析的对象和 WebVTT。页面记下取了几次、按钮现在开没开。
 // 另有一个确实没有字幕的视频：没有文字稿入口、没有字幕按钮，播放器数据说能正常播、没有字幕轨，卡片据此说没有字幕。
 // 卡片上生成的样例播放器同样说能正常播、列表为空，但页面提供了文字稿。别的视频不说能不能正常播。
 // 播放器右边有一栏：上面是装侧栏面板（文字稿在里面）的一层，下面是推荐视频。页面上另有一个按钮扮演窗口变窄，
@@ -28,6 +28,8 @@ export const TUBE_VIDEOS = Object.freeze({
   jmTube00008: { layout: "modern", lateEntry: true, title: "样例入口晚出来的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["late line one", "late line two"] },
   jmTube00009: { layout: "modern", playerOnly: true, title: "样例只有播放器字幕的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: ["player line one", "player line two", "player line three"] },
   jmTube00010: { layout: "modern", noCaptions: true, lateEntry: true, title: "样例没有字幕的视频", author: "样例频道", channel: "@sample.channel", label: "", lines: [] },
+  jmTube00011: { layout: "modern", playerOnly: true, jsonObject: true, title: "样例播放器直接接收字幕对象", author: "样例频道", channel: "@sample.channel", label: "", lines: ["object line one", "object line two", "object line three"] },
+  jmTube00012: { layout: "modern", playerOnly: true, webVtt: true, title: "样例播放器返回 WebVTT", author: "样例频道", channel: "@sample.channel", label: "", lines: ["vtt line one", "vtt line two", "vtt line three"] },
 });
 
 /** 播放器取字幕的路径和它回的正文：一个只管位置的事件、每句一个事件（第二句分成几个片段）、夹着只含换行的事件。 */
@@ -56,6 +58,8 @@ export const TUBE_PLAYER_TRACKS = Object.freeze({
   jmTube00004: { tracks: [AUTO_EN], audioTracks: [{}] },
   jmTube00005: { tracks: [HUMAN_EN, AUTO_EN], audioTracks: [{}] },
   jmTube00009: { tracks: [HUMAN_EN, AUTO_EN], audioTracks: [{ defaultCaptionTrackIndex: 0, hasDefaultTrack: true }] },
+  jmTube00011: { tracks: [HUMAN_EN], audioTracks: [{}] },
+  jmTube00012: { tracks: [HUMAN_EN], audioTracks: [{}] },
 });
 export const TUBE_TRACK_ADDRESS = "/e2e-never-read-track";
 
@@ -197,7 +201,7 @@ function classicPageHtml(id) {
  * 旧面板和新式面板的空壳都关着留在页面上。段落的时间、给读屏的一句和正文各占一块。
  * 入口晚出来的视频起初简介里没有入口，页面上的 e2eShowEntryLater(毫秒) 过这么久再放上去。
  * 只有播放器字幕的视频页面上没有入口也没有文字稿面板的空壳（只留一个不带标记的关着的面板），播放器上多一个字幕按钮。
- * @param {string} id @param {{ layout: string, lateEntry?: boolean, playerOnly?: boolean, noCaptions?: boolean, emptyPlayerTracks?: boolean, missingTitle?: boolean, title: string, author: string, channel: string, lines: readonly string[] }} video
+ * @param {string} id @param {{ layout: string, lateEntry?: boolean, playerOnly?: boolean, jsonObject?: boolean, noCaptions?: boolean, emptyPlayerTracks?: boolean, missingTitle?: boolean, title: string, author: string, channel: string, lines: readonly string[] }} video
  */
 function modernPageHtml(id, video) {
   const chapters = video.layout === "chapters";
@@ -292,7 +296,7 @@ function modernPageHtml(id, video) {
     document.body.dataset.e2eCaptionFetches = String(Number(document.body.dataset.e2eCaptionFetches ?? 0) + 1);
     const request = new XMLHttpRequest();
     request.open("GET", ${JSON.stringify(TUBE_CAPTION_PATH)} + "?v=" + ${JSON.stringify(id)} + "&lang=en&xorb=2&xobt=3");
-    request.responseType = "text";
+    request.responseType = ${JSON.stringify(video.jsonObject ? "json" : "text")};
     request.send();
   });
   const panel = document.getElementById("e2e-open-panel");

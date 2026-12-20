@@ -21,6 +21,7 @@ class FakeRequest {
   readyState = 0;
   status = 0;
   responseType = "";
+  response?: unknown;
   body = "";
   opened: unknown[] = [];
   private listeners = new Map<string, Set<() => void>>();
@@ -73,6 +74,47 @@ test("认得取字幕的请求：视频、语言、自动生成、机器翻译�
   for (const bad of [`/api/other?v=${ID}&lang=en`, `https://sample.example/api/timedtext?v=${ID}&lang=en`, address("lang=en"), address(`v=${ID}`), address(`v=${ID}&lang=en&tlang=%20`), address("v=bad id&lang=en")]) {
     assert.equal(captionSourceOf(bad, ORIGIN), null, bad);
   }
+});
+
+test("同一请求里视频、语言、翻译目标或来源出现多个值：不拿第一个值认领", () => {
+  for (const extra of [`v=${OTHER}`, "lang=ja", "kind=asr&kind=cc", "tlang=fr&tlang=de"]) {
+    assert.equal(captionSourceOf(address(`v=${ID}&lang=en&${extra}`), ORIGIN), null);
+  }
+});
+
+test("播放器直接接收 JSON 对象时，只留字幕时间和正文，不带多余的字段或请求地址", () => {
+  const w = pageWith();
+  const stop = startCaptionCatch(w.scope);
+  w.request(address(`v=${ID}&lang=en&sig=sample-secret`), "", (request) => {
+    request.responseType = "json";
+    request.response = {
+      extra: "不应保留",
+      events: [{ tStartMs: 0, opaque: "不应保留", segs: [{ utf8: "sample", other: "不应保留" }] }],
+    };
+  });
+  assert.equal(askPlayerCaption(w.document, ID, TOKEN)?.text, BODY);
+  assert.equal(FakeRequest.sent.length, 1);
+  stop();
+});
+
+test("播放器复用同一个请求对象或中途撤权时，不能把新正文认作上一条视频的字幕", () => {
+  const w = pageWith();
+  const stop = startCaptionCatch(w.scope);
+  const request = new w.Request();
+  request.open("GET", address(`v=${ID}&lang=en`));
+  request.send();
+  request.open("GET", address(`v=${OTHER}&lang=en`));
+  request.send();
+  request.finish(200, BODY);
+  assert.equal(askPlayerCaption(w.document, ID, TOKEN), null);
+  assert.equal(askPlayerCaption(w.document, OTHER, TOKEN)?.videoId, OTHER);
+  request.open("GET", address(`v=${ID}&lang=en`));
+  switchCaptionCatch(w.document, false);
+  switchCaptionCatch(w.document, true);
+  request.send();
+  request.finish(200, BODY);
+  assert.equal(askPlayerCaption(w.document, ID, TOKEN), null);
+  stop();
 });
 
 test("接住页面自己取回的字幕，只记那几项，不记地址和别的参数；页面的请求照常发出、参数原样", () => {

@@ -1,13 +1,10 @@
 // 把播放器取回的带时间轴的字幕正文解析成一句一句：开始的秒数和文字。纯逻辑，不碰页面。
 // 没有文字、只有空白或换行的事件丢掉，同一事件的几个片段拼成一句；时间往回走、条数或字数超过上限的整份不用；读不懂返回 null，不抛。
 // 只从读播放器字幕的那个模块引用，顶层只放字面量和函数：构建开关关着时整个模块不进包。
-import { appendCue } from "./page/panel-types.ts";
+import { appendCue, type PanelCue } from "./page/panel-types.ts";
 import { fields } from "./page/values.ts";
 
-export interface CaptionLine {
-  readonly start: number;
-  readonly text: string;
-}
+export type CaptionLine = PanelCue;
 
 export interface CaptionJsonLimits {
   readonly cues: number;

@@ -22,16 +22,18 @@ export type PanelState = "ready" | "closed" | "reopen" | "loading" | "stale" | "
 export interface PanelCue {
   readonly start: number;
   readonly text: string;
+  /** 只有播放器返回的字幕明确给了结束时间时才有。面板快照里不接收这个值。 */
+  readonly duration?: number;
 }
 
 /** 两路字幕用同一单条上限。超长的一句接着写在同一时间点，保留原文，不把一个字符拆开。 */
-export function appendCue(cues: PanelCue[], { start, text }: PanelCue, limits: { readonly cueText: number; readonly cues: number }): boolean {
+export function appendCue(cues: PanelCue[], { start, text, duration }: PanelCue, limits: { readonly cueText: number; readonly cues: number }): boolean {
   for (let offset = 0; offset < text.length;) {
     if (cues.length >= limits.cues) return false;
     let end = Math.min(text.length, offset + limits.cueText);
     if (end < text.length && (text.codePointAt(end - 1) ?? 0) > 0xffff) end -= 1;
     if (end <= offset) return false;
-    cues.push({ start, text: text.slice(offset, end) });
+    cues.push({ start, text: text.slice(offset, end), ...(duration === undefined ? {} : { duration }) });
     offset = end;
   }
   return true;
@@ -119,6 +121,11 @@ export const LANG_CODE = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/;
 // 字幕的最后一句可以比视频时长晚这么一点，再晚就不是这个视频的。
 export const END_SLACK_SEC = 5;
 
+/** 带结束时间的字幕可能相互重叠，不能只检查最后一句。 */
+export function beyondDuration(cues: readonly PanelCue[], durationSec: number): boolean {
+  return durationSec > 0 && cues.some((cue) => cue.start + (cue.duration ?? 0) > durationSec + END_SLACK_SEC);
+}
+
 const isText = (value: unknown, max: number): value is string => typeof value === "string" && value.length <= max;
 const isSeconds = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= PANEL_LIMITS.seconds;
 const isCount = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -182,7 +189,7 @@ export function panelSnapshotOf(value: unknown): PanelSnapshot | null {
   const cues = cuesOf(value.cues);
   if (!info || !cues) return null;
   if ((state === "ready") !== cues.length > 0) return null;
-  if (info.durationSec > 0 && (cues.at(-1)?.start ?? 0) > info.durationSec + END_SLACK_SEC) return null;
+  if (beyondDuration(cues, info.durationSec)) return null;
   return { videoId, state: state as PanelState, stamp, label, cues, info, player: playerTracksOf(value.player) };
 }
 
