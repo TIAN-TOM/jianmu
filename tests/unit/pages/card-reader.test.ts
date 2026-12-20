@@ -137,3 +137,29 @@ test("清缓存时问答页签重读本机仍保存的历史，清除前的在�
   await nextTurn();
   assert.deepEqual(reader.history.value.map((entry) => entry.createdAt), [2]);
 });
+
+test("翻译或整理过程中保留字幕源和停止入口。停止后才可切换或导入", async () => {
+  const { reader, fake } = setup();
+  fake.reply("card.transcript", () => ({ ok: true, value: transcript("first") }));
+  await reader.read();
+  reader.languages.choose("tidy");
+  fake.ports[0]!.push({ type: "translate.done", state: "completed", totalBatches: 0, failedBatches: 0, target: "tidy", pending: 1, fingerprint: "first" });
+  reader.languages.arm(true, 1000);
+  reader.languages.confirm(true, undefined, 1600);
+  const port = fake.ports[1]!;
+  assert.equal(reader.sourceBusy(), true);
+  await reader.read("en");
+  await reader.changeFile(new File(["abc"], "captions.srt"));
+  await reader.changeFile(null);
+  assert.equal(fake.attempts("card.transcript"), 1);
+  assert.equal(fake.attempts("imports.remove"), 0);
+  assert.equal(fake.attempts("imports.add"), 0);
+  assert.equal(port.closedByPage, false);
+  reader.show("overview");
+  reader.languages.tidy.stop();
+  assert.equal(reader.sourceBusy(), true);
+  port.push({ type: "translate.done", state: "canceled", totalBatches: 0, failedBatches: 0 });
+  assert.equal(reader.sourceBusy(), false);
+  await reader.read("en");
+  assert.equal(fake.attempts("card.transcript"), 2);
+});

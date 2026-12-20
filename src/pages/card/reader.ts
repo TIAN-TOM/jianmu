@@ -8,6 +8,7 @@ import type { CardTranscriptRequest, TranscriptView } from "../../shared/message
 import type { PageApi } from "../shared/api.ts";
 import { downloadFile } from "../shared/download.ts";
 import { learningExport } from "../sidepanel/files.ts";
+import { createCardLanguages } from "./languages.ts";
 import { createCardNotes, readAllCardNotes } from "./notes-pane-model.ts";
 import type { CardView } from "./view.ts";
 import type { UiLang } from "../shared/ui-lang.ts";
@@ -25,6 +26,7 @@ export type Draft = { atSec: number | null; text: string; id: number };
 
 export function createReader({ api, video, position, onTranscript }: ReaderSource, language: () => UiLang) {
   const section = signal<Section>("overview");
+  const languages = createCardLanguages(api, video);
   const notesModel = createCardNotes({ api, video, position });
   let stopNotes: (() => void) | undefined;
   const transcript = signal<TranscriptView | null>(null);
@@ -49,6 +51,11 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
   let alive = true;
   let visited = false;
 
+  function clearTranscript() {
+    languages.bind(null);
+    transcript.value = null;
+  }
+
   async function load(req: CardTranscriptRequest) {
     const request = ++readId;
     reading.value = true;
@@ -57,15 +64,16 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
     if (!alive || request !== readId) return;
     reading.value = false;
     if (!reply.ok) {
-      if (req.mode === "local") transcript.value = null;
+      if (req.mode === "local") clearTranscript();
       if (reply.code !== "NOT_CACHED") readError.value = reply;
       return;
     }
     if (reply.value.video !== video || reply.value.transcript.ref.video !== video) {
-      transcript.value = null;
+      clearTranscript();
       readError.value = { ok: false, code: "VIDEO_CHANGED" };
       return;
     }
+    languages.bind(reply.value.transcript.ref.fingerprint);
     transcript.value = reply.value;
     onTranscript(reply.value);
   }
@@ -80,8 +88,11 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
     history.value = reply.ok ? reply.value.entries.filter((item) => item.video === video).sort((a, b) => b.createdAt - a.createdAt) : [];
   }
 
+  // 模型任务尚未结束时保留当前字幕源，用户能随时查看进度或停止。
+  const sourceBusy = () => changing.value || reading.value || !!languages.running();
+
   async function changeFile(file: File | null) {
-    if (!alive || changing.peek() || reading.peek()) return;
+    if (!alive || sourceBusy()) return;
     const request = ++fileId;
     changing.value = true;
     fileError.value = "";
@@ -101,7 +112,7 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
         fileError.value = describe(reply.code, reply.detail, language());
         return;
       }
-      transcript.value = null;
+      clearTranscript();
       await local();
     } catch {
       if (alive && request === fileId) fileError.value = describe("UNSUPPORTED_FILE", undefined, language());
@@ -111,6 +122,7 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
   }
 
   function show(next: Section) {
+    if (next !== "transcript") languages.disarm();
     section.value = next;
     // 换页签不向平台读取，也不发起模型任务。
     if (next === "transcript" && !reading.peek() && !transcript.peek()) {
@@ -127,7 +139,7 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
       api.on("transcript.changed", (message) => {
         if (message.video !== video) return;
         ++readId;
-        transcript.value = null;
+        clearTranscript();
         reading.value = false;
         readError.value = null;
         if (visited && !changing.peek()) void local();
@@ -144,7 +156,7 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
         ++exportId;
         exporting.value = false;
         exportFailed.value = false;
-        transcript.value = null;
+        clearTranscript();
         readError.value = null;
         reading.value = false;
         fileError.value = "";
@@ -164,6 +176,7 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
     ];
     return () => {
       alive = false;
+      clearTranscript();
       stopNotes?.();
       stopNotes = undefined;
       ++exportId;
@@ -177,8 +190,8 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
     };
   }
   return {
-    section, notesModel, transcript, reading, readError, history, historyReady, historyError, changing, fileError, note, question, suggested,
-    show, listen, readHistory, changeFile, sourceAt, exporting, exportFailed,
+    section, notesModel, languages, transcript, reading, readError, history, historyReady, historyError, changing, fileError, note, question, suggested,
+    show, listen, sourceBusy, readHistory, changeFile, sourceAt, exporting, exportFailed,
     async exportStudy(view: CardView) {
       if (!alive || exporting.peek() || view.task) return;
       const request = ++exportId;
@@ -208,7 +221,7 @@ export function createReader({ api, video, position, onTranscript }: ReaderSourc
       show("transcript");
     },
     read(lang?: string) {
-      if (!alive || reading.peek() || changing.peek()) return;
+      if (!alive || sourceBusy()) return;
       visited = true;
       fileError.value = "";
       return load({ video, mode: "read", ...(lang ? { lang } : {}) });

@@ -557,8 +557,22 @@ async function cardReadFlow(launcher, panel, worker, windowId) {
   await clickCard(page, card, "tab-transcript");
   await until("返回字幕页签仍能看到本片原话", async () => (await textOf(card, ".reader-line")).includes(TUBE_VIDEOS[id].lines[0]));
   if (mock.requests.slice(before).some((r) => r.kind && r.kind !== "models")) throw new Error("只读字幕和切换页签却发了模型请求");
+  await evaluate(card, `(() => {
+    const select = document.querySelector(".reader-mode");
+    select.value = "tidy";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  })()`);
+  const original = await textOf(card, ".reader-line");
+  await clickCard(page, card, "reader-prepare");
+  await until("只展示整理说明", () => evaluate(card, 'document.getElementById("reader-cost")?.textContent.includes("API")'));
+  if (mock.requests.slice(before).some((entry) => entry.kind === "tidy")) throw new Error("确认前不该发送整理请求");
+  await new Promise((resolve) => setTimeout(resolve, 430));
+  await clickCard(page, card, "reader-languages-start");
+  await until("整理后的原话多了标点", async () => (await textOf(card, ".reader-line")).replaceAll("。", "") === original && (await textOf(card, ".reader-line")).includes("。"));
+  if (mock.requests.slice(before).filter((entry) => entry.kind === "tidy").length !== 1) throw new Error("单批次的整理应只发一次");
   await cdp.send("Browser.setWindowBounds", { windowId: browserWindow, bounds: { width: bounds.width, height: bounds.height } });
-  console.log("✓ 卡片只读本机，点读取才打开 YouTube 文字稿，读完自动收起，切换页签保留原文且没有模型请求");
+  console.log("✓ 卡片点读取才打开 YouTube 文字稿，读完自动收起。切换页签无模型请求，确认整理后才发出一批");
 }
 
 /** 卡片上点「生成概览」：本机还没有字幕，简幕经这个视频页替用户点开文字稿读完、关上，再生成，结论摆在卡片上。 */

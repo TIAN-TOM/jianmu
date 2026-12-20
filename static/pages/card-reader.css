@@ -377,3 +377,93 @@
     text-underline-offset: 0.18em;
   }
 }
+
+/* 搜索和显示方式共用第二行，选轨和文件菜单保留在第一行。 */
+.reader-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+
+.reader-filter .reader-mode {
+  width: 5.25em;
+  field-sizing: fixed;
+  padding-inline-start: var(--space-2);
+}
+
+:lang(en) .reader-filter .reader-mode {
+  width: 7.95em;
+}
+
+.reader-filter .reader-search {
+  min-width: 0;
+}
+
+.reader-matches {
+  font-size: var(--fs-meta);
+  color: var(--text-muted);
+}
+
+.reader-line-extra {
+  display: block;
+  color: var(--text-muted);
+  margin-top: var(--space-1);
+}
+
+.reader-language {
+  display: flex;
+  gap: var(--space-1) var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+  color: var(--text-muted);
+}
+
+.reader-language > [role="alert"] {
+  max-height: 7rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.reader-language .reader-begin {
+  font-weight: var(--fw-semibold);
+  background: var(--bg-active);
+}
+
+.reader-language-confirm {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  color: var(--text);
+  justify-content: flex-end;
+}
+
+.reader-language-confirm p {
+  width: 100%;
+  line-height: var(--lh-body);
+}
+
+.reader-language-confirm .button {
+  font-size: var(--fs-meta);
+}
+
+.reader-translating {
+  justify-content: flex-start;
+  flex: none;
+}
+
+.reader-nav + .reader-translating {
+  padding: var(--space-2) var(--card-pad);
+  border-bottom: 1px solid var(--border);
+}
+
+.reader-translating button {
+  margin-inline-start: auto;
+}
+
+.reader-done {
+  font-variant-numeric: tabular-nums;
+}

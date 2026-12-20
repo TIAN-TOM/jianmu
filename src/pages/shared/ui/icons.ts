@@ -45,6 +45,7 @@ export const ICONS = Object.freeze({
   chapters: [path("M2.5 3.5h.2M2.5 8h.2M2.5 12.5h.2", { weight: 2 }), path("M6 3.5h7.5M6 8h7.5M6 12.5h5")],
   refresh: [path("M13.5 6A5.8 5.8 0 1 0 13 11M13.5 2.2V6H9.7")],
   stack: [rect(1.5, 2, 10, 9, 1.5), path("M5 14h8a1.5 1.5 0 0 0 1.5-1.5V6")],
+  files: [path("M4 1.5h5l3.5 3.6v8.4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1Z"), path("M8.8 2v3.4H12M5.6 8.3h4.3m-4.3 3h3")],
   download: [path("M8 1.8v8m-3.2-3.1L8 9.9l3.2-3.2M2.2 10.5v2a1.3 1.3 0 0 0 1.3 1.3h9a1.3 1.3 0 0 0 1.3-1.3v-2")],
   upload: [path("M8 10V2m-3.2 3.2L8 2l3.2 3.2M2.2 10.5v2a1.3 1.3 0 0 0 1.3 1.3h9a1.3 1.3 0 0 0 1.3-1.3v-2")],
   panel: [rect(1.5, 2.5, 13, 11, 1.75), path("M9.5 2.5v11")],
