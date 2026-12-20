@@ -87,7 +87,7 @@ test("空响应的诊断：英文说明挂在不可枚举的 messageEn 上，可
   }
   // 服务自己给了失败说明：原话照带，前面按各自的语言说明这是服务说的。
   const said = PROVIDER.diagnoseEmptyResponse(PROTOCOLS.RESPONSES, { status: "failed", error: { message: "backend exploded" }, output: [] });
-  assert.equal(said.message, "模型生成失败，服务说：backend exploded");
+  assert.equal(said.message, "模型生成失败，服务返回：backend exploded");
   assert.equal(said.messageEn, "The model couldn't generate a reply. The service said: backend exploded");
   assert.equal(said.messageHant, PROVIDER.providerText("zh-Hant").generationFailedWith("backend exploded"));
 });
@@ -112,7 +112,7 @@ test("按状态码归类的回执：英文按同一个码写，不传语言和�
   assert.equal(checkBoth(httpError(429), "429").error, "RATE_LIMITED");
   assert.equal(checkBoth(httpError(503, "overloaded"), "503").message, "The AI service is busy or having problems (HTTP 503). Try again later.");
   // 中转站自己的说明照原样附在后面。
-  assert.equal(checkBoth(httpError(500, "model gpt-x not configured"), "500").message, "The AI service ran into an error (HTTP 500): model gpt-x not configured");
+  assert.equal(checkBoth(httpError(500, "model gpt-x not configured"), "500").message, "The AI service returned an error (HTTP 500): model gpt-x not configured");
   assert.equal(checkBoth(Object.assign(new Error("x"), { code: "TASK_CANCELED" }), "取消").message, "The task was cancelled.");
   assert.equal(checkBoth(new Error(""), "空").message, "The AI request failed.");
   // 协议层只写了状态码的说法，换成英文；服务的原话照原样。

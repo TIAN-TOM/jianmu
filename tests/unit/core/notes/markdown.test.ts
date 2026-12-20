@@ -289,7 +289,7 @@ test("概览缺块时学习稿注明内容不完整，列出缺失时段和原�
   assert.ok(noticeAt > 0, markdown);
   assert.ok(noticeAt < markdown.indexOf("## 核心结论"), "不完整的提示放在最前面");
   assert.match(markdown, /> - 10:00–19:30：服务限流了/);
-  assert.match(markdown, /\*这条结论只基于概览里已有的部分[\s\S]+## 原片回看建议\n\n\*\*信息不足\*\*/);
+  assert.match(markdown, /\*这条结论仅根据已完成的概览整理，未涵盖缺失的片段[\s\S]+## 原片回看建议\n\n\*\*信息不足\*\*/);
 
   const complete = learning({
     videoKey: KEY_A,

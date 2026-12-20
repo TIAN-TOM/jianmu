@@ -9,11 +9,13 @@ import { formatDuration } from "../../core/transcript/seconds.ts";
 import { OFFICIAL_SUBTITLE_LABEL, sourceLabel } from "../../core/transcript/sources.ts";
 import type { TranscriptView } from "../../shared/messages/transcript.ts";
 import { readsOnClick } from "./transcript.ts";
+import { playerNote } from "../shared/youtube-read-text.ts";
 import { openReadHint } from "./open-transcript.ts";
 
 const manualReadHint = (lang: UiLang): string => panelTextOf(lang).transcript.manualReadHint;
 // 关掉代开开关的构建里没有代开文字稿，说明让用户自己打开。
-const readHint = FEATURE_YOUTUBE_OPEN_PANEL ? openReadHint : manualReadHint;
+const panelHint = FEATURE_YOUTUBE && FEATURE_YOUTUBE_OPEN_PANEL ? openReadHint : manualReadHint;
+const readHint = (lang: UiLang): string => panelHint(lang) + (FEATURE_YOUTUBE && FEATURE_YOUTUBE_CAPTION_CATCH ? playerNote(lang) : "");
 import { Button } from "../shared/ui/button.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
 import { ServiceSaid } from "../shared/ui/notice.tsx";

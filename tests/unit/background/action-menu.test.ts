@@ -43,7 +43,7 @@ test("安装时建三项，只放在工具栏图标的菜单里，勾选按当�
     [
       [ACTION_MENU.triage, "稍后再看速览", "normal", ["action"]],
       [ACTION_MENU.inPageCard, "在视频右侧显示总结卡片", "checkbox", ["action"]],
-      [ACTION_MENU.autoOverview, "打开时生成概览（花 API 额度）", "checkbox", ["action"]],
+      [ACTION_MENU.autoOverview, "打开时生成概览（消耗 API 额度）", "checkbox", ["action"]],
     ],
   );
   for (const id of Object.values(ACTION_MENU)) assert.match(id, /^jianmu-/);
@@ -200,8 +200,8 @@ function setupIn(settings: Record<string, unknown>, uiLanguage: string) {
   return { fake, app, titles };
 }
 
-const ZH_TITLES = ["稍后再看速览", "在视频右侧显示总结卡片", "打开时生成概览（花 API 额度）"];
-const HANT_TITLES = ["稍後再看速覽", "在影片右側顯示總結卡片", "開啟時產生概覽（花 API 額度）"];
+const ZH_TITLES = ["稍后再看速览", "在视频右侧显示总结卡片", "打开时生成概览（消耗 API 额度）"];
+const HANT_TITLES = ["稍後再看速覽", "在影片右側顯示總結卡片", "開啟時產生概覽（消耗 API 額度）"];
 
 test("菜单的文字：选英文就是英文，选繁体或跟随繁体的浏览器是繁体，跟随浏览器时看浏览器的界面语言，没给界面语言按中文", async () => {
   for (const [language, uiLanguage, expected] of [["zh-Hant", "en-AU", HANT_TITLES], ["auto", "zh-TW", HANT_TITLES], ["auto", "zh-HK", HANT_TITLES]] as const) {

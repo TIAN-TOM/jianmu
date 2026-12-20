@@ -740,7 +740,7 @@ test("模型服务的失败带上服务的原话；鉴权失败、取消不带",
   assert.deepEqual(AI.aiFailure(http(404, "model sample-old was retired, use sample-new"), "zh"), {
     ok: false,
     code: "MODEL_OR_ENDPOINT_NOT_FOUND",
-    detail: "服务返回 404，多半是模型名写错或 API 地址不对，请到设置页核对。",
+    detail: "服务返回 404，多半是模型名或 API 地址不对，请到设置页核对。",
     said: "model sample-old was retired, use sample-new",
   });
   assert.equal(AI.aiFailure(http(400, "unsupported parameter: sample"), "zh").said, "unsupported parameter: sample", "认不出的错误也带原话");
@@ -772,7 +772,7 @@ test("错误链：挂着繁体说明的错误经回执和结果出来是繁体�
   assert.equal(JSON.stringify({ ...error }), before);
   assert.equal(error.message, text.message);
   // 只写了状态码的那句简体也认得出，换成繁体。
-  assert.equal(AI.aiFailure(Object.assign(new Error("x"), { status: 404 }), "zh-Hant").detail, "服務傳回 404，多半是模型名稱寫錯或 API 網址不對，請到設定頁核對。");
+  assert.equal(AI.aiFailure(Object.assign(new Error("x"), { status: 404 }), "zh-Hant").detail, "服務傳回 404，多半是模型名稱或 API 網址不對，請到設定頁核對。");
 });
 
 test("设置页拉模型列表、测试连接失败时的说明跟着语言设置：选英文是英文，不选还是原来的中文", async () => {

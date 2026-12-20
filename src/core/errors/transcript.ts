@@ -10,23 +10,23 @@ export type TranscriptErrorCode =
   | "UNSUPPORTED_FILE"
   | "CACHE_WRITE_FAILED";
 
-const NOT_IMPORTED = "没有导入，原来的字幕没动。";
+const NOT_IMPORTED = "这次未导入字幕，原来的字幕不受影响。";
 const OTHER_FILE = "换一个 SRT 或 VTT 字幕文件再导入。";
 
 export const TRANSCRIPT_ERROR_TEXT: Readonly<Record<TranscriptErrorCode, ErrorCopy>> = {
-  NOT_CACHED: { cause: "这台电脑上还没有这个视频的字幕。", impact: "这次没有去视频网站读，不花额度。", next: "打开这个视频，让简幕先读一次字幕。" },
-  SUBTITLE_TRACK_MISSING: { cause: "没找到这条字幕轨。", impact: "这次没读到，也没发给模型，不花额度。", next: "换一种字幕语言，或者稍后再试。" },
-  SITE_UNSUPPORTED: { cause: "这个网站还不能读取字幕。", impact: "什么都没读。" },
+  NOT_CACHED: { cause: "这台电脑上还没有这个视频的字幕。", impact: "这次没有向视频网站请求字幕，也没有使用 API 额度。", next: "打开这个视频，让简幕先读一次字幕。" },
+  SUBTITLE_TRACK_MISSING: { cause: "没找到这条字幕轨。", impact: "这次没有读到字幕，也没有向模型发送内容或使用 API 额度。", next: "换一种字幕语言，或者稍后再试。" },
+  SITE_UNSUPPORTED: { cause: "简幕还不能读取这个网站的字幕。", impact: "这次没有读取字幕。" },
   SUBTITLE_MISMATCH: {
-    cause: "这条字幕的时间轴和视频时长对不上，可能不属于这个视频。",
-    impact: "简幕没有换上它，免得记到别的视频上。",
+    cause: "字幕时间与视频时长不符，字幕可能属于其他视频。",
+    impact: "简幕没有切换字幕，以免显示其他视频的内容。",
     next: "换回原来的语言，或者稍后再试。",
   },
   UNSUPPORTED_FILE: { cause: "只支持 .srt 和 .vtt 格式的字幕文件。", impact: NOT_IMPORTED, next: OTHER_FILE },
   CACHE_WRITE_FAILED: {
-    cause: "没能清掉缓存里原来的字幕，浏览器存储可能满了。",
-    impact: "这次没有改，字幕还是原来的。",
-    next: "到设置页点「清除缓存」腾出空间再试。",
+    cause: "未能清除缓存中的旧字幕，浏览器存储空间可能已满。",
+    impact: "原来的字幕不受影响。",
+    next: "请在设置页点击「清除缓存」腾出空间后重试。",
   },
 };
 
@@ -34,9 +34,9 @@ export const TRANSCRIPT_ERROR_TEXT: Readonly<Record<TranscriptErrorCode, ErrorCo
 const TRANSCRIPT_DETAILS = {
   UNSUPPORTED_FILE: {
     EMPTY_FILE: { cause: "字幕文件是空的。", impact: NOT_IMPORTED, next: OTHER_FILE },
-    FILE_TOO_LARGE: { cause: "字幕文件太大了（超过 2 MB），不像是字幕。", impact: NOT_IMPORTED, next: "确认选的是字幕文件，不是视频。" },
-    TOO_MANY_ENTRIES: { cause: "字幕条目太多了，不像是一个视频的字幕。", impact: NOT_IMPORTED, next: "确认选的是这一个视频的字幕文件。" },
-    NO_CUES: { cause: "没有从这个文件里读出字幕。只支持 SRT 和 VTT 格式的文本字幕。", impact: NOT_IMPORTED, next: "确认文件是文本字幕，不是图片字幕或别的格式。" },
+    FILE_TOO_LARGE: { cause: "字幕文件超过 2 MB 的导入上限。", impact: NOT_IMPORTED, next: "请改用不超过 2 MB 的字幕文件。" },
+    TOO_MANY_ENTRIES: { cause: "字幕文件超过 2 万条字幕的导入上限。", impact: NOT_IMPORTED, next: "请选择字幕条数较少的文件。" },
+    NO_CUES: { cause: "无法读取文件中的字幕。简幕支持 SRT 和 VTT 格式的文本字幕。", impact: NOT_IMPORTED, next: "请确认文件是文本字幕。简幕无法导入图片字幕。" },
   },
 } satisfies DetailTable<TranscriptErrorCode>;
 
@@ -49,18 +49,18 @@ const NOT_IMPORTED_EN = "Nothing was imported, and the existing subtitles haven'
 const OTHER_FILE_EN = "Choose a different SRT or VTT subtitle file and import it.";
 
 export const TRANSCRIPT_ERROR_TEXT_EN: Readonly<Record<TranscriptErrorCode, ErrorCopy>> = {
-  NOT_CACHED: { cause: "This computer doesn't have subtitles for this video yet.", impact: "Jianmu didn't go to the video site this time, so no API credit was used.", next: "Open this video so Jianmu can read its subtitles first." },
+  NOT_CACHED: { cause: "This computer doesn't have subtitles for this video yet.", impact: "Jianmu didn’t request subtitles from the video site or use any API credit.", next: "Open this video so Jianmu can read its subtitles first." },
   SUBTITLE_TRACK_MISSING: { cause: "This subtitle track couldn't be found.", impact: "Nothing was read or sent to the model, so no API credit was used.", next: "Choose a different subtitle language, or try again later." },
   SITE_UNSUPPORTED: { cause: "Jianmu can't read subtitles on this site yet.", impact: "Nothing was read." },
   SUBTITLE_MISMATCH: {
-    cause: "This subtitle track's timing doesn't match the video's length, so it may belong to a different video.",
-    impact: "Jianmu didn't switch to it, so it doesn't end up on the wrong video.",
+    cause: "The subtitle timing doesn’t match the video length. These subtitles may be for a different video.",
+    impact: "Jianmu didn’t switch subtitles, to avoid showing content from a different video.",
     next: "Switch back to the original language, or try again later.",
   },
   UNSUPPORTED_FILE: { cause: "Only .srt and .vtt subtitle files are supported.", impact: NOT_IMPORTED_EN, next: OTHER_FILE_EN },
   CACHE_WRITE_FAILED: {
     cause: "Jianmu couldn't remove the old subtitles from the cache. The browser's storage may be full.",
-    impact: "Nothing changed, and the subtitles are the same as before.",
+    impact: "The original subtitles are unchanged.",
     next: "Click “Clear cache” in settings to free up space, then try again.",
   },
 };
@@ -68,8 +68,8 @@ export const TRANSCRIPT_ERROR_TEXT_EN: Readonly<Record<TranscriptErrorCode, Erro
 export const TRANSCRIPT_DETAIL_TEXT_EN: SameDetails<typeof TRANSCRIPT_DETAILS> = {
   UNSUPPORTED_FILE: {
     EMPTY_FILE: { cause: "The subtitle file is empty.", impact: NOT_IMPORTED_EN, next: OTHER_FILE_EN },
-    FILE_TOO_LARGE: { cause: "The subtitle file is too large (over 2 MB) to be subtitles.", impact: NOT_IMPORTED_EN, next: "Make sure you chose a subtitle file, not the video." },
-    TOO_MANY_ENTRIES: { cause: "The file has too many entries to be subtitles for one video.", impact: NOT_IMPORTED_EN, next: "Make sure you chose the subtitle file for this video." },
-    NO_CUES: { cause: "No subtitles could be read from this file. Only text subtitles in SRT or VTT format are supported.", impact: NOT_IMPORTED_EN, next: "Make sure the file is text subtitles, not image-based subtitles or another format." },
+    FILE_TOO_LARGE: { cause: "The subtitle file exceeds the 2 MB import limit.", impact: NOT_IMPORTED_EN, next: "Choose a subtitle file that’s 2 MB or smaller." },
+    TOO_MANY_ENTRIES: { cause: "This file exceeds the limit of 20,000 subtitle entries.", impact: NOT_IMPORTED_EN, next: "Choose a file with fewer subtitle entries." },
+    NO_CUES: { cause: "No subtitles could be read from this file. Jianmu supports text subtitles in SRT or VTT format.", impact: NOT_IMPORTED_EN, next: "Check that the file contains text subtitles in SRT or VTT format." },
   },
 };

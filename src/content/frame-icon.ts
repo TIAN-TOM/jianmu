@@ -15,21 +15,21 @@ import type { ContentRuntime } from "./runtime.ts";
 
 const FRAME_ZH = {
   title: "解释当前画面",
-  panelHint: "结果在侧边栏：点浏览器工具栏上的简幕图标打开侧边栏查看。",
+  panelHint: "点击浏览器工具栏上的简幕图标，可在侧边栏查看结果。",
   sending: "发送中…",
-  tooMany: "点得太多了",
-  notSent: "没发出去",
+  tooMany: "点击太频繁",
+  notSent: "未发送",
   inPanel: "结果在侧边栏",
   clickIcon: "点简幕图标看结果",
   // 闪在图标旁边的短说法，完整说明放在悬停提示里。
   refusals: {
-    NO_VIDEO: { short: "没找到视频", long: "页面上没找到视频，不截。" },
-    AD_PLAYING: { short: "正在播广告", long: "正在播广告，等广告放完再截。" },
-    VIDEO_CHANGED: { short: "视频还在切换", long: "页面上的视频换了或者还在切换，不截。" },
-    FRAME_NOT_READY: { short: "画面还没好", long: "画面还没加载好，等视频出画面再截。" },
-    PROTECTED: { short: "画面受保护", long: "这个视频是加密播放，或者认不出是不是加密播放，不截。" },
-    CANVAS_TAINTED: { short: "读不到画面", long: "浏览器不让读这个视频的画面，不截。" },
-    NOT_FOREGROUND: { short: "不在前台", long: "视频页不在前台，切回来再截。" },
+    NO_VIDEO: { short: "没找到视频", long: "页面上没找到视频，所以没有截取画面。" },
+    AD_PLAYING: { short: "正在播广告", long: "正在播广告，等广告放完再试。" },
+    VIDEO_CHANGED: { short: "视频还在切换", long: "视频已更换或正在切换，这次没有截取画面。" },
+    FRAME_NOT_READY: { short: "画面加载中", long: "请等视频画面加载后再试。" },
+    PROTECTED: { short: "画面受保护", long: "视频已加密，或暂时无法确认是否加密，因此没有截取画面。" },
+    CANVAS_TAINTED: { short: "读不到画面", long: "浏览器限制读取视频画面，因此没有截取画面。" },
+    NOT_FOREGROUND: { short: "视频页不在前台", long: "请切回视频页再试。" },
   } satisfies Readonly<Record<FrameRefusal, { readonly short: string; readonly long: string }>>,
 };
 
@@ -39,18 +39,18 @@ const FRAME_EN: FrameIconText = {
   title: "Explain this frame",
   panelHint: "The result is in the side panel. Click the Jianmu icon in the browser toolbar to open it.",
   sending: "Sending…",
-  tooMany: "Too many clicks",
+  tooMany: "Try again shortly",
   notSent: "Not sent",
   inPanel: "Result in side panel",
   clickIcon: "Click the Jianmu icon",
   refusals: {
     NO_VIDEO: { short: "No video found", long: "No video found on the page, so nothing was captured." },
     AD_PLAYING: { short: "Ad playing", long: "An ad is playing. Wait for it to finish, then try again." },
-    VIDEO_CHANGED: { short: "Video still switching", long: "The video on the page changed or is still switching, so nothing was captured." },
-    FRAME_NOT_READY: { short: "Frame not ready", long: "The frame hasn't loaded yet. Wait until the video shows a picture." },
+    VIDEO_CHANGED: { short: "Switching videos", long: "The video changed or is still loading, so nothing was captured." },
+    FRAME_NOT_READY: { short: "Frame not ready", long: "Wait for the video to load, then try again." },
     PROTECTED: { short: "Frame is protected", long: "This video is encrypted, or Jianmu can't tell whether it is, so nothing was captured." },
     CANVAS_TAINTED: { short: "Can't read frame", long: "The browser won't let Jianmu read this video's frames, so nothing was captured." },
-    NOT_FOREGROUND: { short: "Page not in front", long: "The video page isn't in the foreground. Switch back to it, then try again." },
+    NOT_FOREGROUND: { short: "Return to the video", long: "Switch back to the video tab and try again." },
   },
 };
 

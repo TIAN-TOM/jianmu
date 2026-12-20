@@ -16,44 +16,44 @@ export type FrameErrorCode =
   | "FRAME_INTERRUPTED"
   | "AI_IMAGE_UNSUPPORTED";
 
-const NOT_SENT = "这次没有把画面发出去。";
+const NOT_SENT = "这次没有发送画面。";
 
 export const FRAME_ERROR_TEXT: Readonly<Record<FrameErrorCode, ErrorCopy>> = {
-  FRAME_NO_VIDEO: { cause: "页面上没找到视频。", impact: NOT_SENT, next: "等视频出来再点。" },
-  FRAME_AD_PLAYING: { cause: "正在播广告。", impact: NOT_SENT, next: "等广告放完再点。" },
-  FRAME_VIDEO_CHANGED: { cause: "页面上的视频换了，或者还在切换。", impact: NOT_SENT, next: "等新视频放起来再点。" },
-  FRAME_NOT_READY: { cause: "画面还没加载好。", impact: NOT_SENT, next: "等视频出画面再点。" },
-  FRAME_PROTECTED: { cause: "这个视频是加密播放，或者认不出是不是加密播放。", impact: "简幕不截这种画面，这次没有把画面发出去。" },
-  FRAME_UNREADABLE: { cause: "浏览器不让读这个视频的画面。", impact: NOT_SENT },
-  FRAME_NOT_FOREGROUND: { cause: "视频页不在前台。", impact: NOT_SENT, next: "切回视频页再点。" },
-  FRAME_UNREACHABLE: { cause: "视频页还没连上简幕。", impact: NOT_SENT, next: "刷新视频页再点。" },
-  FRAME_BAD_CAPTURE: { cause: "截到的画面不对劲，简幕没有用它。", impact: NOT_SENT, next: "再点一次。" },
-  FRAME_RATE_LIMITED: { cause: "一分钟里点得太多了。", impact: NOT_SENT, next: "等一会儿再点。" },
-  FRAME_INTERRUPTED: { cause: "简幕的后台中途停了，这次解释没做完。", impact: "如果请求已经发出去，可能照样计费。", next: "再点一次。" },
+  FRAME_NO_VIDEO: { cause: "页面上没找到视频。", impact: NOT_SENT, next: "请等视频加载后再试。" },
+  FRAME_AD_PLAYING: { cause: "正在播广告。", impact: NOT_SENT, next: "请等广告结束后再试。" },
+  FRAME_VIDEO_CHANGED: { cause: "页面上的视频换了，或者还在切换。", impact: NOT_SENT, next: "请等新视频开始播放后再试。" },
+  FRAME_NOT_READY: { cause: "画面还没加载好。", impact: NOT_SENT, next: "请等视频画面加载后再试。" },
+  FRAME_PROTECTED: { cause: "视频已加密，或暂时无法确认是否加密。", impact: "简幕没有截取或发送画面。" },
+  FRAME_UNREADABLE: { cause: "浏览器不允许简幕读取这个视频的画面。", impact: NOT_SENT },
+  FRAME_NOT_FOREGROUND: { cause: "视频页不在前台。", impact: NOT_SENT, next: "请切回视频页再试。" },
+  FRAME_UNREACHABLE: { cause: "视频页还没连上简幕。", impact: NOT_SENT, next: "请刷新视频页后重试。" },
+  FRAME_BAD_CAPTURE: { cause: "截取的画面异常，简幕没有使用。", impact: NOT_SENT, next: "请再试一次。" },
+  FRAME_RATE_LIMITED: { cause: "这个标签页的画面解释已达到每分钟 6 次的上限。", impact: NOT_SENT, next: "请稍后再试。" },
+  FRAME_INTERRUPTED: { cause: "简幕的后台进程中断，未能完成画面解释。", impact: "已发出的请求仍可能产生费用。", next: "请再试一次。" },
   AI_IMAGE_UNSUPPORTED: {
-    cause: "画面解释用的模型不能看图。",
-    impact: "这次没拿到结果。",
-    next: "到设置页「按功能选模型」里给画面解释换一个能看图的模型。",
+    cause: "画面解释所用的模型不支持图片输入。",
+    impact: "这次未能获取结果。",
+    next: "请在设置页的「按功能选模型」中，为画面解释选择支持图片输入的模型。",
   },
 };
 
 const NOT_SENT_EN = "The frame wasn't sent.";
 
 export const FRAME_ERROR_TEXT_EN: Readonly<Record<FrameErrorCode, ErrorCopy>> = {
-  FRAME_NO_VIDEO: { cause: "There's no video on the page.", impact: NOT_SENT_EN, next: "Wait for the video to appear, then click again." },
+  FRAME_NO_VIDEO: { cause: "Jianmu couldn’t find a video on this page.", impact: NOT_SENT_EN, next: "Wait for the video to appear, then click again." },
   FRAME_AD_PLAYING: { cause: "An ad is playing.", impact: NOT_SENT_EN, next: "Wait for the ad to finish, then click again." },
   FRAME_VIDEO_CHANGED: { cause: "The video on the page has changed, or is still changing.", impact: NOT_SENT_EN, next: "Wait for the new video to start playing, then click again." },
   FRAME_NOT_READY: { cause: "The picture hasn't loaded yet.", impact: NOT_SENT_EN, next: "Wait until the video shows a picture, then click again." },
-  FRAME_PROTECTED: { cause: "This video uses protected playback, or Jianmu can't tell whether it does.", impact: "Jianmu doesn't capture protected video, so the frame wasn't sent." },
+  FRAME_PROTECTED: { cause: "This video uses protected playback, or Jianmu can't tell whether it does.", impact: "Jianmu didn’t capture or send a frame." },
   FRAME_UNREADABLE: { cause: "The browser won't let Jianmu read this video's picture.", impact: NOT_SENT_EN },
   FRAME_NOT_FOREGROUND: { cause: "The video page isn't the active tab.", impact: NOT_SENT_EN, next: "Switch back to the video page, then click again." },
   FRAME_UNREACHABLE: { cause: "The video page isn't connected to Jianmu yet.", impact: NOT_SENT_EN, next: "Refresh the video page, then click again." },
-  FRAME_BAD_CAPTURE: { cause: "The captured frame looked wrong, so Jianmu didn't use it.", impact: NOT_SENT_EN, next: "Click again." },
-  FRAME_RATE_LIMITED: { cause: "Too many clicks in one minute.", impact: NOT_SENT_EN, next: "Wait a moment, then click again." },
-  FRAME_INTERRUPTED: { cause: "Jianmu's background process stopped partway, so the explanation wasn't finished.", impact: "If the request was already sent, it may still be billed.", next: "Click again." },
+  FRAME_BAD_CAPTURE: { cause: "The captured frame was invalid, so Jianmu didn’t use it.", impact: NOT_SENT_EN, next: "Click again." },
+  FRAME_RATE_LIMITED: { cause: "This tab has reached the limit of 6 frame explanations per minute.", impact: NOT_SENT_EN, next: "Wait a moment, then click again." },
+  FRAME_INTERRUPTED: { cause: "Jianmu’s background process stopped before the explanation was ready.", impact: "Your provider may still charge for requests already sent.", next: "Click again." },
   AI_IMAGE_UNSUPPORTED: {
-    cause: "The model used for frame explanation can't read images.",
-    impact: "No result this time.",
-    next: "Under “Models per feature” in settings, choose a model that can read images for frame explanation.",
+    cause: "The model selected for frame explanations doesn’t accept images.",
+    impact: "No result was returned.",
+    next: "Under “Models per feature” in settings, choose a model that accepts images for frame explanations.",
   },
 };

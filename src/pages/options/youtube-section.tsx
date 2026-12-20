@@ -2,6 +2,7 @@
 // 只从构建开关的分支引用，开关关着时整个模块不进包。
 import { useEffect, useId, useMemo, useState } from "preact/hooks";
 import { createYoutubeAccess } from "../shared/youtube-access.ts";
+import { openingNote, playerNote } from "../shared/youtube-read-text.ts";
 import { Button } from "../shared/ui/button.tsx";
 import { Confirmable, StatusLine } from "./controls.tsx";
 import type { Status } from "./state.ts";
@@ -9,7 +10,10 @@ import { uiLang } from "../shared/ui-lang.ts";
 import { youtubeText } from "./youtube-text.ts";
 
 export function YoutubeSection() {
-  const t = youtubeText(uiLang.value);
+  const lang = uiLang.value;
+  const t = youtubeText(lang);
+  const panel = FEATURE_YOUTUBE_OPEN_PANEL ? openingNote(lang) : "";
+  const player = FEATURE_YOUTUBE_CAPTION_CATCH ? playerNote(lang) : "";
   const id = useId();
   const access = useMemo(() => createYoutubeAccess(), []);
   const [status, setStatus] = useState<Status | null>(null);
@@ -36,7 +40,7 @@ export function YoutubeSection() {
   return (
     <section class="card" id="youtube" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t.title}</h2>
-      <p class="hint">{t.hint}</p>
+      <p class="hint">{t.hint}{panel}{player}</p>
       {granted === null ? null : granted ? (
         <Confirmable label={t.disable} question={t.disableQuestion} confirmLabel={t.disableConfirm} onConfirm={() => void disable()} />
       ) : (

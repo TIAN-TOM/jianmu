@@ -7,7 +7,7 @@ import type { Basis } from "../../core/notes/records.ts";
 export const SHARED_ZH = {
   close: "关闭",
   back: "返回",
-  serviceSaid: "服务的原话",
+  serviceSaid: "服务返回的原文",
   jumpTo: (time: string) => `跳到 ${time}`,
 
   modes: { label: "模式", skim: "速读", study: "精读" },
@@ -21,7 +21,7 @@ export const SHARED_ZH = {
     highlights: (count: number) => `重点 ${count}`,
     original: "原片",
     footage: (time: string) => `重点章节在原片中共 ${time}`,
-    digest: "连读摘要",
+    digest: "展开摘要",
     titles: "收起摘要",
     label: "章节",
     key: "重点",
@@ -37,8 +37,8 @@ export const SHARED_ZH = {
       density: ["信息密度", "较低", "适中", "较高"],
       spread: ["回看范围", "集中在一两处", "分布在几段", "贯穿全片"],
     },
-    evidenceNote: "只看材料里给出的依据，未独立核实。",
-    stars: (stars: number, name: string) => `5 星中的 ${stars} 星，${name}`,
+    evidenceNote: "评分只依据现有材料，相关说法未经独立核实。",
+    stars: (stars: number, name: string) => `${stars} 星，满分 5 星，${name}`,
     label: "核心结论",
     stale: "基于旧字幕",
     incomplete: "不完整",
@@ -46,63 +46,63 @@ export const SHARED_ZH = {
       transcript: "依据字幕",
       "official-summary": "依据 B 站官方总结，没有通读字幕",
       "title-description": "依据标题和简介",
-      "legacy-unknown": "依据未知（旧版）",
+      "legacy-unknown": "依据不明（旧版）",
     } satisfies Readonly<Record<Basis["source"], string>>,
   },
 
   activation: {
-    protection:"学习资料会在本机自动加密，无需另设密码。能使用这份浏览器资料的人仍可读取。锁定 API 密钥只会限制模型服务。",
+    protection:"简幕会在本机自动加密学习资料，无需另设密码。能使用这份 Chrome 个人资料的人仍可查看学习资料。锁定 API 密钥只会限制模型服务的使用。",
     intro: "简幕会读取已启用站点的视频信息、字幕和播放状态，帮助你阅读摘要、核对原文。YouTube 需要单独授权。",
     full: "查看读取范围、用途和保存期限",
     sections: { read: "会读取什么", purpose: "用来做什么", store: "本机存什么" } satisfies Readonly<Record<ActivationKind, string>>,
-    title: "先看看简幕会读什么",
-    titleUpdated: "简幕要多读一样东西",
+    title: "简幕会读取哪些信息？",
+    titleUpdated: "简幕需要读取新的内容",
     confirm: "启用简幕",
     confirmUpdated: "继续使用简幕",
     saving: "正在启用",
-    footnote: "启用后可以从视频网站读取资料。向模型服务发送内容需要另行同意。",
+    footnote: "启用后，简幕可以从视频网站读取数据。向模型服务发送内容需要另行同意。",
     showFull: "查看完整说明",
   },
 
   stale: {
     title: "简幕需要重新加载",
-    impact: "简幕的文件更新了，后台还在跑旧版本，这个页面先用不了。重新加载后笔记和概览都在；没选「使用通行密钥加密保存」的话，要再填一次密钥。",
+    impact: "简幕已更新，后台仍在运行旧版。请重新加载简幕后再使用这个页面。笔记和概览会保留。若未勾选「使用通行密钥加密保存」，之后需要重新填写 API 密钥。",
     reload: "重新加载简幕",
-    note: "开着的简幕页面会关掉，再打开就好",
+    note: "重新加载会关闭已打开的简幕页面，之后可重新打开。",
   },
 
   // 打开时生成概览停着时的说法：侧边栏顶上那一行和设置页那一节都用。额度用完、本机服务拒绝的给「恢复」，密钥被拒的去设置页改。
   autoPaused: {
     reasons: {
-      quota: "额度用完了，「打开时生成概览」先停了",
-      key: "密钥被拒，自动生成已暂停。更新密钥后，请在设置中点「恢复」。",
-      "local-origin": "本机的服务不接浏览器扩展的请求，「打开时生成概览」先停了",
+      quota: "API 额度用完了，「打开时生成概览」已暂停",
+      key: "API 密钥被拒，自动生成已暂停。更新密钥后请点击「恢复」。",
+      "local-origin": "本机服务拒绝请求，自动生成已暂停。",
     } satisfies Readonly<Record<AutoPauseReason, string>>,
     resume: "恢复",
   },
 
   // 没设置好 AI 服务时的说法：缺密钥、缺数据同意，其余按从没配过说。
   setup: {
-    login: "先登录 B 站再点重试，或直接导入字幕。两种方式都不用密钥。",
+    login: "登录 B 站后点「重试」，或直接导入字幕。两种方式都不需要 API 密钥。",
     notice: {
       key: "API 密钥已清空，请重新填写。下次可选择「使用通行密钥加密保存」。",
-      consent: "字幕可直接看。概览和问答需同意数据说明。",
-      none: "字幕可直接看。概览和问答需设置 AI 服务。",
+      consent: "可以直接查看字幕。要使用概览和问答，请先同意数据说明。",
+      none: "可以直接查看字幕。要使用概览和问答，请先设置 AI 服务。",
     },
     reason: {
-      key: "先在设置页重新填 API 密钥",
-      consent: "先在设置页勾选数据说明",
-      none: "先在设置页设置 AI 服务",
+      key: "请先在设置页重新填写 API 密钥",
+      consent: "先在设置页同意数据说明",
+      none: "请先设置 AI 服务",
     },
     card: {
       key: "API 密钥已清空，请重新填写。下次可选择「使用通行密钥加密保存」。",
-      consent: "生成概览要先到设置页勾选数据说明。",
-      none: "还没设置 AI 服务，生成概览要先填服务商和密钥。",
+      consent: "要生成概览，请先在设置页同意数据说明。",
+      none: "要生成概览，请先设置 AI 服务。",
     },
     // 没设置好时侧边栏摆在「生成概览」位置上的那个按钮，点了去设置页。
     action: {
-      key: "重新填密钥",
-      consent: "去看数据说明",
+      key: "重新填写密钥",
+      consent: "查看数据说明",
       none: "设置 AI 服务",
     },
   },

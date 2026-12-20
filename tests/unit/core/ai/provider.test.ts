@@ -1087,7 +1087,7 @@ test("Responses 的空响应按成因诊断", () => {
   );
   assert.equal(
     provider.diagnoseEmptyResponse(PROTOCOLS.RESPONSES, RESP.baseResponse({ status: "failed", error: { code: "server_error", message: "boom" } })).message,
-    "模型生成失败，服务说：boom",
+    "模型生成失败，服务返回：boom",
   );
   assert.equal(
     provider.diagnoseEmptyResponse(PROTOCOLS.RESPONSES, RESP.baseResponse({ output: [RESP.reasoningItem()] })).reason,
@@ -1147,7 +1147,7 @@ test("能力数据说关不掉思考时，空响应的提示也按关不掉来�
     { content: [], stop_reason: "max_tokens" },
     { model: "gateway-claude", capabilities: caps({ disabled: false, betweenTools: false }) },
   );
-  assert.match(diagnosis.message, /关不掉/);
+  assert.match(diagnosis.message, /无法关闭推理/);
 });
 
 test("Anthropic 的模型列表请求可带翻页参数，OpenAI 的不带", () => {

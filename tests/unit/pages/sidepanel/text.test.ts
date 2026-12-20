@@ -47,7 +47,7 @@ test("共用组件的纯逻辑：缺省中文，传 en 写英文", () => {
   assert.equal(verdictName("推荐看", "en"), "Watch in full");
   assert.equal(verdictName("值得看完整视频", "en"), "Watch in full", "旧版改了名的按新名字显示");
   assert.equal(verdictName("看概览就够", "en"), "Summary is enough");
-  assert.equal(verdictName("可以跳过", "zh"), "原片补充少");
+  assert.equal(verdictName("可以跳过", "zh"), "原片补充不多");
   assert.equal(basisText("transcript", "en"), "Based on the subtitles");
   assert.equal(activationCopy(false, "en").confirm, "Turn on Jianmu");
   assert.equal(activationCopy(true, "en").confirm, "Keep using Jianmu");
@@ -73,16 +73,16 @@ const item = (n: number, state: WindowCountItem["state"]): WindowCountItem => ({
 
 test("本窗口全部生成：英文的确认说明和进度", () => {
   assert.equal(confirmText([], "en"), "There are no videos open in this window.");
-  assert.equal(confirmText([item(1, "to-generate"), item(2, "to-generate")], "en"), "This window has 2 videos. 2 overviews to generate.");
-  assert.equal(confirmText([item(1, "existing"), item(2, "to-generate")], "en"), "This window has 2 videos. Skipping 1 with an overview already. 1 overview to generate.");
+  assert.equal(confirmText([item(1, "to-generate"), item(2, "to-generate")], "en"), "This window has 2 videos. Jianmu will generate 2 overviews.");
+  assert.equal(confirmText([item(1, "existing"), item(2, "to-generate")], "en"), "This window has 2 videos. Skipping 1 with an overview already. Jianmu will generate 1 overview.");
   assert.equal(
     confirmText([item(1, "existing"), item(2, "running"), item(3, "to-generate")], "en"),
-    "This window has 3 videos. Skipping 2 (1 with an overview already, 1 being generated). 1 overview to generate.",
+    "This window has 3 videos. Skipping 2 (1 with an overview already, 1 being generated). Jianmu will generate 1 overview.",
   );
-  assert.equal(confirmText([item(1, "existing")], "en"), "This window has 1 video. 1 with an overview already, so there's nothing new to generate.");
+  assert.equal(confirmText([item(1, "existing")], "en"), "This window has 1 video. There’s nothing new to generate (1 with an overview already).");
   assert.equal(
     confirmText([item(1, "to-generate"), item(2, "open-each")], "en"),
-    "This window has 1 video. 1 overview to generate. There's also 1 YouTube video to open one at a time. Click “Read subtitles” on each video page.",
+    "This window has 1 video. Jianmu will generate 1 overview. There's also 1 YouTube video to open one at a time. Click “Read subtitles” on each video page.",
   );
   assert.equal(confirmText([item(1, "open-each"), item(2, "open-each")], "en"), "This window has 2 YouTube videos to open one at a time. Click “Read subtitles” on each video page.");
   const run: WindowRunView = {
@@ -113,7 +113,7 @@ test("选繁体时侧边栏和共用组件拿到繁体那份，不回落到简�
   assert.equal(sharedTextOf("zh-Hant"), SHARED_HANT);
   assert.equal(frameText("zh-Hant").button, "解釋畫面");
   assert.equal(youtubeText("zh-Hant").toSettings, "到設定頁啟用");
-  assert.match(openReadHint("zh-Hant"), /^點選讀取，簡幕會替你打開/);
+  assert.match(openReadHint("zh-Hant"), /^點選「讀取字幕」後，簡幕會開啟並讀取轉錄稿/);
   assert.equal(chapterHeading(6, 2, "zh-Hant"), "章節 6，重點 2");
   assert.equal(activationCopy(false, "zh-Hant").confirm, "啟用簡幕");
   assert.equal(playerFailureText("NO_VIDEO", "zh-Hant"), "頁面上找不到影片。");

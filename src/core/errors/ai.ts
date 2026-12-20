@@ -26,22 +26,22 @@ export type AiErrorCode =
   | "TASK_CANCELED"
   | "AI_REQUEST_FAILED";
 
-const NOT_SENT = "这次没有发请求，不花额度。";
-const NO_RESULT = "这次没拿到结果，原来存下的内容都还在。";
-const MAYBE_BILLED = "这次没拿到结果，请求已经发出去了，可能照样计费；原来存下的内容都还在。";
-const THINKING_EXHAUSTED = "模型把输出额度都用在思考上了，还没写出回复。";
-const SWITCH_MODEL = "再试一次；老是这样，就到设置页换个模型。";
+const NOT_SENT = "这次没有发送请求，也没有使用 API 额度。";
+const NO_RESULT = "这次未能获取结果，已保存的内容不受影响。";
+const MAYBE_BILLED = "这次未能获取结果，但请求已发出，仍可能产生费用。已保存的内容不受影响。";
+const THINKING_EXHAUSTED = "模型在推理时达到了输出上限，未能生成回复。";
+const SWITCH_MODEL = "请重试。如果仍有问题，请在设置页更换模型。";
 
 export const AI_ERROR_TEXT: Readonly<Record<AiErrorCode, ErrorCopy>> = {
-  NO_AI_CONFIG: { cause: "AI 服务还没设置好。", impact: NOT_SENT, next: "到设置页填好服务商、密钥和模型，再点「保存」。" },
-  NO_DATA_CONSENT: { cause: "还没同意数据说明。", impact: "没有任何内容发给模型服务。", next: "到设置页读一下数据说明，勾上「我已了解」。" },
+  NO_AI_CONFIG: { cause: "AI 服务还没设置好。", impact: NOT_SENT, next: "请在设置页选择服务商和模型，按需填写 API 密钥，再点击「保存」。" },
+  NO_DATA_CONSENT: { cause: "尚未同意数据说明。", impact: "简幕这次没有向模型服务发送任何内容。", next: "请在设置页阅读数据说明，勾选「我已了解」。" },
   NEED_HOST_PERMISSION: {
-    cause: "简幕还没拿到访问这个 API 地址的权限。",
+    cause: "简幕还没有访问这个 API 地址的权限。",
     impact: NOT_SENT,
-    next: "到设置页点「保存」，浏览器问的时候选允许。",
+    next: "请在设置页点击「保存」，再按浏览器提示允许访问。",
   },
-  INVALID_BASE_URL: { cause: "API 地址不对。", impact: NOT_SENT, next: "到设置页检查一下 API 地址。" },
-  INVALID_AI_KEY: { cause: "AI 服务不认这把密钥。", impact: NO_RESULT, next: "到设置页检查密钥，看它和 API 地址是不是同一家服务商的。" },
+  INVALID_BASE_URL: { cause: "API 地址无效。", impact: NOT_SENT, next: "请在设置页检查 API 地址。" },
+  INVALID_AI_KEY: { cause: "AI 服务拒绝了这个 API 密钥。", impact: NO_RESULT, next: "请在设置页核对密钥和 API 地址是否来自同一家服务商。" },
   AI_LOCAL_ORIGIN_REJECTED: {
     cause: "本机的模型服务拒绝了来自浏览器扩展的请求，多半不是密钥的问题。",
     impact: NO_RESULT,
@@ -50,73 +50,73 @@ export const AI_ERROR_TEXT: Readonly<Record<AiErrorCode, ErrorCopy>> = {
   MODEL_OR_ENDPOINT_NOT_FOUND: {
     cause: "AI 服务找不到这个模型或接口。",
     impact: NO_RESULT,
-    next: "到设置页核对模型名和 API 地址，可以点「获取模型列表」从里面挑。",
+    next: "请在设置页核对模型名称和 API 地址，也可以点击「获取模型列表」后从列表中选择。",
   },
-  AI_RATE_LIMITED: { cause: "AI 服务限流了，也可能是账户额度用完了。", impact: NO_RESULT, next: "等几分钟再试；一直这样，就到服务商后台看看额度。" },
-  AI_SERVICE_BUSY: { cause: "AI 服务那边暂时繁忙或出错。", impact: NO_RESULT, next: "稍后再试。" },
-  AI_SERVICE_ERROR: { cause: "AI 服务那边出错了。", impact: NO_RESULT, next: "稍后再试；一直这样，到设置页点「测试连接」看看具体原因。" },
+  AI_RATE_LIMITED: { cause: "AI 服务暂时限制了请求频率，也可能是账户额度已用完。", impact: NO_RESULT, next: "请过几分钟再试。如果仍有问题，请到服务商后台查看剩余额度。" },
+  AI_SERVICE_BUSY: { cause: "AI 服务暂时繁忙或出错。", impact: NO_RESULT, next: "稍后再试。" },
+  AI_SERVICE_ERROR: { cause: "AI 服务出错。", impact: NO_RESULT, next: "请稍后再试。如果仍有问题，请在设置页点击「测试连接」查看原因。" },
   // 扩展分不出断网和被防火墙拦下，所以两种都提一句，不替用户猜是哪种。
   AI_NETWORK_ERROR: {
-    cause: "连不上 AI 服务。",
+    cause: "无法连接 AI 服务。",
     impact: NO_RESULT,
-    next: "检查一下网络，再到设置页核对 API 地址；学校、公司的网络可能拦了这个服务，可以换个网络再试。",
+    next: "请检查网络连接，再到设置页核对 API 地址。学校或公司的网络可能限制访问这项服务，可以换个网络再试。",
   },
   AI_REDIRECT_BLOCKED: {
-    cause: "API 地址把请求转去了别的地方。",
-    impact: "为了不把密钥带出去，简幕没有跟过去，这次没拿到结果。",
-    next: "到设置页把 API 地址改成服务商给的最终地址。",
+    cause: "服务要求将请求重定向到其他地址。",
+    impact: "为了保护 API 密钥，简幕没有把请求转发到新地址，因此未能获取结果。",
+    next: "请在设置页改用服务商提供的最终 API 地址。",
   },
   ANTHROPIC_WORKSPACE_REQUIRED: {
-    cause: "这把密钥没有限定工作区，服务不接受。",
+    cause: "这个密钥未指定工作区，服务商不接受。",
     impact: NO_RESULT,
-    next: "到服务商后台建一把限定了工作区的密钥，填到设置页。",
+    next: "请在服务商后台创建指定工作区的密钥，再填入设置页。",
   },
-  AI_HARD_TIMEOUT: { cause: "模型太久没有回应，简幕把这次请求停了。", impact: MAYBE_BILLED, next: "稍后再试；老是这样，就到设置页换个快一点的模型。" },
-  AI_IDLE_TIMEOUT: { cause: "模型的回复写到一半断了。", impact: MAYBE_BILLED, next: "再试一次。" },
-  AI_REFUSED: { cause: "模型拒绝了这次请求。", impact: MAYBE_BILLED, next: "到设置页换个模型再试，同一个模型重试多半还是一样。" },
-  EMPTY_AI_RESPONSE: { cause: "模型没有写出内容。", impact: MAYBE_BILLED, next: SWITCH_MODEL },
-  AI_RESPONSE_TOO_LARGE: { cause: "模型的回复太大，简幕没有收下。", impact: MAYBE_BILLED, next: SWITCH_MODEL },
-  AI_RESPONSE_TRUNCATED: { cause: "模型的回复没写完就停了。", impact: MAYBE_BILLED, next: SWITCH_MODEL },
+  AI_HARD_TIMEOUT: { cause: "模型响应超时，简幕已停止这次请求。", impact: MAYBE_BILLED, next: "请稍后再试。如果仍然超时，请在设置页换用响应更快的模型。" },
+  AI_IDLE_TIMEOUT: { cause: "模型的回复在传输时中断。", impact: MAYBE_BILLED, next: "再试一次。" },
+  AI_REFUSED: { cause: "模型拒绝了这次请求。", impact: MAYBE_BILLED, next: "请在设置页更换模型后再试。原来的模型可能仍会拒绝请求。" },
+  EMPTY_AI_RESPONSE: { cause: "模型没有返回内容。", impact: MAYBE_BILLED, next: SWITCH_MODEL },
+  AI_RESPONSE_TOO_LARGE: { cause: "模型的回复超出大小限制，简幕无法接收。", impact: MAYBE_BILLED, next: SWITCH_MODEL },
+  AI_RESPONSE_TRUNCATED: { cause: "模型在回复完成前停止了输出。", impact: MAYBE_BILLED, next: SWITCH_MODEL },
   // 思考把输出额度用完了：换模型不是唯一的办法，能调低档位的先让人调；调不了的（服务自己决定想多少、已经在最低档）只给换模型。
   AI_THINKING_EXHAUSTED: {
     cause: THINKING_EXHAUSTED,
     impact: MAYBE_BILLED,
-    next: "到设置页「推理强度」给这项功能调低一档再试；或者在「按功能选模型」里给它换个模型。",
+    next: "请在设置页的「推理强度」中调低这项功能的档位，或在「按功能选模型」中更换模型后再试。",
   },
   AI_THINKING_EXHAUSTED_LOCKED: {
     cause: THINKING_EXHAUSTED,
     impact: MAYBE_BILLED,
-    next: "这个模型想多久，简幕调不了；到设置页「按功能选模型」给这项功能换个模型再试。",
+    next: "目前无法再降低这个模型的推理强度。请在设置页的「按功能选模型」中为这项功能更换模型后再试。",
   },
-  TASK_CANCELED: { cause: "已经停下了。", impact: "已经发出去的请求可能照样计费。" },
-  AI_REQUEST_FAILED: { cause: "AI 请求没有成功。", impact: NO_RESULT, next: "稍后再试。" },
+  TASK_CANCELED: { cause: "已停止。", impact: "已发出的请求仍可能产生费用。" },
+  AI_REQUEST_FAILED: { cause: "AI 请求失败。", impact: NO_RESULT, next: "稍后再试。" },
 };
 
 const NOT_SENT_EN = "Nothing was sent, so this didn't use any API credit.";
-const NO_RESULT_EN = "No result this time. Everything already saved is still there.";
-const MAYBE_BILLED_EN = "No result this time, but the request was sent and may still be billed. Everything already saved is still there.";
-const THINKING_EXHAUSTED_EN = "The model spent its whole output allowance on thinking before writing a reply.";
+const NO_RESULT_EN = "No result was returned. Your saved content is unchanged.";
+const MAYBE_BILLED_EN = "No result was returned, but your provider may still charge for the request. Your saved content is unchanged.";
+const THINKING_EXHAUSTED_EN = "The model reached its output limit while reasoning and couldn’t return an answer.";
 const SWITCH_MODEL_EN = "Try again. If it keeps happening, choose a different model in settings.";
 
 export const AI_ERROR_TEXT_EN: Readonly<Record<AiErrorCode, ErrorCopy>> = {
-  NO_AI_CONFIG: { cause: "The AI service isn't set up yet.", impact: NOT_SENT_EN, next: "In settings, fill in the provider, key and model, then click “Save”." },
-  NO_DATA_CONSENT: { cause: "You haven't agreed to the data notice yet.", impact: "Nothing has been sent to the AI service.", next: "Read the data notice in settings and tick the box to agree." },
+  NO_AI_CONFIG: { cause: "The AI service isn't set up yet.", impact: NOT_SENT_EN, next: "In settings, select a provider and model, enter an API key if needed, then select “Save”." },
+  NO_DATA_CONSENT: { cause: "You haven't agreed to the data notice yet.", impact: "Nothing was sent to the model service for this request.", next: "Read the data notice in settings and tick the box to agree." },
   NEED_HOST_PERMISSION: {
-    cause: "Jianmu doesn't have permission to reach this API address yet.",
+    cause: "Jianmu doesn’t have permission to access this API address.",
     impact: NOT_SENT_EN,
     next: "Click “Save” in settings and allow access when the browser asks.",
   },
-  INVALID_BASE_URL: { cause: "The API address isn't right.", impact: NOT_SENT_EN, next: "Check the API address in settings." },
+  INVALID_BASE_URL: { cause: "The API address is invalid.", impact: NOT_SENT_EN, next: "Check the API address in settings." },
   INVALID_AI_KEY: { cause: "The AI service didn't accept this key.", impact: NO_RESULT_EN, next: "Check the key in settings and make sure it's from the same provider as the API address." },
   AI_LOCAL_ORIGIN_REJECTED: {
-    cause: "The model service on this computer refused requests from the browser extension. This usually isn't a key problem.",
+    cause: "The model service on this computer refused the request from the browser extension. The key probably isn't the cause.",
     impact: NO_RESULT_EN,
-    next: "If you use Ollama, set OLLAMA_ORIGINS to chrome-extension://* where Ollama starts, then restart Ollama.",
+    next: "If you use Ollama, set OLLAMA_ORIGINS to chrome-extension://* in the environment Ollama starts in, then restart Ollama.",
   },
   MODEL_OR_ENDPOINT_NOT_FOUND: {
     cause: "The AI service couldn't find this model or endpoint.",
     impact: NO_RESULT_EN,
-    next: "Check the model name and API address in settings. You can click “Fetch model list” and choose from there.",
+    next: "Check the model name and API address in settings. You can also select “Fetch model list” and choose a model.",
   },
   AI_RATE_LIMITED: { cause: "The AI service is limiting requests, or your account has run out of credit.", impact: NO_RESULT_EN, next: "Wait a few minutes and try again. If it keeps happening, check your credit in the provider's console." },
   AI_SERVICE_BUSY: { cause: "The AI service is busy or having problems right now.", impact: NO_RESULT_EN, next: "Try again later." },
@@ -127,8 +127,8 @@ export const AI_ERROR_TEXT_EN: Readonly<Record<AiErrorCode, ErrorCopy>> = {
     next: "Check your internet connection, then check the API address in settings. School and work networks sometimes block these services, so try another network if you can.",
   },
   AI_REDIRECT_BLOCKED: {
-    cause: "The API address sent the request somewhere else.",
-    impact: "Jianmu didn't follow it, so your key wasn't passed on. No result this time.",
+    cause: "The service asked to redirect your request to a different address.",
+    impact: "To protect your API key, Jianmu stopped the request instead of forwarding it. No result was returned.",
     next: "In settings, change the API address to the final address your provider gives you.",
   },
   ANTHROPIC_WORKSPACE_REQUIRED: {
@@ -139,19 +139,19 @@ export const AI_ERROR_TEXT_EN: Readonly<Record<AiErrorCode, ErrorCopy>> = {
   AI_HARD_TIMEOUT: { cause: "The model took too long to respond, so Jianmu stopped the request.", impact: MAYBE_BILLED_EN, next: "Try again later. If it keeps happening, choose a faster model in settings." },
   AI_IDLE_TIMEOUT: { cause: "The model's reply cut off partway through.", impact: MAYBE_BILLED_EN, next: "Try again." },
   AI_REFUSED: { cause: "The model refused this request.", impact: MAYBE_BILLED_EN, next: "Choose a different model in settings and try again. The same model will most likely refuse again." },
-  EMPTY_AI_RESPONSE: { cause: "The model didn't write anything.", impact: MAYBE_BILLED_EN, next: SWITCH_MODEL_EN },
-  AI_RESPONSE_TOO_LARGE: { cause: "The model's reply was too large, so Jianmu didn't accept it.", impact: MAYBE_BILLED_EN, next: SWITCH_MODEL_EN },
+  EMPTY_AI_RESPONSE: { cause: "The model returned no content.", impact: MAYBE_BILLED_EN, next: SWITCH_MODEL_EN },
+  AI_RESPONSE_TOO_LARGE: { cause: "The response exceeded the size limit, so Jianmu couldn’t accept it.", impact: MAYBE_BILLED_EN, next: SWITCH_MODEL_EN },
   AI_RESPONSE_TRUNCATED: { cause: "The model stopped before finishing its reply.", impact: MAYBE_BILLED_EN, next: SWITCH_MODEL_EN },
   AI_THINKING_EXHAUSTED: {
     cause: THINKING_EXHAUSTED_EN,
     impact: MAYBE_BILLED_EN,
-    next: "Lower this feature's level under “Reasoning effort” in settings and try again, or choose a different model for it under “Models per feature”.",
+    next: "In settings, lower this feature's level under “Reasoning effort” and try again. Or choose a different model for it under “Models per feature”.",
   },
   AI_THINKING_EXHAUSTED_LOCKED: {
     cause: THINKING_EXHAUSTED_EN,
     impact: MAYBE_BILLED_EN,
-    next: "Jianmu can't control how long this model thinks. Choose a different model for this feature under “Models per feature” in settings and try again.",
+    next: "You can’t lower the reasoning level any further for this model. In settings, choose a different model for this feature under “Models per feature”.",
   },
   TASK_CANCELED: { cause: "Stopped.", impact: "Requests already sent may still be billed." },
-  AI_REQUEST_FAILED: { cause: "The AI request didn't go through.", impact: NO_RESULT_EN, next: "Try again later." },
+  AI_REQUEST_FAILED: { cause: "The AI request failed.", impact: NO_RESULT_EN, next: "Try again later." },
 };

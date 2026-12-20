@@ -17,7 +17,7 @@ export const MARKDOWN_HANT: MarkdownText = {
   failureReason: (reason) => `：${reason}`,
   verdictHeading: "## 核心結論",
   verdictFromOfficial: "*這則結論由你設定的 AI 模型根據 B 站官方總結寫成，不是根據字幕。*",
-  verdictIncomplete: "*這則結論只根據概覽裡已有的部分，缺少的時間段的內容沒有算進去。*",
+  verdictIncomplete: "*這則結論只根據已完成的概覽整理，未涵蓋缺少的片段。*",
   value: (text) => `- 具體收穫：${text}`,
   reason: (text) => `- 回看說明：${text}`,
   keyMark: "（重點）",

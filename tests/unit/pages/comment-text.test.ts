@@ -10,22 +10,22 @@ test("三种语言的标签和章节标记，条数都和本机认得的几种�
     assert.equal(text.tags.length, COMMENT_TAGS.length);
     assert.equal(text.marks.length, MARK_KINDS.length);
   }
-  assert.deepEqual(COMMENT_TEXT_ZH.tags, COMMENT_TAGS, "简体就是标签本身");
+  assert.deepEqual(COMMENT_TAGS.map((tag) => tagName(tag, COMMENT_TEXT_ZH)), ["好评居多", "有争议", "有人指出错误", "有人说是标题党", "评论还少"]);
 });
 
 test("标签和章节标记按语言写，认不出的照原样", () => {
   assert.equal(tagName("说是标题党", COMMENT_TEXT_EN), "Called clickbait");
-  assert.equal(tagName("说是标题党", COMMENT_TEXT_HANT), "說是標題黨");
+  assert.equal(tagName("说是标题党", COMMENT_TEXT_HANT), "有人說是標題黨");
   assert.equal(tagName("还行", COMMENT_TEXT_EN), "还行");
-  assert.equal(markName("有误", COMMENT_TEXT_ZH), "评论说有误");
-  assert.equal(markName("可跳过", COMMENT_TEXT_EN), "Comments say skip");
+  assert.equal(markName("有误", COMMENT_TEXT_ZH), "评论认为有误");
+  assert.equal(markName("可跳过", COMMENT_TEXT_EN), "Viewers suggest skipping");
   assert.equal(COMMENT_TEXT_EN.likes(1), "1 like");
   assert.equal(COMMENT_TEXT_EN.quotes(2), "2 comments");
 });
 
 test("章节旁边的标记和章节一一对应，同一章有几种就都写上，没有的是 null", () => {
   const view = { tag: "有争议", line: "", points: [], marks: [{ start: 0, kind: "精彩" }, { start: 300, kind: "有误" }, { start: 300, kind: "可跳过" }] };
-  assert.deepEqual(commentNotes(view, [0, 150, 300], COMMENT_TEXT_ZH), ["评论说精彩", null, "评论说有误 · 评论说可跳过"]);
+  assert.deepEqual(commentNotes(view, [0, 150, 300], COMMENT_TEXT_ZH), ["评论推荐这段", null, "评论认为有误 · 评论建议跳过"]);
   assert.deepEqual(commentNotes(null, [0, 150], COMMENT_TEXT_ZH), [null, null]);
 });
 

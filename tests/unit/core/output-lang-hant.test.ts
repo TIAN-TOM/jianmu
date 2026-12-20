@@ -136,7 +136,7 @@ test("界面文字接上了繁体：数据说明、档位名、分组名、字�
   assert.deepEqual(hant.map(({ kind, ids }) => ({ kind, ids })), noticeLines(items, "zh").map(({ kind, ids }) => ({ kind, ids })));
   assert.deepEqual(
     [5, 4, 3, 2, 1, "信息不足", "看概览就够", "值得看完整视频", "模型自创"].map((label) => verdictName(label, "zh-Hant")),
-    ["建議看完", "多處可回看", "按章回看", "讀摘要即可", "原片補充少", "資訊不足", "讀摘要即可", "建議看完", ""],
+    ["建議看完", "多處可回看", "按章回看", "讀摘要即可", "原片補充不多", "資訊不足", "讀摘要即可", "建議看完", ""],
   );
   assert.equal(groupName("pending", "zh-Hant"), "尚無結論");
   assert.equal(groupName(5, "zh-Hant"), "★★★★★ 建議看完");

@@ -8,12 +8,12 @@ export const FRAME_HANT: FrameText = {
   button: "解釋畫面",
   noVideo: "先打開一部影片",
   jumpBack: (time) => `跳回這個影格 ${time}`,
-  dismiss: "關掉這則解釋",
+  dismiss: "關閉這則解釋",
   openSettings: "打開設定",
   phases: {
-    checking: "正在確認模型能不能看圖…",
+    checking: "正在確認模型是否支援圖片輸入…",
     capturing: "正在擷取畫面…",
-    thinking: "正在請模型看圖…",
+    thinking: "模型正在分析畫面…",
     finished: "",
   },
 };

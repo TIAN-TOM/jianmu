@@ -339,7 +339,7 @@ test("评论区的界面只进日用包：日用构建的侧边栏和卡片里�
     const built = await Promise.all(options.map(async (option) => [String(option.outfile), (await build({ ...option, write: false })).outputFiles.map((output) => output.text).join("\n")] as const));
     return new Map(built);
   };
-  const markers = ["评论说有误", "Called clickbait", "說是標題黨", "comment-line", "src/pages/shared/ui/comment-text"];
+  const markers = ["评论认为有误", "Called clickbait", "有人說是標題黨", "comment-line", "src/pages/shared/ui/comment-text"];
   const [release, daily] = await Promise.all([pick(RELEASE_FEATURES), pick(DAILY_FEATURES)]);
   for (const file of files) {
     for (const marker of markers) {
@@ -425,8 +425,8 @@ const FRAME_SHARED = ["current-frame", "解释当前画面", "FRAME_PROTECTED", 
 const FRAME_MARKERS: Readonly<Record<string, readonly string[]>> = {
   "build/content/bilibili.js": ["requestVideoFrameCallback", "convertToBlob", "player.captureFrame", "解释当前画面", "frame.explainHere", "src/content/frame", "画面受保护", "Explain this frame", "Frame is protected"],
   "build/background.js": [...FRAME_SHARED, "prompts/study/frame-explain.md", "study/frame-explain.md", "frame.explain", "src/background/image-support", "src/background/services/frame-explain"],
-  "build/pages/sidepanel.js": [...FRAME_SHARED, "frame.recent", "解释画面", "正在请模型看图", "Explain this frame"],
-  "build/pages/options.js": [...FRAME_SHARED, "ai.probeImage", "能不能看图", "Frame explanation", "Check image support"],
+  "build/pages/sidepanel.js": [...FRAME_SHARED, "frame.recent", "解释画面", "模型正在分析画面", "Explain this frame"],
+  "build/pages/options.js": [...FRAME_SHARED, "ai.probeImage", "测试识图能力", "Frame explanation", "Check image support"],
 };
 
 async function bundlesWith(features: FeatureSet): Promise<Map<string, string>> {
@@ -502,7 +502,7 @@ test("YouTube 的内容脚本：两个开关都打开时有截帧代码和解释
 // 沿用同意只在开发者本人的日用包里：两份说明的条目变了照旧算数，侧边栏顶上说一句说明更新了。
 const CARRY_MARKERS: Readonly<Record<string, readonly string[]>> = {
   "build/background.js": ["src/core/consent-carry", "src/shared/settings-carry"],
-  "build/pages/sidepanel.js": ["src/pages/sidepanel/carried", "CarriedList", "说明更新了，多了几项", "看看多了什么", "See what's new"],
+  "build/pages/sidepanel.js": ["src/pages/sidepanel/carried", "CarriedList", "数据说明已更新，沿用之前的选择", "查看新增内容", "See what's new"],
   "build/pages/options.js": ["src/core/consent-carry"],
 };
 
@@ -523,12 +523,13 @@ test("沿用同意：日用包里有，发行包和 build/ 里都没有，对外
 
 test("YouTube 代开文字稿首发带上：发行构建的后台、侧边栏和 YouTube 内容脚本里有这条路由和它的代码，关掉开关的构建里没有", async () => {
   const pick = async (features: FeatureSet) => {
-    const options = bundleOptions(features).filter((option) => ["build/background.js", "build/pages/sidepanel.js", "build/content/youtube.js"].includes(String(option.outfile)));
+    const options = bundleOptions(features).filter((option) => ["build/background.js", "build/pages/sidepanel.js", "build/pages/options.js", "build/content/youtube.js"].includes(String(option.outfile)));
     const built = await Promise.all(options.map(async (option) => [String(option.outfile), (await build({ ...option, write: false })).outputFiles.map((output) => output.text).join("\n")] as const));
     return new Map(built);
   };
   const markers: Readonly<Record<string, readonly string[]>> = {
     "build/background.js": ["youtube.openTranscript", "src/background/routes/youtube"],
+    "build/pages/options.js": ["读取字幕时，简幕会打开文字稿", "讀取字幕時，簡幕會開啟轉錄稿", "To read subtitles, it opens the transcript"],
     // generate-read 是侧边栏的一步生成：还没读到字幕时「生成概览」先经视频页读，跟着代开开关走。
     "build/pages/sidepanel.js": ["youtube.openTranscript", "src/pages/sidepanel/open-transcript", "src/pages/sidepanel/generate-read"],
     // commands.ts 里还有读播放器字幕时开关字幕的点击，那个开关也进发行包，所以按代开用的函数体认，不按模块路径；
@@ -547,7 +548,8 @@ test("YouTube 代开文字稿首发带上：发行构建的后台、侧边栏和
 });
 
 test("读播放器取回的字幕进发行包：发行构建和 build/ 的后台、YouTube 内容脚本和主世界小桥里有这段代码，关掉这个开关的构建里没有", async () => {
-  const files = ["build/background.js", "build/content/youtube.js", "build/content/youtube-bridge.js"];
+  const files = ["build/background.js", "build/content/youtube.js", "build/content/youtube-bridge.js", "build/pages/options.js", "build/pages/sidepanel.js"];
+  const readingNotice = ["必要时会临时开启字幕", "必要時會暫時開啟字幕", "may briefly turn them on"];
   const pick = async (features: FeatureSet) => {
     const options = bundleOptions(features).filter((option) => files.includes(String(option.outfile)));
     const built = await Promise.all(options.map(async (option) => [String(option.outfile), (await build({ ...option, write: false })).outputFiles.map((output) => output.text).join("\n")] as const));
@@ -557,6 +559,8 @@ test("读播放器取回的字幕进发行包：发行构建和 build/ 的后台
     "build/background.js": ["youtube.caughtCaptions", "src/sites/youtube/player-fallback", "src/sites/youtube/caption-json", "src/sites/youtube/page/caption-types"],
     "build/content/youtube.js": ["youtube.caughtCaptions", "src/sites/youtube/page/caption-types", "ytp-subtitles-button", "src/sites/youtube/page/caption-ask"],
     "build/content/youtube-bridge.js": ["src/sites/youtube/page/caption-catch", "XMLHttpRequest", "src/sites/youtube/page/caption-types"],
+    "build/pages/options.js": readingNotice,
+    "build/pages/sidepanel.js": readingNotice,
   };
   const [release, off] = await Promise.all([pick(RELEASE_FEATURES), pick({ ...RELEASE_FEATURES, youtubeCaptionCatch: false })]);
   for (const [file, list] of Object.entries(markers)) {

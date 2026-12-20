@@ -26,11 +26,11 @@ test("只有新增条目时，没有条目的节不显示", () => {
   assert.deepEqual(activationSections([], "zh"), []);
 });
 
-test("从没确认过：标题和按钮是「先看看简幕会读什么」「启用简幕」；说明更新了：换成「简幕要多读一样东西」「继续使用简幕」", () => {
+test("从没确认过：标题和按钮是「简幕会读取哪些信息？」「启用简幕」；说明更新了：换成「简幕需要读取新的内容」「继续使用简幕」", () => {
   const fresh = activationCopy(false, "zh");
   const updated = activationCopy(true, "zh");
-  assert.deepEqual([fresh.title, fresh.confirm], ["先看看简幕会读什么", "启用简幕"]);
-  assert.deepEqual([updated.title, updated.confirm], ["简幕要多读一样东西", "继续使用简幕"]);
-  assert.equal(fresh.footnote, "启用后可以从视频网站读取资料。向模型服务发送内容需要另行同意。");
+  assert.deepEqual([fresh.title, fresh.confirm], ["简幕会读取哪些信息？", "启用简幕"]);
+  assert.deepEqual([updated.title, updated.confirm], ["简幕需要读取新的内容", "继续使用简幕"]);
+  assert.equal(fresh.footnote, "启用后，简幕可以从视频网站读取数据。向模型服务发送内容需要另行同意。");
   assert.equal(updated.saving, "正在启用");
 });

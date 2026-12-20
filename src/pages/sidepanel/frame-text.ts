@@ -10,12 +10,12 @@ const FRAME_ZH = {
   button: "解释画面",
   noVideo: "先打开一个视频",
   jumpBack: (time: string) => `跳回这一帧 ${time}`,
-  dismiss: "关掉这条解释",
+  dismiss: "关闭这条解释",
   openSettings: "打开设置",
   phases: {
-    checking: "正在查模型能不能看图…",
+    checking: "正在检查模型是否支持图片输入…",
     capturing: "正在截取画面…",
-    thinking: "正在请模型看图…",
+    thinking: "模型正在分析画面…",
     finished: "",
   } satisfies Readonly<Record<FrameEntryView["phase"], string>>,
 };
@@ -33,7 +33,7 @@ const FRAME_EN: FrameText = {
   phases: {
     checking: "Checking whether the model can read images…",
     capturing: "Capturing the frame…",
-    thinking: "Asking the model about the frame…",
+    thinking: "The model is analysing the frame…",
     finished: "",
   },
 };

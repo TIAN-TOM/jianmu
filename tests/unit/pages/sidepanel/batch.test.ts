@@ -12,18 +12,18 @@ const item = (n: number, state: WindowCountItem["state"]): WindowCountItem => ({
 
 test("确认提示写清本窗口几个视频、跳过几个、要新生成几个", () => {
   assert.equal(confirmText([], "zh"), "本窗口没有打开的视频。");
-  assert.equal(confirmText([item(1, "to-generate"), item(2, "to-generate")], "zh"), "本窗口有 2 个视频，要新生成 2 个。");
-  assert.equal(confirmText([item(1, "existing"), item(2, "to-generate")], "zh"), "本窗口有 2 个视频，跳过 1 个已有概览的，要新生成 1 个。");
+  assert.equal(confirmText([item(1, "to-generate"), item(2, "to-generate")], "zh"), "本窗口有 2 个视频，将生成 2 份概览。");
+  assert.equal(confirmText([item(1, "existing"), item(2, "to-generate")], "zh"), "本窗口有 2 个视频。跳过 1 个已有概览的视频后，将生成 1 份概览。");
   assert.equal(
     confirmText([item(1, "existing"), item(2, "running"), item(3, "to-generate")], "zh"),
-    "本窗口有 3 个视频，跳过 2 个（1 个已有概览、1 个正在生成），要新生成 1 个。",
+    "本窗口有 3 个视频，将跳过 2 个（1 个已有概览、1 个正在生成）。将生成 1 份概览。",
   );
-  assert.equal(confirmText([item(1, "existing")], "zh"), "本窗口有 1 个视频，1 个已有概览，没有要新生成的。");
+  assert.equal(confirmText([item(1, "existing")], "zh"), "本窗口有 1 个视频，1 个已有概览，无需再生成概览。");
 });
 
 test("YouTube 标签页不进批量：另外说一句需逐个打开；只有 YouTube 时只说这一句", () => {
-  assert.equal(confirmText([item(1, "to-generate"), item(2, "open-each")], "zh"), "本窗口有 1 个视频，要新生成 1 个。另有 1 个 YouTube 视频需逐个打开，在视频页上点读取字幕。");
-  assert.equal(confirmText([item(1, "open-each"), item(2, "open-each")], "zh"), "本窗口的 2 个 YouTube 视频需逐个打开，在视频页上点读取字幕。");
+  assert.equal(confirmText([item(1, "to-generate"), item(2, "open-each")], "zh"), "本窗口有 1 个视频，将生成 1 份概览。另有 1 个 YouTube 视频需要逐个打开，在视频页上点「读取字幕」。");
+  assert.equal(confirmText([item(1, "open-each"), item(2, "open-each")], "zh"), "本窗口的 2 个 YouTube 视频需要逐个打开，在视频页上点「读取字幕」。");
 });
 
 test("进度那一行：完成数、失败、停掉、跳过，整批提前停下时说原因", () => {
@@ -37,7 +37,7 @@ test("进度那一行：完成数、失败、停掉、跳过，整批提前停�
     ],
   };
   assert.equal(progressText(run, "zh"), "本窗口：已完成 1 / 3，失败 1，已停止 1，跳过 1");
-  assert.match(progressText({ ...run, stop: "rate-limited" }, "zh"), /被 B 站限流/);
+  assert.match(progressText({ ...run, stop: "rate-limited" }, "zh"), /B 站暂时限制了请求频率/);
   const partial: WindowRunView = { stopping: false, entries: [{ video: video(1), title: "一", status: "completed", partial: true }, { video: video(2), title: "二", status: "completed" }] };
   assert.equal(progressText(partial, "zh"), "本窗口：已完成 2 / 2，其中 1 个不完整");
 });
@@ -115,5 +115,5 @@ test("后台拒了确认时回到空闲并说原因；连接断了时说一句�
   fake.emit({ type: "window.state", windowId: 7, run: { stopping: false, entries: [{ video: video(1), title: "一", status: "running" }] } });
   fake.drop();
   assert.equal(phaseOf(store), "idle");
-  assert.match(store.error.value, /^这一批停下了。简幕的后台/);
+  assert.match(store.error.value, /^已停止批量生成。处理请求时与简幕后台的连接中断/);
 });

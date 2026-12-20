@@ -14,7 +14,7 @@ export const IMPORTED_SUBTITLE_LABEL = "导入的字幕文件";
 
 // 存下来的名字是简体这份；别的界面显示时换成那种语言的。
 const SOURCE_LABELS_EN: Readonly<Partial<Record<CaptionKind, string>>> = {
-  "official-ai": "AI subtitles from the Bilibili official summary",
+  "official-ai": "AI subtitles from Bilibili's official summary",
   imported: "Imported subtitle file",
 };
 

@@ -395,7 +395,7 @@ async function flow(launcher, panelUrl, worker) {
   await openCard(secondCard, yields);
   await until("卡片跟到新视频，本机还没有字幕时摆「生成概览」", () => evaluate(secondCard, `Boolean(document.getElementById("card-generate"))`));
   await until("点读取字幕", () => clickIn(panel, ".state-block .button", "读取字幕"));
-  await until("说文字稿还没换过来", async () => (await stateTitle(panel)).includes("还没换成这个视频的"));
+  await until("说文字稿还没换过来", async () => (await stateTitle(panel)).includes("文字稿还没有切换到当前视频"));
   await userClicks(video, "e2e-close-transcript");
   await userClicks(video, "e2e-open-transcript");
   await until("点重试", () => clickIn(panel, ".state-block .button", "重试"));

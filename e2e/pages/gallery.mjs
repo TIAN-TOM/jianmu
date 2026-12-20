@@ -3,6 +3,10 @@
 import assert from "node:assert/strict";
 import { ACTIVATION_TABLE } from "../../src/core/consent.ts";
 import { errorCopy } from "../../src/core/errors.ts";
+import { cardPanelTextOf } from "../../src/pages/shared/card-panel-text.ts";
+import { keyText } from "../../src/pages/shared/key-text.ts";
+import { sharedTextOf } from "../../src/pages/shared/text.ts";
+import { panelTextOf } from "../../src/pages/sidepanel/text.ts";
 import { ACCENT_THEMES, UI_FONT_SCALES } from "../../src/shared/settings-schema.ts";
 import { APPEARANCES, PANEL_WIDTHS, scenario } from "./harness.mjs";
 
@@ -72,19 +76,19 @@ test("组件样张：每种星数配短词，读屏只读一次星数和短词�
       basis: block.querySelector(".verdict-basis")?.textContent ?? null,
     })),
   }))()`);
-  const expected = ["建议通看", "多处可回看", "按章回看", "读摘要即可", "原片补充少", "信息不足", null];
+  const expected = ["建议看完", "多处可回看", "按章回看", "读摘要即可", "原片补充不多", "信息不足", null];
   assert.deepEqual(state.verdicts.map(({ name }) => name), expected);
   assert.deepEqual(state.verdicts.map(({ band }) => band), ["go", "go", "fair", "skip", "skip", "unknown", null]);
   for (const [index, verdict] of state.verdicts.entries()) {
     const stars = 5 - index;
     assert.deepEqual(verdict.marks, stars > 0 ? [1, 2, 3, 4, 5].map((n) => n <= stars ? "currentColor" : "none") : []);
     assert.equal(verdict.hidden, stars > 0 ? "true" : null);
-    assert.equal(verdict.spoken, stars > 0 ? `5 星中的 ${stars} 星，${expected[index]}` : null);
+    assert.equal(verdict.spoken, stars > 0 ? `${stars} 星，满分 5 星，${expected[index]}` : null);
   }
   assert.ok(state.verdicts.every((verdict) => verdict.label === "核心结论"));
   assert.deepEqual(
     state.verdicts.map((verdict) => verdict.basis),
-    ["依据字幕", null, "依据 B 站官方总结，没有通读字幕", null, "依据标题和简介基于旧字幕", "依据未知（旧版）不完整", null],
+    ["依据字幕", null, "依据 B 站官方总结，没有通读字幕", null, "依据标题和简介基于旧字幕", "依据不明（旧版）不完整", null],
   );
   assert.equal(state.verdicts[6]?.text, "样例结论：星级认不出来时只写结论句。");
 });
@@ -193,6 +197,46 @@ test("组件样张：一行提示一次只显示优先的那一条，礼貌播�
   const after = await read();
   assert.equal(after.count, 1);
   assert.equal(after.marked, "before", "播报区还是同一个节点，换内容读屏念得出来");
+});
+
+test("组件样张：窄栏最大字号下能读完常驻提示、频道偏好和操作按钮", async ({ open }) => {
+  const page = await open(GALLERY, { width: Math.min(...PANEL_WIDTHS) });
+  await page.setReducedMotion(true);
+  await page.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: Math.max(...UI_FONT_SCALES) });
+  for (const lang of ["zh", "zh-Hant", "en"]) {
+    const { setup, autoPaused } = sharedTextOf(lang);
+    const { openSettings } = cardPanelTextOf(lang);
+    const { notices, remembered, forget } = panelTextOf(lang);
+    const keys = keyText(lang);
+    const rows = [
+      ...Object.values(setup.notice).map((note) => ["config", note, openSettings]),
+      ["locked", keys.notice, keys.unlock],
+      ["connect", notices.connect, notices.reloadPage],
+      ["toast-mode", remembered("Example", true), forget],
+      ...Object.entries(autoPaused.reasons).map(([key, reason]) => ["auto-paused", reason, key === "key" ? openSettings : autoPaused.resume]),
+    ];
+    // 实际侧栏的提示独占整行。去掉样张额外的左右留白，再逐条量正文和按钮。
+    const clipped = await page.call(
+      `async (lang, rows) => {
+        document.querySelector(".gallery").style.paddingInline = "0";
+        await document.fonts.ready;
+        const notice = document.querySelector("#notice-demo .notice");
+        const text = notice.querySelector(".notice-text");
+        const button = notice.querySelector(".notice-action");
+        notice.lang = lang;
+        const cropped = node => !node.clientHeight || node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1;
+        return rows.filter(([id, value, action]) => {
+          notice.dataset.id = id;
+          text.textContent = value;
+          button.textContent = action;
+          return cropped(text) || cropped(button) || cropped(notice);
+        });
+      }`,
+      lang,
+      rows,
+    );
+    assert.deepEqual(clipped, [], lang);
+  }
 });
 
 test("组件样张：模式切换是单选组，左右方向键切换，只有选中的那个在 Tab 顺序里", async ({ open }) => {
@@ -331,15 +375,15 @@ test("组件样张：首次启用说明按三节列出完整说明；说明更�
     );
   const items = ACTIVATION_TABLE.flatMap((row) => row.items);
   const fresh = await read("activation-fresh");
-  assert.equal(fresh.title, "先看看简幕会读什么");
-  assert.match(fresh.personal, /只在本机.*500.*不上传.*不进备份/);
+  assert.equal(fresh.title, "简幕会读取哪些信息？");
+  assert.match(fresh.personal, /只在本机.*500.*不会上传或备份/);
   assert.deepEqual(fresh.headings, ["会读取什么", "用来做什么", "本机存什么"]);
   assert.deepEqual(fresh.lines.toSorted(), items.map((item) => item.text).toSorted());
   assert.deepEqual([fresh.full, fresh.button, fresh.alert, fresh.icon], ["查看读取范围、用途和保存期限", ["启用简幕", false], null, ""]);
-  assert.equal(fresh.footnote, "启用后可以从视频网站读取资料。向模型服务发送内容需要另行同意。");
+  assert.equal(fresh.footnote, "启用后，简幕可以从视频网站读取数据。向模型服务发送内容需要另行同意。");
 
   const updated = await read("activation-updated");
-  assert.equal(updated.title, "简幕要多读一样东西");
+  assert.equal(updated.title, "简幕需要读取新的内容");
   assert.deepEqual([updated.headings, updated.lines], [["会读取什么"], ["示例：说明新增的一项读取"]]);
   assert.deepEqual([updated.full, updated.button], ["查看完整说明", ["继续使用简幕", false]]);
 

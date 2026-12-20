@@ -18,7 +18,7 @@ import type { StorageChange } from "./routes/appearance.ts";
 const MENU_ZH = {
   triage: "稍后再看速览",
   inPageCard: "在视频右侧显示总结卡片",
-  autoOverview: "打开时生成概览（花 API 额度）",
+  autoOverview: "打开时生成概览（消耗 API 额度）",
 };
 
 export type ActionMenuText = typeof MENU_ZH;

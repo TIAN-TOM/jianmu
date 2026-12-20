@@ -213,5 +213,5 @@ test("繁体的一段话和简体一样三段直接连写", () => {
       assert.equal(describe(code as ErrorCode, undefined, "zh-Hant"), [copy.cause, copy.impact, copy.next].filter(Boolean).join(""));
     }
   }
-  assert.equal(describe("UNPLAYABLE", "paid", "zh-Hant"), "這是付費內容。簡幕不讀取付費內容，什麼都沒讀，也沒傳給模型。");
+  assert.equal(describe("UNPLAYABLE", "paid", "zh-Hant"), "這是付費內容。簡幕不讀取付費內容，這次也沒有將內容傳給模型。");
 });

@@ -222,7 +222,7 @@ test("设置页：画面解释的检测按钮和模型框留有间距，窄屏�
   await clickButton(page, "获取模型列表");
   await statusStarts(page, "ai-service", "已保存，找到");
   await page.evaluate('document.querySelector("#featureModels").open = true');
-  await clickButton(page, "检测能不能看图", "#featureModels");
+  await clickButton(page, "测试识图能力", "#featureModels");
   await page.waitFor("检测结果显示在按钮下", 'document.querySelector("[data-status-at=probe]")?.dataset.tone === "ok"');
   const measure = () => page.evaluate(`(() => {
     const probe = document.querySelector("[data-status-at=probe]");
@@ -264,7 +264,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   assert.doesNotMatch(await page.evaluate(KEY_HINT), /可以留空/);
   // 没勾同意先保存：提示还差同意。勾上以后这句话跟着变，不留着「请勾选」。
   await clickButton(page, "保存");
-  assert.match(await statusStarts(page, "ai-service", "已保存，但 AI 功能暂时用不了"), /我已了解/);
+  assert.match(await statusStarts(page, "ai-service", "已保存，但 AI 功能暂时无法使用"), /我已了解/);
   assert.equal(await page.evaluate('document.querySelector("#rememberAsk") === null'),true);
   assert.equal(await page.evaluate('document.querySelector("#aiApiKey") === null'),true);
   await page.click("#dataConsent");
@@ -277,7 +277,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   await clickButton(page, "获取模型列表");
   assert.equal(
     await statusStarts(page, "ai-service", "已保存，找到"),
-    `已保存，找到 1 个模型，可以在模型框里直接选。模型框里的「${prefilled}」不在列表里，可能是旧名字或打错了，核对一下；有的服务也认列表外的别名。`,
+    `已保存，找到 1 个模型。可以直接在模型框中选择。列表中没有「${prefilled}」。请核对模型名称。有些服务也接受列表外的别名。`,
   );
   const fetched = await placedStatus(page, "#aiModel");
   assert.deepEqual({ at: fetched.at, inView: fetched.inView, shown: fetched.shown }, { at: "model", inView: true, shown: 1 });
@@ -358,7 +358,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   assert.deepEqual((({ at, shown }) => ({ at, shown }))(await placedStatus(page, "#aiModel")), { at: "actions", shown: 1 });
   // 框里换成列表里有的型号以后再拉，不再提醒。
   await clickButton(page, "获取模型列表");
-  await page.waitFor("再拉一次只说已保存和拉到几个", `${statusText("ai-service")} === "已保存，找到 1 个模型，可以在模型框里直接选。"`);
+  await page.waitFor("再拉一次只说已保存和拉到几个", `${statusText("ai-service")} === "已保存，找到 1 个模型。可以直接在模型框中选择。"`);
 
   const stored = await page.evaluate(`Promise.all([chrome.storage.local.get(null), chrome.storage.session.get(${JSON.stringify(API_KEY_SESSION_KEY)})])`);
   const [local, session] = stored;
@@ -376,7 +376,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   // 浏览器重启以后会话里的密钥没了：再打开设置页，密钥框下面直接说要重新填，也不再摆「先选一类服务」。
   await reopened.evaluate(`chrome.storage.session.remove(${JSON.stringify(API_KEY_SESSION_KEY)}).then(() => true)`);
   const restarted = await open(PAGE_PATHS.options, { width: WIDTH });
-  await restarted.waitFor("密钥框下面说要重新填", `${statusText("ai-service")}.includes("重新填")`);
+  await restarted.waitFor("密钥框下面说要重新填", `${statusText("ai-service")}.startsWith("请填写 API 密钥。")`);
   const missing = await placedStatus(restarted, "#aiApiKey");
   assert.deepEqual({ at: missing.at, shown: missing.shown }, { at: "key", shown: 1 });
   assert.ok(missing.gap >= 0 && missing.gap <= 16, `离密钥框 ${missing.gap} 像素`);
@@ -560,7 +560,7 @@ test("设置页：自定义填本机 http 地址、密钥留空，保存、拉�
     await fill(page, "#preset", "custom");
     await page.waitFor("出现地址框", `document.getElementById("aiBaseUrl") !== null`);
     // 自定义可能是本机的服务：密钥下面说可以留空。
-    assert.match(await page.evaluate(KEY_HINT), /本机的服务不要密钥时可以留空/);
+    assert.match(await page.evaluate(KEY_HINT), /本机的服务不需要密钥时可以留空/);
     await fill(page, "#protocol", "openai");
     await fill(page, "#aiBaseUrl", local.base);
     await page.click("#dataConsent");
@@ -568,9 +568,9 @@ test("设置页：自定义填本机 http 地址、密钥留空，保存、拉�
 
     // 模型还没填，先保存拿到授权；提示只说缺模型，不要密钥。
     await clickButton(page, "保存");
-    assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存，但 AI 功能暂时用不了：请填写模型名称，或点「获取模型列表」从里面选。");
+    assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存，但 AI 功能暂时无法使用：请填写模型名称，或点击「获取模型列表」后从列表中选择。");
     await clickButton(page, "获取模型列表");
-    assert.equal(await statusStarts(page, "ai-service", "已保存，找到"), "已保存，找到 1 个模型，在模型框里选一个，再点「保存」。");
+    assert.equal(await statusStarts(page, "ai-service", "已保存，找到"), "已保存，找到 1 个模型。请在模型框中选择一个，再点击「保存」。");
     await fill(page, "#aiModel", "local-model");
     await clickButton(page, "保存");
     await page.waitFor("模型存下", `chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}]?.aiModel === "local-model")`);
@@ -603,7 +603,7 @@ test("设置页：选 Ollama 预设，地址和协议跟着预设走、不显示
 
   // 只保存、不拉模型列表也不测试连接：保存不访问本机服务。提示只说缺模型，不要密钥。
   await clickButton(page, "保存");
-  assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存，但 AI 功能暂时用不了：请填写模型名称，或点「获取模型列表」从里面选。");
+  assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存，但 AI 功能暂时无法使用：请填写模型名称，或点击「获取模型列表」后从列表中选择。");
   const stored = await page.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}])`);
   assert.deepEqual([stored.presetId, stored.protocol, stored.aiBaseUrl], ["ollama", "openai", "http://localhost:11434/v1"]);
   const session = await page.evaluate(`chrome.storage.session.get(${JSON.stringify(API_KEY_SESSION_KEY)}).then((items) => items[${JSON.stringify(API_KEY_SESSION_KEY)}]?.key ?? "")`);
@@ -637,7 +637,7 @@ test("设置页：本机服务回 403 时，拉模型列表和测试连接都说
   }
 });
 
-test("设置页：打开时生成概览默认关；没同意时勾开关先列出说明，同意并打开后才开；停着时开关下面写明原因、点「恢复」接着做；关掉、改时长不用同意；时长写明范围，填的数被改了就地说一句", async ({ open }) => {
+test("设置页：打开时生成概览默认关；没同意时勾开关先列出说明，同意并开启后才开；停着时开关下面写明原因、点「恢复」接着做；关掉、改时长不用同意；时长写明范围，填的数被改了就地说一句", async ({ open }) => {
   const { AUTO_OVERVIEW_MINUTES } = await import("../../src/shared/settings-schema.ts");
   const page = await freshOptions(open);
   await enable(page);
@@ -645,8 +645,8 @@ test("设置页：打开时生成概览默认关；没同意时勾开关先列�
   assert.equal(await page.evaluate(`document.getElementById("autoOverview").checked`), false);
   assert.equal(await page.evaluate(`document.getElementById("autoOverviewMinutes").value`), "10");
   const sectionText = await page.evaluate(`document.getElementById("auto-overview").textContent`);
-  assert.match(sectionText, /改了马上生效/);
-  assert.ok(sectionText.includes(`${AUTO_OVERVIEW_MINUTES.min} 到 ${AUTO_OVERVIEW_MINUTES.max} 的整数`), "写明时长的范围");
+  assert.match(sectionText, /更改立即生效/);
+  assert.ok(sectionText.includes(`${AUTO_OVERVIEW_MINUTES.min} 至 ${AUTO_OVERVIEW_MINUTES.max} 的整数`), "写明时长的范围");
 
   await page.click("#autoOverview");
   await page.waitFor("列出数据说明", `document.querySelector("#auto-overview .consent-lines") !== null`);
@@ -660,7 +660,7 @@ test("设置页：打开时生成概览默认关；没同意时勾开关先列�
   assert.equal(await page.evaluate(`document.getElementById("autoOverview").checked`), false, "同意之前不打开");
   assert.equal((await stored()).autoOverview, false);
 
-  await clickButton(page, "同意并打开", "#auto-overview");
+  await clickButton(page, "同意并开启", "#auto-overview");
   await page.waitFor("开关打开", `document.getElementById("autoOverview").checked && document.getElementById("dataConsent").checked`);
   const on = await stored();
   assert.equal(on.autoOverview, true);
@@ -670,7 +670,7 @@ test("设置页：打开时生成概览默认关；没同意时勾开关先列�
   const paused = { tried: [], sent: [], paused: { reason: "quota", at: Date.now() } };
   await page.evaluate(`chrome.storage.session.set(${JSON.stringify({ [AUTO_LEDGER_KEY]: paused })}).then(() => true)`);
   await page.reload();
-  await page.waitFor("停着的那一行", `document.querySelector("#auto-overview .auto-paused .status")?.textContent === "额度用完了，「打开时生成概览」先停了"`);
+  await page.waitFor("停着的那一行", `document.querySelector("#auto-overview .auto-paused .status")?.textContent === "API 额度用完了，「打开时生成概览」已暂停"`);
   await clickButton(page, "恢复", "#auto-overview");
   await page.waitFor("恢复以后这一行消失", `!document.querySelector("#auto-overview .auto-paused")`);
   assert.equal((await page.evaluate(`chrome.storage.session.get(${JSON.stringify(AUTO_LEDGER_KEY)})`))[AUTO_LEDGER_KEY]?.paused, undefined);
@@ -1221,7 +1221,7 @@ test("设置页：推理强度新安装全关；每项功能单独选，改了�
   const initial = await efforts();
   assert.deepEqual(Object.keys(initial), FEATURE_MODEL_SLOTS.map(({ id }) => id), "每项用到模型的功能一行");
   assert.ok(Object.values(initial).every((value) => value === "off"), JSON.stringify(initial));
-  assert.match(await page.evaluate(`document.getElementById("featureEfforts").textContent`), /越贵也越慢/);
+  assert.match(await page.evaluate(`document.getElementById("featureEfforts").textContent`), /可能需要更长时间.*费用也可能增加/);
   // 两项收在一个折叠里：都是默认值时收着，标题写明里面是什么。
   assert.deepEqual(
     await page.evaluate(`(() => { const fold = document.getElementById("advanced"); return [fold.open, fold.querySelector("summary").textContent, fold.contains(document.getElementById("featureEfforts")), fold.contains(document.getElementById("analysisChunkMode"))]; })()`),
@@ -1240,7 +1240,7 @@ test("设置页：推理强度新安装全关；每项功能单独选，改了�
   await fill(page, "#aiModel", "claude-sonnet-5-5");
   await page.evaluate(`document.querySelector("#featureModels").open = true`);
   await fill(page, '[data-feature="notes"]', "claude-haiku-4-5");
-  await page.waitFor("改了模型还没保存时先不标", `document.getElementById("featureEfforts").textContent.includes("保存以后再标")`);
+  await page.waitFor("改了模型还没保存时先不标", `document.getElementById("featureEfforts").textContent.includes("保存后才会标出实际档位")`);
   await clickButton(page, "保存");
   await statusStarts(page, "ai-service", "已保存");
 
@@ -1251,9 +1251,9 @@ test("设置页：推理强度新安装全关；每项功能单独选，改了�
   await page.waitFor("档位不用点保存就存下", `${stored("featureEfforts")}.then((efforts) => efforts.qa === "high" && efforts.notes === "high")`);
   assert.deepEqual(await page.evaluate(stored("featureEfforts")), { ...initial, qa: "high", notes: "high" });
   await page.waitFor("笔记润色标出实际档位", `document.querySelector('[data-effort-note="notes"]') !== null`);
-  assert.equal(await noteOf("notes"), "这个模型调不了推理强度，实际按「关」");
+  assert.equal(await noteOf("notes"), "这个模型不支持调整推理强度，将使用「关」");
   assert.equal(await noteOf("qa"), "", "做得到的档位不标");
-  assert.match(await page.evaluate(`document.getElementById("featureEfforts").textContent`), /改了马上生效/);
+  assert.match(await page.evaluate(`document.getElementById("featureEfforts").textContent`), /更改立即生效/);
 
   await fill(page, "#analysisChunkMode", "short");
   await page.waitFor("概览分块不用点保存就存下", `${stored("analysisChunkMode")}.then((mode) => mode === "short")`);

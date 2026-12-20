@@ -3,5 +3,5 @@ import type { ErrorCopy } from "./copy.ts";
 import type { DataErrorCode } from "./data.ts";
 
 export const DATA_ERROR_TEXT_HANT: Readonly<Record<DataErrorCode, ErrorCopy>> = {
-  LOCAL_DATA_CLEARED: { cause: "設定頁剛清除了本機資料。", impact: "這次的結果沒有儲存。", next: "需要的話重新做一次。" },
+  LOCAL_DATA_CLEARED: { cause: "設定頁剛清除了本機資料。", impact: "這次的結果沒有儲存。", next: "如有需要，請重新操作。" },
 };

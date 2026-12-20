@@ -151,7 +151,7 @@ test("字幕轨的显示名：官方总结字幕和导入文件的名字英文�
   const official = { trackId: "official-ai", label: "B站官方总结里的 AI 字幕", ref: { kind: "official-ai" as const } };
   const imported = { trackId: "imported", label: "导入的字幕文件", ref: { kind: "imported" as const } };
   assert.equal(trackLabel(KEY, official, "zh"), "B站官方总结里的 AI 字幕");
-  assert.equal(trackLabel(KEY, official, "en"), "AI subtitles from the Bilibili official summary");
+  assert.equal(trackLabel(KEY, official, "en"), "AI subtitles from Bilibili's official summary");
   assert.equal(trackLabel(TUBE, imported, "zh"), "导入的字幕文件");
   assert.equal(trackLabel(TUBE, imported, "en"), "Imported subtitle file");
 });

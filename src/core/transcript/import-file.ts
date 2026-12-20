@@ -87,7 +87,7 @@ export function parseSubtitleFile(text: unknown, fileName: string = ""): Subtitl
     return { ok: false, error: "EMPTY_FILE", message: "字幕文件是空的。" };
   }
   if (text.length > MAX_FILE_BYTES || new TextEncoder().encode(text).byteLength > MAX_FILE_BYTES) {
-    return { ok: false, error: "FILE_TOO_LARGE", message: "字幕文件太大了（超过 2 MB），不像是字幕。" };
+    return { ok: false, error: "FILE_TOO_LARGE", message: "字幕文件超过 2 MB 的导入上限。" };
   }
   const source = text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n");
   const format: SubtitleFormat = /^WEBVTT\b/.test(source) || /\.vtt$/i.test(fileName) ? "vtt" : "srt";
@@ -104,14 +104,14 @@ export function parseSubtitleFile(text: unknown, fileName: string = ""): Subtitl
     if (!body) continue;
     entries.push({ text: body, start, duration: Math.max(0, end - start) });
     if (entries.length > MAX_ENTRIES) {
-      return { ok: false, error: "TOO_MANY_ENTRIES", message: "字幕条目太多了，不像是一个视频的字幕。" };
+      return { ok: false, error: "TOO_MANY_ENTRIES", message: "字幕文件超过 2 万条字幕的导入上限。" };
     }
   }
   if (!entries.length) {
     return {
       ok: false,
       error: "NO_CUES",
-      message: "没有从这个文件里读出字幕。只支持 SRT 和 VTT 格式的文本字幕。",
+      message: "无法读取文件中的字幕。简幕支持 SRT 和 VTT 格式的文本字幕。",
     };
   }
   entries.sort((a, b) => a.start - b.start);

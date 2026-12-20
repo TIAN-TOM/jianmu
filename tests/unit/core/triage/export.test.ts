@@ -39,7 +39,7 @@ test("导出：概览写的结论注明来源，没有理由时不写空行", ()
     VIDEO_BASE,
     "zh",
   );
-  assert.match(markdown, /## ★☆☆☆☆ 原片补充少（1）/);
+  assert.match(markdown, /## ★☆☆☆☆ 原片补充不多（1）/);
   assert.match(markdown, /结论：讲了 可跳过（基于概览）\n$/);
   assert.doesNotMatch(markdown, /理由|核心价值/);
 });
@@ -59,11 +59,11 @@ test("时长、观看进度和官方总结状态的文字", () => {
   assert.equal(progressText(item({ finished: true }), "zh"), "已看完");
   assert.equal(progressText(item(), "zh"), "还没看");
 
-  assert.equal(officialStatusText(undefined, undefined, "zh"), "还没取官方总结");
-  assert.equal(officialStatusText({ status: "queued" }, undefined, "zh"), "B站现在没有这个视频的官方总结");
-  assert.equal(officialStatusText({ status: "failed", reason: "TIMEOUT" }, undefined, "zh"), "请求失败，再点开始会重试（TIMEOUT）");
+  assert.equal(officialStatusText(undefined, undefined, "zh"), "尚未获取官方总结");
+  assert.equal(officialStatusText({ status: "queued" }, undefined, "zh"), "B 站暂时没有这个视频的官方总结");
+  assert.equal(officialStatusText({ status: "failed", reason: "TIMEOUT" }, undefined, "zh"), "未能获取官方总结，请回到简幕的稍后再看速览重试（TIMEOUT）");
   assert.equal(officialStatusText({ status: "ok", summary: "" }, undefined, "zh"), "没有官方总结");
-  assert.equal(officialStatusText({ status: "weird" }, undefined, "zh"), "请求失败，再点开始会重试");
+  assert.equal(officialStatusText({ status: "weird" }, undefined, "zh"), "未能获取官方总结，请回到简幕的稍后再看速览重试");
 });
 
 test("导出：旧版的「看概览就够」归入二星，两种推荐看的旧名字都归入五星", () => {
@@ -82,5 +82,5 @@ test("导出：旧版的「看概览就够」归入二星，两种推荐看的�
     "zh",
   );
   const headings = [...markdown.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
-  assert.deepEqual(headings, ["★★★★★ 建议通看（2）", "★★☆☆☆ 读摘要即可（1）"]);
+  assert.deepEqual(headings, ["★★★★★ 建议看完（2）", "★★☆☆☆ 读摘要即可（1）"]);
 });

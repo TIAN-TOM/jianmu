@@ -169,10 +169,10 @@ test("导入完那一句和失败那一句：缺省中文，选英文时是英�
   const skipped = { ...reply, counts: { ...reply.counts, notes: count(0, 0, 1), translations: count(1, 2) } };
   assert.equal(
     importSummary(skipped, "en"),
-    "Merge complete. Notes: 0 added, 0 updated. Overviews: 0 added, 0 updated. Q&A: 2 added. Translations and tidied subtitles: 1 added, 2 filled in. Skipped 1 note because the backup was incomplete or merging could remove local content.",
+    "Merge complete. Notes: 0 added, 0 updated. Overviews: 0 added, 0 updated. Q&A: 2 added. Translations and tidied subtitles: 1 added, 2 filled in. Jianmu skipped 1 note because the backup was incomplete or merging could remove local content.",
   );
   const reason = () => "原因";
-  assert.equal(backupFailureText(fail("BACKGROUND_DROPPED"), "export", reason, "zh"), "导出失败：简幕的后台中途断开了，没导出来，再点一次「导出备份」。");
+  assert.equal(backupFailureText(fail("BACKGROUND_DROPPED"), "export", reason, "zh"), "导出时与简幕后台的连接中断，未生成文件。请再次点击「导出备份」。");
   assert.equal(backupFailureText(fail("AI_NETWORK_ERROR"), "import", reason, "en"), "Restore failed: 原因");
 });
 

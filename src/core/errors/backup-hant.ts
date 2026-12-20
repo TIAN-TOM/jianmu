@@ -2,10 +2,10 @@
 import type { BackupErrorCode } from "./backup.ts";
 import type { ErrorCopy } from "./copy.ts";
 
-const UNTOUCHED = "什麼都沒匯入，這台電腦上原有的資料沒動。";
+const UNTOUCHED = "未匯入任何內容，本機原有的資料不受影響。";
 
 export const BACKUP_ERROR_TEXT_HANT: Readonly<Record<BackupErrorCode, ErrorCopy>> = {
-  BACKUP_UNRECOGNIZED: { cause: "這不是簡幕的備份檔案。", impact: UNTOUCHED, next: "換成設定頁「匯出備份」存下的檔案再試。" },
-  BACKUP_TOO_NEW: { cause: "這份備份來自更新版本的簡幕。", impact: UNTOUCHED, next: "先把簡幕更新到最新版，再匯入。" },
-  BACKUP_DAMAGED: { cause: "備份檔案裡有一部分格式不對。", impact: "整份都沒有匯入，這台電腦上原有的資料沒動。", next: "換一份完整的備份再試。" },
+  BACKUP_UNRECOGNIZED: { cause: "這不是簡幕的備份檔案。", impact: UNTOUCHED, next: "請選擇在設定頁點選「匯出備份」時儲存的檔案。" },
+  BACKUP_TOO_NEW: { cause: "這份備份來自較新版本的簡幕。", impact: UNTOUCHED, next: "先把簡幕更新到最新版，再匯入。" },
+  BACKUP_DAMAGED: { cause: "備份中的部分資料格式不正確。", impact: "未匯入任何內容，本機原有的資料不受影響。", next: "換一份完整的備份再試。" },
 };

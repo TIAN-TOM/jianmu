@@ -369,7 +369,7 @@ test("缓存写不进去时导入算失败：存着的文件撤回，界面和�
   const h = harness({ seed: [cachedRow()], wrapDriver: faulty(faults) });
   const imported = failure(await h.service.importFile(REF, FILE));
   assert.equal(imported.code, "CACHE_WRITE_FAILED");
-  assert.match(describe(imported.code, undefined, "zh"), /没有改/);
+  assert.match(describe(imported.code, undefined, "zh"), /原来的字幕不受影响/);
   assert.deepEqual(await h.importsDriver.getAll(), [], "文件没留下");
   const result = view(await h.service.get(REF, { mode: "full" }));
   assert.equal(result.transcript.ref.kind, "human");

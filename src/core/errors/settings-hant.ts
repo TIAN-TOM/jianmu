@@ -2,10 +2,10 @@
 import type { ErrorCopy } from "./copy.ts";
 import type { SettingsErrorCode } from "./settings.ts";
 
-const NOT_REMEMBERED = "金鑰沒有記在這台電腦上，這次的修改也沒有儲存。";
+const NOT_REMEMBERED = "未能在本機儲存金鑰，這次的變更也沒有儲存。";
 
 export const SETTINGS_ERROR_TEXT_HANT: Readonly<Record<SettingsErrorCode, ErrorCopy>> = {
-  SETTINGS_STALE: { cause: "設定剛在別的頁面改過，這裡的表單過時了。", impact: "這次沒有儲存。", next: "按最新的設定再改一次。" },
-  REMEMBER_KEY_UNPROTECTED: { cause: "沒能限制本機儲存空間的存取範圍。", impact: NOT_REMEMBERED, next: "先取消勾選「使用通行密鑰加密儲存」再儲存，金鑰只留在這次工作階段裡。" },
-  REMEMBER_KEY_UNBOUND: { cause: "金鑰缺少所屬的 API 網址。", impact: NOT_REMEMBERED, next: "到設定頁填好 API 網址，再點選「儲存」。" },
+  SETTINGS_STALE: { cause: "設定剛在別的頁面改過，這裡的表單過時了。", impact: "這次沒有儲存。", next: "依最新的設定再改一次。" },
+  REMEMBER_KEY_UNPROTECTED: { cause: "沒能限制本機儲存空間的存取範圍。", impact: NOT_REMEMBERED, next: "先取消勾選「使用通行密鑰加密儲存」再儲存，這樣金鑰只會留在這次工作階段裡。" },
+  REMEMBER_KEY_UNBOUND: { cause: "這組金鑰尚未指定 API 網址。", impact: NOT_REMEMBERED, next: "到設定頁填好 API 網址，再點選「儲存」。" },
 };

@@ -197,7 +197,7 @@ async function panelFlow(launcher, panelUrl, videoId) {
   await until("切回原始字幕", () => clickIn(panel, ".tidy-row .button", "看原始字幕"));
   await until("原始字幕按行分开", async () => (await evaluate(panel, `[...document.querySelectorAll(".study .cue-line")].map((line) => line.textContent).join("|")`)) === "样例台词一|样例台词二");
   console.log("✓ 整理字幕：点了才整理，整理后的替换原文显示，能切回原始字幕");
-  await until("说记住了这个频道", async () => (await textOf(panel, ".notice-text")).includes("以后先进精读"));
+  await until("说记住了这个频道", async () => (await textOf(panel, ".notice-text")).includes("以后默认用「精读」打开"));
   // 用模拟站点已有的静音媒体，让隔离世界也能读到真实时长。改变位置后立即点击，不等字幕轮询。
   await evaluate(video, `(async () => {
     const v = document.querySelector("video");

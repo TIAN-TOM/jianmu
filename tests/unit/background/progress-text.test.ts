@@ -15,8 +15,8 @@ test("进度的说法：不传语言和中文一样，英文和中文一样多�
     assert.match(sample(zh[key as keyof typeof zh]), CJK, key);
     assert.doesNotMatch(sample(value), CJK, key);
   }
-  assert.equal(zh.translateBatch(2, 5), "正在处理 2/5");
-  assert.equal(zh.overviewChunk(3, 8), "正在生成 3/8");
+  assert.equal(zh.translateBatch(2, 5), "已处理 2/5");
+  assert.equal(zh.overviewChunk(3, 8), "已处理 3/8");
   assert.equal(en.translateRetry, "Retrying the parts that failed");
   assert.equal(en.chunkRetry, "Retrying the parts that failed");
   // 分块、分批是内部做法，用户看到的话里不提「块」「批」。
@@ -32,10 +32,10 @@ test("进度的说法：繁体和简体一样多，每一句都是繁体那份�
     const text = sample(value);
     assert.match(text, CJK, key);
     if (zhValue !== text) continue;
-    // 简繁写法一样的只有这三句。
-    assert.ok(["canceled", "done", "overviewChunk"].includes(key), `${key} 回落成了简体`);
+    // 「已取消」和「已完成」的简繁写法相同。
+    assert.ok(["canceled", "done"].includes(key), `${key} 回落成了简体`);
   }
-  assert.equal(hant.translateBatch(2, 5), "正在處理 2/5");
+  assert.equal(hant.translateBatch(2, 5), "已處理 2/5");
   assert.equal(hant.unclaimed, "沒有收到生成請求，已停止");
   assert.equal(hant.verdict, "正在擷取核心結論…");
 });

@@ -9,14 +9,14 @@ export const CONTENT_HANT: ContentText = {
   adPlaying: "正在播廣告",
   switching: "影片還在切換",
   saving: "正在儲存…",
-  duplicate: "這裡已經記過了",
-  savedUnpolished: "已儲存（沒潤飾）",
+  duplicate: "這裡已有筆記",
+  savedUnpolished: "已儲存（未潤飾）",
   saved: "已儲存",
   saveFailed: "儲存失敗",
   shortFailures: {
     NO_CAPTIONS: "沒有字幕",
     NEED_LOGIN: "要先登入",
-    STORAGE_FULL: "空間不夠了",
+    STORAGE_FULL: "空間不足",
     NOT_ENABLED: "還沒啟用",
   },
 };

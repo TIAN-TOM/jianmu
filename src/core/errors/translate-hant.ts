@@ -4,8 +4,8 @@ import type { TranslateErrorCode } from "./translate.ts";
 
 export const TRANSLATE_ERROR_TEXT_HANT: Readonly<Record<TranslateErrorCode, ErrorCopy>> = {
   TRANSLATE_PARSE_FAILED: {
-    cause: "模型沒有按要求的格式傳回譯文，結果讀不出來。",
-    impact: "有一批字幕沒翻譯出來，請求已經發出去了，可能照樣計費；已經翻譯好的部分都還在。",
-    next: "再試一次；老是這樣，就到設定頁「按功能選模型」替「翻譯」換個模型。",
+    cause: "模型傳回的字幕格式不正確，簡幕無法讀取。",
+    impact: "部分字幕未能處理。已送出的請求仍可能產生費用，先前儲存的內容不受影響。",
+    next: "請再試一次。若仍無法處理，請到設定頁的「按功能選模型」更換翻譯或整理字幕所用的模型。",
   },
 };

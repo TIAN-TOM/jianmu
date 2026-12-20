@@ -335,12 +335,18 @@ button {
   background: var(--accent-soft);
 }
 
+/* 权限、设置、费用等常驻提示需要看全文。只有临时提示可能带任意长度的视频或频道名。 */
 .notice-text {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.notice[data-id^="toast-"] .notice-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 
@@ -364,13 +370,8 @@ button {
   border-color: var(--accent-text);
 }
 
-/* 窄栏用大字时，设置提示最多占三行。让 Open settings 分两行，给提示留出宽度。 */
-.notice[data-id="config"] .notice-text {
-  text-wrap: balance;
-  -webkit-line-clamp: 3;
-}
-
-.notice[data-id="config"]:lang(en) .notice-action {
+/* 窄栏大字下，英文按钮也可换行，让正文和操作都能读完。 */
+.notice:is([data-id="config"], [data-id="auto-paused"]):lang(en) .notice-action {
   max-width: 34%;
 }
 

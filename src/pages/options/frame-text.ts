@@ -4,24 +4,24 @@ import { FRAME_HANT } from "./frame-text-hant.ts";
 
 const FRAME_ZH = {
   slot: "画面解释",
-  probeHint: "画面解释要选能看图的模型。",
-  probing: "正在检测",
-  probe: "检测能不能看图",
-  probeFailed: (reason: string) => `画面解释：没探成，${reason}`,
-  canSee: (model: string) => `画面解释（${model}）能看图。`,
-  cannotSee: (model: string) => `画面解释（${model}）不能看图：在「按功能选模型」里给画面解释换一个能看图的模型。`,
+  probeHint: "请选择支持图片输入的模型。测试会发送一张内置的示例图片，可能产生费用。",
+  probing: "正在测试…",
+  probe: "测试识图能力",
+  probeFailed: (reason: string) => `未能完成识图测试。${reason}`,
+  canSee: (model: string) => `${model} 支持图片输入。`,
+  cannotSee: (model: string) => `${model} 未通过识图测试。请在「按功能选模型」中为画面解释选择支持图片输入的模型。`,
 };
 
 export type FrameText = typeof FRAME_ZH;
 
 const FRAME_EN: FrameText = {
   slot: "Frame explanation",
-  probeHint: "Frame explanation needs a model that can read images.",
+  probeHint: "Choose a model that accepts images. This check sends a built-in sample image and may use API credit.",
   probing: "Checking…",
   probe: "Check image support",
-  probeFailed: (reason) => `Frame explanation: the check didn't work. ${reason}`,
-  canSee: (model) => `Frame explanation (${model}) can read images.`,
-  cannotSee: (model) => `Frame explanation (${model}) can't read images. Under “Models per feature”, choose a model that can.`,
+  probeFailed: (reason) => `Couldn’t check image support. ${reason}`,
+  canSee: (model) => `${model} accepts images.`,
+  cannotSee: (model) => `${model} didn’t pass the image check. In “Models per feature”, choose a model that accepts images for frame explanations.`,
 };
 
 export const frameText = (lang: UiLang): FrameText => inLang(lang, FRAME_ZH, FRAME_EN, FRAME_HANT);

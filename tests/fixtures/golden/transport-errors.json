@@ -28,7 +28,7 @@
     },
     "response": {
      "error": "INVALID_AI_KEY",
-     "message": "服务拒绝了这个密钥，请在设置里检查密钥和地址是否匹配。",
+     "message": "服务拒绝了这个密钥，请到设置页检查密钥和 API 地址是否匹配。",
      "success": false
     }
    },
@@ -59,7 +59,7 @@
     },
     "response": {
      "error": "INVALID_AI_KEY",
-     "message": "服务拒绝了这个密钥，请在设置里检查密钥和地址是否匹配。",
+     "message": "服务拒绝了这个密钥，请到设置页检查密钥和 API 地址是否匹配。",
      "success": false
     }
    },
@@ -90,7 +90,7 @@
     },
     "response": {
      "error": "MODEL_OR_ENDPOINT_NOT_FOUND",
-     "message": "服务返回 404，多半是模型名写错或 API 地址不对，请到设置页核对。",
+     "message": "服务返回 404，多半是模型名或 API 地址不对，请到设置页核对。",
      "success": false
     }
    },
@@ -152,7 +152,7 @@
     },
     "response": {
      "error": "ANTHROPIC_WORKSPACE_REQUIRED",
-     "message": "这把 Anthropic 密钥没有限定工作区，每个请求都要另带工作区 ID，简幕不支持。请在 Claude Console 新建一把密钥，创建时选定一个工作区（例如 Default），再填到设置页。",
+     "message": "这个 Anthropic 密钥没有限定工作区，每个请求都要另外带上工作区 ID，简幕不支持。请在 Claude Console 新建一个密钥，创建时选定一个工作区（例如 Default），再填到设置页。",
      "success": false
     }
    },
@@ -183,7 +183,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -217,7 +217,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -251,7 +251,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -283,7 +283,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -504,7 +504,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -655,7 +655,7 @@
     },
     "response": {
      "error": "INVALID_AI_KEY",
-     "message": "服务拒绝了这个密钥，请在设置里检查密钥和地址是否匹配。",
+     "message": "服务拒绝了这个密钥，请到设置页检查密钥和 API 地址是否匹配。",
      "success": false
     }
    },
@@ -686,7 +686,7 @@
     },
     "response": {
      "error": "INVALID_AI_KEY",
-     "message": "服务拒绝了这个密钥，请在设置里检查密钥和地址是否匹配。",
+     "message": "服务拒绝了这个密钥，请到设置页检查密钥和 API 地址是否匹配。",
      "success": false
     }
    },
@@ -717,7 +717,7 @@
     },
     "response": {
      "error": "MODEL_OR_ENDPOINT_NOT_FOUND",
-     "message": "服务返回 404，多半是模型名写错或 API 地址不对，请到设置页核对。",
+     "message": "服务返回 404，多半是模型名或 API 地址不对，请到设置页核对。",
      "success": false
     }
    },
@@ -779,7 +779,7 @@
     },
     "response": {
      "error": "ANTHROPIC_WORKSPACE_REQUIRED",
-     "message": "这把 Anthropic 密钥没有限定工作区，每个请求都要另带工作区 ID，简幕不支持。请在 Claude Console 新建一把密钥，创建时选定一个工作区（例如 Default），再填到设置页。",
+     "message": "这个 Anthropic 密钥没有限定工作区，每个请求都要另外带上工作区 ID，简幕不支持。请在 Claude Console 新建一个密钥，创建时选定一个工作区（例如 Default），再填到设置页。",
      "success": false
     }
    },
@@ -810,7 +810,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -844,7 +844,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -878,7 +878,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -910,7 +910,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -1131,7 +1131,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -1287,7 +1287,7 @@
     },
     "response": {
      "error": "INVALID_AI_KEY",
-     "message": "服务拒绝了这个密钥，请在设置里检查密钥和地址是否匹配。",
+     "message": "服务拒绝了这个密钥，请到设置页检查密钥和 API 地址是否匹配。",
      "success": false
     }
    },
@@ -1318,7 +1318,7 @@
     },
     "response": {
      "error": "INVALID_AI_KEY",
-     "message": "服务拒绝了这个密钥，请在设置里检查密钥和地址是否匹配。",
+     "message": "服务拒绝了这个密钥，请到设置页检查密钥和 API 地址是否匹配。",
      "success": false
     }
    },
@@ -1349,7 +1349,7 @@
     },
     "response": {
      "error": "MODEL_OR_ENDPOINT_NOT_FOUND",
-     "message": "服务返回 404，多半是模型名写错或 API 地址不对，请到设置页核对。",
+     "message": "服务返回 404，多半是模型名或 API 地址不对，请到设置页核对。",
      "success": false
     }
    },
@@ -1411,7 +1411,7 @@
     },
     "response": {
      "error": "ANTHROPIC_WORKSPACE_REQUIRED",
-     "message": "这把 Anthropic 密钥没有限定工作区，每个请求都要另带工作区 ID，简幕不支持。请在 Claude Console 新建一把密钥，创建时选定一个工作区（例如 Default），再填到设置页。",
+     "message": "这个 Anthropic 密钥没有限定工作区，每个请求都要另外带上工作区 ID，简幕不支持。请在 Claude Console 新建一个密钥，创建时选定一个工作区（例如 Default），再填到设置页。",
      "success": false
     }
    },
@@ -1442,7 +1442,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -1476,7 +1476,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -1510,7 +1510,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -1542,7 +1542,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -1763,7 +1763,7 @@
     },
     "response": {
      "error": "RATE_LIMITED",
-     "message": "服务限流了，稍等一会儿再试。",
+     "message": "服务暂时限制了请求频率，请稍后再试。",
      "noAutoRetry": true,
      "success": false
     }
@@ -2338,7 +2338,7 @@
    ],
    "result": {
     "error": "INVALID_AI_KEY",
-    "message": "服务拒绝了这个密钥，请在设置里检查密钥和地址是否匹配。",
+    "message": "服务拒绝了这个密钥，请到设置页检查密钥和 API 地址是否匹配。",
     "success": false
    },
    "note": "入参是带 status 的 Error"
@@ -2355,7 +2355,7 @@
    ],
    "result": {
     "error": "INVALID_AI_KEY",
-    "message": "服务拒绝了这个密钥，请在设置里检查密钥和地址是否匹配。",
+    "message": "服务拒绝了这个密钥，请到设置页检查密钥和 API 地址是否匹配。",
     "success": false
    },
    "note": "入参是带 status 的 Error"
@@ -2372,7 +2372,7 @@
    ],
    "result": {
     "error": "MODEL_OR_ENDPOINT_NOT_FOUND",
-    "message": "服务返回 404，多半是模型名写错或 API 地址不对，请到设置页核对。",
+    "message": "服务返回 404，多半是模型名或 API 地址不对，请到设置页核对。",
     "success": false
    },
    "note": "入参是带 status 的 Error"
@@ -2389,7 +2389,7 @@
    ],
    "result": {
     "error": "RATE_LIMITED",
-    "message": "服务限流了，稍等一会儿再试。",
+    "message": "服务暂时限制了请求频率，请稍后再试。",
     "success": false
    },
    "note": "入参是带 status 的 Error"

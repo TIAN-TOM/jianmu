@@ -66,15 +66,15 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
     TITLES,
   );
 
-  // 读完就摆出第一步的确认，不用再点「开始取官方总结」；第一步不花额度，不摆计费提示。
+  // 读完就摆出第一步的确认，不用再点「开始获取官方总结」；第一步不花额度，不摆计费提示。
   await page.waitFor("第一步的确认", `document.querySelector('#step-official .confirm') !== null`);
   const confirm = await page.evaluate(`document.querySelector(".confirm")?.innerText ?? ""`);
-  assert.match(confirm, new RegExp(`要逐个请求 ${TITLES.length} 个视频的 B 站官方总结`));
-  assert.match(confirm, /不调模型，不花 API 额度/);
+  assert.match(confirm, new RegExp(`会逐个请求 ${TITLES.length} 个视频的 B 站官方总结`));
+  assert.match(confirm, /不调用模型，也不消耗 API 额度.*至少间隔 1 秒/);
   assert.equal(await page.evaluate(hasCloseNote), false, "第一步不花额度，等确认时不摆计费提示");
   assert.equal((await page.focused())?.text, "取消");
   await page.evaluate('document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key:"Escape", bubbles:true, cancelable:true }))');
-  await page.waitFor("退出确认后键盘回到这一步", 'document.activeElement.textContent === "开始取官方总结" && !document.querySelector(".confirm")');
+  await page.waitFor("退出确认后键盘回到这一步", 'document.activeElement.textContent === "开始获取官方总结" && !document.querySelector(".confirm")');
   await page.pressEnter();
   await page.waitFor("从键盘再次打开，连续回车不会开始请求", 'document.activeElement.textContent === "取消" && !!document.querySelector("#step-official .confirm")');
   // 等待确认时切换语言，范围和原视频内容保持不变，正文、费用说明和状态行同步更新。
@@ -91,10 +91,10 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
     }
   } finally {
     await setLanguage(page, "zh");
-    await statusHas(page, "step-official", "还没取");
+    await statusHas(page, "step-official", "尚未查询");
   }
   await clickButton(page, "现在开始");
-  await statusHas(page, "step-official", "这一轮取完了", 20_000);
+  await statusHas(page, "step-official", "官方总结查询完毕", 20_000);
   assert.equal(await page.evaluate(hasCloseNote), false, "做完以后不再摆费用提示");
   const fetched = await rows(page);
   const fourth = fetched.find((row) => row.text.includes(FOURTH_VIDEO.title));
@@ -102,7 +102,7 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
   assert.match(fourth?.text ?? "", /去视频页生成概览/);
   for (const row of fetched.filter((entry) => entry !== fourth)) assert.match(row.text, /B 站官方总结：/);
 
-  await clickButton(page, "开始写结论");
+  await clickButton(page, "开始提炼结论");
   await statusHas(page, "step-verdict", "还没设置好 AI 服务");
   assert.equal(await page.evaluate(`document.querySelector(".confirm") === null`), true, "没设置好时不弹确认");
   await page.evaluate(closeOptions);
@@ -119,7 +119,7 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
   ]);
   await clickButton(page, "尚无结论");
   assert.equal((await rows(page)).length, TITLES.length);
-  await clickButton(page, "原片补充少");
+  await clickButton(page, "原片补充不多");
   await page.waitFor("这一组是空的", `document.querySelector("#triage-results")?.innerText.includes("这一组还没有视频")`);
   assert.equal(await page.overflowsX(), false);
 });
@@ -127,8 +127,8 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
 test("速览页：重新打开时直接显示读过的列表和官方总结；设置页有打开它的入口", async ({ open }) => {
   const page = await open(PAGE_PATHS.triage, { width: WIDTH });
   await page.waitFor("直接列出读过的", `document.querySelectorAll(".video").length === ${TITLES.length}`);
-  assert.match(await statusOf(page, "triage-list"), /要看最新的列表就再读取一次/);
-  assert.match(await statusOf(page, "step-official"), new RegExp(`有官方总结 ${TITLES.length - 1} 个，没有 1 个`));
+  assert.match(await statusOf(page, "triage-list"), /重新读取可查看最新列表/);
+  assert.match(await statusOf(page, "step-official"), new RegExp(`${TITLES.length - 1} 个有官方总结，1 个没有`));
   assert.equal(await page.evaluate(`document.querySelector(".confirm") === null`), true, "重新打开时不自动弹确认");
   assert.equal(await page.evaluate(hasCloseNote), false);
 
@@ -160,13 +160,13 @@ test("速览页：语言选 English 以后标题、各步、按钮、分组和�
   try {
     await page.waitFor("界面换成英文", `document.documentElement.lang === "en"`);
     const english = await page.evaluate(view);
-    assert.match(english.status, /Read it again to get the latest list\./);
+    assert.match(english.status, /To see the latest list, read it again\./);
     assert.deepEqual({ ...english, status: undefined }, {
       lang: "en",
       title: "Watch Later overview · Jianmu",
       heading: "Watch Later overview",
       back: "Settings",
-      sections: ["Read the list", "Step 1: Fetch Bilibili official summaries", "Step 2: Write key takeaways", "Results"],
+      sections: ["Load the list", "Step 1: Fetch Bilibili official summaries", "Step 2: Write key takeaways", "Results"],
       buttons: ["Load my Watch Later", "Fetch official summaries", "Write takeaways", "Export Markdown"],
       filters: ["All", "Watch in full", "Revisit several parts", "Revisit key moments", "Summary is enough", "Little extra detail", "No takeaway yet", "Not enough info"],
       status: undefined,
@@ -179,20 +179,20 @@ test("速览页：语言选 English 以后标题、各步、按钮、分组和�
     const reopened = await open(PAGE_PATHS.triage, { width: WIDTH });
     await reopened.waitFor("重新打开后出现标题", `document.querySelector("h1") !== null`);
     assert.equal(await reopened.evaluate(`document.querySelector("h1").textContent`), "Watch Later overview");
-    await reopened.waitFor("读出列表的状态行是英文", `(document.querySelector("#triage-list .status")?.textContent ?? "").includes("Read it again to get the latest list.")`);
+    await reopened.waitFor("读出列表的状态行是英文", `(document.querySelector("#triage-list .status")?.textContent ?? "").includes("To see the latest list, read it again.")`);
 
     await setLanguage(page, "zh");
     await page.waitFor("界面换回中文", `document.documentElement.lang === "zh-CN"`);
     const chinese = await page.evaluate(view);
-    assert.match(chinese.status, /要看最新的列表就再读取一次/);
+    assert.match(chinese.status, /重新读取可查看最新列表/);
     assert.deepEqual({ ...chinese, status: undefined }, {
       lang: "zh-CN",
       title: "稍后再看速览 · 简幕",
       heading: "稍后再看速览",
       back: "设置",
-      sections: ["读取列表", "第一步：取 B 站官方总结", "第二步：提炼核心结论", "结果"],
-      buttons: ["读取我的稍后再看", "开始取官方总结", "开始写结论", "导出 Markdown"],
-      filters: ["全部", "建议通看", "多处可回看", "按章回看", "读摘要即可", "原片补充少", "尚无结论", "信息不足"],
+      sections: ["读取列表", "第一步：获取 B 站官方总结", "第二步：提炼核心结论", "结果"],
+      buttons: ["读取我的稍后再看", "开始获取官方总结", "开始提炼结论", "导出 Markdown"],
+      filters: ["全部", "建议看完", "多处可回看", "按章回看", "读摘要即可", "原片补充不多", "尚无结论", "信息不足"],
       status: undefined,
     });
   } finally {
