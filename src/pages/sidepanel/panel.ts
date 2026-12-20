@@ -178,6 +178,8 @@ export function createPanel(api: PageApi, storageChanged?: Parameters<typeof cre
       overview.bind(active);
       notes.bind(active);
       qa.bind(active);
+      // 无视频时笔记层会被卸载，不能等旧对话框的 close 事件才恢复顶部提示。
+      if (active === null) notesOpen.value = false;
       // 切换目标时不把旧视频的提示或操作带到新标签页。
       clearToast();
       if (sameVideo) {

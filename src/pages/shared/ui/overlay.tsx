@@ -83,7 +83,8 @@ function useModal(open: boolean, onClose: () => void) {
         closedByPage.current -= 1;
         return;
       }
-      if (dialog.current?.open) return;
+      // 卸载后迟到的 close 属于旧实例，不能再改动新弹层的开关或焦点。
+      if (!dialog.current?.isConnected || dialog.current.open) return;
       restoreFocus();
       if (wantOpen.current) close.current();
     },

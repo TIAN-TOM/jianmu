@@ -803,6 +803,58 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
   });
 });
 
+test("侧边栏：笔记打开时切到非视频页，设置失败提示仍可见，切回视频不重开笔记", async (ctx) => {
+  await withVideo(ctx, async (panel, from, tabId) => {
+    await tap(panel, ".mode-row [aria-label='笔记']");
+    await waitIn(panel, "笔记层打开", '!!document.querySelector(".layer[open]")');
+    // 暂扣旧对话框的 close，等回到视频并打开新的笔记层再送达。
+    await panel.evaluate(`(() => {
+      const old = document.querySelector(".layer[open]");
+      const hold = event => event.stopImmediatePropagation();
+      old.addEventListener("close", hold, true);
+      document.addEventListener("release-note-close", () => {
+        old.removeEventListener("close", hold, true);
+        old.dispatchEvent(new Event("close"));
+      }, { once: true });
+    })()`);
+    await from.evaluate("chrome.tabs.getCurrent().then(tab => chrome.tabs.update(tab.id, { active: true })).then(() => true)");
+    await waitIn(panel, "欢迎页已卸载所有弹层", '!!document.querySelector(".start-brand .icon-button") && !document.querySelector("dialog")');
+    // 只让这次真实按钮发出的打开设置请求失败，立即还原消息通道。
+    const attempts = await panel.evaluate(`(() => {
+      const original = chrome.runtime.sendMessage;
+      let count = 0;
+      chrome.runtime.sendMessage = (message, ...args) => {
+        if (message?.type !== "options.open") return original.call(chrome.runtime, message, ...args);
+        count++;
+        return Promise.resolve({ ok: false, code: "BACKGROUND_FAILED" });
+      };
+      try {
+        document.querySelector(".start-brand .icon-button").click();
+        return count;
+      } finally {
+        chrome.runtime.sendMessage = original;
+      }
+    })()`);
+    assert.equal(attempts, 1);
+    assert.equal(await panel.evaluate('document.querySelector(".notice-slot").getAttribute("aria-live")'), "polite", "欢迎页没有弹层遮挡");
+    await waitIn(panel, "欢迎页显示设置失败提示", `(() => {
+      const slot = document.querySelector('.notice-slot[aria-live="polite"]');
+      return slot?.clientHeight > 0 && slot.querySelector(".notice-text")?.textContent.includes("无法打开设置");
+    })()`);
+    await tap(panel, ".notice [aria-label='关闭提示']");
+    await waitIn(panel, "可关闭提示", '!document.querySelector(".notice")');
+    await from.evaluate(`chrome.tabs.update(${tabId}, { active: true }).then(() => true)`);
+    await waitIn(panel, "回到视频", '!!document.querySelector(".mode-row")');
+    assert.equal(await panel.evaluate('!!document.querySelector("dialog[open]")'), false, "不重开已卸载的笔记层");
+    await tap(panel, ".mode-row [aria-label='笔记']");
+    await waitIn(panel, "仍可主动打开笔记", '!!document.querySelector(".layer[open]")');
+    await panel.evaluate('document.dispatchEvent(new Event("release-note-close"))');
+    assert.ok(await panel.evaluate('!!document.querySelector(".layer[open]")'), "旧对话框迟到的 close 不能关闭新打开的笔记层");
+    await tap(panel, ".layer [aria-label='返回']");
+    await waitIn(panel, "笔记已关闭", '!document.querySelector(".layer[open]")');
+  });
+});
+
 test("侧边栏：从问答去设置，回到原视频恢复草稿而不自动发送", async (ctx) => {
   await withVideo(ctx, async (panel,from,tabId)=>{
     await waitIn(panel,"字幕读到","document.querySelectorAll('.cue').length > 0");
