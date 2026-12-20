@@ -1,8 +1,9 @@
 // 读视频信息，判断付费内容；确认是付费、充电专属的内容到这里就停，后面的读取都不发；确认不了的照读。
-import type { VideoRef } from "../../core/video-ref.ts";
-import { isRecord, stringOrEmpty, trimmedOrEmpty } from "../../shared/guards.ts";
+import { videoKey, type VideoRef } from "../../core/video-ref.ts";
+import { isRecord, isSeconds, stringOrEmpty, trimmedOrEmpty } from "../../shared/guards.ts";
+import type { ContentCommand } from "../../shared/messages/content.ts";
 import type { SiteCtx, SiteResult, VideoInfo } from "../types.ts";
-import { VIEW_URL, type BiliHttp } from "./http.ts";
+import { ABORTED, VIEW_URL, type BiliHttp } from "./http.ts";
 
 interface PageData {
   readonly page?: unknown;
@@ -117,9 +118,32 @@ export function parseVideoInfo(data: unknown, ref: VideoRef): SiteResult<VideoIn
   };
 }
 
+// 只问当前标签页的内容脚本，不发平台请求。播放器已换视频或没有确认分 P 时，内容脚本会拒绝。
+async function playerDuration(ref: VideoRef, ctx: SiteCtx): Promise<number> {
+  if (!ctx.page || ctx.signal.aborted) return 0;
+  const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(1_000)]);
+  try {
+    const command = { type: "player.getState", req: { video: videoKey(ref) } } satisfies ContentCommand;
+    const reply = await ctx.page.ask(command, signal);
+    if (signal.aborted || !isRecord(reply) || reply.ok !== true || !isRecord(reply.value)) return 0;
+    const { status, atSec, durationSec } = reply.value;
+    if (status !== "playing" && status !== "paused") return 0;
+    return isSeconds(atSec) && isSeconds(durationSec) && atSec <= durationSec ? durationSec : 0;
+  } catch {
+    return 0;
+  }
+}
+
 // 读当前视频的信息，登录门在请求出口里；登录可选时没登录也读。
 export async function readVideoInfo(http: BiliHttp, ref: VideoRef, ctx: SiteCtx, options: { readonly loginOptional?: boolean } = {}): Promise<SiteResult<VideoInfo>> {
   const loginOptional = options.loginOptional === true ? { loginOptional: true } : {};
   const data = await http.getData({ url: VIEW_URL, params: { bvid: ref.videoId }, ...loginOptional }, ctx);
-  return data.ok ? parseVideoInfo(data.value, ref) : data;
+  if (!data.ok) return data;
+  const parsed = parseVideoInfo(data.value, ref);
+  if (!parsed.ok || parsed.value.durationSec || !ctx.page) return parsed;
+  const durationSec = await playerDuration(ref, ctx);
+  if (ctx.signal.aborted) return ABORTED;
+  if (!durationSec) return parsed;
+  const segments = parsed.value.segments?.map((part) => part.index === (ref.segment ?? 1) ? { ...part, durationSec } : part);
+  return { ok: true, value: { ...parsed.value, durationSec, ...(segments ? { segments } : {}) } };
 }

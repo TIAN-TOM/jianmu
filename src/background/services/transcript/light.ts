@@ -233,7 +233,8 @@ export function createLight(deps: LightDeps): Light {
     }
   }
 
-  async function load(ref: VideoRef, video: VideoKey, forCard: boolean): Promise<GuidesReply> {
+  async function load(ref: VideoRef, video: VideoKey, tabId: number | undefined): Promise<GuidesReply> {
+    const forCard = tabId !== undefined;
     const since = guard.epoch();
     const started = epoch;
     const cached = await cache.load(video);
@@ -252,7 +253,7 @@ export function createLight(deps: LightDeps): Light {
     const site = deps.sites.service(ref.platform);
     // 读取环境用到时才建，视频信息和官方总结共用一个。视频信息没登录也读，官方总结要登录。
     let ctx: SiteCtx | undefined;
-    const ctxOf = (): SiteCtx => (ctx ??= deps.sites.ctx(ref.platform, { signal: new AbortController().signal }));
+    const ctxOf = (): SiteCtx => (ctx ??= deps.sites.ctx(ref.platform, { signal: new AbortController().signal, tabId }));
     let info = known?.info;
     if (!info) {
       if (!site) return failure(video, fail("SITE_UNSUPPORTED"));
@@ -299,7 +300,7 @@ export function createLight(deps: LightDeps): Light {
         pending = requests.get(video);
       }
       if (!pending) {
-        const created = { reply: load(ref, video, forCard), forCard };
+        const created = { reply: load(ref, video, tabId), forCard };
         pending = created;
         requests.set(video, created);
         const settled = (): void => {
