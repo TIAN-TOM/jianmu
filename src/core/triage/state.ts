@@ -129,11 +129,17 @@ export function withList(
 
 /**
  * 本机现在算数的那份：列表过了期限，或者根本没有列表，都按没读过处理，官方总结一起不算。
- * 读到的时间缺失或读不懂时记成 0，也就算过期。
+ * 总结按自己的时间过期，刷新列表不能延长旧总结的有效期。只过滤交给调用方的快照，不改传入的存储记录。
  */
 export function freshState(raw: unknown, now: number): TriageState {
   const state = normalizeState(raw);
-  if (!state.list || now - state.list.fetchedAt >= TRIAGE_TTL_MS) return emptyState();
+  const fresh = (at: number) => Number.isFinite(at) && at <= now && now - at < TRIAGE_TTL_MS;
+  if (!state.list || !fresh(state.list.fetchedAt)) return emptyState();
+  for (const [key, record] of Object.entries(state.official)) {
+    // 老记录没有独立时间。沿用原列表时间，下次存回时也保留这个起点。
+    if (record.fetchedAt === undefined) state.official[key] = { ...record, fetchedAt: state.list.fetchedAt };
+    else if (!fresh(record.fetchedAt)) delete state.official[key];
+  }
   return state;
 }
 
