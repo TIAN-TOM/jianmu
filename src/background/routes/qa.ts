@@ -1,5 +1,5 @@
 // 问答和划词解释：凭登记时拿到的任务号开始，服务核对任务的种类和视频；问答历史按视频读、按条删。
-// 卡片只能提问，只认登记时拿到的一次性令牌，登记时已经过了卡片开关和限频；问答历史和划词解释不收卡片。
+// 卡片提问只认登记时拿到的一次性令牌，登记时已经过了卡片开关和限频。历史按当前视频读，不能在卡片里批量操作。
 import type { ExplainRequest, QaApi, QaAskRequest, QaDeleteRequest, QaHistoryRequest } from "../../shared/messages/qa.ts";
 import type { CardLimits } from "../limits.ts";
 import type { Routes } from "../router.ts";
@@ -39,7 +39,7 @@ export function qaRoutes({ qa, explain, cardLimits }: QaRouteDeps): Pick<Routes,
       },
     },
     "qa.history": {
-      senders: ["panel", "page"],
+      senders: ["panel", "page", "card"],
       pages: PAGES,
       idempotent: true,
       validate: isHistoryRequest,

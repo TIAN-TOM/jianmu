@@ -1,4 +1,4 @@
-// 导入和移除字幕文件的路由：只收侧边栏；确认前不收、什么都不存；只收认得的请求形状；导入以后取字幕拿到的是导入的那份，
+// 导入和移除字幕文件的路由：只收侧边栏或本视频卡片；确认前不收、什么都不存；只收认得的请求形状；导入以后取字幕拿到的是导入的那份，
 // 导入和读取导入的字幕都不向平台发请求；导入、移除做成了告诉各页面这个视频的字幕换了；移除以后读到平台字幕时再说一次。
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -7,6 +7,7 @@ import type { MessageSender } from "../../../../src/background/senders.ts";
 import { videoKey } from "../../../../src/core/video-ref.ts";
 import { SETTINGS_STORAGE_KEY } from "../../../../src/shared/names.ts";
 import { CONFIRMED, createFakeChrome, senders, STALE_CONFIRMATION, TUBE_ORIGIN, tubeUrl, type FakeChromeOptions } from "../../../helpers/chrome.ts";
+import { deferred } from "../../../helpers/deferred.ts";
 import { failed, fakeSiteService, type SiteScript } from "../../../helpers/fake-site-service.ts";
 import { SAMPLE_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
@@ -75,9 +76,9 @@ test("导入和移除只收认得的请求形状", async () => {
   assert.deepEqual(await send("transcript.get", { video: VIDEO, mode: "cache-only" }), { ok: false, code: "NOT_CACHED" });
 });
 
-test("导入和移除只收侧边栏：设置页、粗筛页、卡片和内容脚本发不了", async () => {
+test("设置页、粗筛页和内容脚本不能导入或移除字幕", async () => {
   const { site, send } = appOn();
-  for (const sender of [senders.options(), senders.triage(), senders.otherPage(), senders.card(), senders.content(), senders.content(tubeUrl())]) {
+  for (const sender of [senders.options(), senders.triage(), senders.otherPage(), senders.content(), senders.content(tubeUrl())]) {
     assert.deepEqual(await send("imports.add", ADD, sender), { ok: false, code: "FORBIDDEN" });
     assert.deepEqual(await send("imports.remove", { video: VIDEO }, sender), { ok: false, code: "FORBIDDEN" });
   }
@@ -126,3 +127,44 @@ for (const platform of ["bilibili", "youtube"] as const) {
     assert.equal(changed(), afterRemove + 1, "只说一次，卡片不反复重读");
   });
 }
+
+test("卡片只能导入和移除本视频的字幕，读取导入文件无需平台请求", async () => {
+  const { site, send } = appOn();
+  const card = senders.cardFor(VIDEO);
+  const req = { video: VIDEO };
+  assert.deepEqual(await send("imports.add", ADD, senders.card()), { ok: false, code: "VIDEO_CHANGED" });
+  assert.equal((await send("imports.add", ADD, card) as {ok: boolean}).ok, true);
+  assert.deepEqual(await send("imports.remove", req, senders.card()), { ok: false, code: "VIDEO_CHANGED" });
+  const stored = await send("card.transcript", { ...req, mode: "local" }, card);
+  assert.equal((stored as {value: {transcript: {fileName: string}}}).value.transcript.fileName, ADD.fileName);
+  assert.deepEqual(await send("imports.remove", req, card), { ok: true, value: {} });
+  assert.deepEqual(await send("card.transcript", { ...req, mode: "local" }, card), { ok: false, code: "NOT_CACHED" });
+  assert.equal(site.calls.length, 0);
+});
+
+test("卡片正等待站点授权核对时清空本机，先前的导入和移除都不能影响清空后新存的字幕", async () => {
+  for (const action of ["add", "remove"]) {
+    const video = videoKey({ platform: "youtube", videoId: "tube-sample" });
+    const { fake, send } = appOn({}, { grantedOrigins: [`${TUBE_ORIGIN}/*`] }, "youtube");
+    const sender = senders.cardFor(video);
+    const permissions = fake.chrome.permissions;
+    const contains = permissions.contains;
+    const checking = deferred();
+    const proceed = deferred();
+    permissions.contains = async (query) => {
+      permissions.contains = contains;
+      checking.resolve();
+      await proceed.promise;
+      return contains(query);
+    };
+    const old = action === "add" ? send("imports.add", { ...ADD, video }, sender) : send("imports.remove", { video }, sender);
+    await checking.promise;
+    assert.equal((await send("data.clear", { scope: "all" }, senders.options()) as { ok: boolean }).ok, true);
+    assert.equal((await send("activation.confirm", {}) as { ok: boolean }).ok, true);
+    assert.deepEqual(await send("imports.add", { ...ADD, video, fileName: "新的.srt" }), { ok: true, value: { fileName: "新的.srt", entries: 1 } });
+    proceed.resolve();
+    assert.deepEqual(await old, { ok: false, code: "LOCAL_DATA_CLEARED" });
+    const result = await send("transcript.get", { video, mode: "full" }) as { value: { transcript: { fileName: string } } };
+    assert.equal(result.value.transcript.fileName, "新的.srt");
+  }
+});

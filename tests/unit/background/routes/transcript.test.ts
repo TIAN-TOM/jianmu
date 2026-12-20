@@ -188,3 +188,25 @@ test("清除全部数据期间还在核对启用的字幕显示选择不能写�
   assert.deepEqual(await saving, { ok: false, code: "LOCAL_DATA_CLEARED" });
   assert.equal(fake.session.data[TRANSCRIPT_MODES_KEY], undefined);
 });
+
+test("卡片打开字幕只读本机，点击后才读完整字幕，不能点名标签页或调另一个视频", async () => {
+  const { site, send } = appOn();
+  const card = senders.cardFor(VIDEO);
+  const local = { video: VIDEO, mode: "local" };
+  const read = { video: VIDEO, mode: "read" };
+  assert.deepEqual(await send("card.transcript", local, card), { ok: false, code: "NOT_CACHED" });
+  assert.deepEqual(await send("card.transcript", read, senders.panel()), { ok: false, code: "FORBIDDEN" });
+  assert.deepEqual(await send("card.transcript", read, senders.card()), { ok: false, code: "VIDEO_CHANGED" });
+  for (const req of [{ ...local, lang: "en" }, { ...read, lang: " bad" }, { ...read, tabId: 99 }, { ...read, mode: "full" }]) {
+    assert.deepEqual(await send("card.transcript", req, card), { ok: false, code: "INVALID_REQUEST" });
+  }
+  assert.equal(site.calls.length, 0);
+  const reply = await send("card.transcript", read, card) as { ok: true; value: { video: string; transcript: { cues: readonly unknown[] } } };
+  assert.equal(reply.ok, true);
+  assert.equal(reply.value.video, VIDEO);
+  assert.ok(reply.value.transcript.cues.length);
+  const count = site.calls.length;
+  assert.ok(count > 0);
+  assert.ok((await send("card.transcript", local, card) as { ok: boolean }).ok);
+  assert.equal(site.calls.length, count);
+});

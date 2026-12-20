@@ -124,6 +124,8 @@ export function createCardFrame({ document, cardUrl, extensionRoot, slot, fillsS
     const node = document.createElement("iframe");
     node.id = INJECTED.cardFrame;
     node.title = title();
+    // 用户点复制时只向扩展自己的页面委派写入，不请求读取剪贴板的能力。
+    node.allow = `clipboard-write ${extensionOrigin(root)}`;
     urlTone = readTone();
     node.src = urlTone ? `${url}#${CARD_TONE.param}=${urlTone}` : url;
     if (!place(node, slot())) return;

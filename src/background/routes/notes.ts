@@ -1,4 +1,5 @@
-// 笔记：侧边栏和扩展页面存、改、删、列，存的时候可以带整理好的正文。播放页的内容脚本只能在当前视频的当前时间点记一条：
+// 卡片只读写当前视频的笔记，不能删除，也不能走取字幕和润色的路径。
+// 侧边栏和扩展页面可以存、改、删、列。播放页的内容脚本只能在当前视频的当前时间点记一条：
 // 字段只收视频和时间，不许夹带正文（带正文的笔记跳过字幕原文直接入库）；视频以发送方标签页地址上的为准，
 // 消息里的视频对不上就拒。播放页来的笔记每分钟只润色几条。
 import { fail } from "../../core/errors.ts";
@@ -13,6 +14,7 @@ import type {
   NotesApi,
 } from "../../shared/messages/notes.ts";
 import type { Routes } from "../router.ts";
+import type { SenderCtx } from "../senders.ts";
 import type { NotesService } from "../services/notes.ts";
 import { isBoundedSeconds, isId, isPlainObject, isText, isVideoKey, keysWithin } from "./validate.ts";
 
@@ -24,13 +26,13 @@ export interface NoteRouteDeps {
 
 const PAGES = ["options", "triage"] as const;
 
-function isSaveRequest(req: unknown): req is NoteSaveRequest {
+function isSaveRequest(req: unknown, sender: SenderCtx): req is NoteSaveRequest {
   return (
     isPlainObject(req) &&
     keysWithin(req, ["video", "atSec"], ["text"]) &&
     isVideoKey(req.video) &&
     isBoundedSeconds(req.atSec) &&
-    (req.text === undefined || isText(req.text))
+    (sender.kind === "card" ? isText(req.text) && req.text.trim() !== "" : req.text === undefined || isText(req.text))
   );
 }
 
@@ -38,7 +40,7 @@ function isAtTimeRequest(req: unknown): req is NoteAtTimeRequest {
   return isPlainObject(req) && keysWithin(req, ["video", "atSec"]) && isVideoKey(req.video) && isBoundedSeconds(req.atSec);
 }
 
-const isListRequest = (req: unknown): req is NoteListRequest =>
+const isListRequest = (req: unknown, sender: SenderCtx): req is NoteListRequest =>
   isPlainObject(req) &&
   keysWithin(req, [], ["video", "after", "query", "id"]) &&
   (req.id === undefined || (isId(req.id) && req.after === undefined)) &&
@@ -49,20 +51,26 @@ const isListRequest = (req: unknown): req is NoteListRequest =>
       Number.isFinite(req.after[0]) &&
       typeof req.after[1] === "string" &&
       req.after[1].length <= 200)) &&
-  (req.video === undefined || isVideoKey(req.video));
+  ((sender.kind !== "card" && req.video === undefined) || isVideoKey(req.video));
 
-const isUpdateRequest = (req: unknown): req is NoteUpdateRequest =>
-  isPlainObject(req) && keysWithin(req, ["id", "text"]) && isId(req.id) && isText(req.text);
+const isUpdateRequest = (req: unknown, sender: SenderCtx): req is NoteUpdateRequest =>
+  isPlainObject(req) && isId(req.id) && isText(req.text) &&
+  (sender.kind === "card"
+    ? keysWithin(req, ["id", "text", "video"]) && isVideoKey(req.video)
+    : keysWithin(req, ["id", "text"]));
 
 const isDeleteRequest = (req: unknown): req is NoteDeleteRequest => isPlainObject(req) && keysWithin(req, ["id"]) && isId(req.id);
 
 export function noteRoutes({ notes, playerNotePolish }: NoteRouteDeps): Pick<Routes, keyof NotesApi> {
   return {
     "notes.save": {
-      senders: ["panel", "page"],
+      senders: ["panel", "page", "card"],
       pages: PAGES,
       validate: isSaveRequest,
-      handler: (req, { since }) => notes.save(req, { since }),
+      async handler(req, { sender, cardVideo, since }) {
+        if (sender.kind === "card" && req.video !== cardVideo) return fail("VIDEO_CHANGED");
+        return notes.save(req, { since });
+      },
     },
     "notes.saveAtTime": {
       senders: CONTENT_SENDERS,
@@ -76,17 +84,23 @@ export function noteRoutes({ notes, playerNotePolish }: NoteRouteDeps): Pick<Rou
       },
     },
     "notes.list": {
-      senders: ["panel", "page"],
+      senders: ["panel", "page", "card"],
       pages: PAGES,
       idempotent: true,
       validate: isListRequest,
-      handler: (req) => notes.list(req.video, req.after, req.query, req.id),
+      async handler(req, { sender, cardVideo, since }) {
+        if (sender.kind === "card" && (!cardVideo || req.video !== cardVideo)) return fail("VIDEO_CHANGED");
+        return notes.list(req.video, req.after, req.query, req.id, sender.kind === "card" ? since : undefined);
+      },
     },
     "notes.update": {
-      senders: ["panel", "page"],
+      senders: ["panel", "page", "card"],
       pages: PAGES,
       validate: isUpdateRequest,
-      handler: (req, { since }) => notes.update(req.id, req.text, since),
+      async handler(req, { sender, cardVideo, since }) {
+        if (sender.kind === "card" && (!cardVideo || req.video !== cardVideo)) return fail("VIDEO_CHANGED");
+        return notes.update(req.id, req.text, since, cardVideo);
+      },
     },
     "notes.delete": {
       senders: ["panel", "page"],

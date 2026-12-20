@@ -1,15 +1,14 @@
 // 播放页卡片。头部的更多操作和生成进度在滚动正文上方，展开收起沿用框架的高度上报。
 import { Writing } from "../shared/ui/writing.tsx";
-import type { ComponentChildren, RefObject } from "preact";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
-import type { OutlineSection } from "../../core/transcript/outline.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
 import type { OfficialSummaryView } from "../../shared/messages/transcript.ts";
 import { keyChapterStarts, type VerdictRating } from "../../core/ai/verdict.ts";
 import { cardPanelText } from "../shared/card-panel-text.ts";
-import { sharedText } from "../shared/text.ts";
+import { OfficialBody } from "./official-body.tsx";
 import { Collapse } from "../shared/ui/collapse.tsx";
 import { CommentFold, commentViewOfVerdict } from "../shared/ui/comment-block.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
@@ -19,10 +18,13 @@ import { bandOf, staleOverviewMarks, type BasisSource } from "../shared/ui/verdi
 import { ScrollBody } from "./scroll-body.tsx";
 import { CardChapters } from "./chapters.tsx";
 import { partialChapters } from "../shared/ui/chapters.ts";
-import { cardRows, chaptersInOrder, hasOverview, type CardView, type TaskProgress } from "./model.ts";
+import { chaptersInOrder, hasOverview, type CardView, type TaskProgress } from "./model.ts";
 import { canWriteFromOfficial } from "./official-verdict.ts";
 import { ASK_IDLE, type AskState } from "./ask.ts";
-import { CardAskBox } from "./ask-view.tsx";
+import { uiLang } from "../shared/ui-lang.ts";
+import { createReader, type ReaderSource } from "./reader.ts";
+import { readerText } from "./reader-text.ts";
+import { ReaderPanes } from "./reader-panes.tsx";
 import { conclusionOf } from "./glance.ts";
 import { cardText } from "./text.ts";
 
@@ -31,107 +33,6 @@ const CardComments = FEATURE_COMMENTS ? CommentFold : null;
 const commentsOf = FEATURE_COMMENTS ? commentViewOfVerdict : null;
 
 type ClickEvent = { readonly isTrusted: boolean };
-
-const validTime = (atSec: number | null): atSec is number => atSec !== null && Number.isFinite(atSec) && atSec >= 0;
-
-/** 时间这一列按最长的那个时间定宽，后面的标题才对得齐。 */
-const timeColumn = (times: readonly (number | null)[]): string => `--time-ch:${Math.max(4, ...times.map((at) => (validTime(at) ? formatDuration(at).length : 0)))}`;
-
-function TimeCell({ atSec, onSeek }: { readonly atSec: number | null; readonly onSeek: (atSec: number) => void }) {
-  return (
-    <>
-      {validTime(atSec) ? (
-        <button type="button" class="chapter-time" aria-label={sharedText().jumpTo(formatDuration(atSec))} onClick={() => onSeek(atSec)}>
-          {formatDuration(atSec)}
-        </button>
-      ) : (
-        <span class="chapter-time" aria-hidden="true">{"\u00a0"}</span>
-      )}
-    </>
-  );
-}
-
-function OutlineItem({ part, index, onSeek }: { readonly part: OutlineSection; readonly index: number; readonly onSeek: (atSec: number) => void }) {
-  const title = part.title.trim() || cardText().section(index + 1);
-  const points = part.points.filter((point) => point.content.trim());
-  return (
-    <li class="outline-item chapter-row">
-      <TimeCell atSec={part.timestamp} onSeek={onSeek} />
-      {points.length ? (
-        <details class="outline-details">
-          <summary class="outline-title">{title}</summary>
-          <ul class="points chapter-list">
-            {points.map((point, at) => (
-              <li key={at} class="point chapter-row">
-                <TimeCell atSec={point.timestamp} onSeek={onSeek} />
-                <span>{point.content.trim()}</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : (
-        <span class="outline-title">{title}</span>
-      )}
-    </li>
-  );
-}
-
-function More({ open, label, onToggle, id }: { readonly open: boolean; readonly label: string; readonly onToggle: () => void; readonly id?: string }) {
-  return (
-    <button type="button" class="card-more" id={id} aria-expanded={open} onClick={onToggle}>
-      {open ? cardText().less : label}
-    </button>
-  );
-}
-
-/**
- * 只露三行的正文底下是不是真的藏着字。量出来的，不按字数猜：同样的字数，字号大、卡片窄时三行就放不下。
- * 字号或宽度变了重新量。watch 变了（换了正文、展开收起）也重新量。
- */
-function useClipped(watch: string): [RefObject<HTMLParagraphElement>, boolean] {
-  const ref = useRef<HTMLParagraphElement>(null);
-  const [clipped, setClipped] = useState(false);
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return setClipped(false);
-    const measure = (): void => setClipped(node.scrollHeight > node.clientHeight + 1);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [watch]);
-  return [ref, clipped];
-}
-
-/**
- * 官方总结的正文和提纲。limited 时正文只露三行、提纲只露前几段；给了 onToggleAll，有藏起来的（或者已经展开）时下面摆「展开全部」。
- */
-function OfficialBody({ official, chapters, limited, onSeek, onToggleAll }: { readonly official: OfficialSummaryView; readonly chapters?: LearningAnalysis["chapters"]; readonly limited: boolean; readonly onSeek: (atSec: number) => void; readonly onToggleAll?: () => void }) {
-  const summary = official.summary.trim();
-  const outline = cardRows(official.outline, !limited);
-  const times = chapters?.length
-    ? chapters.map((chapter) => chapter.timestampSeconds)
-    : official.outline.flatMap((part) => [part.timestamp, ...part.points.map((point) => point.timestamp)]);
-  const outlineCut = cardRows(official.outline, false).length < official.outline.length;
-  const [reading, clipped] = useClipped(`${limited}:${summary}`);
-  return (
-    <>
-      {summary ? (
-        <p class="card-reading" ref={reading} data-clamp={limited ? "true" : undefined}>
-          {summary}
-        </p>
-      ) : null}
-      {outline.length ? (
-        <ol class="outline chapter-list" style={timeColumn(times)}>
-          {outline.map((part, index) => (
-            <OutlineItem key={index} part={part} index={index} onSeek={onSeek} />
-          ))}
-        </ol>
-      ) : null}
-      {onToggleAll && (!limited || outlineCut || clipped) ? <More open={!limited} label={outlineCut ? cardText().showAllSections(official.outline.length) : cardText().showAll} onToggle={onToggleAll} /> : null}
-    </>
-  );
-}
 
 // 卡片地方小，依据字幕是常态不标；只有没读字幕、靠官方总结写的结论才提醒一句。
 function basisOf(analysis: LearningAnalysis): BasisSource | null {
@@ -148,6 +49,7 @@ function Overview({
   pending,
   commentsOpen,
   onToggleComments,
+  onSource,
   onSeek,
 }: {
   readonly analysis: LearningAnalysis;
@@ -159,6 +61,7 @@ function Overview({
   readonly pending: boolean;
   readonly commentsOpen: boolean;
   readonly onToggleComments: () => void;
+  readonly onSource: (at: number) => void;
   readonly onSeek: (atSec: number) => void;
 }) {
   const verdict = analysis.verdict;
@@ -177,7 +80,7 @@ function Overview({
       {CardComments && comments && summary && !pending ? <CardComments view={comments} open={commentsOpen} onToggle={onToggleComments} /> : null}
       {!pending ? <CoverageLine analysis={analysis} /> : null}
       {stale.chapters && chapters.length ? <StaleTranscriptLine /> : null}
-      {chapters.length ? <CardChapters chapters={chapters} current={chapterNow} keyStarts={keyChapterStarts(analysis)} partial={partial} onSeek={onSeek} /> : null}
+      {chapters.length ? <CardChapters chapters={chapters} current={chapterNow} keyStarts={keyChapterStarts(analysis)} partial={partial} onSeek={onSeek} onSource={onSource} /> : null}
     </section>
   );
 }
@@ -280,6 +183,7 @@ export function Card({
   setupHint,
   actions,
   ask = ASK_IDLE,
+  source,
 }: {
   readonly view: CardView;
   readonly rating?: ComponentChildren;
@@ -287,7 +191,10 @@ export function Card({
   readonly setupHint: string;
   readonly actions: CardActions;
   readonly ask?: AskState;
+  readonly source: ReaderSource | null;
 }) {
+  const reader = useMemo(() => source ? createReader(source, () => uiLang.peek()) : null, [source]);
+  useLayoutEffect(() => reader?.listen(), [reader]);
   const moreButton = useRef<HTMLButtonElement>(null);
   const regenerateButton = useRef<HTMLButtonElement>(null);
   const officialClose = useRef<HTMLButtonElement>(null);
@@ -311,8 +218,17 @@ export function Card({
       actions.toggleMore();
       moreButton.current?.focus();
     };
+    const outside = (event: Event): void => {
+      if (event.target instanceof Element && !event.target.closest("#card-tools, #card-more-actions, #card-progress")) actions.toggleMore();
+    };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
   }, [moreOpen, actions.toggleMore]);
 
   useLayoutEffect(() => {
@@ -352,10 +268,71 @@ export function Card({
   const statusText = view.notice?.text ?? (showRetry ? retryHint : offerHint);
   const canRedo = view.phase === "loaded" && aiReady === true && !task && withOverview && !view.noCaptions && !view.needLogin && !view.notRead;
   const toggleOfficial = (): void => {
+    reader?.show("overview");
     revealOfficial.current = !view.officialOpen;
     if (view.officialOpen) moreButton.current?.focus();
     actions.toggleOfficial();
   };
+  const overview = (
+    <>
+      {showStart ? (
+        <div class="card-offer" id="card-start">
+          {needsSetup ? <span class="card-note" id="card-setup">{setupHint}</span> : null}
+          {showGenerate ? <button type="button" class="button" data-variant="primary" id="card-generate" onClick={actions.generate}>{shared.overview.generate}</button> : null}
+          {showSettings ? <button type="button" class="button" data-variant={needsSetup ? "primary" : "secondary"} id="card-settings" onClick={actions.openSettings}>{shared.openSettings}</button> : null}
+          {officialLink}
+        </div>
+      ) : null}
+      {statusText || showRetry || (!showStart && officialLink) ? (
+        <p class="card-note">
+          {statusText ? <span class="card-status" id="card-status" role="status" data-tone={view.notice?.tone || undefined}>{statusText}</span> : null}{" "}
+          {showRetry ? <button type="button" class="card-link" id="card-retry" onClick={actions.retry}>{t.retry}</button> : null}
+          {!showStart && officialLink}
+          {reader && (view.notRead || view.noCaptions || view.needLogin) ? (
+            <button type="button" class="card-link" onClick={() => {
+              reader.show("transcript");
+              document.getElementById("tab-transcript")?.focus({ preventScroll: true });
+            }}>{readerText().seeSource}</button>
+          ) : null}
+        </p>
+      ) : null}
+      <ServiceSaid said={view.notice?.said} />
+      {!analysis && rating ? <div class="rating-row">{rating}</div> : null}
+      {analysis ? (
+        <Overview
+          analysis={analysis}
+          rating={rating}
+          chapterNow={view.chapterNow}
+          partial={partialChapters(analysis, view.failedParts, Boolean(task))}
+          stale={staleOverviewMarks(view.transcriptBasis ?? undefined, view.transcriptFingerprint, !view.verdictPending && trimmedOrEmpty(analysis.verdict?.summary) !== "")}
+          pending={Boolean(view.verdictPending || task)}
+          commentsOpen={view.commentsOpen}
+          onToggleComments={actions.toggleComments}
+          onSource={(at) => {
+            reader?.showSource(at);
+            document.getElementById("tab-transcript")?.focus({ preventScroll: true });
+          }}
+          onSeek={actions.seek}
+        />
+      ) : null}
+      {official && (!withOverview || view.officialOpen) ? (
+        <section class="card-block" id="card-official" aria-label={t.official}>
+          <div class="card-official-head">
+            <h2 class="section-title">{t.official}</h2>
+            {withOverview ? <button type="button" class="card-link" ref={officialClose} onClick={toggleOfficial}>{t.less}</button> : null}
+          </div>
+          <OfficialBody official={official} limited={!withOverview && !view.showAll} onSeek={actions.seek} {...(withOverview ? { chapters: analysis?.chapters } : { onToggleAll: actions.toggleShowAll })} />
+        </section>
+      ) : officialNote ? (
+        <p class="card-note">{officialNote}</p>
+      ) : null}
+      {canRedo && view.failedParts > 0 ? (
+        <p class="card-note" id="card-failed-parts">
+          {shared.overview.failedParts}{" "}<button type="button" class="card-link" onClick={actions.retryFailed}>{shared.overview.retryFailed}</button>
+        </p>
+      ) : null}
+    </>
+  );
   return (
     <div class="card" id="card" data-collapsed={view.collapsed ? "true" : "false"} data-band={bandOf(glance.label)}>
       <div class="card-head-row">
@@ -373,12 +350,6 @@ export function Card({
             <Icon name="chevron" />
           </span>
         </button>
-        {!view.panelOpen ? (
-          <button type="button" class="card-head-panel" id="card-panel" title={t.openPanel} onClick={actions.openPanel}>
-            <Icon name="panel" />
-            <span>{t.headPanel}</span>
-          </button>
-        ) : null}
         {!view.collapsed ? (
           <button
             type="button" class="card-head-more" id="card-more-actions" ref={moreButton}
@@ -389,95 +360,65 @@ export function Card({
           </button>
         ) : null}
       </div>
-      <Collapse open={moreOpen} outerClass="card-tools-sheet">
-        <div class="card-tools" id="card-tools" role="group" aria-label={t.moreActions}>
-          {view.more === "confirm" && canRedo ? (
-            <RegenerateConfirm onConfirm={actions.regenerate} onCancel={actions.askRegenerate} />
-          ) : (
-            <>
-              {canRedo && !view.holdActions ? (
-                <button type="button" id="card-regenerate" ref={regenerateButton} onClick={actions.askRegenerate}>
-                  <Icon name="refresh" />
-                  {shared.overview.regenerate}<small>{t.regenerateNote}</small>
-                </button>
-              ) : null}
-              {withOverview && official ? (
-                <button type="button" aria-expanded={view.officialOpen} aria-controls={view.officialOpen ? "card-official" : undefined} id="card-toggle-official" onClick={toggleOfficial}>
-                  <Icon name="chapters" />
-                  {t.official}
-                </button>
-              ) : null}
-              <button type="button" onClick={actions.openSettings}><Icon name="settings" />{t.settings}</button>
-            </>
-          )}
-        </div>
-      </Collapse>
-      <Fold collapsed={view.collapsed} waiting={view.phase === "loading"}>
-        {task ? (
-          <div class="card-progress" id="card-progress">
-            <span class="card-progress-text" role="status">
-              <Writing text={progressText(task, view.verdictPending)} active={!task.canceling} />
-            </span>
-            {task.total > 0 ? (
-              <div class="card-track" aria-hidden="true">
-                <div class="card-bar" style={{ transform: `scaleX(${percent / 100})` }} />
-              </div>
-            ) : null}
-            <button type="button" class="button" data-variant="text" disabled={task.canceling} onClick={actions.cancel}>
-              {t.stop}
-            </button>
+      <div class="card-main" data-busy={task ? "" : undefined}>
+        <Collapse open={moreOpen} outerClass="card-tools-sheet">
+          <div class="card-tools" id="card-tools" role="group" aria-label={t.moreActions}>
+            {view.more === "confirm" && canRedo ? (
+              <RegenerateConfirm onConfirm={actions.regenerate} onCancel={actions.askRegenerate} />
+            ) : (
+              <>
+                {canRedo && !view.holdActions ? (
+                  <button type="button" id="card-regenerate" ref={regenerateButton} onClick={actions.askRegenerate}>
+                    <Icon name="refresh" />
+                    {shared.overview.regenerate}<small>{t.regenerateNote}</small>
+                  </button>
+                ) : null}
+                {withOverview && official ? (
+                  <button type="button" aria-expanded={view.officialOpen} aria-controls={view.officialOpen ? "card-official" : undefined} id="card-toggle-official" onClick={toggleOfficial}>
+                    <Icon name="chapters" />
+                    {t.official}
+                  </button>
+                ) : null}
+                {reader && !task && (withOverview || official) ? (
+                  <button type="button" id="card-study-export" disabled={reader.exporting.value}
+                    onClick={(event) => { if (event.isTrusted) void reader.exportStudy(view); }}>
+                    <Icon name="download" />{readerText().export}
+                  </button>
+                ) : null}
+                {reader?.exportFailed.value ? <p class="card-note" role="alert">{readerText().exportFailed}</p> : null}
+                {!view.panelOpen ? (
+                  <button type="button" id="card-panel" onClick={actions.openPanel}>
+                    <Icon name="panel" />{t.openPanel}
+                  </button>
+                ) : null}
+                <button type="button" onClick={actions.openSettings}><Icon name="settings" />{t.settings}</button>
+              </>
+            )}
           </div>
-        ) : null}
-        <ScrollBody>
-          {showStart ? (
-            <div class="card-offer" id="card-start">
-              {needsSetup ? <span class="card-note" id="card-setup">{setupHint}</span> : null}
-              {showGenerate ? <button type="button" class="button" data-variant="primary" id="card-generate" onClick={actions.generate}>{shared.overview.generate}</button> : null}
-              {showSettings ? <button type="button" class="button" data-variant={needsSetup ? "primary" : "secondary"} id="card-settings" onClick={actions.openSettings}>{shared.openSettings}</button> : null}
-              {officialLink}
+        </Collapse>
+        <Fold collapsed={view.collapsed} waiting={view.phase === "loading"}>
+          {task ? (
+            <div class="card-progress" id="card-progress">
+              <span class="card-progress-text" role="status">
+                <Writing text={progressText(task, view.verdictPending)} active={!task.canceling} />
+              </span>
+              {task.total > 0 ? (
+                <div class="card-track" aria-hidden="true">
+                  <div class="card-bar" style={{ transform: `scaleX(${percent / 100})` }} />
+                </div>
+              ) : null}
+              <button type="button" class="button" data-variant="text" disabled={task.canceling} onClick={actions.cancel}>
+                {t.stop}
+              </button>
             </div>
           ) : null}
-          {statusText || showRetry || (!showStart && officialLink) ? (
-            <p class="card-note">
-              {statusText ? <span class="card-status" id="card-status" role="status" data-tone={view.notice?.tone || undefined}>{statusText}</span> : null}{" "}
-              {showRetry ? <button type="button" class="card-link" id="card-retry" onClick={actions.retry}>{t.retry}</button> : null}
-              {!showStart && officialLink}
-            </p>
-          ) : null}
-          <ServiceSaid said={view.notice?.said} />
-          {!analysis && rating ? <div class="rating-row">{rating}</div> : null}
-          {analysis ? (
-            <Overview
-              analysis={analysis}
-              rating={rating}
-              chapterNow={view.chapterNow}
-              partial={partialChapters(analysis, view.failedParts, Boolean(task))}
-              stale={staleOverviewMarks(view.transcriptBasis ?? undefined, view.transcriptFingerprint, !view.verdictPending && trimmedOrEmpty(analysis.verdict?.summary) !== "")}
-              pending={Boolean(view.verdictPending || task)}
-              commentsOpen={view.commentsOpen}
-              onToggleComments={actions.toggleComments}
-              onSeek={actions.seek}
-            />
-          ) : null}
-          {official && (!withOverview || view.officialOpen) ? (
-            <section class="card-block" id="card-official" aria-label={t.official}>
-              <div class="card-official-head">
-                <h2 class="section-title">{t.official}</h2>
-                {withOverview ? <button type="button" class="card-link" ref={officialClose} onClick={toggleOfficial}>{t.less}</button> : null}
-              </div>
-              <OfficialBody official={official} limited={!withOverview && !view.showAll} onSeek={actions.seek} {...(withOverview ? { chapters: analysis?.chapters } : { onToggleAll: actions.toggleShowAll })} />
-            </section>
-          ) : officialNote ? (
-            <p class="card-note">{officialNote}</p>
-          ) : null}
-          {canRedo && view.failedParts > 0 ? (
-            <p class="card-note" id="card-failed-parts">
-              {shared.overview.failedParts}{" "}<button type="button" class="card-link" onClick={actions.retryFailed}>{shared.overview.retryFailed}</button>
-            </p>
-          ) : null}
-          {(view.phase === "loaded" && view.canAsk) || ask.phase !== "idle" ? <CardAskBox blocked={aiReady!==true} state={ask} onAsk={actions.ask} onCancel={actions.cancelAsk} onSeek={actions.seek} /> : null}
-        </ScrollBody>
-      </Fold>
+          {reader && source ? (
+            <ReaderPanes reader={reader} source={source} actions={actions} view={view} ready={aiReady} setup={setupHint} ask={ask}>
+              {overview}
+            </ReaderPanes>
+          ) : <ScrollBody>{overview}</ScrollBody>}
+        </Fold>
+      </div>
     </div>
   );
 }

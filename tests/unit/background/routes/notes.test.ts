@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PLAYER_NOTE_POLISH_LIMIT } from "../../../../src/background/limits.ts";
 import { videoKey, type VideoKey } from "../../../../src/core/video-ref.ts";
-import type { NoteListView, NoteSaveView } from "../../../../src/shared/messages/notes.ts";
+import type { NoteListView, NoteSaveView, NoteUpdateView } from "../../../../src/shared/messages/notes.ts";
 import { siteRules } from "../../../../src/sites/rules.ts";
 import { avPageUrl, avVideoId, listPageUrl, videoPageUrl } from "../../../helpers/bilibili-pages.ts";
 import { senders, watchUrl } from "../../../helpers/chrome.ts";
@@ -100,6 +100,70 @@ test("扩展页面保存笔记不受内容脚本那套限制，可以带整理�
   assert.equal(listed.ok && listed.value.notes[0]?.text, "概览里的金句");
   // 内容脚本不能借扩展页面这条带正文。
   assert.deepEqual(await bg.send("notes.save", atTime({ text: "伪造" }), senders.content(watchUrl(SAMPLE_ID))), FORBIDDEN);
+});
+
+test("播放卡片只收本片手写笔记，空白文字不能回退到取字幕或润色", async () => {
+  const bg = studyBackground();
+  const card = senders.cardFor(PLAYING);
+  for (const req of [atTime(), atTime({ text: " \n " }), atTime({ text: null }), atTime({ text: "正文", polish: true })]) {
+    assert.deepEqual(await bg.send("notes.save", req, card), { ok: false, code: "INVALID_REQUEST" });
+  }
+  const other = videoKey({ platform: "bilibili", videoId: SAMPLE_ID, segment: 2 });
+  assert.deepEqual(await bg.send("notes.save", atTime({ video: other, text: "其他分段" }), card), { ok: false, code: "VIDEO_CHANGED" });
+  assert.deepEqual(await bg.send("notes.saveAtTime", atTime(), card), FORBIDDEN);
+  const result = await bg.send<NoteSaveView>("notes.save", atTime({ text: "  一条手记  " }), card);
+  assert.ok(result.ok, JSON.stringify(result));
+  assert.equal(result.value.note.text, "一条手记");
+  assert.equal(result.value.note.polishing, undefined);
+  const again = await bg.send<NoteSaveView>("notes.save", atTime({ text: "同秒重复" }), card);
+  assert.ok(again.ok && again.value.duplicate);
+  assert.equal(again.value.note.text, "一条手记");
+  bg.fake.timers.fire(0);
+  assert.equal(bg.ai.posts().length, 0);
+  assert.equal(bg.site.calls.length, 0);
+});
+
+test("播放卡片不能读取全部或其他视频的笔记，知道别的笔记编号也不能改写或删除", async () => {
+  const bg = studyBackground({ withoutAi: true });
+  const card = senders.cardFor(PLAYING);
+  const other = videoKey({ platform: "bilibili", videoId: SAMPLE_ID, segment: 2 });
+  const mine = await bg.send<NoteSaveView>("notes.save", atTime({ text: "我在看" }));
+  const theirs = await bg.send<NoteSaveView>("notes.save", atTime({ video: other, text: "另一段" }));
+  assert.ok(mine.ok && theirs.ok);
+  const id = theirs.value.note.id;
+  for (const req of [{}, { query: "段" }, { id }, { after: [0, "cursor"] }]) {
+    assert.deepEqual(await bg.send("notes.list", req, card), { ok: false, code: "INVALID_REQUEST" });
+  }
+  const mismatch = { ok: false, code: "VIDEO_CHANGED" };
+  assert.deepEqual(await bg.send("notes.list", { video: other }, card), mismatch);
+  const listed = await bg.send<NoteListView>("notes.list", { video: PLAYING, query: "我" }, card);
+  assert.ok(listed.ok);
+  assert.deepEqual(listed.value.notes.map((n) => n.id), [mine.value.note.id]);
+  const byId = await bg.send<NoteListView>("notes.list", { video: PLAYING, id }, card);
+  assert.ok(byId.ok && !byId.value.notes.length);
+  assert.deepEqual(await bg.send("notes.update", { id, text: "没有带视频" }, card), { ok: false, code: "INVALID_REQUEST" });
+  assert.deepEqual(await bg.send("notes.update", { id, video: other, text: "其他视频" }, card), mismatch);
+  assert.deepEqual(await bg.send("notes.update", { id, video: PLAYING, text: "伪造归属" }, card), { ok: false, code: "NOTE_NOT_FOUND" });
+  assert.deepEqual(await bg.send("notes.delete", { id }, card), FORBIDDEN);
+  assert.deepEqual(await bg.send("notes.delete", { id: mine.value.note.id }, card), FORBIDDEN);
+  const updated = await bg.send<NoteUpdateView>("notes.update", { id: mine.value.note.id, video: PLAYING, text: "改过" }, card);
+  assert.ok(updated.ok && updated.value.note.text === "改过");
+  const stored = await bg.send<NoteListView>("notes.list", { id });
+  assert.ok(stored.ok && stored.value.notes[0]?.text === "另一段");
+  assert.ok((await bg.send("notes.update", { id, text: "侧边栏编辑" }, senders.panel())).ok);
+  assert.deepEqual(await bg.send("notes.update", { id, video: other, text: "带了多余字段" }, senders.panel()), { ok: false, code: "INVALID_REQUEST" });
+});
+
+test("卡片保存和修改都要服从删笔记的代数", async () => {
+  const bg = studyBackground({ withoutAi: true });
+  const card = senders.cardFor(PLAYING);
+  const existing = await bg.send<NoteSaveView>("notes.save", atTime({ text: "原文" }));
+  assert.ok(existing.ok);
+  const saving = bg.send("notes.save", atTime({ atSec: 7, text: "未完成" }), card);
+  const editing = bg.send("notes.update", { video: PLAYING, id: existing.value.note.id, text: "尚未写回" }, card);
+  assert.ok((await bg.send("data.clear", { scope: "notes" }, senders.options())).ok);
+  for (const result of await Promise.all([saving, editing])) assert.deepEqual(result, { ok: false, code: "LOCAL_DATA_CLEARED" });
+  assert.deepEqual(await notesOf(bg), []);
 });
 
 test("播放页记的笔记每分钟最多润色 6 次，超出的只存原文", async () => {

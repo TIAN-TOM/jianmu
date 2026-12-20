@@ -58,6 +58,8 @@ export const BRIEF_VIDEO = { bvid: "BV1Sample008", aid: 1008, cid: 2008, mid: 30
  * @param {Video} video
  */
 const sample = (video) => Object.freeze({ id: video.bvid, title: video.title });
+/** 在卡片内阅读字幕、问答和记笔记的长视频。 */
+export const READER_SAMPLE = sample(FIRST_VIDEO);
 export const AUTO_SAMPLES = Object.freeze({
   long: sample(AUTO_LONG),
   short: sample(AUTO_SHORT),

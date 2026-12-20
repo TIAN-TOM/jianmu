@@ -15,6 +15,7 @@ const FULL_CHECK = 5;
 interface FakeFrame {
   id: string;
   title: string;
+  allow?: string;
   src: string;
   style: { cssText: string; height: string };
   isConnected: boolean;
@@ -86,6 +87,7 @@ test("框架的名字用调用方给的，界面语言换了跟着换，不重�
   const { card, state, frames } = world("light");
   card.ensure();
   assert.equal(frames[0]?.title, "简幕卡片");
+  assert.equal(frames[0]?.allow, `clipboard-write ${ORIGIN}`);
   state.title = "Jianmu card";
   card.ensure();
   assert.equal(frames.length, 1);

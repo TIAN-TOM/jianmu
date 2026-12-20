@@ -171,12 +171,18 @@ function App() {
   const personal = params.get("personal") === "yes"
     ? <PersonalRating api={sampleApi} video={videoKey(SAMPLE_REF)} title="样例公开课" original={view.value.analysis?.verdict?.verdict} />
     : null;
-  return <Card view={view.value} rating={personal} aiReady={!keyCleared} setupHint={keyCleared ? cardSetupHint(KEY_CLEARED, uiLang.value) : ""} actions={asking ? askActions : actions} ask={asking ? sampleAsk.state.value : undefined} />;
+  return <Card source={sampleSource} view={view.value} rating={personal} aiReady={!keyCleared} setupHint={keyCleared ? cardSetupHint(KEY_CLEARED, uiLang.value) : ""} actions={asking ? askActions : actions} ask={asking ? sampleAsk.state.value : undefined} />;
 }
 
 /** 官方总结晚到多久。 */
 const OFFICIAL_LATE_MS = 1_500;
 const SAMPLE_REF = { platform: "bilibili", videoId: "BV1Sample001", segment: 1 } as const;
+const sampleSource = {
+  video: videoKey(SAMPLE_REF),
+  api: sampleApi,
+  position: async () => 90,
+  onTranscript: noop,
+};
 const SAMPLE_URL = "https://www.bilibili.com/video/BV1Sample001";
 
 /** 读取失败、官方总结晚到和确认重新生成的样张共用产品模型，后台回复由本页提供。 */
@@ -234,7 +240,7 @@ function modelSample(root: HTMLElement): void {
 }
 
 function LiveApp({ model, actions: live }: { readonly model: ReturnType<typeof createCardModel>; readonly actions: CardActions }) {
-  return <Card view={model.view.value} aiReady={model.aiReady.value} setupHint="" actions={live} />;
+  return <Card source={sampleSource} view={model.view.value} aiReady={model.aiReady.value} setupHint="" actions={live} />;
 }
 
 // 界面语言照卡片入口那样定：先按首帧缓存，之后设置里的语言选项变了跟着换。别的外观由测试自己写，这里不接。

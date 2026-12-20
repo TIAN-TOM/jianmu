@@ -278,7 +278,7 @@ test("卡片：展开收起有过渡，收起时内容留到过渡走完才拿�
   assert.deepEqual(instant, { body: false, height: CARD_HEIGHT.initial });
 });
 
-test("卡片：收起的一行优先写当前章，位置不明时写摘要，放不下就截断、不撑高；旁边是打开侧边栏的入口，侧边栏开着时没有", async ({ open }) => {
+test("卡片：收起的一行优先写当前章，位置不明时写摘要，放不下就截断、不撑高；侧边栏入口只在展开后的更多菜单里", async ({ open }) => {
   const read = async (hash) => {
     const page = await open(`${SAMPLE}${hash}`);
     await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
@@ -301,18 +301,18 @@ test("卡片：收起的一行优先写当前章，位置不明时写摘要，�
     })()`);
   };
 
-  // 还没读过：只有名字，入口照样在。
+  // 还没读过时收起只显示名字。
   const plain = await read("#collapsed");
-  assert.deepEqual([plain.name, plain.verdict, plain.glance, plain.panelText, plain.height], ["简幕", null, null, "侧边栏", CARD_HEIGHT.initial]);
+  assert.deepEqual([plain.name, plain.verdict, plain.glance, plain.panelText, plain.height], ["简幕", null, null, null, CARD_HEIGHT.initial]);
 
-  // 有结论、也知道播到哪：当前章之后写星级；很长，截断成一行，卡片不变高；箭头和入口都在卡片里、不叠在一起。
+  // 有结论、也知道播到哪：当前章之后写星级；很长，截断成一行，卡片不变高；箭头仍然在卡片里。
   const glance = await read("#collapsed-glance");
   assert.equal(glance.verdict, "★3");
   assert.equal(glance.ratingText, "5 星中的 3 星，按章回看");
   assert.match(glance.glance, /^11\/16 样例章节 11：/);
   assert.equal(glance.cut, true, "放不下的章节名截断");
   assert.equal(glance.height, CARD_HEIGHT.initial);
-  assert.ok(glance.chevron.right <= glance.panel.left && glance.panel.right <= glance.card.right, JSON.stringify(glance));
+  assert.ok(glance.panel === null && glance.chevron.right <= glance.card.right, JSON.stringify(glance));
 
   // 旧结论没有理由时写摘要，截断成一行，卡片不变高。
   const summary = await read("?reason=none#collapsed-verdict");
@@ -356,7 +356,7 @@ const VISIBLE_TEXT = `((root) => {
   return text;
 })`;
 
-test("卡片：三套主题、浅色深色下，展开时把回看评分放到收获后面，收起时保留简短星级，侧边栏和更多操作在头部右边", async ({ open }) => {
+test("卡片：三套主题、浅色深色下，展开时把回看评分放到收获后面，收起时保留简短星级，更多操作在头部右边，侧边栏入口收在菜单里", async ({ open }) => {
   for (const accentTheme of Object.keys(ACCENT_THEMES)) {
     for (const themeMode of ["light", "dark"]) {
       const label = `${accentTheme} ${themeMode}`;
@@ -390,14 +390,15 @@ test("卡片：三套主题、浅色深色下，展开时把回看评分放到�
       assert.ok(shown.detailBottom <= shown.scoreTop, label);
       assert.equal(shown.rating, "按章回看", label);
       assert.equal(shown.verdicts, 1, label);
-      assert.deepEqual(shown.paragraphs.map(p => [p.weight, p.size, p.clipped]), [["500", "15px", false], ["400", "15px", false]], label);
+      assert.deepEqual(shown.paragraphs.map(p => [p.weight, p.size, p.clipped]), [["600", "16px", false], ["400", "15px", false]], label);
       assert.match(shown.paragraphs[0].text, /^这是一段自造的样例文字/);
       assert.match(shown.paragraphs[1].text, /^可以先看演示/);
       assert.equal(shown.headName, "简幕", label);
       assert.ok(!shown.head.includes("总结") && !shown.head.includes("·"), `${label}：${shown.head}`);
       assert.equal(shown.footer, false, label);
-      assert.ok(Math.abs(shown.more.middle - shown.panel.middle) < 2, label);
-      assert.ok(shown.panel.right <= shown.more.left && shown.more.right <= shown.card.right, label);
+      assert.equal(shown.panel, null, label);
+      assert.ok(Math.abs(shown.more.middle - shown.logo.middle) < 2, label);
+      assert.ok(shown.more.right <= shown.card.right, label);
 
       await page.setReducedMotion(true);
       await page.click("#card-toggle");
@@ -509,7 +510,7 @@ test("卡片：个人评分和当前章时间在各档色带、三套主题下�
         if (rating !== "unknown") selectors.push(".rating-score");
         for (const [selector, ratio] of await page.contrastAll(selectors)) assert.ok(ratio >= 4.5, `${label} ${selector} 对比度 ${ratio}`);
         assert.ok(await page.contrastOf(".rating-option") >= 3, `${label} 星形`);
-        const targets = await page.evaluate(`[".chapter-time", ".rating-trigger", ".rating-option input", ".card-head-panel"].map(selector => {
+        const targets = await page.evaluate(`[".chapter-time", ".rating-trigger", ".rating-option input", "#card-more-actions", "#tab-transcript"].map(selector => {
           const { width, height } = document.querySelector(selector).getBoundingClientRect();
           return [selector, width, height];
         })`);
@@ -677,7 +678,7 @@ test("卡片：有官方总结时文字链接在生成旁边，确定没有字�
   assert.deepEqual(await read(verdictOnly), { link: "", generateBefore: false, first: false, official: true });
   await verdictOnly.setReducedMotion(true);
   await verdictOnly.click("#card-more-actions");
-  assert.deepEqual(await verdictOnly.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["设置"]);
+  assert.deepEqual(await verdictOnly.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["导出学习笔记", "打开侧边栏", "设置"]);
   assert.equal((await read(await open(SAMPLE))).link, "");
   assert.equal((await read(await open(`${SAMPLE}#setup-key`))).link, "");
 });
@@ -693,7 +694,7 @@ test("卡片：读取失败、要登录或还没读 YouTube 字幕时，先说�
   }
 });
 
-test("卡片：更多操作紧贴头部、撑高卡片；Esc 和再点入口都能收起，焦点回到入口", async ({ open }) => {
+test("卡片：长内容的更多菜单不挤动页签，Esc 和再点入口都能收起，焦点回到入口", async ({ open }) => {
   const page = await open(SAMPLE);
   await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
   await waitForChapterLayout(page);
@@ -707,8 +708,8 @@ test("卡片：更多操作紧贴头部、撑高卡片；Esc 和再点入口都�
   await page.waitFor("操作区过渡走完", `Boolean(document.querySelector(".card-tools-sheet[data-settled]"))`);
   const opened = await read();
   assert.equal(opened[1], "true");
-  assert.ok(opened[2] > closed[2]);
-  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["重新生成会再花一次 API 额度", "B 站官方总结", "设置"]);
+  assert.equal(opened[2], closed[2], "菜单能放得下时保持原高度");
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["重新生成会再花一次 API 额度", "B 站官方总结", "导出学习笔记", "打开侧边栏", "设置"]);
   await page.evaluate(`(document.getElementById("card-regenerate").focus(), document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))`);
   await page.waitFor("高度恢复", `document.getElementById("card").offsetHeight === ${closed[2]} && !document.getElementById("card-tools")`);
   assert.deepEqual(await read(), closed);
@@ -755,6 +756,7 @@ test("卡片：能提问时发送图标在框里，空着点只聚焦，合成�
   assert.equal(await (await open(SAMPLE)).evaluate(`Boolean(document.getElementById("card-ask-input"))`), false, "不能提问的样张不摆");
   const page = await open(`${SAMPLE}#ask`);
   await waitForChapterLayout(page);
+  await page.click("#tab-questions");
   assert.equal(await page.evaluate(`document.getElementById("card-ask-input").placeholder`), "输入问题");
   assert.equal(await page.evaluate(`document.querySelector(".card-ask-send").getAttribute("aria-label")`), "发送");
   const inside = await page.evaluate(`(() => {
@@ -781,7 +783,6 @@ test("卡片：能提问时发送图标在框里，空着点只聚焦，合成�
   assert.deepEqual(await page.evaluate(`[document.getElementById("card-ask-input").value, Boolean(document.querySelector(".card-asking, #card-answer"))]`), ["合成的问题", false], "合成的提交不发");
   await page.evaluate(`(() => { const input = document.getElementById("card-ask-input"); input.value = ""; input.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
 
-  await waitForChapterLayout(page);
   await page.click("#card-ask-input");
   await page.composeText("正在选词");
   await page.pressEnter();
@@ -796,6 +797,7 @@ test("卡片：能提问时发送图标在框里，空着点只聚焦，合成�
 test("卡片：点发送图标能提问，回答里的时间点贴着正文，行尾放不下句号时一起换行，点时间仍能跳", async ({ open }) => {
   const page = await open(`${SAMPLE}#ask`);
   await waitForChapterLayout(page);
+  await page.click("#tab-questions");
   await page.click("#card-ask-input");
   await page.insertText("样例问题");
   await page.click(".card-ask-send");
@@ -863,16 +865,16 @@ test("卡片（YouTube）：有概览时结论在最前、只露前几章，没�
   assert.equal(withOverview.official, false, "YouTube 没有官方总结，也不占一行去说");
   assert.ok(!withOverview.text.includes("官方总结"));
   assert.equal(withOverview.status, null, "有概览时不再提读字幕");
-  assert.deepEqual(withOverview.buttons, ["card-panel"], "已经有概览：不摆「生成概览」，也用不着「重试」");
+  assert.deepEqual(withOverview.buttons, [], "已经有概览：不摆「生成概览」，也用不着「重试」");
 
   const unread = await open(`${SAMPLE}#youtube-unread`);
   const empty = await read(unread);
   assert.equal(empty.status, NOT_READ_TEXT);
   assert.equal(empty.official, false);
-  assert.deepEqual(empty.buttons, ["card-panel", "card-retry"], "本机没有字幕（没有代开文字稿的构建）：卡片不去读，不摆「生成概览」");
+  assert.deepEqual(empty.buttons, ["card-retry"], "本机没有字幕（没有代开文字稿的构建）：卡片不去读，不摆「生成概览」");
 
   const ready = await open(`${SAMPLE}#youtube-ready`);
-  assert.deepEqual((await read(ready)).buttons, ["card-panel", "card-generate"]);
+  assert.deepEqual((await read(ready)).buttons, ["card-generate"]);
 });
 
 test("卡片：三套主题的深浅两色下，生成按钮、官方总结文字链和更多操作的文字都读得清", async ({ open }) => {
@@ -941,7 +943,7 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
         name: document.querySelector(".card-name")?.textContent ?? "",
         more: document.querySelector("#card-overview .card-chapter-count")?.textContent ?? null,
         actions: document.getElementById("card-more-actions")?.getAttribute("aria-label"),
-        panel: document.getElementById("card-panel")?.textContent,
+        sections: [...document.querySelectorAll(".reader-nav button")].map((button) => button.innerText),
         toggle: document.getElementById("card-toggle")?.title ?? "",
       }))()`);
     const page = await open(SAMPLE);
@@ -952,13 +954,13 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
       name: "Jianmu",
       more: "16 chapters",
       actions: "More actions",
-      panel: "Side panel",
+      sections: ["Overview", "Subtitles", "Q&A", "Notes"],
       toggle: "Collapse summary card",
     });
     const glance = await open(`${SAMPLE}#collapsed-glance`);
     assert.equal(await glance.evaluate(`document.querySelector(".card-score").textContent`), "★3");
     assert.equal(await glance.evaluate(`document.querySelector(".card-score").getAttribute("aria-label")`), "3 out of 5 stars, Revisit key moments");
-    assert.equal(await glance.evaluate(`document.getElementById("card-panel").textContent`), "Side panel");
+    assert.equal(await glance.evaluate('document.getElementById("card-panel") === null'), true);
 
     const comments = await open(`${SAMPLE}#comments`);
     assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("17 comments read Divided "));
@@ -988,7 +990,7 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
       name: "简幕",
       more: "共 16 章",
       actions: "更多操作",
-      panel: "侧边栏",
+      sections: ["概览", "字幕", "问答", "笔记"],
       toggle: "收起总结卡片",
     });
     await glance.waitFor("收起的一行换回中文", `document.querySelector(".card-score").getAttribute("aria-label") === "5 星中的 3 星，按章回看"`);
@@ -997,39 +999,45 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
   }
 });
 
-test("卡片：英文中等宽度时收起箭头不压侧边栏入口，侧边栏入口能在常用宽度下一行显示", async ({ open }) => {
+test("卡片：中英繁窄栏页签都能点，方向键只移动焦点，更多里可以打开侧边栏", async ({ open }) => {
   const options = await open(PAGE_PATHS.options);
-  await setLanguage(options, "en");
-  await options.waitFor("切到英文", 'document.documentElement.lang === "en"');
+  const page = await open(SAMPLE);
+  await page.setReducedMotion(true);
   try {
-    for (const score of [3, 4]) {
-      const page = await open(`${SAMPLE}?verdict=${score}`);
-      for (const [width, zoom] of [[360, 100], [400, 112], [450, 125]]) {
-        await page.setWidth(width, CARD_HEIGHT.max);
-        for (const accentTheme of Object.keys(ACCENT_THEMES)) {
-          await page.setAppearance({ accentTheme, themeMode: "light", uiFontScale: zoom });
-          const layout = await page.evaluate(`(() => {
-            const panel = document.getElementById("card-panel");
+    for (const lang of ["zh", "en", "zh-Hant"]) {
+      await setLanguage(options, lang);
+      await page.waitFor("切换界面", `document.documentElement.lang === "${lang === "zh" ? "zh-CN" : lang}"`);
+      for (const accentTheme of Object.keys(ACCENT_THEMES)) {
+        for (const width of [NARROWEST, 360, 460]) {
+          await page.setWidth(width, CARD_HEIGHT.max);
+          await page.setAppearance({ accentTheme, themeMode: "light", uiFontScale: 125 });
+          const layout = await page.evaluate(`[...document.querySelectorAll('.reader-nav [role="tab"]')].map(b => {
+            const rect = b.getBoundingClientRect();
             const range = document.createRange();
-            // 单独测文字的行数，图标会在同一行产生另一个矩形。
-            range.selectNodeContents(panel.querySelector("span"));
-            const button = panel.getBoundingClientRect();
-            const icon = panel.querySelector("svg").getBoundingClientRect();
-            const text = range.getBoundingClientRect();
-            const arrow = document.querySelector(".card-collapse").getBoundingClientRect();
-            const more = document.getElementById("card-more-actions").getBoundingClientRect();
-            return {
-              separate: arrow.right <= button.left + 0.5 && button.right <= more.left && icon.left >= button.left &&
-                icon.right <= text.left && text.right <= button.right && Math.abs(icon.top + icon.height/2 - (text.top + text.height/2)) < 2,
-              lines: range.getClientRects().length,
-            };
-          })()`);
-          const label = `${score} 星 ${width} 像素 ${zoom}% ${accentTheme}`;
-          assert.ok(layout.separate, label);
-          assert.equal(layout.lines, 1, label);
+            range.selectNodeContents(b);
+            return [range.getClientRects().length, b.clientWidth >= b.scrollWidth, rect.left >= 0 && rect.right <= innerWidth,
+              document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) === b, rect.height >= 24];
+          })`);
+          assert.deepEqual(layout, Array(4).fill([1, true, true, true, true]), [lang, accentTheme, width].join(" "));
         }
       }
     }
+    await page.click("#tab-overview");
+    await page.press("ArrowRight");
+    assert.equal((await page.focused())?.id, "tab-transcript");
+    assert.equal(await page.evaluate('document.querySelector(".reader-nav [aria-selected=true]").id'), "tab-overview");
+    await page.press("End");
+    assert.equal((await page.focused())?.id, "tab-notes");
+    await page.press("Home");
+    await page.press("ArrowLeft");
+    assert.equal((await page.focused())?.id, "tab-notes");
+    await page.press("ArrowLeft");
+    await page.pressEnter();
+    await page.waitFor("进入问答", 'document.querySelector(".reader-nav [aria-selected=true]").id === "tab-questions"');
+    assert.equal(await page.evaluate('document.querySelector("#card-panel") === null'), true);
+    await page.click("#card-more-actions");
+    await page.waitFor("菜单中的侧边栏入口", 'document.querySelector("#card-tools #card-panel")?.textContent.includes("側邊欄")');
+    assert.equal(await page.overflowsX(), false);
   } finally {
     await setLanguage(options, "zh");
   }
@@ -1051,7 +1059,7 @@ test("卡片：英文窄栏保留完整章序和可辨认的标题，展开后�
             const pos = document.querySelector(".card-position");
             const name = document.querySelector(".card-glance-text");
             const row = document.querySelector(".card-head-row").getBoundingClientRect();
-            const controls = [".card-logo", ".card-position", ".card-glance-text", ".card-score", ".card-collapse", "#card-panel"].map(s => document.querySelector(s));
+            const controls = [".card-logo", ".card-position", ".card-glance-text", ".card-score", ".card-collapse"].map(s => document.querySelector(s));
             const boxes = controls.map(e => e.getBoundingClientRect());
             return {
               position: pos.textContent.trim(), clipped: pos.scrollWidth > pos.clientWidth + 1,
@@ -1076,7 +1084,7 @@ test("卡片：英文窄栏保留完整章序和可辨认的标题，展开后�
           const q = s => document.querySelector(s);
           const word = q(".verdict-label .verdict-name"), stars = q(".verdict-label .verdict-stars").getBoundingClientRect();
           const rect = word.getBoundingClientRect(), size = parseFloat(getComputedStyle(word).fontSize);
-          const buttons = [q(".card-collapse"), q("#card-panel"), q("#card-more-actions")];
+          const buttons = [q(".card-collapse"), q("#tab-overview"), q("#card-more-actions")];
           return {
             label: word.textContent, whole: word.scrollWidth <= word.clientWidth + 1 && getComputedStyle(word).textOverflow !== "ellipsis",
             scaled: Math.abs(stars.height-size)<0.1 && Math.abs(stars.width-5*size)<0.1,
@@ -1108,7 +1116,7 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
         name: document.querySelector(".card-name")?.textContent ?? "",
         more: document.querySelector("#card-overview .card-chapter-count")?.textContent ?? null,
         actions: document.getElementById("card-more-actions")?.getAttribute("aria-label"),
-        panel: document.getElementById("card-panel")?.textContent,
+        sections: [...document.querySelectorAll(".reader-nav button")].map((button) => button.innerText),
         toggle: document.getElementById("card-toggle")?.title ?? "",
       }))()`);
     const page = await open(SAMPLE);
@@ -1120,14 +1128,14 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
       name: "簡幕",
       more: "共 16 章",
       actions: "更多操作",
-      panel: "側邊欄",
+      sections: ["概覽", "字幕", "問答", "筆記"],
       toggle: "收合總結卡片",
     });
     assert.match(await page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue("--font-sans")`), /PingFang TC/);
     const glance = await open(`${SAMPLE}#collapsed-glance`);
     assert.equal(await glance.evaluate(`document.querySelector(".card-score").textContent`), "★3");
     assert.equal(await glance.evaluate(`document.querySelector(".card-score").getAttribute("aria-label")`), `5 星中的 3 星，${verdictName(3, "zh-Hant")}`);
-    assert.deepEqual(simplifiedIn(await glance.evaluate(`document.getElementById("card-panel").textContent`)), []);
+    assert.deepEqual(simplifiedIn(await glance.evaluate(`document.getElementById("card-toggle").title`)), []);
 
     const comments = await open(`${SAMPLE}#comments`);
     assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("已讀 17 則留言 有爭議 "));

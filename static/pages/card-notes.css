@@ -1,0 +1,265 @@
+/* 笔记沿用卡片的滚动区。时间列、原文、编辑按钮与章节列表一样从上往下读。 */
+.card-notes-pane {
+  min-width: 0;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+.card-notes-pane[hidden] {
+  display: none;
+}
+
+.card-notes-pane :is(p, ol) {
+  margin: 0;
+}
+
+.card-notes-compose {
+  container-type: inline-size;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--input);
+  padding: var(--space-2);
+}
+
+.card-notes-compose:focus-within {
+  border-color: var(--accent-text);
+}
+
+.card-notes-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  max-height: 10rem;
+  padding: var(--space-1);
+  resize: vertical;
+  overscroll-behavior-y: contain;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: var(--lh-body);
+}
+
+.card-notes-compose:has(.card-notes-input:focus-visible) {
+  outline: var(--focus-ring);
+  outline-offset: -1px;
+  box-shadow: 0 0 0 3px var(--accent-soft-strong);
+}
+
+.card-notes-compose .card-notes-input:focus-visible {
+  outline: none;
+}
+
+.card-notes-actions,
+.card-notes-position,
+.card-notes-save,
+.card-notes-tools,
+.card-notes-find,
+.card-notes-previous,
+.card-notes-pin {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.card-notes-actions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+}
+
+.card-notes-position {
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 0;
+}
+
+.card-notes-save {
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+}
+
+.card-notes-save .button {
+  padding-inline: var(--space-2);
+}
+
+/* 成功提示占原按钮的位置，消失时不能把时间控件推到另一行。 */
+.card-notes-save .button:only-child {
+  min-width: 4.25rem;
+}
+
+@container (max-width: 13rem) {
+  .card-notes-pin:lang(en) .icon {
+    display: none;
+  }
+}
+
+.card-notes-save .button[data-confirmed] {
+  opacity: 1;
+  gap: 0.1875rem;
+  padding-inline: var(--space-1);
+  border-color: transparent;
+  color: var(--accent-text);
+  background: var(--bg-active);
+  font-size: var(--fs-meta);
+  cursor: default;
+}
+
+.card-notes-previous {
+  margin-top: var(--space-1);
+  color: var(--accent-text);
+  font-size: var(--fs-meta);
+}
+
+.card-notes-pane .icon-button {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.card-notes-time,
+.card-notes-retime,
+.card-notes-discard,
+.card-notes-find,
+.card-notes-pin {
+  min-height: 1.75rem;
+  border: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--accent-text);
+  cursor: pointer;
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-notes-time {
+  white-space: nowrap;
+}
+
+.card-notes-retime,
+.card-notes-discard,
+.card-notes-find {
+  color: var(--text-muted);
+  padding-inline: var(--space-1);
+}
+
+.card-notes-pane :is(.card-notes-time, .card-notes-retime, .card-notes-discard, .card-notes-find, .card-notes-pin):hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--accent-text-strong);
+}
+
+.card-notes-tools {
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.card-notes-tools[data-compact] {
+  justify-content: space-between;
+  margin-top: var(--space-2);
+}
+
+.card-notes-tools .button[data-variant="text"] {
+  padding-inline: var(--space-2);
+}
+
+.card-notes-tools[data-compact] .button[data-variant="text"] {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+  padding-inline: var(--space-1);
+}
+
+.card-notes-tools[data-compact] .button[data-variant="text"]:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--accent-text-strong);
+}
+
+.card-notes-search {
+  flex: 1 1 0;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: 2rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+  color: var(--text);
+  background: var(--input);
+  font-size: var(--fs-ui);
+}
+
+.card-notes-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  padding: 0;
+  list-style: none;
+}
+
+.card-notes-item {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  transition: background-color var(--dur) var(--ease);
+}
+
+@supports (grid-template-columns: subgrid) {
+  .card-notes-item {
+    grid-template-columns: subgrid;
+  }
+}
+
+.card-notes-item + .card-notes-item {
+  border-top: 1px solid var(--border);
+}
+
+.card-notes-item[data-editing],
+.card-notes-item[data-recent] {
+  background: var(--bg-active);
+  border-radius: var(--radius-md);
+}
+
+.card-notes-text {
+  min-width: 0;
+  padding-block: var(--space-1);
+  white-space: pre-wrap;
+}
+
+.card-notes-text :is(details, small),
+.card-notes-status,
+.card-notes-result {
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+}
+
+.card-notes-text details {
+  margin-top: var(--space-1);
+}
+
+.card-notes-text summary {
+  cursor: pointer;
+}
+
+.card-notes-status p,
+.card-notes-result:not(:empty) {
+  margin-top: var(--space-2);
+}
+
+.card-notes-status [data-problem] {
+  color: var(--danger);
+}
+
+.card-notes-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
