@@ -4,7 +4,7 @@ import { CARD_HEIGHT } from "../../src/content/card-frame.ts";
 import { describe } from "../../src/core/errors.ts";
 import { cardSetupHint } from "../../src/pages/shared/config.ts";
 import { PANEL_REFUSED_NOTE } from "../../src/pages/card/glance.ts";
-import { CARD_ROWS, NEED_LOGIN_TEXT, NOT_READ_TEXT } from "../../src/pages/card/model.ts";
+import { NEED_LOGIN_TEXT, NOT_READ_TEXT } from "../../src/pages/card/model.ts";
 import { PAGE_PATHS, SETTINGS_STORAGE_KEY } from "../../src/shared/names.ts";
 import { UI_FONT_SCALES } from "../../src/shared/settings-schema.ts";
 import { verdictName } from "../../src/core/ai/verdict.ts";
@@ -19,13 +19,11 @@ const FRAME_WIDTH = 320;
 // 卡片实际会有的最窄宽度：播放页右栏收到最窄时。
 const NARROWEST = 300;
 
-// 换宽后，章节换行和正文滚动条都会触发重新测量。等第六章在列表下沿露出一截再读位置或点击后面的内容。
 async function waitForChapterLayout(page) {
-  await page.waitFor("章节列表按当前宽度排好", `(() => {
+  await page.waitFor("目录和卡片共用一个滚动区", `(() => {
     const list = document.getElementById("card-chapters");
-    const next = list?.querySelectorAll(".chapter")[${CARD_ROWS}]?.getBoundingClientRect();
-    const bottom = list?.getBoundingClientRect().bottom;
-    return next && next.top < bottom && bottom < next.bottom;
+    const body = document.getElementById("card-body");
+    return list?.offsetHeight > 0 && body?.clientHeight > 0 && list.scrollHeight <= list.clientHeight + 1 && body.hasAttribute("data-scrollable");
   })()`);
 }
 
@@ -57,7 +55,7 @@ test("卡片：框架到顶时，更多操作和生成进度都在滚动正文�
   await page.waitFor("点得到停止", `document.querySelector("#card-progress button").disabled && document.querySelector(".card-progress-text").textContent === "正在停止…"`);
 });
 
-test("卡片：刚打开只摆结论和章节，从更多操作打开官方总结，不重复视频标题；章节整份都在，列表只露前几章那么高、下一章露出大半并淡出，其余在列表里滚动，滚到底不再淡出、卡片不变高，焦点移到后面的章节时滚过去", async ({ open }) => {
+test("卡片：刚打开只摆结论和章节，从更多操作打开官方总结，不重复视频标题；章节整份都在，一层正文滚动到底会提示、卡片不变高，焦点移到后面的章节时滚过去", async ({ open }) => {
   const page = await open(SAMPLE);
   await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
   await waitForChapterLayout(page);
@@ -65,17 +63,17 @@ test("卡片：刚打开只摆结论和章节，从更多操作打开官方总�
     page.evaluate(`(() => {
       const top = (selector) => document.querySelector(selector)?.getBoundingClientRect().top ?? null;
       const list = document.getElementById("card-chapters");
-      const bottom = list?.getBoundingClientRect().bottom ?? 0;
+      const body = document.getElementById("card-body");
+      const bottom = body.getBoundingClientRect().bottom;
       const rows = [...document.querySelectorAll("#card-overview .chapter")];
       return {
         text: document.getElementById("card").innerText,
         height: document.getElementById("card").getBoundingClientRect().height,
         chapters: rows.length,
         whole: rows.filter((row) => row.getBoundingClientRect().bottom <= bottom + 1).length,
-        peek: rows[${CARD_ROWS}] ? rows[${CARD_ROWS}].getBoundingClientRect().top < bottom : false,
         count: document.querySelector("#card-overview .card-chapter-count")?.textContent ?? null,
         more: Boolean(document.getElementById("card-more")),
-        scrollTop: list?.scrollTop ?? null,
+        scrollTop: body.scrollTop,
         verdictTop: top("#card-overview .verdict"),
         officialTop: top("#card-official"),
         outline: document.querySelectorAll("#card-official .outline-item").length,
@@ -85,9 +83,8 @@ test("卡片：刚打开只摆结论和章节，从更多操作打开官方总�
   await waitForChapterLayout(page);
   const first = await read();
   assert.equal(first.chapters, 16, "章节整份都在");
-  assert.equal(first.whole, CARD_ROWS, "整行露出来的是前几章");
-  assert.equal(first.peek, true, "下一章露出来一截，看得出下面还有");
-  assert.equal(await page.evaluate(`document.getElementById("card-chapters").hasAttribute("data-end")`), false, "下面还有时下沿淡出");
+  assert.ok(first.whole > 0 && first.whole < first.chapters);
+  assert.equal(await page.evaluate('document.getElementById("card-body").hasAttribute("data-end")'), false);
   assert.equal(first.count, "共 16 章");
   assert.equal(first.more, false, "章节不再有「展开全部」");
   assert.equal(first.officialTop, null, "官方总结收着时正文不留折叠行");
@@ -95,10 +92,15 @@ test("卡片：刚打开只摆结论和章节，从更多操作打开官方总�
   assert.ok(!first.text.includes("样例长视频"), "卡片里不再写视频标题");
   assert.ok(!first.text.includes("B 站官方总结"));
 
-  await page.evaluate(`(() => { const list = document.getElementById("card-chapters"); list.scrollTop = list.scrollHeight; return true; })()`);
-  await page.waitFor("滚到底不再淡出", `document.getElementById("card-chapters").hasAttribute("data-end")`);
+  await page.evaluate(`(() => { const list = document.getElementById("card-body"); list.scrollTop = list.scrollHeight; return true; })()`);
+  await page.waitFor("底部提示和回到顶部按钮都在卡片内", `(() => {
+    const end = document.querySelector("#card-body[data-end] .card-end");
+    const body = document.getElementById("card-body").getBoundingClientRect();
+    const box = end?.getBoundingClientRect();
+    return box && box.bottom <= body.bottom && box.top >= body.top && end.innerText.includes("已经到底了");
+  })()`);
   const scrolled = await read();
-  assert.ok(scrolled.scrollTop > 0, "列表自己滚");
+  assert.ok(scrolled.scrollTop > 0, "只有正文滚动");
   assert.equal(scrolled.height, first.height, "滚到底卡片不变高");
   const count = await page.evaluate(`(() => {
     const list = document.getElementById("card-chapters");
@@ -116,8 +118,10 @@ test("卡片：刚打开只摆结论和章节，从更多操作打开官方总�
   assert.ok(count.topGap >= 0 && count.topGap <= 5, "章数紧贴列表下方");
   assert.ok(count.lastBottom <= count.countTop + 1, "滚到底时章数不盖住最后一章");
 
-  await page.evaluate(`(() => { const list = document.getElementById("card-chapters"); list.scrollTop = 0; document.querySelectorAll("#card-overview .chapter-time")[15].focus(); return true; })()`);
-  await page.waitFor("焦点移到最后一章，列表滚过去", `document.getElementById("card-chapters").scrollTop > 0`);
+  await page.click(".card-end button");
+  await page.waitFor("回到顶部时焦点也回到正文", 'document.activeElement?.id === "card-body" && !document.activeElement.scrollTop && !document.activeElement.hasAttribute("data-end")');
+  await page.evaluate('document.querySelectorAll("#card-overview .chapter-time")[15].focus()');
+  await page.waitFor("焦点移到最后一章，列表滚过去", `document.getElementById("card-body").scrollTop > 0`);
 
   await page.setReducedMotion(true);
   await page.click("#card-more-actions");
@@ -590,7 +594,7 @@ test("卡片：有官方总结时文字链接在生成旁边，确定没有字�
     return {
       link: link?.textContent ?? "",
       generateBefore: link?.previousElementSibling?.id === "card-generate",
-      first: link?.parentElement === document.getElementById("card-body").firstElementChild,
+      first: link?.parentElement === document.querySelector(".card-flow").firstElementChild,
       official: Boolean(document.querySelector("#card-official .card-reading")),
     };
   })()`);
@@ -777,7 +781,7 @@ test("卡片：配好过、密钥随浏览器重启清空时，说明直说要�
   const page = await open(`${SAMPLE}#setup-key`);
   const shown = await page.evaluate(`(() => ({
     setup: document.getElementById("card-setup")?.textContent ?? "",
-    settings: document.querySelector("#card-body > :first-child > #card-setup + #card-settings")?.getAttribute("data-variant") ?? null,
+    settings: document.querySelector("#card-body > .card-flow > :first-child > #card-setup + #card-settings")?.getAttribute("data-variant") ?? null,
     generate: Boolean(document.getElementById("card-generate")),
   }))()`);
   assert.equal(shown.setup, "API 密钥已清空，请重新填写。下次可选择「使用通行密钥加密保存」。");
@@ -802,7 +806,7 @@ test("卡片（YouTube）：有概览时结论在最前、只露前几章，没�
   await known.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
   const withOverview = await read(known);
   assert.equal(withOverview.verdict, true, "结论摆出来");
-  assert.equal(withOverview.chapters, 16, "章节整份都在，列表里滚动");
+  assert.equal(withOverview.chapters, 16, "章节整份都在，正文里滚动");
   assert.equal(withOverview.official, false, "YouTube 没有官方总结，也不占一行去说");
   assert.ok(!withOverview.text.includes("官方总结"));
   assert.equal(withOverview.status, null, "有概览时不再提读字幕");
@@ -1142,17 +1146,20 @@ test("卡片：手动翻动长目录后能点章序回到当前章，点击不�
   const named = `${jump}?.querySelector('.card-current-title')?.innerText`;
   await page.waitFor("高亮可见时只显示进度", `${jump}?.innerText.trim() === "11/16" && !(${named})`);
   const height = await page.evaluate('document.getElementById("card").clientHeight');
-  await page.evaluate('document.getElementById("card-chapters").scrollTop = 0, true');
+  await page.evaluate('document.getElementById("card-body").scrollTop = 0, true');
   await page.waitFor("手动查看别的章节", `!(${visible})`);
   await page.waitFor("离开高亮行还能在底部读到当前章名", `${named}?.startsWith("样例章节 11：")`);
-  assert.equal(await page.evaluate('document.getElementById("card-chapters").scrollTop'), 0);
+  await page.setWidth(360, CARD_HEIGHT.max);
+  await page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
+  assert.equal(await page.evaluate('document.getElementById("card-body").scrollTop'), 0, "手动翻回结论后，调宽窗口也不拉回高亮行");
+  await page.setWidth(NARROWEST, CARD_HEIGHT.max);
   assert.equal(await page.evaluate('document.getElementById("card").clientHeight'), height);
   assert.equal(await page.overflowsX(), false);
   const point = await page.evaluate(`(() => { const bounds = ${jump}.getBoundingClientRect(); return [bounds.right - 22, bounds.top + bounds.height / 2]; })()`);
   await page.clickAt(point[0], point[1]);
   await page.waitFor("点章序后回到当前章", visible);
   await page.waitFor("回到高亮行后恢复进度条", `${jump}.querySelector(".card-chapter-track") && !(${named})`);
-  await page.evaluate(`${jump}.focus(), document.getElementById("card-chapters").scrollTop = 0, true`);
+  await page.evaluate(`${jump}.focus(), document.getElementById("card-body").scrollTop = 0, true`);
   await page.waitFor("再次查看别的章节", `!(${visible})`);
   await page.waitFor("键盘操作时也能读到当前章名", `${named}?.startsWith("样例章节 11：")`);
   await page.pressEnter();
@@ -1189,12 +1196,12 @@ test("卡片：换章自动跟随，跨到后半段、回拖、拖到末尾都�
       const list = document.getElementById("card-chapters");
       const bounds = list.getBoundingClientRect();
       const body = document.querySelector(".card-body").getBoundingClientRect();
-      const fade = list.hasAttribute("data-end") ? 0 : 2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
-      return row.top >= Math.max(bounds.top, body.top) - 1 && row.bottom <= Math.min(bounds.bottom - fade, body.bottom) + 1;
+      const footer = document.querySelector(".card-to-current")?.getBoundingClientRect().top ?? body.bottom;
+      return row.top >= Math.max(bounds.top, body.top) - 1 && row.bottom <= Math.min(bounds.bottom, body.bottom, footer) + 1;
     })()`);
     const [top, keys, bg, focus, y] = await page.evaluate(`(() => {
       const row = document.querySelector('.chapter[aria-current="true"]');
-      return [document.getElementById("card-chapters").scrollTop,
+      return [document.getElementById("card-body").scrollTop,
         [...document.querySelectorAll(".chapter[data-key]")].map(el => el.dataset.index),
         getComputedStyle(row).backgroundColor, document.activeElement === document.body, window.scrollY];
     })()`);
@@ -1213,4 +1220,45 @@ test("卡片：换章自动跟随，跨到后半段、回拖、拖到末尾都�
   assert.ok(await show(11) > 0);
   await page.evaluate("(window.playChapter(null), true)");
   await page.waitFor("位置不明不留旧高亮", '!document.querySelector(".chapter[aria-current]")');
+});
+
+test("卡片：滚到底后继续滑动不会带走外层页面，移出卡片或收起后能照常翻页", async ({ open }) => {
+  const page = await open("pages/gallery.html", { width: 800 });
+  await page.setReducedMotion(true);
+  await page.evaluate(`(() => {
+    const frame = document.createElement("iframe");
+    frame.src = "card-sample.html#follow";
+    frame.style = "width:340px;height:720px;border:0;display:block;margin-left:20px";
+    document.body.replaceChildren(frame);
+    document.body.style = "height:3000px;display:block;margin:0;padding:0";
+    document.documentElement.style = "height:auto;overflow-y:auto";
+    return true;
+  })()`);
+  const card = 'document.querySelector("iframe").contentDocument';
+  const body = `${card}?.getElementById("card-body")`;
+  await page.waitFor("长目录卡片", `${body}?.hasAttribute("data-scrollable")`);
+  const start = await page.evaluate('document.querySelector("iframe").getBoundingClientRect().left + 64');
+  await page.wheel(start, 260, 2000);
+  await page.waitFor("真实滚轮到达末尾", `${body}.hasAttribute("data-end")`);
+  await page.wheel(start, 260, 380);
+  await page.wheel(start, 260, 380);
+  await page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))");
+  assert.equal(await page.evaluate("scrollY"), 0);
+  await page.wheel(650, 260, 260);
+  await page.waitFor("移到页面上继续滚动", "scrollY > 0");
+  await page.evaluate(`(scrollTo(0, 0), ${card}.getElementById("card-toggle").click(), true)`);
+  await page.waitFor("收起后放开页面", `!${body} && scrollY === 0`);
+  await page.wheel(start, 22, 240);
+  await page.waitFor("收起以后鼠标放在标题上也能翻页", "scrollY > 0");
+});
+
+test("卡片：无需滚动时不显示末尾提示，文字变长再缩短时也能解除拦截", async ({ open }) => {
+  const page = await open(`${SAMPLE}#official`);
+  const fits = '!document.querySelector(".card-end") && !document.querySelector("#card-body[data-scrollable]")';
+  await page.setWidth(450, CARD_HEIGHT.max);
+  await page.waitFor("短提纲一屏放下", fits);
+  await page.evaluate('document.querySelector(".card-flow").style.minHeight = "900px"');
+  await page.waitFor("内容变高时收住滚动", 'document.querySelector("#card-body[data-scrollable] .card-end") !== null');
+  await page.evaluate('document.querySelector(".card-flow").style.removeProperty("min-height")');
+  await page.waitFor("内容变短后提示消失", fits);
 });

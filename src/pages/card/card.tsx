@@ -15,6 +15,7 @@ import { Icon } from "../shared/ui/icon.tsx";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
 import { CoverageLine, StaleTranscriptLine, VerdictBlock, VerdictLabel } from "../shared/ui/verdict-block.tsx";
 import { bandOf, staleOverviewMarks, type BasisSource } from "../shared/ui/verdict.ts";
+import { ScrollBody } from "./scroll-body.tsx";
 import { CardChapters } from "./chapters.tsx";
 import { partialChapters } from "../shared/ui/chapters.ts";
 import { cardRows, chaptersInOrder, hasOverview, type CardView, type TaskProgress } from "./model.ts";
@@ -422,7 +423,7 @@ export function Card({
             </button>
           </div>
         ) : null}
-        <div class="card-body" id="card-body">
+        <ScrollBody>
           {showStart ? (
             <div class="card-offer" id="card-start">
               {needsSetup ? <span class="card-note" id="card-setup">{setupHint}</span> : null}
@@ -470,7 +471,7 @@ export function Card({
             </p>
           ) : null}
           {(view.phase === "loaded" && view.canAsk) || ask.phase !== "idle" ? <CardAskBox blocked={aiReady!==true} state={ask} onAsk={actions.ask} onCancel={actions.cancelAsk} onSeek={actions.seek} /> : null}
-        </div>
+        </ScrollBody>
       </Fold>
     </div>
   );
