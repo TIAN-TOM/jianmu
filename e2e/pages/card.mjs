@@ -54,8 +54,12 @@ test("卡片：等待第一段时笔画变形、高光从左往右扫，进度�
     };
   }`, time);
   const frames = [];
-  for (const time of [0, 1800, 2350, 2850, 4400]) frames.push(await sample(time));
-  const [start, early, late, pen, captions] = frames;
+  for (const time of [0, 120, 1100, 1650, 2220, 4500, 5050, 5620, 6800]) frames.push(await sample(time));
+  const [start, first, early, late, pen, captions, second, secondEnd, restart] = frames;
+  assert.notEqual(first.shape, start.shape, "点完就有反馈，不先停在播放键上");
+  assert.equal(restart.shape, start.shape, "循环衔接时不跳帧");
+  assert.ok(captions.x > second.x && second.x > secondEnd.x, "下一道高光仍从左到右");
+  assert.equal(second.shape, captions.shape);
   assert.equal(new Set([start.shape, pen.shape, captions.shape]).size, 3);
   assert.ok(start.x > early.x && early.x > late.x && late.x > pen.x && pen.x >= 0 && start.x <= 100);
   assert.match(start.actual, /0\/3/);
@@ -75,6 +79,7 @@ test("卡片：等待第一段时笔画变形、高光从左往右扫，进度�
   await page.setForcedColors(false);
   await page.setReducedMotion(true);
   await page.waitFor("减少动态效果时显示静态进度", idle);
+  assert.equal((await sample(120)).shape, pen.shape, "减少动效时保留静止的羽毛笔");
   await page.setReducedMotion(false);
   await page.click("#card-progress button");
   await page.waitFor("停止后不再播放动效", 'document.querySelector("#card-progress button").disabled && !document.querySelector(".writing")');
