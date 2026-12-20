@@ -278,6 +278,10 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
         }
         return null;
       });
+      // 框内版面与顶层窗口会分别提交给浏览器。第一下点击要等二者都画完，不能靠补点重试。
+      await Promise.all([host, card].map((view) => view.evaluate(
+        "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+      )));
       return {
         ...card,
         async click(selector) {
@@ -303,10 +307,19 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
               return { x, y, width:innerWidth, height:innerHeight };
             }`, selector);
             if (!inner || Math.abs(outer.height - inner.height) > 1 || Math.abs(outer.width - inner.width) > 1) return null;
+            const hit = await host.call(
+              "(x, y) => document.elementFromPoint(x, y)?.id",
+              outer.x + inner.x, outer.y + inner.y,
+            );
+            if (hit !== INJECTED.cardFrame) return null;
             const next = JSON.stringify({outer, inner});
             const ready = previous === next;
             previous = next;
-            return ready ? { x: outer.x + inner.x, y: outer.y + inner.y } : null;
+            // 合成器可能还在显示上一帧。鼠标要真的移到目标上，且内外两层坐标保持稳定，再按下。
+            const x = outer.x + inner.x, y = outer.y + inner.y;
+            await host.moveTo(x, y);
+            if (!ready || !await card.call('sel => document.querySelector(sel)?.matches(":hover")', selector)) return null;
+            return { x, y };
           });
           await host.clickAt(point.x, point.y);
         },
