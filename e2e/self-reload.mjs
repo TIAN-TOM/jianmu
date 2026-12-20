@@ -277,7 +277,11 @@ try {
   await until("导入结束以后，后台自己重新加载，扩展页面跟着关掉", reloaded, BUSY_RECHECK_MS + STEP_TIMEOUT_MS);
   step("导入结束、连接断开以后，后台自己重新加载，没有谁替它点刷新");
 
-  const state = await until("扩展管理页上看得到扩展", () => extensionState(manager, id));
+  // 旧页面已经关闭时，Chrome 可能还在装入新后台。只等这一种过渡状态，其他停用原因仍立即报错。
+  const state = await until("扩展管理页结束重载", async () => {
+    const current = await extensionState(manager, id);
+    return current === JSON.stringify({ state: "DISABLED", reasons: ["reloading"] }) ? null : current;
+  });
   if (state !== JSON.stringify({ state: "ENABLED", reasons: [] })) throw new Error(`重新加载以后扩展不是启用着：${state}`);
   step("重新加载以后扩展还启用着");
 
