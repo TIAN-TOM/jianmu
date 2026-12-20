@@ -9,14 +9,25 @@ import { scenario, until } from "./harness.mjs";
 
 const test = scenario(import.meta.url);
 
-test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提问、生成和导出，切换页签与折叠不丢草稿", async ({ open, openPage, inPageCard, extensionDir, requests }) => {
-  const control = await open("pages/options.html");
-  await control.evaluate('chrome.runtime.sendMessage({type:"data.clear",req:{scope:"all"}})');
+// 不依赖先前用例是否还打开着本窗口的真实侧边栏。只在这个隔离的测试窗口重置。
+async function prepareReader(open) {
+  const options = await open("pages/options.html");
+  await options.evaluate(`(async () => {
+    if (chrome.sidePanel?.close) {
+      const { id: windowId } = await chrome.windows.getCurrent();
+      await chrome.sidePanel.close({ windowId });
+    }
+    return chrome.runtime.sendMessage({type:"data.clear",req:{scope:"all"}});
+  })()`);
   const launcher = await open("pages/gallery.html");
   await launcher.call(`async settings => {
     await chrome.storage.local.set(settings.local);
     await chrome.storage.session.set(settings.session);
   }`, await storedSettings(ANTHROPIC));
+}
+
+test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提问、生成和导出，切换页签与折叠不丢草稿", async ({ open, openPage, inPageCard, extensionDir, requests }) => {
+  await prepareReader(open);
   await openPage(PROBE.login);
   const host = await openPage(playingWatchPage(READER_SAMPLE.id), { width: 1440 });
   await host.setWidth(1440, 960);
@@ -106,13 +117,7 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
 }, { timeoutMs: 60_000 });
 
 test("卡片：看已有译文、切换双语、取消确认都不花额度。主动翻译才发送，复制与下载跟随显示方式", async ({ open, openPage, inPageCard, extensionDir, requests }) => {
-  const options = await open("pages/options.html");
-  await options.evaluate('chrome.runtime.sendMessage({type:"data.clear",req:{scope:"all"}})');
-  const launcher = await open("pages/gallery.html");
-  await launcher.call(`async s => {
-    await chrome.storage.local.set(s.local);
-    await chrome.storage.session.set(s.session);
-  }`, await storedSettings(ANTHROPIC));
+  await prepareReader(open);
   await openPage(PROBE.login);
   const host = await openPage(playingWatchPage(READER_SAMPLE.id), { width: 1440 });
   await host.setWidth(1440, 960);
