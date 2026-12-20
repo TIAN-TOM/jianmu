@@ -144,7 +144,7 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
       const card = await cardSession();
       const text = await until("卡片显示官方总结", async () => {
         const value = await cardText(card);
-        return value.includes("自造的样例总结") && await evaluate(card, `Boolean(document.querySelector("#card-body > :first-child > #card-setup + #card-settings"))`) ? value : null;
+        return value.includes("自造的样例总结") && await evaluate(card, `Boolean(document.querySelector("#card-body .card-flow > #card-start:first-child > #card-setup + #card-settings"))`) ? value : null;
       });
 
       // 鼠标没碰播放器：图标挂着但藏着，上面没有字。
@@ -243,7 +243,7 @@ export function createWatchSteps({ cdp, until, evaluate, findSession, url }) {
     async generate(card, panel, service) {
       const { local, session } = await storedSettings(service);
       await evaluate(panel, `Promise.all([chrome.storage.local.set(${JSON.stringify(local)}), chrome.storage.session.set(${JSON.stringify(session)})]).then(() => true)`);
-      await until("结论位置出现「生成概览」", () => evaluate(card, `Boolean(document.querySelector("#card-body > :first-child > #card-generate"))`));
+      await until("结论位置出现「生成概览」", () => evaluate(card, `Boolean(document.querySelector("#card-body .card-flow > #card-start:first-child > #card-generate"))`));
       await clickInCard(card, "#card-generate");
       try {
         await until("卡片显示生成的概览和结论", async () => {

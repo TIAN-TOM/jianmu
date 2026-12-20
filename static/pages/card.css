@@ -283,15 +283,12 @@ body {
 }
 
 .card-body {
-  display: flex;
-  flex-direction: column;
   flex: 1 1 auto;
-  gap: var(--card-gap);
+  scrollbar-width: thin;
   min-height: 0;
   max-height: 34rem;
   padding: var(--card-body-top, 0.625rem) var(--card-pad) var(--card-pad);
   overflow-y: auto;
-  /* 滚到头接着滚播放页，不拦着：里面的章节列表滚到底也要能一路滚出去（PRD 第 6.5 节）。 */
   /* 上面或下面还有内容时，那一边压一道淡影，滚到头就没了：前两层跟着内容走、盖住影子，后两层钉在边上。 */
   background:
     linear-gradient(var(--card) 40%, transparent) center top / 100% 1.25rem no-repeat local,
@@ -435,7 +432,7 @@ body {
 }
 
 /* 按钮直接贴着滚动区顶边时，给键盘焦点留出完整的轮廓。 */
-.card-body:has(> .card-offer:first-child) {
+.card-body:has(> .card-flow > .card-offer:first-child) {
   padding-top: max(4px, var(--card-body-top, 0.625rem));
 }
 
@@ -654,26 +651,74 @@ body {
   font-size: var(--fs-meta);
 }
 
-/* 章节多时的列表：固定露出前几章那么高、下一章露出大半（高度由 chapters.tsx 量好写上，这里的只是量好之前的那一帧），
- * 其余在列表里滚动。下面还有章节时下沿淡出，滚到底就不淡了。不拦滚轮：滚到底以后接着往外滚。 */
-.card-chapter-scroll {
-  box-sizing: border-box;
-  max-height: 15rem;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  /* 保留首章的位置，四边都给焦点框留出空间。 */
-  margin: -4px -4px 0;
-  padding: 4px;
-  mask-image: linear-gradient(#000 calc(100% - 2rem), transparent);
+/* Chrome 在框架里按实际滚动容器传递滚动。正文之外的标题、按钮和留白也不能带动外页。 */
+html:has(.card[data-collapsed="false"] .card-body[data-scrollable]),
+body:has(.card[data-collapsed="false"] .card-body[data-scrollable]),
+.card-body[data-scrollable] {
+  overscroll-behavior-y: contain;
 }
 
-.card-chapter-scroll :is(.chapter-time, .chapter-toggle) {
-  /* 用键盘换章时让整个焦点框避开下沿的渐隐。 */
-  scroll-margin-block: 4px calc(2rem + 4px);
+.card-body:focus-visible {
+  outline-offset: -3px;
 }
 
-.card-chapter-scroll[data-end] {
-  mask-image: none;
+.card-flow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap);
+  min-width: 0;
+}
+
+.card-chapters {
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+/* 展开过渡中先不让末尾提示撑高内容，否则短卡片会在「放得下」和「放不下」之间反复切换。 */
+.card-sheet:not([data-settled]) .card-end {
+  display: none;
+}
+
+.card-end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--card-gap);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+  background: var(--bg-subtle);
+  color: var(--text-muted);
+  font-size: var(--fs-meta);
+}
+
+.card-body[data-end] .card-end {
+  background: var(--bg-active);
+  color: var(--text);
+}
+
+.card-end button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.875rem;
+  padding-inline: var(--space-1);
+  gap: var(--space-1);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--accent-text-strong);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+.card-end button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.card-end .icon {
+  transform: rotate(180deg);
 }
 
 /* 保留主题给重点章的标记。当前章另用底色和时间左边的竖线，不改变行高和文字的位置。 */
@@ -778,7 +823,7 @@ body {
   gap: var(--space-2);
 }
 
-.card-body:empty {
+.card-body:has(> .card-flow:empty) {
   display: none;
 }
 

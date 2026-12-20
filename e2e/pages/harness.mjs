@@ -176,6 +176,11 @@ export function createHarness({ cdp, extensionId, extensionDir, sessions, reques
       async moveTo(x, y) {
         await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" }, sessionId);
       },
+      /** 经过浏览器的滚动链，和直接派发一个 wheel 事件不同。 */
+      async wheel(x, y, deltaY) {
+        await page.moveTo(x, y);
+        await cdp.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY }, sessionId);
+      },
       /** 在视口坐标上点一下。 */
       async clickAt(x, y) {
         await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none" }, sessionId);

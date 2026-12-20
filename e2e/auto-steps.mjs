@@ -36,6 +36,7 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
   /** 找到这个视频的播放页里、又有这段文字的那张卡片。卡片上不写视频标题，按它所在标签页的地址认。 */
   const attached = new Map();
   async function cardShows(video, text) {
+    let last = "未找到当前视频的卡片";
     return until(`「${video.title}」的卡片上出现「${text}」`, async () => {
       const { targetInfos } = await cdp.send("Target.getTargets");
       for (const info of targetInfos) {
@@ -48,9 +49,13 @@ export async function autoFlow({ until, evaluate, cdp, launcher, mock }) {
         }
         const shown = await evaluate(session, `chrome.tabs.getCurrent().then((tab) => JSON.stringify({ url: tab?.url ?? "", text: document.getElementById("card")?.textContent ?? "" }))`).catch(() => "{}");
         const found = JSON.parse(shown);
-        if (found.url === watchPage(video.id) && String(found.text ?? "").includes(text)) return true;
+        if (found.url !== watchPage(video.id)) continue;
+        last = String(found.text ?? "").slice(0, 180);
+        if (String(found.text ?? "").includes(text)) return true;
       }
       return false;
+    }).catch((error) => {
+      throw new Error(`${error.message}；当前卡片显示「${last}」`);
     });
   }
 
