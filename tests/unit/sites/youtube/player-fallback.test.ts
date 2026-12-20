@@ -88,6 +88,68 @@ test("机器翻译的照用：语言标成译成的那种，来源记未确认",
   assert.equal(okValue(cues!).length, 2);
 });
 
+const WEBVTT = [
+  "WEBVTT", "Kind: captions", "Language: en", "",
+  "NOTE Sample note", "",
+  "intro", "00:01.250 --> 00:03.500 align:start", "<c>Sample</c> &amp; text", "next line", "",
+  "00:01:40.500 --> 00:01:58.750", "Closing line", "",
+].join("\n");
+
+test("播放器自己返回完整 WebVTT 时保留起止时间，仍只走一次无入口的播放器读取", async () => {
+  const { track, cues, asked } = await readAll({ captions: caught({ text: "\ufeff" + WEBVTT.replaceAll("\n", "\r\n") }) });
+  assert.equal(track?.lang, "en");
+  assert.equal(track?.kind, "human");
+  assert.deepEqual(okValue(cues!), [
+    { start: 1.25, duration: 2.25, text: "Sample & text next line" },
+    { start: 100.5, duration: 18.25, text: "Closing line" },
+  ]);
+  assert.equal(asked.filter((kind) => kind === "youtube.caughtCaptions").length, 1);
+});
+
+test("WebVTT 有偏移、是片段、语言冲突、存在坏段或结束时间超出视频时，不能截一部分当全文", async () => {
+  for (const text of [
+    WEBVTT.replace("Kind: captions", "Kind: chapters"),
+    WEBVTT.replace("Kind: captions", "X-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:90000"),
+    WEBVTT.replace("WEBVTT", "WEBVTT X-TIMESTAMP-MAP=LOCAL:00:00:00.000,MPEGTS:90000"),
+    WEBVTT.replace("Language: en", "Language: en-GB\nLanguage: en-US"),
+    WEBVTT.replace("Language: en", "Language: ja"),
+    WEBVTT.replace("00:03.500", "00:00.200"),
+    WEBVTT.replace("00:03.500", "00:78.000"),
+    WEBVTT.replace("align:start", "--> 00:08.000"),
+    WEBVTT.replace("00:01:40.500", "00:00:00.200"),
+    WEBVTT.replace("00:01:58.750", "00:10:58.750"),
+    WEBVTT.replace("00:01:40.500", "bad-time"),
+    WEBVTT.replace("next line\n\n", "next line\n"),
+    WEBVTT.replace("Closing line", ""),
+    WEBVTT + "\nmissing timing\n\n",
+    WEBVTT + "x".repeat(2 * 1024 * 1024),
+  ]) {
+    const result = await readCaughtCaptions({ videoId: ID, durationSec: 120, ask: async () => ({ ok: true, answer: caught({ text }) }) });
+    assert.equal(!result.ok && result.code, "MALFORMED", text.slice(0, 100));
+  }
+});
+
+test("WebVTT 重叠字幕不能只查最后一句，超长原文分段后保持同一起止时间", async () => {
+  const early = WEBVTT.replace("00:03.500", "00:03:00.000");
+  const invalid = await readCaughtCaptions({ videoId: ID, durationSec: 120, ask: async () => ({ ok: true, answer: caught({ text: early }) }) });
+  assert.equal(!invalid.ok && invalid.code, "MALFORMED");
+  const long = "word ".repeat(550).trim();
+  const { cues } = await readAll({ captions: caught({ text: WEBVTT.replace("Closing line", long) }) });
+  const split = okValue(cues!).slice(1);
+  assert.ok(split.length > 1);
+  assert.equal(split.map((part) => part.text).join(""), long);
+  assert.ok(split.every((part) => part.start === 100.5 && part.duration === 18.25));
+});
+
+test("WebVTT 来源和目标语种已确认时按译文标记，仍拒绝错片和明显残缺的长视频字幕", async () => {
+  const text = WEBVTT.replace("Language: en", "Language: fr");
+  const translated = caught({ text, translated: true, targetLang: "fr" });
+  const read = (durationSec: number, answer: unknown) => readCaughtCaptions({ videoId: ID, durationSec, ask: async () => ({ ok: true, answer }) });
+  assert.equal(okValue(await read(120, translated)).translatedTo, "fr");
+  assert.equal((await read(3600, translated)).ok, false);
+  assert.deepEqual(await read(120, caught({ text, videoId: OTHER })), { ok: false, code: "VIDEO_CHANGED" });
+});
+
 test("播放器的轨对不上：来源未确认，语言按正文认，不猜", async () => {
   const { track } = await readAll({ captions: caught({ lang: "de" }) });
   assert.deepEqual(track, { trackId: "panel:YouTube 文字稿（来源未确认）", lang: "und", label: "YouTube 文字稿（来源未确认）", kind: "unconfirmed" });

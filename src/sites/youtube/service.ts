@@ -3,7 +3,7 @@
 // 读到的只有面板当前显示的那一条轨：对照播放器上已有的字幕轨列表判定是哪一条，判定不了就记来源未确认。卡片要知道有没有字幕时只问这份列表，不点、不读面板。
 import type { VideoRef } from "../../core/video-ref.ts";
 import type { CaptionTrack, Cue, PageChannel, SiteCtx, SiteFailure, SiteResult, SiteService, VideoInfo } from "../types.ts";
-import { END_SLACK_SEC, panelCurrentOf, panelSnapshotOf, panelTracksOf, type PanelCue, type PanelSnapshot, type PlayerTrack, type PlayerTracks } from "./page/panel-types.ts";
+import { beyondDuration, panelCurrentOf, panelSnapshotOf, panelTracksOf, type PanelCue, type PanelSnapshot, type PlayerTrack, type PlayerTracks } from "./page/panel-types.ts";
 import { AUTO_KIND } from "./page/values.ts";
 import { pageCommentReader } from "./comments.ts";
 import { fail, malformed } from "./failure.ts";
@@ -156,6 +156,7 @@ export function trackOfPanel(snapshot: Pick<PanelSnapshot, "videoId" | "label" |
 /** 段落的时长按下一段的开始算，最后一段按视频剩下的时间、最多几秒。 */
 export function timedCues(cues: readonly PanelCue[], durationSec: number): Cue[] {
   return cues.map((cue, index) => {
+    if (cue.duration !== undefined) return { start: cue.start, duration: cue.duration, text: cue.text };
     const next = cues[index + 1]?.start;
     const end = next ?? (durationSec > cue.start ? Math.min(durationSec, cue.start + LAST_CUE_SEC) : cue.start + LAST_CUE_SEC);
     return { start: cue.start, duration: Math.max(0, end - cue.start), text: cue.text };
@@ -237,7 +238,7 @@ async function stillSame(ref: VideoRef, ctx: SiteCtx, limitMs: number, lines: re
   const current = panelCurrentOf(asked.answer);
   if (!current) return malformed("current-shape");
   if (current.videoId !== ref.videoId) return fail("VIDEO_CHANGED");
-  if (current.durationSec > 0 && (lines.at(-1)?.start ?? 0) > current.durationSec + END_SLACK_SEC) return malformed("caption-duration");
+  if (beyondDuration(lines, current.durationSec)) return malformed("caption-duration");
   if (snapshot && (current.stamp !== snapshot.stamp || current.label !== snapshot.label)) return fail("UNAVAILABLE", "stale");
   return null;
 }

@@ -122,3 +122,45 @@ export function isSupportedFileName(name: string | null | undefined): boolean {
   const lower = String(name || "").toLowerCase();
   return EXTENSIONS.some((extension) => lower.endsWith(extension));
 }
+
+// 播放器已经取回的整份 WebVTT 要比手动导入严格。保留原顺序，不能丢掉读不懂的段落后把余下的当全文。
+const VTT_TIMING = /^((?:\d{2,3}:)?[0-5]\d:[0-5]\d\.\d{3})[ \t]+-->[ \t]+((?:\d{2,3}:)?[0-5]\d:[0-5]\d\.\d{3})(?:[ \t]+.*)?$/;
+
+export function parsePlaybackVtt(text: string, language: string): ImportedEntry[] | null {
+  if (text.length > MAX_FILE_BYTES || !/^\ufeff?WEBVTT(?:[ \t\r\n]|$)/.test(text)) return null;
+  if (text.includes("\0") || new TextEncoder().encode(text).byteLength > MAX_FILE_BYTES) return null;
+  const [header, ...blocks] = splitBlocks(text.replace(/^\ufeff/, "").replace(/\r\n?/g, "\n"));
+  if (!header || header[0]?.includes("-->") || header.some((line) => /\bX-TIMESTAMP-MAP\b/i.test(line))) return null;
+  const expected = language.toLowerCase();
+  const seen = new Set<string>();
+  for (const field of header.slice(1)) {
+    const name = field.split(":", 1)[0]?.trim().toLowerCase();
+    if (!name || seen.has(name)) return null;
+    seen.add(name);
+    if (/^Kind:\s*(?:captions|subtitles)$/i.test(field.trim())) continue;
+    // 只能确认原片时间轴。带片段时间偏移等其他标记的文件不用。
+    const lang = /^Language:\s*([a-z]{2,8}(?:-[a-z0-9]{1,8})*)$/i.exec(field.trim())?.[1]?.toLowerCase();
+    if (!lang || (lang !== expected && !lang.startsWith(expected + "-") && !expected.startsWith(lang + "-"))) return null;
+  }
+  const entries: ImportedEntry[] = [];
+  for (const block of blocks) {
+    const first = block[0] ?? "";
+    if (/^(?:NOTE(?:[ \t]|$)|STYLE$|REGION$)/.test(first)) {
+      if (block.some((line) => line.includes("-->"))) return null;
+      continue;
+    }
+    const index = first.includes("-->") ? 0 : 1;
+    const timing = block[index]?.trim() ?? "";
+    const times = VTT_TIMING.exec(timing);
+    if (!times || timing.indexOf("-->") !== timing.lastIndexOf("-->")) return null;
+    const payload = block.slice(index + 1);
+    if (payload.some((line) => line.includes("-->"))) return null;
+    const start = toSeconds(times[1] ?? "");
+    const end = toSeconds(times[2] ?? "");
+    if (start === null || end === null || start < (entries.at(-1)?.start ?? 0) || end <= start) return null;
+    const body = cleanText(payload);
+    if (!body || entries.length >= MAX_ENTRIES) return null;
+    entries.push({ start, duration: end - start, text: body });
+  }
+  return entries.length ? entries : null;
+}

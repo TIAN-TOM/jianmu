@@ -492,7 +492,9 @@ async function modernFlow(launcher, panel, worker, windowId) {
 
   await lateEntryFlow(launcher, panel, worker, windowId);
   await cardGenerateFlow(launcher, panel, worker, windowId);
-  await caughtCaptionsFlow(launcher, panel, worker, windowId);
+  for (const id of ["jmTube00009", "jmTube00011", "jmTube00012"]) {
+    await caughtCaptionsFlow(launcher, panel, worker, windowId, id);
+  }
   await noCaptionsFlow(launcher, panel, worker, windowId);
   await autoFlow(launcher, panel, worker, windowId);
 }
@@ -560,8 +562,7 @@ async function cardGenerateFlow(launcher, panel, worker, windowId) {
  * 页面上没有文字稿入口、播放器有字幕：点读取，简幕等不到入口，改替用户点一下播放器的字幕按钮，接住播放器自己取回的字幕，
  * 读完再点一下关上；按播放器的轨标成人工英文。简幕自己不向 YouTube 发请求，播放器只取了一次。然后生成概览。
  */
-async function caughtCaptionsFlow(launcher, panel, worker, windowId) {
-  const PLAYER_ID = "jmTube00009";
+async function caughtCaptionsFlow(launcher, panel, worker, windowId, PLAYER_ID) {
   const page = await openWatch(launcher, panel, worker, windowId, PLAYER_ID);
   const captionCalls = () => mock.requests.filter((entry) => entry.host === TUBE_HOST && entry.path === TUBE_CAPTION_PATH).length;
   const before = captionCalls();
@@ -573,11 +574,18 @@ async function caughtCaptionsFlow(launcher, panel, worker, windowId) {
   const cues = await textOf(panel, ".cue-text");
   if (!cues.includes(lines[1] ?? "-")) throw new Error(`分片段的那句没拼好：${cues}`);
   await expectTrack(panel, PLAYER_ID, { lang: "en", kind: "human", label: "English" });
+  if (PLAYER_ID === "jmTube00012") {
+    const video = videoKey({ platform: "youtube", videoId: PLAYER_ID });
+    const cached = await evaluate(panel, `chrome.runtime.sendMessage(${JSON.stringify({ type: "transcript.get", req: { video, mode: "cache-only" } })})`);
+    const first = cached?.value?.transcript?.cues?.[0];
+    if (first?.start !== 1.25 || first.duration !== 2.25) throw new Error("WebVTT 的起止时间没有原样保留");
+  }
   const state = await evaluate(page, `JSON.stringify([document.getElementById("e2e-captions").getAttribute("aria-pressed"), document.body.dataset.e2eCaptionFetches ?? "0"])`);
   if (state !== JSON.stringify(["false", "1"])) throw new Error(`字幕按钮没有点一下开、读完点一下关：${state}`);
   if (captionCalls() - before !== 1) throw new Error(`播放器取字幕的次数不对：${captionCalls() - before}`);
   if (mock.requests.slice(-50).some((entry) => entry.host === TUBE_HOST && entry.unexpected)) throw new Error("YouTube 上有意外请求");
-  console.log("✓ 页面上没有文字稿：简幕替用户开一下播放器的字幕，接住播放器自己取回的那份，读完关上；标成人工英文，播放器只取了一次");
+  const format = PLAYER_ID === "jmTube00012" ? "WebVTT" : PLAYER_ID === "jmTube00011" ? "JSON 对象" : "JSON 文本";
+  console.log(`✓ 页面上没有文字稿：播放器只取了一次 ${format} 字幕，简幕读完关上字幕，标成人工英文`);
   await until("生成概览可以点", () => clickIn(panel, "button", "生成概览"));
   await until("结论写好", async () => (await textOf(panel, ".verdict-text")).includes("模拟服务写的核心结论"));
   console.log("✓ 用播放器字幕生成了概览");

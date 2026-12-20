@@ -4,7 +4,7 @@
 import { INJECTED } from "../../../shared/names.ts";
 import { CAPTION_LIMITS, type PlayerCaption } from "./caption-types.ts";
 import { LANG_CODE, VIDEO_ID } from "./panel-types.ts";
-import { AUTO_KIND, TOKEN } from "./values.ts";
+import { AUTO_KIND, fields, TOKEN } from "./values.ts";
 
 // 播放器取字幕的请求：同一个站点上路径以它结尾，带着视频编号和语言。
 const CAPTION_PATH_END = "/timedtext";
@@ -19,6 +19,7 @@ interface PageRequest {
   readonly status: number;
   readonly responseType: string;
   readonly responseText: string;
+  readonly response?: unknown;
   addEventListener(type: string, listener: () => void): void;
   removeEventListener(type: string, listener: () => void): void;
 }
@@ -42,6 +43,7 @@ export function captionSourceOf(address: string, origin: string): CaptionSource 
   }
   if (url.origin !== origin || !url.pathname.endsWith(CAPTION_PATH_END)) return null;
   const query = url.searchParams;
+  if (["v", "lang", "kind", "tlang"].some((key) => query.getAll(key).length > 1)) return null;
   const videoId = query.get("v") ?? "";
   const lang = query.get("lang") ?? "";
   const target = query.get("tlang");
@@ -60,7 +62,7 @@ export function startCaptionCatch(scope: CatchScope): () => void {
   const originalOpen = methods.open;
   const originalSend = methods.send;
   const kept: PlayerCaption[] = [];
-  const sources = new WeakMap<PageRequest, CaptionSource>();
+  let sources = new WeakMap<PageRequest, CaptionSource>();
   let live = true;
   // 内容脚本撤下（用户收回了这个站的授权）或者问到还没启用时不再接、接住的清掉；页面一开始加载时内容脚本还没来，先接着。
   let wanted = true;
@@ -70,8 +72,15 @@ export function startCaptionCatch(scope: CatchScope): () => void {
   const keep = (request: PageRequest, source: CaptionSource, sentIn: number): void => {
     try {
       if (!live || !wanted || sentIn !== round || request.readyState !== DONE || request.status !== OK_STATUS) return;
-      if (request.responseType !== "" && request.responseType !== "text") return;
-      const text = request.responseText;
+      let text: string;
+      if (request.responseType === "json") {
+        // 浏览器已替播放器解析了正文。只转交字幕解析所需字段，不复制整个响应。
+        const events = fields(request.response)?.events;
+        if (!Array.isArray(events)) return;
+        text = JSON.stringify({ events }, ["events", "tStartMs", "segs", "utf8"]);
+      } else if (request.responseType === "" || request.responseType === "text") {
+        text = request.responseText;
+      } else return;
       if (typeof text !== "string" || text.length === 0 || text.length > CAPTION_LIMITS.text) return;
       kept.push({ ...source, text });
       if (kept.length > CAPTION_LIMITS.kept) kept.splice(0, kept.length - CAPTION_LIMITS.kept);
@@ -82,10 +91,10 @@ export function startCaptionCatch(scope: CatchScope): () => void {
 
   const open: Method = function (this: PageRequest, ...args: unknown[]) {
     try {
+      sources.delete(this);
       const address = live && wanted ? addressOf(args[1]) : null;
       const source = address === null ? null : captionSourceOf(address, origin);
       if (source) sources.set(this, source);
-      else sources.delete(this);
     } catch {
       // 认不出就当不是取字幕的请求。
     }
@@ -100,6 +109,8 @@ export function startCaptionCatch(scope: CatchScope): () => void {
         const sentIn = round;
         const done = (): void => {
           request.removeEventListener("loadend", done);
+          // 同一个对象可能已经被播放器拿去读别的视频，旧的回调不能认领新的正文。
+          if (sources.get(request) !== source) return;
           keep(request, source, sentIn);
         };
         request.addEventListener("loadend", done);
@@ -134,12 +145,14 @@ export function startCaptionCatch(scope: CatchScope): () => void {
     wanted = detail === "on";
     if (wanted) return;
     kept.length = 0;
+    sources = new WeakMap();
     round += 1;
   };
 
   const stop = (): void => {
     live = false;
     kept.length = 0;
+    sources = new WeakMap();
     document.removeEventListener(INJECTED.captionsSwitch, onSwitch);
     // 别人又包了一层时还不回去：这时这一层只原样转过去。
     if (methods.open === open) methods.open = originalOpen;

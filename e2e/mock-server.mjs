@@ -295,7 +295,7 @@ function pageRoute(path, query) {
 
 /**
  * YouTube 只有观看页、静音媒体和播放器自己取的字幕：简幕在 YouTube 上不发任何请求，别的路径一律算意外。
- * 字幕只给只有播放器字幕的那个视频，只给英文原文。
+ * 只给标为播放器字幕的样例返回英文原文。
  * @param {string} path @param {URLSearchParams} query @returns {MockResponse}
  */
 function tubeRoute(path, query) {
@@ -307,7 +307,15 @@ function tubeRoute(path, query) {
   const id = query.get("v") ?? "";
   if (path === "/watch" && Object.hasOwn(TUBE_VIDEOS, id)) return text(200, "text/html; charset=utf-8", tubePageHtml(id));
   const video = TUBE_VIDEOS[/** @type {keyof typeof TUBE_VIDEOS} */ (id)];
-  if (path === TUBE_CAPTION_PATH && video && "playerOnly" in video && query.get("lang") === "en" && !query.has("tlang")) return text(200, "application/json; charset=utf-8", tubeCaptionJson(id));
+  if (path === TUBE_CAPTION_PATH && video && "playerOnly" in video && query.get("lang") === "en" && !query.has("tlang")) {
+    if ("webVtt" in video) return text(200, "text/vtt; charset=utf-8", [
+      "WEBVTT", "Kind: captions", "Language: en", "",
+      "00:01.250 --> 00:03.500 align:start", video.lines[0], "",
+      "01:30.000 --> 01:33.000", video.lines[1], "",
+      "06:25.250 --> 06:28.000", video.lines[2], "",
+    ].join("\n"));
+    return text(200, "application/json; charset=utf-8", tubeCaptionJson(id));
+  }
   return unexpected();
 }
 
