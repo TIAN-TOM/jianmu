@@ -261,7 +261,10 @@ export const OPTIONS_ZH = {
     notListed: (model: string) => `模型框里的「${model}」不在列表里，可能是旧名字或打错了，核对一下；有的服务也认列表外的别名。`,
     notReady: (errors: string) => `AI 功能暂时用不了：${errors}`,
     keyMissing: "仅本次使用的 API 密钥已清空，请重新填写。",
-    connected: (feature: string, model: string, reply: string, truncated: boolean) => `${feature}（${model}）连接正常，回复「${reply}」${truncated ? "（回复被截断）" : ""}`,
+    connected: (feature: string, model: string, reply: string, truncated: boolean) =>
+      !truncated && reply === "可用"
+        ? `${feature}（${model}）连接正常。`
+        : `${feature}（${model}）返回了「${reply}」${truncated ? "（回复已截断）" : ""}。`,
     testFailed: (feature: string, reason: string) => `${feature}：${reason}`,
     rememberAfterSave: "点「保存」以后，密钥才会记在这台电脑上。",
     rememberOff: "已不再记住密钥：这台电脑上存的那份已删除，密钥只留在本次浏览器会话里。",
