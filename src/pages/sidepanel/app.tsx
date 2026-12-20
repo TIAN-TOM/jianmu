@@ -16,6 +16,8 @@ import { Dock } from "../shared/ui/dock.tsx";
 import { Menu, type MenuItem } from "../shared/ui/menu.tsx";
 import { ModeSwitch } from "../shared/ui/mode-switch.tsx";
 import { PersonalRating } from "../shared/ui/personal-rating.tsx";
+import { ServiceSaid } from "../shared/ui/notice.tsx";
+import { SettingsExit } from "./settings-exit.tsx";
 import { LayerToast, PanelNotice } from "./toast-view.tsx";
 import { pickNotice, type NoticeEntry } from "../shared/ui/notice.ts";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
@@ -266,6 +268,27 @@ function UndoClock({ panel, shown }: { readonly panel: Panel; readonly shown: bo
   return null;
 }
 
+/** 概览到来时速读会卸载字幕列表。解释跟着视频走，让用户继续读完。 */
+function ExplainSheet({ panel }: { readonly panel: Panel }) {
+  const explain = panel.qa.explain.value;
+  const open = explain.phase !== "idle";
+  const t = panelText().transcript;
+  return (
+    <Sheet
+      open={open}
+      title={explain.selection ? t.explainTitle(explain.selection) : t.explain}
+      onClose={() => panel.qa.closeExplain()}
+      feedback={<LayerToast panel={panel} shown={open && !panel.qaOpen.value && !panel.notesOpen.value} />}
+    >
+      <p class="explain-body" data-phase={explain.phase} aria-live="polite">
+        {explain.phase === "running" ? t.explaining : explain.text}
+      </p>
+      {explain.phase === "failed" ? <ServiceSaid said={explain.said} /> : null}
+      <SettingsExit panel={panel} code={explain.code} />
+    </Sheet>
+  );
+}
+
 function BilibiliNoVideo(_props: { readonly panel: Panel }) {
   const t = panelText().noVideo;
   return <StateBlock title={t.title} impact={t.impact} />;
@@ -340,6 +363,7 @@ export function App({ panel }: { readonly panel: Panel }) {
         {mode === "study" ? <StudyView panel={panel} /> : <SkimView panel={panel} />}
       </section>
       <Toolbar panel={panel} />
+      <ExplainSheet key={video} panel={panel} />
       <Sheet
         open={panel.qaOpen.value}
         title={panelText().qa.title}

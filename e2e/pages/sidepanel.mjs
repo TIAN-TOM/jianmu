@@ -803,6 +803,63 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
   });
 });
 
+async function failOpeningSettings(panel, selector) {
+  // 只让这次真实按钮发出的打开设置请求失败，立即还原消息通道。
+  const attempts = await panel.call(`(selector) => {
+    const original = chrome.runtime.sendMessage;
+    let count = 0;
+    chrome.runtime.sendMessage = (message, ...args) => {
+      if (message?.type !== "options.open") return original.call(chrome.runtime, message, ...args);
+      count++;
+      return Promise.resolve({ ok: false, code: "BACKGROUND_FAILED" });
+    };
+    try {
+      document.querySelector(selector).click();
+      return count;
+    } finally {
+      chrome.runtime.sendMessage = original;
+    }
+  }`, selector);
+  assert.equal(attempts, 1);
+}
+
+test("侧边栏：速读收到新概览时保留正在看的解释，设置失败仍能在抽屉和关上后显示", async (ctx) => {
+  await withVideo(ctx, async (panel) => {
+    await waitIn(panel, "速读显示字幕", '!!document.querySelector(".skim-transcript .cue-text")');
+    await panel.evaluate(`(() => {
+      const cue = document.querySelector(".cue-text");
+      getSelection().selectAllChildren(cue);
+      cue.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    })()`);
+    await waitIn(panel, "能解释选文", '!!document.querySelector(".explain-pick button")');
+    assert.ok(await clickText(panel, ".explain-pick button", "AI 解释"));
+    const settings = ".sheet[open] .settings-exit button";
+    await waitIn(panel, "解释抽屉打开", '!!document.querySelector(".sheet[open] .settings-exit button")');
+    const overview = {
+      schemaVersion: 1,
+      videoKey: VIDEO,
+      snapshot: { title: FIRST_TITLE, author: FIRST_AUTHOR },
+      analysis: { chapters: [{ title: "别处生成的章节", timestamp: "0:00", timestampSeconds: 0, summary: "章节摘要" }], keyQuotes: [] },
+      updatedAt: 1,
+    };
+    try {
+      await editDatabase(panel, { overviews: [overview] });
+      await panel.worker(`chrome.runtime.sendMessage({ type: "overview.updated", video: ${JSON.stringify(VIDEO)}, verdictPending: false }).then(() => true)`);
+      await waitIn(panel, "新概览替换字幕", `!document.querySelector(".skim-transcript") && ${textOf(".chapter-list")}.includes("别处生成的章节")`);
+      assert.ok(await panel.evaluate('!!document.querySelector(".sheet[open] .explain-body")'), "仍可继续阅读解释");
+      await failOpeningSettings(panel, settings);
+      await waitIn(panel, "解释抽屉内显示设置错误", 'document.querySelector(".sheet[open] .layer-toast")?.textContent.includes("无法打开设置")');
+      await tap(panel, ".sheet[open] .layer-toast .icon-button");
+      await tap(panel, ".sheet[open] .overlay-head .icon-button");
+      await waitIn(panel, "解释抽屉关闭", '!document.querySelector(".sheet[open]")');
+      await failOpeningSettings(panel, ".panel-head .icon-button");
+      await waitIn(panel, "关闭解释后恢复顶部反馈", 'document.querySelector(".panel-top .notice-text")?.textContent.includes("无法打开设置")');
+    } finally {
+      await editDatabase(panel, {}, { overviews: [VIDEO] });
+    }
+  });
+});
+
 test("侧边栏：笔记打开时切到非视频页，设置失败提示仍可见，切回视频不重开笔记", async (ctx) => {
   await withVideo(ctx, async (panel, from, tabId) => {
     await tap(panel, ".mode-row [aria-label='笔记']");
@@ -819,23 +876,7 @@ test("侧边栏：笔记打开时切到非视频页，设置失败提示仍可�
     })()`);
     await from.evaluate("chrome.tabs.getCurrent().then(tab => chrome.tabs.update(tab.id, { active: true })).then(() => true)");
     await waitIn(panel, "欢迎页已卸载所有弹层", '!!document.querySelector(".start-brand .icon-button") && !document.querySelector("dialog")');
-    // 只让这次真实按钮发出的打开设置请求失败，立即还原消息通道。
-    const attempts = await panel.evaluate(`(() => {
-      const original = chrome.runtime.sendMessage;
-      let count = 0;
-      chrome.runtime.sendMessage = (message, ...args) => {
-        if (message?.type !== "options.open") return original.call(chrome.runtime, message, ...args);
-        count++;
-        return Promise.resolve({ ok: false, code: "BACKGROUND_FAILED" });
-      };
-      try {
-        document.querySelector(".start-brand .icon-button").click();
-        return count;
-      } finally {
-        chrome.runtime.sendMessage = original;
-      }
-    })()`);
-    assert.equal(attempts, 1);
+    await failOpeningSettings(panel, ".start-brand .icon-button");
     assert.equal(await panel.evaluate('document.querySelector(".notice-slot").getAttribute("aria-live")'), "polite", "欢迎页没有弹层遮挡");
     await waitIn(panel, "欢迎页显示设置失败提示", `(() => {
       const slot = document.querySelector('.notice-slot[aria-live="polite"]');

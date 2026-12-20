@@ -18,15 +18,12 @@ const panelHint = FEATURE_YOUTUBE && FEATURE_YOUTUBE_OPEN_PANEL ? openReadHint :
 const readHint = (lang: UiLang): string => panelHint(lang) + (FEATURE_YOUTUBE && FEATURE_YOUTUBE_CAPTION_CATCH ? playerNote(lang) : "");
 import { Button } from "../shared/ui/button.tsx";
 import { Icon } from "../shared/ui/icon.tsx";
-import { ServiceSaid } from "../shared/ui/notice.tsx";
-import { Sheet } from "../shared/ui/overlay.tsx";
 import { StateBlock } from "../shared/ui/state-block.tsx";
 import { stateCopy } from "../shared/ui/state.ts";
 import { videoLink } from "./files.ts";
 import { copyText } from "./copy.ts";
 import { CreatorChapters, OfficialSummary } from "./guides.tsx";
 import type { Panel } from "./panel.ts";
-import { SettingsExit } from "./settings-exit.tsx";
 import { ImportInput, TidyRow, TranscriptToolbar, TranslateRow } from "./transcript-tools.tsx";
 import { useStickyHeight } from "./sticky.ts";
 import { activeIndex, noteSegmentIndex, explainable, mainBreaks, selectedNote, transcriptRows } from "./reading.ts";
@@ -67,21 +64,6 @@ function CueContent({ row, panel, needle, breaks }: {
         <p key={line} class="cue-sub">{highlightCue(line, needle)}</p>
       ))}
     </>
-  );
-}
-
-function ExplainSheet({ panel }: { readonly panel: Panel }) {
-  const explain = panel.qa.explain.value;
-  const open = explain.phase !== "idle";
-  const t = panelText().transcript;
-  return (
-    <Sheet open={open} title={explain.selection ? t.explainTitle(explain.selection) : t.explain} onClose={() => panel.qa.closeExplain()}>
-      <p class="explain-body" data-phase={explain.phase} aria-live="polite">
-        {explain.phase === "running" ? t.explaining : explain.text}
-      </p>
-      {explain.phase === "failed" ? <ServiceSaid said={explain.said} /> : null}
-      <SettingsExit panel={panel} code={explain.code} />
-    </Sheet>
   );
 }
 
@@ -388,7 +370,6 @@ function Ready({ panel, view, follow }: { readonly panel: Panel; readonly view: 
         <span>{t.backToCurrent}</span>
       </button>
       </div>
-      <ExplainSheet panel={panel} />
     </>
   );
 }
