@@ -115,7 +115,7 @@ test("确认启用之前：问一次启用状态，只挂一个消息监听，�
   assert.deepEqual(fake.sent.map(({ type }) => type), ["activation.get"]);
 
   // 外观、播放器指令和清除广播都不会让它动起来。
-  fake.broadcast({ type: "appearance.changed", accentTheme: "redblack", inPageCard: true, language: "auto" });
+  fake.broadcast({ type: "appearance.changed", accentTheme: "timecode", inPageCard: true, language: "auto" });
   fake.broadcast({ type: "player.getState", req: { video: "bilibili:BV1Sample001:p1" } });
   fake.broadcast({ type: "data.cleared", scope: "all" });
   await nextTurn();
@@ -172,7 +172,7 @@ for (const [label, message] of [
     assert.ok(await until(() => fake.attempts("activation.get") === 2));
     await nextTurn();
     const readsAfterLoss = pageReads.length;
-    fake.broadcast({ type: "appearance.changed", accentTheme: "redblack", inPageCard: true, language: "auto" });
+    fake.broadcast({ type: "appearance.changed", accentTheme: "timecode", inPageCard: true, language: "auto" });
     await nextTurn();
     assert.equal(pageReads.length, readsAfterLoss, "撤下以后不再读页面");
     assert.equal(surfaces[0]?.appearance.length, 1);

@@ -86,11 +86,17 @@ function AppearanceSection({ state }: { readonly state: OptionsState }) {
                 checked={saved.accentTheme === theme}
                 onChange={() => void state.saveInstant({ accentTheme: theme })}
               />
-              <span class="theme-swatch" style={{
-                "--preview-light": ACCENT_THEMES[theme].preview.light.card,
-                "--preview-dark": ACCENT_THEMES[theme].preview.dark.card,
-                "--preview-accent": ACCENT_THEMES[theme].swatch,
-              }} aria-hidden="true" />
+              <span class="theme-swatch" aria-hidden="true" style={{
+                "--sample-light": ACCENT_THEMES[theme].preview.light.card,
+                "--sample-night": ACCENT_THEMES[theme].preview.dark.card,
+                "--sample-text": ACCENT_THEMES[theme].preview.light.text,
+                "--sample-chalk": ACCENT_THEMES[theme].preview.dark.text,
+                "--sample-accent-light": ACCENT_THEMES[theme].preview.light.accent,
+                "--sample-accent-dark": ACCENT_THEMES[theme].preview.dark.accent,
+              }}>
+                <span>0:00</span><i />
+                <span>1:30</span><i />
+              </span>
               <span class="theme-text">
                 <span class="theme-name">{t.themes[theme].name}</span>
                 <span class="field-hint">{t.themes[theme].note}</span>

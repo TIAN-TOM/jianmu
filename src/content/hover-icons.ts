@@ -17,13 +17,11 @@ interface Swatch {
   readonly fill: string;
   readonly ink: string;
 }
-const DEFAULT_SWATCH: Swatch = { fill: "#0969da", ink: "#ffffff" };
+const DEFAULT_SWATCH: Swatch = { fill: "#185aca", ink: "#ffffff" };
 export const ACCENT_SWATCHES: Readonly<Record<string, Swatch>> = {
-  timecode: { fill: "#d3382c", ink: "#ffffff" },
+  timecode: { fill: "#be342b", ink: "#ffffff" },
   marker: DEFAULT_SWATCH,
-  band: { fill: "#4c4f69", ink: "#eff1f5" },
-  pinkblue: { fill: "#ad1c5b", ink: "#ffffff" },
-  redblack: { fill: "#ff0033", ink: "#0f0f0f" },
+  band: { fill: "#6347ab", ink: "#ffffff" },
 };
 const swatchOf = (theme: unknown): Swatch => (typeof theme === "string" && Object.hasOwn(ACCENT_SWATCHES, theme) ? ACCENT_SWATCHES[theme] : undefined) ?? DEFAULT_SWATCH;
 

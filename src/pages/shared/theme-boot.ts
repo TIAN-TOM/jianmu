@@ -1,13 +1,13 @@
 // 首帧外观：四个扩展页面 <head> 里第一个加载的经典脚本，第一帧之前把缓存的主题、明暗和字号写到 html 上。
 // 外观设置要异步读回，没有这一步，选了别的主题、明暗或字号的人会先看到默认样子一闪；缓存由 theme.ts 每次落地外观时写。
-// 不导入别的模块，打出来只有这一个小文件；键名和合法取值要和设置模块一致，单元测试核对。
+// 首帧只带入主题名和旧值的映射，避免把设置模块一起打进来。
+import { DEFAULT_THEME, THEMES, themeId } from "../../shared/theme-ids.ts";
+
+export { DEFAULT_THEME, THEMES };
 
 export const CACHE_KEY = "jianmu_appearance";
 /** 卡片嵌在视频页里时，内容脚本把页面的明暗写在卡片地址 # 后面的这个参数里。 */
 export const TONE_PARAM = "tone";
-export const THEMES = Object.freeze(["timecode", "marker", "band", "pinkblue", "redblack"] as const);
-/** 默认主题：没有缓存时也写到 html 上，各套主题的版面规则都按这个属性写。 */
-export const DEFAULT_THEME: (typeof THEMES)[number] = "marker";
 export const MODES = Object.freeze(["system", "light", "dark"] as const);
 export const FONT_SCALES = Object.freeze([100, 112, 125] as const);
 
@@ -35,7 +35,8 @@ export function readCache(storage: Pick<Storage, "getItem"> | null | undefined):
   if (typeof cached !== "object" || cached === null) return {};
   const { accentTheme, themeMode, uiFontScale } = cached as Record<string, unknown>;
   const valid: CachedAppearance = {};
-  if (isOneOf(THEMES, accentTheme)) valid.accentTheme = accentTheme;
+  const theme = themeId(accentTheme);
+  if (theme) valid.accentTheme = theme;
   if (isOneOf(MODES, themeMode)) valid.themeMode = themeMode;
   if (isOneOf(FONT_SCALES, uiFontScale)) valid.uiFontScale = uiFontScale;
   return valid;

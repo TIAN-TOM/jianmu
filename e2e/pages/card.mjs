@@ -299,7 +299,7 @@ const VISIBLE_TEXT = `((root) => {
   return text;
 })`;
 
-test("卡片：五套主题、浅色深色下，展开时把回看评分放到收获后面，收起时保留简短星级，侧边栏和更多操作在头部右边", async ({ open }) => {
+test("卡片：三套主题、浅色深色下，展开时把回看评分放到收获后面，收起时保留简短星级，侧边栏和更多操作在头部右边", async ({ open }) => {
   for (const accentTheme of Object.keys(ACCENT_THEMES)) {
     for (const themeMode of ["light", "dark"]) {
       const label = `${accentTheme} ${themeMode}`;
@@ -372,7 +372,7 @@ test("卡片：五套主题、浅色深色下，展开时把回看评分放到�
   }
 });
 
-test("卡片：五套主题、浅色深色下，收起时还没有判断档，头部照样看得见「简幕」，底色是卡片色、高度不变；有结论时先读摘要，再看星级", async ({ open }) => {
+test("卡片：三套主题、浅色深色下，收起时还没有判断档，头部照样看得见「简幕」，底色是卡片色、高度不变；有结论时先读摘要，再看星级", async ({ open }) => {
   for (const accentTheme of Object.keys(ACCENT_THEMES)) {
     for (const themeMode of ["light", "dark"]) {
       const label = `${accentTheme} ${themeMode}`;
@@ -387,14 +387,14 @@ test("卡片：五套主题、浅色深色下，收起时还没有判断档，�
             head: ${VISIBLE_TEXT}(document.getElementById("card-toggle")),
             name: document.querySelector(".card-name")?.textContent ?? null,
             nameColor: getComputedStyle(document.querySelector(".card-name")).color,
-            expected: (() => { const probe = document.createElement("i"); probe.style.color = ${JSON.stringify(accentTheme === "marker" ? "var(--on-highlight)" : "var(--text)")}; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; })(),
+            expected: (() => { const probe = document.createElement("i"); probe.style.color = "var(--text)"; document.body.append(probe); const color = getComputedStyle(probe).color; probe.remove(); return color; })(),
             row,
             plainRow: row === "rgba(0, 0, 0, 0)" || row === getComputedStyle(card).backgroundColor,
             height: Math.ceil(card.getBoundingClientRect().height),
           };
         })()`);
       };
-      // 还没读过：没有判断档，名字照样在，头部不铺色带，文字是正文色（荧光笔那套是划过的字色）。
+      // 还没读过：没有判断档，名字照样在，头部不铺色带，文字是正文色。
       const plain = await read("#collapsed");
       assert.equal(plain.head, "简幕", label);
       assert.equal(plain.height, CARD_HEIGHT.initial, label);
@@ -436,7 +436,7 @@ test("卡片：评分依据点开才显示分项说明。未知评分不显示�
   }
 });
 
-test("卡片：个人评分和当前章时间在各档色带、五套主题下能辨认，操作区不小于 24 像素", async ({ open }) => {
+test("卡片：个人评分和当前章时间在各档色带、三套主题下能辨认，操作区不小于 24 像素", async ({ open }) => {
   for (const rating of ["1", "3", "4", "unknown"]) {
     const page = await open(`${SAMPLE}?verdict=${rating}&criteria=yes&personal=yes#follow`);
     await page.setWidth(360, CARD_HEIGHT.max);
@@ -463,7 +463,7 @@ test("卡片：个人评分和当前章时间在各档色带、五套主题下�
   }
 });
 
-test("卡片：各档的判断词和星采用对应字色，在五套主题的深浅底色上都能辨认", async ({ open }) => {
+test("卡片：各档的判断词和星采用对应字色，在三套主题的深浅底色上都能辨认", async ({ open }) => {
   for (const rating of [1, 2, 3, 4, 5, "unknown"]) {
     const page = await open(`${SAMPLE}?verdict=${rating}`);
     await page.setReducedMotion(true);
@@ -484,33 +484,15 @@ test("卡片：各档的判断词和星采用对应字色，在五套主题的�
         }`, band ? bandInk : ink);
         const label = `${rating} ${accentTheme} ${themeMode}`;
         const expected = Array(unknown ? 1 : 2).fill(colors.expected);
-        if (accentTheme === "redblack" && !unknown) {
-          expected[0] = await page.evaluate(`(() => {
-            const probe = document.createElement("span");
-            probe.style.color = "var(--mark)";
-            document.body.append(probe);
-            const color = getComputedStyle(probe).color;
-            probe.remove();
-            return color;
-          })()`);
-        }
         assert.deepEqual(colors.actual, expected, label);
         assert.ok(await page.contrastOf(".verdict-label .verdict-name") >= 4.5, label);
         if (!unknown) assert.ok(await page.contrastOf(".verdict-label svg") >= 3, label);
-        // 对比度工具读纯色背景。斜纹的两种底色各自量一次。
-        if (band && unknown) {
-          for (const stripe of ["--band-unknown", "--band-unknown-alt"]) {
-            await page.call(`name => document.querySelector(".verdict").style.backgroundColor = "var(" + name + ")"`, stripe);
-            assert.ok(await page.contrastOf(".verdict-label .verdict-name") >= 4.5, `${label} ${stripe}`);
-          }
-          await page.evaluate(`document.querySelector(".verdict").style.removeProperty("background-color")`);
-        }
       }
     }
   }
 });
 
-test("卡片：五套主题的官方提纲和章节列表时间列等宽，竖线和标题起点对齐", async ({ open }) => {
+test("卡片：三套主题的官方提纲和章节列表时间列等宽，竖线和标题起点对齐", async ({ open }) => {
   const page = await open(`${SAMPLE}#full`);
   await page.setWidth(FRAME_WIDTH, CARD_HEIGHT.max);
   const assertAligned = (positions, label) => {
@@ -836,7 +818,7 @@ test("卡片（YouTube）：有概览时结论在最前、只露前几章，没�
   assert.deepEqual((await read(ready)).buttons, ["card-panel", "card-generate"]);
 });
 
-test("卡片：五套主题的深浅两色下，生成按钮、官方总结文字链和更多操作的文字都读得清", async ({ open }) => {
+test("卡片：三套主题的深浅两色下，生成按钮、官方总结文字链和更多操作的文字都读得清", async ({ open }) => {
   const page = await open(`${SAMPLE}#official`);
   const overview = await open(SAMPLE);
   await overview.setReducedMotion(true);
@@ -926,7 +908,7 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
 
     const flagged = await open(`${SAMPLE}#comments-errors`);
     await flagged.setWidth(NARROWEST, CARD_HEIGHT.max);
-    await flagged.setAppearance({ accentTheme: "pinkblue", themeMode: "light", uiFontScale: Math.max(...UI_FONT_SCALES) });
+    await flagged.setAppearance({ accentTheme: "band", themeMode: "light", uiFontScale: Math.max(...UI_FONT_SCALES) });
     assert.equal(await flagged.evaluate('document.querySelector(".comment-tag").getClientRects().length'), 1, "评论标签完整留在一行");
     assert.equal(await flagged.evaluate('document.querySelector(".comment-tag").textContent'), "Errors flagged");
     assert.equal(await flagged.overflowsX(), false);
@@ -1180,7 +1162,7 @@ test("卡片：手动翻动长目录后能点章序回到当前章，点击不�
   assert.equal(await page.evaluate("window.scrollY"), 0);
   await page.evaluate("(window.playChapter(15), true)");
   await page.waitFor("继续播放到最后一章", `${jump}?.textContent.trim() === "16/16" && (${visible})`);
-  await page.setAppearance({ accentTheme: "pinkblue", themeMode: "light", uiFontScale: 100 });
+  await page.setAppearance({ accentTheme: "band", themeMode: "light", uiFontScale: 100 });
   await page.waitFor("两侧留白不裁掉当前章的标记", `(() => {
     const row = document.querySelector(".chapter[aria-current]").getBoundingClientRect();
     const list = document.getElementById("card-chapters").getBoundingClientRect();

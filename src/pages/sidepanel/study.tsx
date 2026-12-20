@@ -87,23 +87,18 @@ function ChapterBar({ panel }: { readonly panel: Panel }) {
         </button>
       </div>
       {length !== null && at !== null ? (
-        <>
-          <span class="chapter-strip" aria-hidden="true">
-            {/* 每一段和红线都用原片时间定位。缺章时只显示整片的进度。 */}
-            {partial ? <i class="chapter-strip-piece" style="inset:0" /> : chapters.map((row, piece) => (
-              <i
-                key={piece}
-                class="chapter-strip-piece"
-                data-current={piece === index ? "true" : undefined}
-                style={`left:${percent(row.startSec / length)};right:${percent(1 - (chapters[piece + 1]?.startSec ?? length) / length)}`}
-              />
-            ))}
-            <span class="chapter-strip-head" style={`left:${percent(at / length)}`} />
-          </span>
-          <span class="chapter-progress" aria-hidden="true">
-            <span class="chapter-progress-fill" style={`width:${percent(at / length)}`} />
-          </span>
-        </>
+        <span class="chapter-strip" aria-hidden="true">
+          {/* 每一段和红线都用原片时间定位。缺章时只显示整片的进度。 */}
+          {partial ? <i class="chapter-strip-piece" style="inset:0" /> : chapters.map((row, piece) => (
+            <i
+              key={piece}
+              class="chapter-strip-piece"
+              data-current={piece === index ? "true" : undefined}
+              style={`left:${percent(row.startSec / length)};right:${percent(1 - (chapters[piece + 1]?.startSec ?? length) / length)}`}
+            />
+          ))}
+          <span class="chapter-strip-head" style={`left:${percent(at / length)}`} />
+        </span>
       ) : null}
     </div>
   );

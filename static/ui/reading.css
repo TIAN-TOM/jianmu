@@ -189,8 +189,8 @@
 }
 
 /* ---------- 章节 ----------
- * 重点章节读屏读一次「重点」（.sr-only）。画出来的记号由主题的版面规则挑：时间前的小播放键（.key-play）、
- * 章节名后的「重点」标签（.key-tag）、章节名下面的时长条（.chapter-span，宽度是这一章占最长一章的几成 --share），
+ * 重点章的「重点」只给读屏。
+ * 章节名下面的时长条（.chapter-span，宽度是这一章占最长一章的几成 --share），
  * 小标题旁边的全长（.chapters-total），这里默认都不显示。 */
 
 .section-title {
@@ -294,8 +294,6 @@
 }
 
 .chapters-total,
-.key-play,
-.key-tag,
 .chapter-span {
   display: none;
 }
@@ -377,11 +375,6 @@
 
 .chapter[data-key] .chapter-name {
   font-weight: var(--fw-semibold);
-}
-
-.key-tag {
-  margin-inline-start: var(--space-2);
-  white-space: nowrap;
 }
 
 .chapter-span {

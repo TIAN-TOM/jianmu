@@ -1,5 +1,5 @@
 // 共用组件的样张：章节、判断标记、状态块、一行提示、模式切换、抽屉层菜单、首次启用说明，
-// 以及两档宽度乘五套主题、两种明暗、三档字号下不出横向滚动条、关键文字对比度达标，有边框的按钮里文字行上下留整像素的空。
+// 以及两档宽度乘三套主题、两种明暗、三档字号下不出横向滚动条、关键文字对比度达标，有边框的按钮里文字行上下留整像素的空。
 import assert from "node:assert/strict";
 import { ACTIVATION_TABLE } from "../../src/core/consent.ts";
 import { errorCopy } from "../../src/core/errors.ts";
@@ -19,9 +19,8 @@ test("组件样张：有重点和没重点两种章节显示", async ({ open }) 
         const root = document.getElementById(id);
         return {
           heading: root.querySelector(".section-title").textContent,
-          // 重点对读屏只读一次：章节名前一段只给读屏的「重点」；画出来的标签不进读屏。
+          // 重点对读屏只读一次：章节名前一段只给读屏的「重点」。
           spoken: [...root.querySelectorAll(".chapter .sr-only")].map((node) => node.textContent.trim()),
-          tags: [...root.querySelectorAll(".chapter .key-tag")].map((node) => node.getAttribute("aria-hidden")),
           keyRows: [...root.querySelectorAll(".chapter[data-key]")].map((row) => row.dataset.index),
           names: [...root.querySelectorAll(".chapter-name")].map((name) => name.textContent),
         };
@@ -31,11 +30,10 @@ test("组件样张：有重点和没重点两种章节显示", async ({ open }) 
   const withKeys = await read("rail-key");
   assert.equal(withKeys.heading, "章节 4，重点 2");
   assert.deepEqual(withKeys.spoken, ["重点", "重点"]);
-  assert.deepEqual(withKeys.tags, ["true", "true"]);
   assert.deepEqual(withKeys.keyRows, ["1", "3"]);
   const plain = await read("rail-plain");
   assert.equal(plain.heading, "章节 4");
-  assert.deepEqual([plain.spoken, plain.tags, plain.keyRows], [[], [], []]);
+  assert.deepEqual([plain.spoken, plain.keyRows], [[], []]);
   assert.deepEqual(plain.names, withKeys.names, "章节名原样，不因为是重点改写");
 });
 
@@ -91,7 +89,7 @@ test("组件样张：每种星数配短词，读屏只读一次星数和短词�
   assert.equal(state.verdicts[6]?.text, "样例结论：星级认不出来时只写结论句。");
 });
 
-test("组件样张：五套主题显示判断星和重点章节", async ({ open }) => {
+test("组件样张：三套主题显示判断星和重点章节", async ({ open }) => {
   const page = await open(GALLERY);
   for (const accentTheme of Object.keys(ACCENT_THEMES)) {
     for (const themeMode of ["light", "dark"]) {
@@ -111,15 +109,13 @@ test("组件样张：五套主题显示判断星和重点章节", async ({ open 
           rows: [...document.querySelectorAll("#rail-key .chapter")].map((row) => ({
             hit: Math.min(...[...row.querySelectorAll("button")].map((button) => button.getBoundingClientRect().height)),
             key: row.dataset.key === "true",
-            play: shown(row.querySelector(".key-play svg")),
-            tag: shown(row.querySelector(".key-tag")),
+            band: getComputedStyle(row.querySelector(".chapter-name")).borderInlineStartWidth,
             span: shown(row.querySelector(".chapter-span")) ? getComputedStyle(row.querySelector(".chapter-span")).backgroundColor : null,
             stroke: getComputedStyle(row.querySelector(".chapter-name")).backgroundImage,
             rowBg: getComputedStyle(row.querySelector(".chapter-row")).backgroundColor,
           })),
-          band: { go: getComputedStyle(block("go")).backgroundColor, unknown: getComputedStyle(block("unknown")).backgroundImage },
-          pill: getComputedStyle(block("fair").querySelector(".verdict-label")).backgroundColor,
-          colors: { text: color("--text"), bar: color("--length-bar"), tint: color("--key-tint"), bandGo: color("--band-go") },
+          band: { go: getComputedStyle(block("go").querySelector(".verdict-label")).backgroundColor, unknown: getComputedStyle(block("unknown").querySelector(".verdict-label")).borderInlineStartStyle, paper: getComputedStyle(block("go")).backgroundColor },
+          colors: { text: color("--text"), bar: color("--length-bar"), bandGo: color("--band-go") },
         };
       })()`);
       assert.equal(state.stars.length, 5, label);
@@ -141,20 +137,15 @@ test("组件样张：五套主题显示判断星和重点章节", async ({ open 
       // 荧光笔：重点章节名划下半截。
       assert.equal(keys.every((row) => row.stroke.includes("linear-gradient")), accentTheme === "marker", `${label}：荧光笔`);
       assert.ok(plain.every((row) => row.stroke === "none"), `${label}：不是重点的不划`);
-      // 色带：重点章节时间前一个小播放键；判断放在色带里。
-      assert.deepEqual([keys.every((row) => row.play), plain.some((row) => row.play)], [accentTheme === "band", false], `${label}：小播放键`);
+      // 色带应留在星级和重点时间旁，不能占满整段摘要。
+      assert.equal(keys.every((row) => row.band === "3px"), accentTheme === "band", label);
+      assert.ok(plain.every((row) => row.band === "0px"), label);
       if (accentTheme === "band") {
-        assert.equal(state.band.go, state.colors.bandGo, `${label}：推荐看的色带`);
-        assert.match(state.band.unknown, /repeating-linear-gradient/, `${label}：信息不足是斜纹`);
+        assert.equal(state.band.go, state.colors.bandGo, label);
+        assert.equal(state.band.unknown, "dotted", label);
+        assert.equal(state.band.paper, "rgba(0, 0, 0, 0)", label);
       }
-      // 粉蓝：重点整行铺浅粉，判断在浅粉胶囊里。
-      if (accentTheme === "pinkblue") {
-        assert.ok(keys.every((row) => row.rowBg === state.colors.tint), `${label}：重点整行铺浅粉`);
-        assert.equal(state.pill, state.colors.tint, `${label}：判断胶囊`);
-      }
-      assert.ok(plain.every((row) => row.rowBg === "rgba(0, 0, 0, 0)"), `${label}：不是重点的行不铺底`);
-      // 红黑：重点章节名后面一个「重点」小标签。
-      assert.deepEqual([keys.every((row) => row.tag), plain.some((row) => row.tag)], [accentTheme === "redblack", false], `${label}：「重点」小标签`);
+      assert.ok(plain.every((row) => row.rowBg === "rgba(0, 0, 0, 0)"), label);
     }
   }
 });
@@ -391,7 +382,7 @@ const CONTRAST_TARGETS = [
   "#activation-updated summary",
 ];
 
-test("组件样张：320 和 360 宽、五套主题、两种明暗、三档字号下都不出横向滚动条，关键文字对比度达 AA", async ({ open }) => {
+test("组件样张：320 和 360 宽、三套主题、两种明暗、三档字号下都不出横向滚动条，关键文字对比度达 AA", async ({ open }) => {
   const page = await open(GALLERY);
   const problems = [];
   for (const width of PANEL_WIDTHS) {

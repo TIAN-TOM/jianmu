@@ -1,3 +1,4 @@
+import { ACCENT_THEMES } from "../../src/shared/settings-schema.ts";
 // 侧边栏：确认启用前只有启用说明；没有视频时说明怎么用；视频页上读不到字幕、读到字幕，速读和精读、问答抽屉、笔记层的主要状态；
 // 打开时按时长定模式，主动切换记住频道，设置页清掉以后回到按时长；换了字幕以后，依据旧字幕的结论和问答标出来；
 // 同一个视频换到另一个标签页时重读本机的概览和问答。
@@ -1395,13 +1396,13 @@ test("侧边栏：连读中途回看结论或搜索后能回到原处，切到�
       await panel.setWidth(320, 420);
       assert.notEqual(await panel.evaluate(`getComputedStyle(${toolbar}).position`), "sticky", "矮窗口让出阅读空间");
 
-      // 矮窗口没有吸顶目录。英文、大字和红黑主题给回看按钮留下的空间最少。
+      // 矮窗口没有吸顶目录。这里用英文、大字和时间码主题核对回看按钮的空间。
       await clickHere(".chapter-all-filter");
       const settings = await setLanguage(panel, "en");
       try {
         await waitIn(panel, "切到英文", 'document.documentElement.lang === "en"');
         await panel.setWidth(300, 420);
-        await panel.setAppearance({ accentTheme: "redblack", themeMode: "light", uiFontScale: 125 });
+        await panel.setAppearance({ accentTheme: "timecode", themeMode: "light", uiFontScale: 125 });
         await panel.evaluate(`${place}.scrollIntoView({ block: "center" }), true`);
         await waitIn(panel, "窄栏显示回看入口", `${jump}.offsetWidth && ${jump}.getAttribute("aria-label") === "Conclusion"`);
         const y = await panel.evaluate("scrollY");
@@ -1490,7 +1491,7 @@ test("侧边栏：按阅读时间逐层加深，搜索覆盖全片，回到不�
         await setLanguage(panel, lang);
         await waitIn(panel, "时长标签随语言切换", `document.querySelector(".reading-time")?.getAttribute("aria-label") === ${JSON.stringify(expected)}`);
         await panel.setWidth(300, 690);
-        for (const accentTheme of ["timecode", "marker", "band", "pinkblue", "redblack"]) {
+        for (const accentTheme of Object.keys(ACCENT_THEMES)) {
           for (const themeMode of ["light", "dark"]) {
             await panel.setAppearance({ accentTheme, themeMode, uiFontScale: 125 });
             const label = [lang, accentTheme, themeMode].join(" ");
@@ -1933,11 +1934,11 @@ const activeCueLook = `(() => {
     timeBg: time.backgroundColor,
     timeColor: time.color,
     timeLine: time.borderRightWidth + " " + time.borderRightColor,
-    vars: Object.fromEntries(["--bg", "--mark", "--on-mark", "--accent-text", "--bg-active", "--text", "--now-tint", "--bg-subtle", "--panel-bg"].map((name) => [name, color(name)])),
+    vars: Object.fromEntries(["--bg", "--mark", "--on-mark", "--accent-text", "--bg-active", "--text", "--bg-subtle", "--panel-bg"].map((name) => [name, color(name)])),
   };
 })()`;
 
-test("侧边栏：五套主题各自标出精读的当前句：时间码铺页面底色、时间码是红底胶囊；荧光笔时间戳右边换粗线；色带铺分隔线那档灰、时间用正文色；粉蓝铺浅蓝底、左边一道竖线；红黑铺浅灰、时间码反显", async (ctx) => {
+test("侧边栏：三套主题各自标出精读的当前句：时间码铺页面底色、时间码是红底胶囊；荧光笔时间戳右边换粗线；色带铺浅底、时间用正文色", async (ctx) => {
   await withVideo(
     ctx,
     async (panel) => {
@@ -1946,7 +1947,7 @@ test("侧边栏：五套主题各自标出精读的当前句：时间码铺页�
       // 当前句的底色有过渡：先关掉，读到的是落定的颜色。
       await panel.evaluate(`(() => { const style = document.createElement("style"); style.id = "no-motion"; style.textContent = "*, *::before, *::after { transition: none !important; animation: none !important; }"; document.head.append(style); return true; })()`);
       try {
-        for (const accentTheme of ["timecode", "marker", "band", "pinkblue", "redblack"]) {
+        for (const accentTheme of Object.keys(ACCENT_THEMES)) {
           for (const themeMode of ["light", "dark"]) {
             await panel.setAppearance({ accentTheme, themeMode, uiFontScale: 100 });
             const look = await panel.evaluate(activeCueLook);
@@ -1960,14 +1961,8 @@ test("侧边栏：五套主题各自标出精读的当前句：时间码铺页�
               assert.equal(look.rowBg, "rgba(0, 0, 0, 0)", `不铺底：${label}`);
               assert.equal(look.timeLine, `2px ${vars["--accent-text"]}`, `时间戳右边换成钢笔蓝的粗线：${label}`);
             } else if (accentTheme === "band") {
-              assert.equal(look.rowBg, vars["--bg-active"], `整行铺分隔线那档灰：${label}`);
+              assert.equal(look.rowBg, vars["--bg-active"], `整行铺当前句的底色：${label}`);
               assert.equal(look.timeColor, vars["--text"], `时间用正文色：${label}`);
-            } else if (accentTheme === "pinkblue") {
-              assert.equal(look.rowBg, vars["--now-tint"], `铺浅蓝底：${label}`);
-              assert.ok(look.rowShadow.includes("inset") && look.rowShadow.includes(vars["--mark"] ?? "?"), `左边一道蓝竖线：${label}`);
-            } else {
-              assert.equal(look.rowBg, vars["--bg-subtle"], `铺浅灰：${label}`);
-              assert.deepEqual([look.timeBg, look.timeColor], [vars["--text"], vars["--panel-bg"]], `时间码反显：${label}`);
             }
           }
         }
@@ -2045,11 +2040,11 @@ test("侧边栏：精读里往下滚，模式切换和提示一起吸在顶上�
   );
 });
 
-test("侧边栏：浅色主题深色带上的章节时间，悬停和键盘聚焦时都能看清", async (ctx) => {
+test("侧边栏：色带主题的章节时间，悬停和键盘聚焦时都能看清", async (ctx) => {
   await withVideo(ctx, async (panel) => {
     await waitIn(panel, "章节栏出现", 'Boolean(document.querySelector(".chapter-bar-time"))');
     await panel.setAppearance({ accentTheme: "band", themeMode: "light", uiFontScale: 100 });
-    // 沿用当前章节，只把底色切到一至二星视频的深色带。
+    // 沿用当前章节，只把建议切到一至二星。
     const { x, y } = await panel.evaluate(`(() => {
       document.querySelector(".chapter-bar").dataset.band = "skip";
       const r = document.querySelector(".chapter-bar-time").getBoundingClientRect();
