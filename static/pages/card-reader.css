@@ -264,6 +264,107 @@
   text-wrap: balance;
 }
 
+/* 核对文件期间保留搜索和阅读位置，不让工具栏盖住确认按钮。 */
+.reader-transcript-content:not([hidden]) {
+  display: contents;
+}
+
+.reader-import-review,
+.reader-import-main {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  color: var(--text);
+  font-size: var(--fs-ui);
+  line-height: var(--lh-snug);
+}
+
+.reader-import-review :is(h3, p, dl, dd) {
+  margin: 0;
+}
+
+.reader-import-review h3 {
+  font-size: var(--fs-body);
+  font-weight: var(--fw-semibold);
+  text-wrap: balance;
+}
+
+.reader-import-warning {
+  color: var(--warn);
+}
+
+.reader-import-review dl {
+  display: grid;
+  grid-template-columns: fit-content(41%) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  font-size: var(--fs-meta);
+}
+
+.reader-import-review dt,
+.reader-import-review small {
+  color: var(--text-muted);
+  font-size: inherit;
+}
+
+.reader-import-review dd {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.reader-import-review small {
+  display: block;
+  margin-top: 0.125rem;
+}
+
+.reader-import-title {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.reader-import-title span {
+  color: var(--accent-text);
+  font-weight: var(--fw-semibold);
+}
+
+.reader-import-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.reader-import-long summary {
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.reader-import-long .reader-import-name {
+  display: inline;
+}
+
+.reader-import-long:not([open]) .reader-import-name > span:last-child,
+.reader-import-long[open] .reader-import-name > span:first-child {
+  display: none;
+}
+
+.reader-import-review .reader-row {
+  position: sticky;
+  bottom: calc(-1 * var(--card-pad));
+  padding-block: var(--space-2);
+  margin-bottom: calc(-1 * var(--space-2));
+  background: var(--card);
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.reader-import-review .button {
+  min-width: 0;
+  white-space: normal;
+}
+
 .reader-file-tools {
   display: contents;
 }
@@ -595,107 +696,6 @@
   .card-tools .reading-options {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-/* 核对文件期间保留搜索和阅读位置，不让工具栏盖住确认按钮。 */
-.reader-transcript-content:not([hidden]) {
-  display: contents;
-}
-
-.reader-import-review,
-.reader-import-main {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-3);
-  color: var(--text);
-  font-size: var(--fs-ui);
-  line-height: var(--lh-snug);
-}
-
-.reader-import-review :is(h3, p, dl, dd) {
-  margin: 0;
-}
-
-.reader-import-review h3 {
-  font-size: var(--fs-body);
-  font-weight: var(--fw-semibold);
-  text-wrap: balance;
-}
-
-.reader-import-warning {
-  color: var(--warn);
-}
-
-.reader-import-review dl {
-  display: grid;
-  grid-template-columns: fit-content(41%) minmax(0, 1fr);
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
-  font-size: var(--fs-meta);
-}
-
-.reader-import-review dt,
-.reader-import-review small {
-  color: var(--text-muted);
-  font-size: inherit;
-}
-
-.reader-import-review dd {
-  min-width: 0;
-  font-variant-numeric: tabular-nums;
-}
-
-.reader-import-review small {
-  display: block;
-  margin-top: 0.125rem;
-}
-
-.reader-import-title {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.reader-import-title span {
-  color: var(--accent-text);
-  font-weight: var(--fw-semibold);
-}
-
-.reader-import-name {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.reader-import-long summary {
-  color: var(--accent-text);
-  cursor: pointer;
-}
-
-.reader-import-long .reader-import-name {
-  display: inline;
-}
-
-.reader-import-long:not([open]) .reader-import-name > span:last-child,
-.reader-import-long[open] .reader-import-name > span:first-child {
-  display: none;
-}
-
-.reader-import-review .reader-row {
-  position: sticky;
-  bottom: calc(-1 * var(--card-pad));
-  padding-block: var(--space-2);
-  margin-bottom: calc(-1 * var(--space-2));
-  background: var(--card);
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.reader-import-review .button {
-  min-width: 0;
-  white-space: normal;
 }
 
 /* 搜索和显示方式共用第二行，选轨和文件菜单保留在第一行。 */
