@@ -32,7 +32,7 @@ interface ReadingSelection {
   readonly section: (index: number) => string | undefined;
   readonly mode: string;
   readonly caption: string;
-  readonly excerpt: (index: number) => ComponentChildren;
+  readonly excerpt: (index: number, transcriptOnly?: boolean) => ComponentChildren;
 }
 
 export interface ChapterListProps {

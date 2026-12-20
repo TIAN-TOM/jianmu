@@ -29,6 +29,7 @@ const rating = params.get("verdict") ?? "3";
 const longCourse = params.get("course") === "long";
 const full = location.hash === "#full";
 const timed = params.get("reading") === "timed";
+const localExcerpt = timed && params.has("excerpt");
 // 自动生成还没有完成第一段，没有章节或结论。
 const starting = location.hash === "#starting";
 // 收起的一行：#collapsed 只有名字（没读过）；#collapsed-glance 有结论、也知道播到哪，写当前章；
@@ -99,7 +100,7 @@ const view = signal<CardView>({
       },
     }),
   },
-  transcriptBasis: stale ? { chapters: "old-sample", verdict: "old-sample" } : null,
+  transcriptBasis: stale ? { chapters: "old-sample", verdict: "old-sample" } : localExcerpt ? { chapters: "sample-local" } : null,
   failedParts: location.hash === "#failed-parts" ? 2 : 0,
   more: "closed",
   transcriptFingerprint: stale ? "new-sample" : null,
@@ -153,6 +154,17 @@ const askRuntime: PageRuntime = {
   id: "card-sample",
   sendMessage: async (message) => {
     const { type, req } = message as { readonly type: string; readonly req: { readonly question?: string } };
+    if (localExcerpt && type === "card.transcript") {
+      const video = videoKey(SAMPLE_REF);
+      const text = "用样例文字来检查头部的按钮有没有被遮住。";
+      return { ok: true, value: {
+        video, info: { title: "样例视频", author: "样例作者", durationSec: 1440, description: "" }, tracks: [], chapters: [], fromCache: true,
+        transcript: {
+          ref: { video, fingerprint: "sample-local", kind: "human", lang: "zh" }, trackId: "sample", label: "中文",
+          segments: [{ id: "line", text, start: 12, texts: [text] }], cues: [{ start: 12, duration: 3, text }],
+        },
+      } };
+    }
     if (type === "ratings.get") return { ok: true, value: { stars: 4, adjustment: 0.3, channelMatch: true, kindMatch: true } };
     if (type === "task.start") return { ok: true, value: { task: { id: "ask-1", kind: "qa", origin: "card", video: videoKey(SAMPLE_REF), state: "running", done: 0, total: 0, phase: "", message: "", createdAt: 1, updatedAt: 1 }, joined: false, token: "ask-token" } };
     if (type === "qa.ask") return { ok: true, value: { entry: { id: "qa-1", video: videoKey(SAMPLE_REF), question: "样例问题", answer: "样例回答见[1:30]。", citations: [], clickable: [90], derived: {}, createdAt: 1 }, retrievalMode: "full" } };

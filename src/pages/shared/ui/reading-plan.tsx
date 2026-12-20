@@ -44,8 +44,9 @@ export function selectReading({
     },
     mode: time === 30 ? t.brief : time === 180 ? profile?.label ?? t.overviewRead : t.chronology,
     caption: t.estimate(plan.seconds) + " · " + t.selection(plan.selected.size, chapters.length),
-    excerpt: (index) => {
+    excerpt: (index, transcriptOnly) => {
       const quote = excerpts[index];
+      if (transcriptOnly && quote?.source !== "transcript") return null;
       return quote && plan.quotes.has(index) ? render(quote) : null;
     },
   };

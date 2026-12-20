@@ -168,6 +168,8 @@ export function CardChapters({ chapters, current, keyStarts, partial, onSeek, on
       }}
       renderDetail={(chapter, index) => (
         <>
+          {/* 展开时保留选读的字幕原文。概览摘录由下方的本章列表提供，不显示两次。 */}
+          {reading?.excerpt(index, true)}
           {excerpts(index)}
           <button type="button" class="reader-button reader-view-source" onClick={() => onSource(chapter.startSec)}>
             {words.chapterSource}
