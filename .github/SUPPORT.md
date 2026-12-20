@@ -6,11 +6,14 @@
 
 | 遇到的情况 | 可以怎么做 |
 | --- | --- |
-| Chrome 提示找不到清单 | 选择打开后就能看到 `manifest.json` 的那一层文件夹。若只有 `manifest.template.json`，请回到 [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest)，点击 `jianmu-<版本>.zip`，跳过 **Source code (zip)**。 |
-| B 站只有标题，没有字幕 | 登录 B 站后回到视频页。如果「精读」里还没有字幕，点「重试」。视频没有可读字幕时，可以点「导入字幕文件」，选择自己的 SRT 或 VTT 文件。请保留原件，备份不含导入的字幕文件。 |
-| YouTube 上找不到读取按钮 | 在侧边栏或设置里点「在 YouTube 上启用」并授权。打开视频，在「精读」里点「读取字幕」。如有「检查连接」按钮，先点它，仍未连上再刷新视频页。已有字幕时可直接阅读。 |
-| 字幕不再跟着播放 | 手动滚动会暂停跟随。清空搜索框后，若还没跟上，点「回到当前句」，播放位置不变。 |
-| 能读字幕，无法生成概览 | 在设置里检查服务商、模型、密钥和数据同意，保存时按提示授权服务商域名。回到视频页，选「速读」并点「生成概览」。这一步可能产生费用。 |
+| Chrome 提示找不到清单 | 选择打开后就能看到 `manifest.json` 的那一层文件夹。若只有 `manifest.template.json`，请回到 [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest)，下载 `jianmu-<版本>.zip`，跳过 **Source code (zip)**。 |
+| 找不到简幕卡片 | 在「设置 → 播放页」勾选「在视频右侧显示总结卡片」。卡片收起时点「简幕」展开。如果只有侧边栏，在「设置 → 关于」查看版本，再对照[更新记录](../CHANGELOG.md)。[主分支说明](../README.md#怎么用)中的部分功能可能还没发布。 |
+| B 站只有标题，没有字幕 | 登录 B 站后回到视频页，在卡片点「字幕 → 读取字幕」。没有可用字幕时，可以看已有的「UP 主分段」，或点「导入字幕」选择自己的 SRT 或 VTT 文件。备份不含导入的字幕，请保留原件。 |
+| YouTube 上找不到读取按钮 | 在设置或侧边栏点「在 YouTube 上启用」并授权。回到视频页，在卡片点「字幕 → 读取字幕」。已有字幕可直接读。若侧边栏显示「检查连接」，先点它，仍未连上再刷新视频页。 |
+| 导入时提示时间对不上 | 核对视频、分 P、文件名和字幕时间。拿不准就点「取消」，原有字幕会保留。确认文件属于当前视频后，再点「仍要导入」或「仍要替换」。 |
+| 字幕不再跟着播放 | 手动滚动会暂停跟随。先清空搜索框。如果字幕还没跟上，再点「回到当前句」，播放位置不会变。 |
+| 卡片已经到底，想继续滚动网页 | 把鼠标移出卡片再滚动。要重新看卡片开头，点「回到顶部」。 |
+| 能读字幕，无法生成概览 | 在设置里检查服务商、模型、密钥和数据同意，保存时按提示授权服务商域名。回到视频页，点「概览 → 生成概览」。这一步可能产生费用。 |
 | 升级后提示资料无法核验 | 保留当前 Chrome 个人资料，先按设置页提示导出仍能读取的资料。不要卸载、降级或清除数据。详见[升级说明](../README.md#更新时保留数据)。 |
 
 ## 核对安装包
@@ -27,7 +30,7 @@
 
 ## 还需要帮助
 
-在「设置 → 关于」点版本旁的复制按钮，即可取得版本和构建号。打开[问题表单](https://github.com/TIAN-TOM/jianmu/issues/new/choose)，写明操作步骤、预期结果和实际情况。遇到键盘或读屏问题时，请说明在哪个控件停了下来。
+在「设置 → 关于」点版本旁的复制按钮，即可取得版本和构建号。打开[问题表单](https://github.com/TIAN-TOM/jianmu/issues/new/choose)，写明操作步骤、预期结果和实际情况。遇到键盘或读屏问题时，请说明卡在哪个控件上。
 
 ---
 
@@ -40,10 +43,13 @@
 | Problem | What to try |
 | --- | --- |
 | Chrome can’t find the manifest | Select the folder that contains `manifest.json` at the top level. If you only see `manifest.template.json`, go back to [Releases](https://github.com/TIAN-TOM/jianmu/releases/latest) and choose `jianmu-<version>.zip`. Skip **Source code (zip)**. |
-| Bilibili shows the title but no subtitles | Sign in to Bilibili and return to the video. If **Study** still shows no subtitles, choose **Try again**. If there are no readable subtitles, choose **Import subtitle file** and select your own SRT or VTT file. Keep the original file as backups exclude imported subtitles. |
-| There’s no button to read YouTube subtitles | Choose **Turn on for YouTube** in the side panel or Settings and grant access. Open a video and choose **Study → Read subtitles**. If you see **Check connection**, try that first. Refresh the video page if it still won’t connect. You can read any subtitles already shown. |
-| Subtitles stop following playback | Scrolling manually pauses the follow feature. Clear the search box. If the subtitles still don’t follow playback, select **Back to current line**. Your playback position stays the same. |
-| Subtitles work but I can’t generate an overview | Check the provider, model, API key and data consent in Settings. Save and grant access to the provider’s domain if prompted. Back on the video page, choose **Skim → Generate overview**. Your provider may charge for this step. |
+| The card is missing | In **Settings → Video page**, turn on **Show the summary card beside the video**. Select **Jianmu** to expand a collapsed card. If you only have the side panel, find your version in **Settings → About** and check the [changelog](../CHANGELOG.md). Some features in the [main branch guide](../README.en.md#getting-started) may not be in your release yet. |
+| Bilibili shows the title but no subtitles | Sign in to Bilibili, return to the video and choose **Subtitles → Load subtitles** in the card. If there are no usable subtitles, try **Creator's chapters** when available, or **Import subtitles** to open your SRT or VTT file. Keep the original file. Backups exclude imported subtitles. |
+| There’s no button to load YouTube subtitles | Choose **Turn on for YouTube** in Settings or the side panel and grant access. Return to the video and choose **Subtitles → Load subtitles** in the card. If subtitles are already there, start reading. If you see **Check connection** in the side panel, try that before refreshing the page. |
+| I get a timing warning when importing subtitles | Check the video, part number, filename and subtitle times. Choose **Cancel** to keep the existing subtitles if you’re unsure. Only choose **Import anyway** or **Replace anyway** if the file belongs to this video. |
+| Subtitles stop following playback | The subtitles stop following playback when you scroll. Clear the search box. If the subtitles still don’t follow playback, select **Back to current line**. Your playback position stays the same. |
+| How do I scroll the page again? | Move your pointer outside the card to scroll the page. To return to the start of the card, select **Back to top**. |
+| Subtitles work but I can’t generate an overview | Check the provider, model, API key and data consent in Settings. Save and grant access to the provider’s domain if prompted. Return to the video and select **Overview → Generate overview**. Your provider may charge for this step. |
 | Jianmu can’t verify my data after an update | Keep your current Chrome profile. Follow the instructions in Settings to export readable data first. Avoid uninstalling, downgrading or clearing data. See the [update guide](../README.en.md#update-without-losing-your-data). |
 
 ## Verify the package
