@@ -2,7 +2,7 @@
 // 以及两档宽度乘三套主题、两种明暗、三档字号下不出横向滚动条、关键文字对比度达标，有边框的按钮里文字行上下留整像素的空。
 import assert from "node:assert/strict";
 import { ACTIVATION_TABLE } from "../../src/core/consent.ts";
-import { errorCopy } from "../../src/core/errors.ts";
+import { describe, errorCopy } from "../../src/core/errors.ts";
 import { cardPanelTextOf } from "../../src/pages/shared/card-panel-text.ts";
 import { keyText } from "../../src/pages/shared/key-text.ts";
 import { sharedTextOf } from "../../src/pages/shared/text.ts";
@@ -213,6 +213,11 @@ test("组件样张：窄栏最大字号下能读完常驻提示、频道偏好�
       ["locked", keys.notice, keys.unlock],
       ["connect", notices.connect, notices.reloadPage],
       ["toast-mode", remembered("Example", true), forget],
+      ["toast-failed", keys.failed, openSettings],
+      ["toast-consent", describe("NO_DATA_CONSENT", undefined, lang)],
+      ["toast-lost", describe("BACKGROUND_DROPPED", undefined, lang)],
+      ["toast", describe("BACKGROUND_UNREACHABLE", undefined, lang)],
+      ["toast-channel", remembered("X".repeat(300), true), forget],
       ...Object.entries(autoPaused.reasons).map(([key, reason]) => ["auto-paused", reason, key === "key" ? openSettings : autoPaused.resume]),
     ];
     // 实际侧栏的提示独占整行。去掉样张额外的左右留白，再逐条量正文和按钮。
@@ -228,8 +233,18 @@ test("组件样张：窄栏最大字号下能读完常驻提示、频道偏好�
         return rows.filter(([id, value, action]) => {
           notice.dataset.id = id;
           text.textContent = value;
-          button.textContent = action;
-          return cropped(text) || cropped(button) || cropped(notice);
+          button.hidden = !action;
+          button.textContent = action ?? "";
+          if (cropped(notice) || notice.clientHeight >= innerHeight || (action && cropped(button))) return true;
+          if (!cropped(text)) return false;
+          // 临时提示有时包含长频道名或断连后的费用说明，超出时必须能在原处滚到末尾。
+          if (!id.startsWith("toast") || text.scrollWidth > text.clientWidth + 1 || !["auto", "scroll"].includes(getComputedStyle(text).overflowY)) return true;
+          text.scrollTop = text.scrollHeight;
+          const range = document.createRange();
+          range.selectNodeContents(text);
+          const clipped = range.getBoundingClientRect().bottom > text.getBoundingClientRect().bottom + 1;
+          text.scrollTop = 0;
+          return clipped;
         });
       }`,
       lang,
