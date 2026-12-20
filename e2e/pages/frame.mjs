@@ -69,18 +69,34 @@ const KEYS = `async (on) => {
 
 const near = (actual, expected) => actual.every((value, index) => Math.abs(value - expected[index]) <= 12);
 
-test("解释当前画面：播放页浮层多一个图标，截帧指令的拒绝分开报，截到的画面和画上去的一致，被劫持的页面改样子、骗按键都不发，真实点图标经后台解释、结果在侧边栏", async ({ open, openPage, openSidePanel }) => {
-  const launcher = await open(LAUNCHER);
-  const before = await launcher.evaluate(`chrome.storage.local.get(null)`);
+// 每个场景都建立自己的模拟登录，只还原本用例改动的键，不清除其他测试使用的学习资料标记。
+async function configure(launcher) {
   const stored = await storedSettings(ANTHROPIC);
-  // 此用例独立配对模拟会话和修订号，不依赖另一个页面测试留下的密钥。
-  const priorKey=await launcher.evaluate(`chrome.storage.session.get("${API_KEY_SESSION_KEY}")`);
-  await launcher.call(`async (local,session)=>{
+  const local = { [SETTINGS_STORAGE_KEY]: stored.local[SETTINGS_STORAGE_KEY], [KEY_EPOCH]: stored.local[KEY_EPOCH] };
+  const old = await launcher.call(`async (local, session) => {
+    const before = {
+      local: await chrome.storage.local.get(Object.keys(local)),
+      session: await chrome.storage.session.get("${API_KEY_SESSION_KEY}"),
+    };
     await chrome.storage.local.set(local);
     await chrome.storage.session.set(session);
+    return before;
+  }`, local, stored.session);
+  return () => launcher.call(`async (before, keys) => {
+    for (const area of ["local", "session"]) {
+      const missing = keys[area].filter(key => !Object.hasOwn(before[area], key));
+      if (missing.length) await chrome.storage[area].remove(missing);
+      await chrome.storage[area].set(before[area]);
+    }
     return true;
-  }`,{[SETTINGS_STORAGE_KEY]:stored.local[SETTINGS_STORAGE_KEY],[KEY_EPOCH]:stored.local[KEY_EPOCH]},stored.session);
+  }`, old, { local: Object.keys(local), session: [API_KEY_SESSION_KEY] });
+}
+
+test("解释当前画面：播放页浮层多一个图标，截帧指令的拒绝分开报，截到的画面和画上去的一致，被劫持的页面改样子、骗按键都不发，真实点图标经后台解释、结果在侧边栏", async ({ open, openPage, openSidePanel }) => {
+  const launcher = await open(LAUNCHER);
+  const restore = await configure(launcher);
   try {
+    await openPage(PROBE.login);
     const page = await openPage(URL);
     const capture = (req) => launcher.call(CAPTURE, URL, req);
 
@@ -199,21 +215,14 @@ test("解释当前画面：播放页浮层多一个图标，截帧指令的拒�
     await page.evaluate(`document.querySelector("video").remove(), true`);
     assert.deepEqual(await capture({ video: KEY, maxEdge: 1456 }), { ok: false, code: "NO_VIDEO" });
   } finally {
-    await launcher.call(`async old=>{await chrome.storage.session.remove("${API_KEY_SESSION_KEY}");await chrome.storage.session.set(old);return true}`,priorKey);
-    await launcher.evaluate(`chrome.storage.local.clear().then(() => chrome.storage.local.set(${JSON.stringify(before)})).then(() => true)`);
+    await restore();
   }
 });
 
 test("解释当前画面：问答页签先说明发送范围。确认前不发，完成后仍留在本片卡片里", async ({ open, openPage, inPageCard, requests }) => {
   const launcher = await open(LAUNCHER);
-  const previous = await launcher.evaluate("chrome.storage.local.get(null)");
-  const priorKey = await launcher.evaluate(`chrome.storage.session.get("${API_KEY_SESSION_KEY}")`);
+  const restore = await configure(launcher);
   try {
-    await launcher.call(`async s => {
-      await chrome.storage.local.set(s.local);
-      await chrome.storage.session.set(s.session);
-      return true;
-    }`, await storedSettings(ANTHROPIC));
     await openPage(PROBE.login);
     const page = await openPage(URL, { width: 1440 });
     await page.setWidth(1440, 960);
@@ -221,10 +230,13 @@ test("解释当前画面：问答页签先说明发送范围。确认前不发�
     await page.waitFor("视频已有画面", 'document.querySelector("video").readyState >= 2');
     const card = await inPageCard(page);
     await card.setReducedMotion(true);
+    await card.waitFor("卡片加载完成", '!!document.getElementById("card-generate") && document.getElementById("card")?.dataset.collapsed === "false"');
     const count = (kind) => requests.filter((request) => request.kind === kind).length;
     const before = [count("probe"), count("frame")];
     await card.click("#tab-questions");
-    await card.waitFor("画面入口", '!!document.querySelector(".card-frame-toggle")');
+    await card.waitFor("画面入口", '!!document.querySelector(".card-frame-toggle")').catch(async (error) => {
+      throw new Error(error.message + "，当前卡片显示 " + await card.evaluate('document.getElementById("card")?.innerText'));
+    });
     await card.evaluate('document.querySelector(".card-frame-toggle").click()');
     assert.equal(await card.evaluate('!!document.querySelector(".card-frame-send")'), false);
     await card.click(".card-frame-toggle");
@@ -243,7 +255,6 @@ test("解释当前画面：问答页签先说明发送范围。确认前不发�
     assert.equal(count("frame"), before[1] + 1);
     assert.equal(await card.evaluate('document.querySelector("#card")?.dataset.collapsed'), "false");
   } finally {
-    await launcher.call(`async old => { await chrome.storage.session.remove("${API_KEY_SESSION_KEY}"); await chrome.storage.session.set(old); return true; }`, priorKey);
-    await launcher.evaluate(`chrome.storage.local.clear().then(() => chrome.storage.local.set(${JSON.stringify(previous)})).then(() => true)`);
+    await restore();
   }
 }, { timeoutMs: 50_000 });
