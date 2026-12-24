@@ -157,7 +157,7 @@ test("schema 拒绝提示词之外的形状：缺字段、多字段、自创档�
       keyQuotes: [],
     }),
     false,
-    "秒数要求整数",
+    "不接受格式之外的时间字段",
   );
 });
 
@@ -178,8 +178,8 @@ test("五份输出结构的名字、字段和顺序逐字节固定", () => {
               type: "array",
               items: {
                 type: "object",
-                properties: { start: text, role: { type: "string", enum: ["step", "principle", "other"] }, title: text, summary: text },
-                required: ["start", "role", "title", "summary"],
+                properties: { start: text, role: { type: "string", enum: ["step", "principle", "repeat", "other"] }, scope: text, summary: text, title: text },
+                required: ["start", "role", "scope", "summary", "title"],
                 additionalProperties: false,
               },
             },

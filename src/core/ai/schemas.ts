@@ -77,7 +77,7 @@ export const ANALYSIS_CHUNK = describe(
   object({
     chapters: {
       type: "array",
-      items: object({ start: string, role: { type: "string", enum: CHAPTER_ROLES }, title: string, summary: string }),
+      items: object({ start: string, role: { type: "string", enum: CHAPTER_ROLES }, scope: string, summary: string, title: string }),
     },
     keyQuotes: {
       type: "array",

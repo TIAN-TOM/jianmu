@@ -1502,3 +1502,61 @@ test("跨块的必要步骤不会被空重点覆盖，也不把无效时间和�
   assert.equal(analysis.verdict?.incomplete, true);
   assert.deepEqual(analysis.verdict?.keyStarts, [0, 30]);
 });
+
+test("重点保留不可缺的步骤和新依据，排除纯复述和鼓励，不按章数裁剪", async () => {
+  const titles = ["开场", "放样", "切板", "组装", "检查", "耐压测试", "换个颜色再演示", "坚持练习"];
+  const h = overviewHarness({
+    segments: titles.map((text, i) => ({ id: String(i), start: i * 30, text, texts: [text] })),
+    respond: ({ isVerdict }) => isVerdict ? keyedVerdict(["2:30", "3:00", "3:30"])
+      : { text: JSON.stringify({ chapters: titles.map((title, i) => ({
+        start: formatTimestamp(i * 30), title, summary: title, role: i === 0 || i === 5 ? "other" : i <= 4 ? "step" : "repeat",
+      })) }) },
+  });
+  const { analysis } = value(await h.generate().result);
+  assert.deepEqual(analysis.verdict?.keyStarts, [30, 60, 90, 120, 150]);
+  assert.equal(analysis.chapters?.length, 8);
+  assert.match(h.verdictAsks()[0]!.user, /\[3:00\] 【复述】换个颜色再演示/);
+  assert.equal(h.verdictAsks().length, 1);
+});
+
+test("比较范围和历史条件随章进入汇总，结尾的更正和限制即使被误标为复述也能补选", async () => {
+  const scope = "按当年的估算，比较全市全部出行与通勤出行";
+  const h = overviewHarness({
+    respond: ({ isVerdict, user }) => {
+      if (isVerdict) return keyedVerdict(["2:30"]);
+      const first = user.includes("minTimestampSeconds=0");
+      return {text: JSON.stringify({chapters: [first
+        ? { start: "0:00", role: "principle", title: "估算出行次数", scope, summary: "先确认基准年。" }
+        : { start: "2:30", role: "repeat", title: "更正", scope: "", summary: "这项统计仅限工作日。" }]})};
+    },
+  });
+  const { analysis } = value(await h.generate().result);
+  assert.ok(h.verdictAsks()[0]!.user.includes(scope));
+  assert.deepEqual(analysis.verdict?.keyStarts, [0, 150]);
+  const restored = checkOverview(await h.record());
+  assert.equal(restored?.analysis.chapters?.[0]?.scope, scope);
+  assert.equal(h.verdictAsks().length, 1);
+});
+
+test("八步操作确实缺一不可时，允许八章都入选", async () => {
+  const steps = Array.from({ length: 8 }, (_, i) => ({ id: String(i), start: i * 40, text: "必做操作" + i, texts: ["必做操作" + i] }));
+  const h = overviewHarness({ segments: steps, respond: ({ isVerdict }) => isVerdict ? keyedVerdict([]) : {
+    text: JSON.stringify({ chapters: steps.map(({ start, text }) => ({ start: formatTimestamp(start), title: text, role: "step" })) }),
+  } });
+  assert.deepEqual(value(await h.generate().result).analysis.verdict?.keyStarts, steps.map(s => s.start));
+});
+
+test("汇总仅误选复述时不留下空重点，也不删掉原来的目录", async () => {
+  const h = overviewHarness({
+    respond: ({ isVerdict, user }) => {
+      if (isVerdict) return keyedVerdict(["2:30"]);
+      const first = user.includes("minTimestampSeconds=0");
+      return { text: JSON.stringify({ chapters: [
+        { start: first ? "0:00" : "2:30", title: first ? "片头" : "片尾", role: first ? "other" : "repeat" },
+      ] }) };
+    },
+  });
+  const result = value(await h.generate().result);
+  assert.deepEqual(titles(result), ["片头", "片尾"]);
+  assert.ok(result.analysis.verdict && !("keyStarts" in result.analysis.verdict));
+});

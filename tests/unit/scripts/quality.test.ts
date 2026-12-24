@@ -85,3 +85,17 @@ test("结论和收获没有标点时，速览和评测保留同一条新信息",
   assert.equal(readingLead(" 结论 ", "结论"), "结论");
   assert.equal(readingLead(" ", "收获"), "");
 });
+
+test("重点数相同也要分别发现漏选与误选，未标注的示范不作判断", async () => {
+  const chapters = [true, false, null].map((label, i) => ({
+    at: i * 60, title: "小节" + i, summary: "示例", key: i !== 1,
+    ...(label === null ? {} : { expectedKey: label }),
+  }));
+  const baseline = await runSuite([{ ...example, chapters }]);
+  const changed = await runSuite([{ ...example, chapters: chapters.map((c, i) => ({ ...c, key: i !== 0 })) }]);
+  assert.deepEqual(changed.rows[0]?.highlights, { required: 1, excluded: 1, missed: [0], extra: [60] });
+  const issues = compare(baseline, changed)[0]!.regressions;
+  assert.ok(issues.includes("重点漏选") && issues.includes("重点误选"));
+  const different = await runSuite([{ ...example, chapters: chapters.map(c => ({ ...c, expectedKey: true })) }]);
+  assert.throws(() => compare(baseline, different));
+});

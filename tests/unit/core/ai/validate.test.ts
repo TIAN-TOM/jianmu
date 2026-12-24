@@ -428,3 +428,13 @@ test("重复章节在取样前折叠，后面的独立信息保留，金句仍�
   assert.deepEqual(result.chapters.map((c) => c.summary), ["开启同步", "仅限本机", "开启同步"]);
   assert.equal(result.keyQuotes.length, 3);
 });
+
+test("章节的比较条件只收短文本，旧结果照常用，越界时间不能夹带条件", () => {
+  const saved = validateAnalysis(chunkFromModel({ chapters: [
+    { start: "0:00", title: "条件", scope: "  去年\n仅限北区  " },
+    { start: "0:02", title: "空", scope: [] },
+    { start: "0:04", title: "坏", scope: "条件".repeat(600) },
+    { start: "0:05", title: "假时间", scope: "未出现" },
+  ] }, new Set([0, 2, 4])), 60);
+  assert.deepEqual(saved.chapters.map(c => c.scope), ["去年 仅限北区", undefined, undefined]);
+});

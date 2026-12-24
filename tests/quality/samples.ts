@@ -11,7 +11,7 @@ export interface Sample {
   facts: { id: string; accept: string[]; reject: string[] }[];
   summary: string;
   detail: string;
-  chapters: { at: number; title: string; summary: string; key?: boolean; quote?: string }[];
+  chapters: { at: number; title: string; summary: string; key?: boolean; expectedKey?: boolean; quote?: string }[];
   usage?: { calls: number; inputTokens: number; outputTokens: number; inputPerMillion: number; outputPerMillion: number; currency: string };
   review?: { supported: number; claims: number; seconds: number; correct: number; questions: number };
 }
