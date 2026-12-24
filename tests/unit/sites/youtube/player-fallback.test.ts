@@ -178,6 +178,14 @@ test("播放器字幕交回前再用刚加载的时长核对；来源语言和�
   assert.equal(cues?.ok, false);
 });
 
+test("页面和播放器都确认没有字幕才交回空列表，上层仍可核对之前的字幕记录", async () => {
+  const service = createYoutubeService();
+  const { ctx, asked } = ctxWith({ captions: { outcome: "no-captions", caption: null, player: null } });
+  const info = okValue(await service.readVideoInfo(REF, ctx));
+  assert.deepEqual(await service.listCaptionTracks(info, ctx), { ok: true, value: [] });
+  assert.deepEqual(asked, ["youtube.panel", "youtube.caughtCaptions"]);
+});
+
 test("没接住、开着没接住、在播广告、视频换了、回答不对：各有各的结果，正文一句都不交", async () => {
   const table = [
     [{ outcome: "not-caught", caption: null, player: null }, { ok: false, code: "UNAVAILABLE", detail: "player-none" }],

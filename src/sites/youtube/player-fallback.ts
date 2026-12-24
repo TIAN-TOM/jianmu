@@ -61,6 +61,8 @@ export const readCaughtCaptions: PlayerFallback = async ({ videoId, durationSec,
       return fail("PAGE_ACTION_NEEDED", "ad");
     case "on-missed":
       return fail("UNAVAILABLE", "player-missed");
+    case "no-captions":
+      return fail("NO_CAPTIONS");
     case "no-button":
     case "not-caught":
       return fail("UNAVAILABLE", "player-none");

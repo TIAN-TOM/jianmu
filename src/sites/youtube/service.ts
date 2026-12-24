@@ -3,7 +3,7 @@
 // 读到的只有面板当前显示的那一条轨：对照播放器上已有的字幕轨列表判定是哪一条，判定不了就记来源未确认。卡片要知道有没有字幕时只问这份列表，不点、不读面板。
 import type { VideoRef } from "../../core/video-ref.ts";
 import type { CaptionTrack, Cue, PageChannel, SiteCtx, SiteFailure, SiteResult, SiteService, VideoInfo } from "../types.ts";
-import { beyondDuration, panelCurrentOf, panelSnapshotOf, panelTracksOf, type PanelCue, type PanelSnapshot, type PlayerTrack, type PlayerTracks } from "./page/panel-types.ts";
+import { beyondDuration, panelCurrentOf, panelSnapshotOf, panelTracksOf, playerHasNoCaptions, type PanelCue, type PanelSnapshot, type PlayerTrack, type PlayerTracks } from "./page/panel-types.ts";
 import { AUTO_KIND } from "./page/values.ts";
 import { pageCommentReader } from "./comments.ts";
 import { fail, malformed } from "./failure.ts";
@@ -296,6 +296,8 @@ export function createYoutubeService({ askTimeoutMs = ASK_TIMEOUT_MS, caughtCapt
       const failure = failureOfState(snapshot);
       if (failure && snapshot.state === "no-entry" && caughtCaptions) {
         const read = await viaPlayer(caughtCaptions, info.ref, ctx, snapshot);
+        // 交给上层核对以往读到的轨道，避免把暂时缺失报成没有字幕。
+        if (!read.ok && read.code === "NO_CAPTIONS") return { ok: true, value: [] };
         return read.ok ? { ok: true, value: [trackOfPlayer(read.value)] } : read;
       }
       return failure ?? { ok: true, value: [trackOfPanel(snapshot)] };
@@ -307,9 +309,7 @@ export function createYoutubeService({ askTimeoutMs = ASK_TIMEOUT_MS, caughtCapt
       const asked = await ask(ctx.page, { type: "youtube.tracks", req: { videoId: ref.videoId } }, ctx.signal, Math.min(askTimeoutMs, TRACKS_TIMEOUT_MS));
       if (!asked.ok) return false;
       const answer = panelTracksOf(asked.answer);
-      const player = answer?.player;
-      return answer?.videoId === ref.videoId && answer.noEntry && player?.videoId === ref.videoId &&
-        player.playable === true && player.tracks.length === 0 && player.hasDefault !== true;
+      return answer?.videoId === ref.videoId && answer.noEntry && playerHasNoCaptions(answer.player, ref.videoId);
     },
 
     async readCaptions(info, track, ctx) {

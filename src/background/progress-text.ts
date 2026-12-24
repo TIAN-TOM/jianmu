@@ -5,6 +5,8 @@ import { PROGRESS_HANT } from "./progress-text-hant.ts";
 
 const PROGRESS_ZH = {
   preparing: "正在准备…",
+  findingTranscript: "正在查找文字稿…",
+  readingPlayer: "正在读取播放器字幕…",
   qaSearching: "正在查找相关字幕…",
   qaAnswering: "正在回答…",
   qaShrinking: "字幕太长，正在缩小范围重新提问…",
@@ -26,6 +28,8 @@ export type ProgressText = typeof PROGRESS_ZH;
 
 const PROGRESS_EN: ProgressText = {
   preparing: "Getting ready…",
+  findingTranscript: "Looking for a transcript…",
+  readingPlayer: "Reading subtitles from the player…",
   qaSearching: "Finding the relevant parts…",
   qaAnswering: "Putting the answer together…",
   qaShrinking: "The subtitles are too long for this model. Retrying with a smaller selection…",

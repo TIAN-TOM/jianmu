@@ -4,8 +4,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { VideoRef } from "../../../../src/core/video-ref.ts";
 import { createPanelOpener, ENTRY_WAIT_MS } from "../../../../src/sites/youtube/page/commands.ts";
+import type { PlayerTracks } from "../../../../src/sites/youtube/page/panel-types.ts";
 
 const ID = "jmSample0001";
+const EMPTY: PlayerTracks = { videoId: ID, playable: true, tracks: [], defaultIndex: null, hasDefault: null };
+const BUTTON = "ytd-watch-flexy .html5-video-player .ytp-subtitles-button";
 const OTHER = "jmSample0002";
 const PANELS = "ytd-engagement-panel-section-list-renderer";
 const SEGMENTS = "ytd-transcript-segment-renderer, transcript-segment-view-model";
@@ -27,6 +30,9 @@ class FakeNode {
   getAttribute(name: string): string | null {
     return this.attributes.get(name) ?? null;
   }
+  hasAttribute(name: string): boolean {
+    return this.attributes.has(name);
+  }
   querySelector(selector: string): FakeNode | null {
     for (const part of [selector, ...selector.split(/\s*,\s*/)]) {
       const hit = this.found.get(part) ?? this.lists.get(part)?.[0];
@@ -47,7 +53,7 @@ class FakeNode {
   }
 }
 
-function world() {
+function world(tracks: () => PlayerTracks | null = () => null, waited = 0) {
   const document = new FakeNode();
   const location = { href: `https://www.youtube.com/watch?v=${ID}` };
   const shell = new FakeNode();
@@ -60,6 +66,8 @@ function world() {
   /** 到了这个时刻页面才做的事：入口晚出来、广告开始之类。 */
   const scheduled: { at: number; run: () => void }[] = [];
   const opener = createPanelOpener({
+    tracks,
+    waitedForEntry: () => waited + clock,
     document: document as unknown as Document,
     currentRef: (): VideoRef | null => ({ platform: "youtube", videoId: new URL(location.href).searchParams.get("v") ?? "" }),
     now: () => clock,
@@ -173,6 +181,58 @@ test("正在播广告、页面上不是这个视频、页面上没有入口：�
   const bare = world();
   assert.equal(await bare.ask(), "no-entry");
   assert.ok(bare.elapsed() >= ENTRY_WAIT_MS, "页面上一直没有入口：等满了才报");
+});
+
+test("确认当前视频正常播放、没有字幕轨也没有入口和开关：当场结束，等待中才确认也立即结束", async () => {
+  const ready = world(() => EMPTY);
+  ready.document.found.set("ytd-watch-metadata", new FakeNode());
+  assert.equal(await ready.ask(), "no-entry");
+  assert.equal(ready.elapsed(), 0);
+
+  let player: PlayerTracks | null = null;
+  const late = world(() => player);
+  late.document.found.set("ytd-watch-metadata", new FakeNode());
+  late.after(600, () => (player = EMPTY));
+  assert.equal(await late.ask(), "no-entry");
+  assert.equal(late.elapsed(), 600);
+});
+
+test("还没加载完、播放器不确定、已知有轨或有面板时，等晚到的入口", async () => {
+  for (const reason of ["loading", "parsing", "unknown", "blocked", "other", "default", "track", "shell", "button"]) {
+    const w = world(() => {
+      if (reason === "unknown") return null;
+      if (reason === "blocked") return { ...EMPTY, playable: false };
+      if (reason === "other") return { ...EMPTY, videoId: OTHER };
+      if (reason === "default") return { ...EMPTY, hasDefault: true };
+      if (reason === "track") return { ...EMPTY, tracks: [{ lang: "en", kind: "", vssId: ".en", name: "English" }] };
+      return EMPTY;
+    });
+    if (reason !== "loading") w.document.found.set("ytd-watch-metadata", new FakeNode());
+    if (reason === "parsing") Object.assign(w.document, { readyState: "loading" });
+    if (reason === "button") {
+      const button = new FakeNode();
+      button.attributes.set("aria-pressed", "false");
+      w.document.found.set(BUTTON, button);
+    }
+    const panel = w.addPanel(reason === "shell" ? "engagement-panel-searchable-transcript" : null);
+    w.after(4200, () => (w.addEntry().onClick = () => w.show(panel)));
+    assert.equal(await w.ask(), "opened", reason);
+  }
+});
+
+test("播放器有字幕开关，卡片已等过的时间不再重等，仍优先用出现的入口", async () => {
+  for (const waited of [3200, 6000]) {
+    const w = world(() => EMPTY, waited);
+    w.document.found.set("ytd-watch-metadata", new FakeNode());
+    const button = new FakeNode();
+    button.attributes.set("aria-pressed", "false");
+    w.document.found.set(BUTTON, button);
+    assert.equal(await w.ask(), "no-entry");
+    assert.equal(w.elapsed(), Math.max(0, ENTRY_WAIT_MS - waited));
+    const panel = w.addPanel(null);
+    w.addEntry().onClick = () => w.show(panel);
+    assert.equal(await w.ask(), "opened");
+  }
 });
 
 test("页面还在加载、入口晚一点才出来：等到它出来再点一下，读得到", async () => {

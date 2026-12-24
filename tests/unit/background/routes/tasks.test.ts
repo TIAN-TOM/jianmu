@@ -7,6 +7,7 @@ import type { TaskView } from "../../../../src/core/tasks.ts";
 import { videoKey, type VideoKey } from "../../../../src/core/video-ref.ts";
 import { SETTINGS_STORAGE_KEY } from "../../../../src/shared/names.ts";
 import { CONFIRMED, createFakeChrome, senders, TUBE_ORIGIN } from "../../../helpers/chrome.ts";
+import { keyedStorage, modelService } from "../../../helpers/fake-model-service.ts";
 import { SAMPLE_VIDEO_KEY as VIDEO } from "../../../helpers/sample-videos.ts";
 
 const tubeVideo = (index: number): VideoKey => videoKey({ platform: "youtube", videoId: `tube-${index}` });
@@ -20,6 +21,25 @@ function appOn(local: Record<string, unknown> = { [SETTINGS_STORAGE_KEY]: CONFIR
     app.dispatch({ type: "task.start", req: { kind: "overview", video } }, sender) as Promise<Started>;
   return { fake, app, start };
 }
+
+test("经页面读字幕的概览登记不等服务商返回模型列表，章节和结论都只读本机配置", async () => {
+  const origin = "https://api.anthropic.com/";
+  const service = modelService();
+  const fake = createFakeChrome({
+    ...keyedStorage({ presetId: "anthropic", aiModel: "claude-sonnet-5-5" }, origin),
+    grantedOrigins: [origin, TUBE_ORIGIN + "/*"],
+    prompts: { "skim/chapters.md": "概览提示词", "skim/verdict.md": "结论提示词" },
+    fetch: service.fetch,
+  });
+  const app = createApp(fake.deps({ warn() {}, error() {} }));
+  const start = (video: VideoKey, sender = senders.cardFor(video)) =>
+    app.dispatch({ type: "task.start", req: { kind: "overview", video } }, sender) as Promise<Started>;
+  assert.ok((await start(tubeVideo(1))).ok);
+  assert.ok((await start(tubeVideo(2), senders.panel())).ok);
+  assert.equal(service.sent.length, 0);
+  assert.ok((await start(VIDEO)).ok);
+  assert.equal(service.sent.length, 1, "其他站仍按原来的时机查询");
+});
 
 test("登记的请求按种类核对：概览和写结论只收种类和视频键，问答要带问题，解释要带选中的文字；别的种类、多带字段、视频键解析不出的都不登记", async () => {
   const { app } = appOn();

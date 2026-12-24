@@ -74,7 +74,11 @@ test("生成前的准备在认领以后做：准备得再久也不会过了认�
   let stateWhilePreparing: string | undefined;
   const failed = await h.service.generate(taskId, VIDEO, {
     fresh: false,
-    async prepare() {
+    async prepare(progress) {
+      progress("findingTranscript");
+      assert.equal(h.tasks.list().find((task) => task.id === taskId)?.message, "正在查找文字稿…");
+      progress("readingPlayer");
+      assert.equal(h.tasks.list().find((task) => task.id === taskId)?.message, "正在读取播放器字幕…");
       stateWhilePreparing = h.tasks.list().find((task) => task.id === taskId)?.state;
       h.timers.advance(CLAIM_MS * 2);
       return { ok: false, code: "PAGE_ACTION_NEEDED", detail: "filtered" };

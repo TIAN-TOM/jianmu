@@ -49,6 +49,19 @@ test("本机有字幕（缓存、内存、导入的文件）：直接用，不�
   assert.deepEqual(reads, [{ mode: "local", tabId: undefined }]);
 });
 
+test("本机命中不报页面进度，只有没有文字稿入口才提示正在读播放器", async () => {
+  for (const [cached, answer, expected] of [
+    [true, "no-entry", []],
+    [false, "opened", ["findingTranscript"]],
+    [false, "no-entry", ["findingTranscript", "readingPlayer"]],
+  ] as const) {
+    const { page } = setup({ cached, answer: outcome(answer) });
+    const stages: string[] = [];
+    await page.read(REF, TAB, (stage) => stages.push(stage));
+    assert.deepEqual(stages, expected);
+  }
+});
+
 test("这次点开了：经这个标签页读，读完让页面关上", async () => {
   const { page, asked, reads } = setup({ answer: (message) => ({ outcome: (message as { type: string }).type === "youtube.openTranscript" ? "opened" : "closed" }) });
   assert.equal(await page.read(REF, TAB), READ);

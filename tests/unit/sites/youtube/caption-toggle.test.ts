@@ -28,6 +28,9 @@ class FakeNode {
   hasAttribute(name: string): boolean {
     return this.attributes.has(name);
   }
+  querySelectorAll(): FakeNode[] {
+    return [];
+  }
   querySelector(selector: string): FakeNode | null {
     return this.found.get(selector) ?? null;
   }
@@ -37,7 +40,7 @@ class FakeNode {
   }
 }
 
-function world({ pressed = "false", fetchAfterMs = 400 as number | null } = {}) {
+function world({ pressed = "false", fetchAfterMs = 400 as number | null, tracks = TRACKS } = {}) {
   const document = new FakeNode();
   const shell = new FakeNode();
   shell.attributes.set("video-id", ID);
@@ -62,7 +65,7 @@ function world({ pressed = "false", fetchAfterMs = 400 as number | null } = {}) 
     document: document as unknown as Document,
     currentRef: (): VideoRef | null => ({ platform: "youtube", videoId: url }),
     caption: (videoId) => (caught?.videoId === videoId ? caught : null),
-    tracks: () => TRACKS,
+    tracks: () => tracks,
     now: () => clock,
     sleep: async (ms) => {
       clock += ms;
@@ -92,6 +95,20 @@ test("小桥里已经有这个视频的：不点，直接交", async () => {
   w.setCaught(CAPTION);
   assert.equal((await w.ask())?.outcome, "caught");
   assert.equal(w.button.clicks, 0);
+});
+
+test("没有开关时再核对页面和播放器，已取回的字幕优先，没把握时不说没有字幕", async () => {
+  const w = world({ tracks: { ...TRACKS, playable: true } });
+  w.document.found.delete(BUTTON);
+  assert.equal((await w.ask())?.outcome, "no-button");
+  w.document.found.set("ytd-watch-metadata", new FakeNode());
+  assert.equal((await w.ask())?.outcome, "no-captions");
+  w.document.found.set("ytd-video-description-transcript-section-renderer", new FakeNode());
+  assert.equal((await w.ask())?.outcome, "no-button");
+  w.document.found.delete("ytd-video-description-transcript-section-renderer");
+  w.setCaught(CAPTION);
+  assert.equal((await w.ask())?.outcome, "caught");
+  assert.equal(w.elapsed(), 0);
 });
 
 test("字幕本来就开着却没接住：不点，照实报", async () => {

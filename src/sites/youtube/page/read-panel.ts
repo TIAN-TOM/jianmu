@@ -3,11 +3,12 @@
 // 就有的内容认不出是谁的，要用户刷新视频页再开。读到的时间不超过视频时长，超过的整份不用；播广告时不拿时长。
 import { repeat } from "../../../core/concurrency.ts";
 import type { VideoRef } from "../../../core/video-ref.ts";
-import { advertising, captionButton, ENTRY, LANGUAGE_LABEL, MAIN_VIDEO, openPanelOf, PANELS, searching, SEGMENTS, SEGMENT_TEXT, SEGMENT_TIME, transcriptShell, videoOnPage } from "./panel-dom.ts";
+import { advertising, captionButton, closedPanelState, LANGUAGE_LABEL, MAIN_VIDEO, openPanelOf, PANELS, searching, SEGMENTS, SEGMENT_TEXT, SEGMENT_TIME, videoOnPage } from "./panel-dom.ts";
 import {
   appendCue,
   END_SLACK_SEC,
   PANEL_LIMITS,
+  playerHasNoCaptions,
   type PanelCue,
   type PanelCurrent,
   type PanelRequest,
@@ -18,8 +19,6 @@ import {
 } from "./panel-types.ts";
 import { squash } from "./values.ts";
 import { mediaDuration, pageInfo } from "./video-info.ts";
-
-const METADATA = "ytd-watch-metadata";
 
 const TIME = /^(?:(\d{1,2}):)?(\d{1,2}):(\d{2})$/;
 // 段落签名的校验和：32 位 FNV-1a。只用来看出变没变，不防伪造。
@@ -46,6 +45,8 @@ export interface PanelReaderDeps {
 export interface PanelReader {
   /** 认得的请求回 Promise，认不出的回 null。 */
   readonly handle: (message: unknown) => Promise<PanelSnapshot | PanelCurrent | PanelTracks> | null;
+  readonly waitedForEntry: (videoId: string, button: HTMLElement) => number;
+  readonly videoChanged: () => void;
   readonly stop: () => void;
 }
 
@@ -226,29 +227,28 @@ export function createPanelReader({
   const mainVideo = (videoId: string): HTMLVideoElement | null =>
     videoId && !advertising(document) ? document.querySelector<HTMLVideoElement>(MAIN_VIDEO) : null;
 
-  function closedState(panels: readonly Element[]): "loading" | "closed" | "no-entry" {
-    // 观看页的标题区都还没出来时只是没加载完，不说没有入口。
-    if (!document.querySelector(METADATA)) return "loading";
-    return document.querySelector(ENTRY) || panels.some(transcriptShell) ? "closed" : "no-entry";
-  }
-
-  // 列表为空还不能排除文字稿和播放器字幕。只看入口和面板结构，不读段落文字，也不点任何按钮。
+  // 卡片已经见过同一视频的字幕开关和加载好的简介，点击时只需等剩下的时间。
+  // 只记本页的控件和时间，不读字幕。换页、换控件或出现文字稿后不沿用。
+  let waiting: { videoId: string; button: HTMLElement; metadata: Element; since: number } | null = null;
   function tracksForCard(asked: string): PanelTracks {
     const player = playerTracks();
     const videoId = videoNow();
-    if (videoId === "" || videoId !== asked || player?.videoId !== asked || !player.playable || player.tracks.length > 0) {
-      return { videoId, player, noEntry: false };
-    }
     const panels = panelsNow();
-    const noEntry = !advertising(document) && !openPanelOf(panels).panel && closedState(panels) === "no-entry" &&
-      !(FEATURE_YOUTUBE_CAPTION_CATCH && captionButton(document));
-    return { videoId, player, noEntry };
+    const missing = videoId !== "" && videoId === asked && player?.videoId === asked && !advertising(document) &&
+      !openPanelOf(panels).panel && closedPanelState(document, panels) === "no-entry";
+    const button = FEATURE_YOUTUBE_CAPTION_CATCH && missing ? captionButton(document) : null;
+    const metadata = button && document.querySelector("ytd-watch-metadata");
+    if (!button || !metadata) waiting = null;
+    else if (waiting?.videoId !== videoId || waiting.button !== button || waiting.metadata !== metadata) {
+      waiting = { videoId, button, metadata, since: now() };
+    }
+    return { videoId, player, noEntry: missing && !button && playerHasNoCaptions(player, asked) };
   }
 
   function stateOf(videoId: string): { readonly state: PanelState; readonly cues: PanelCue[] } {
     const panels = panelsNow();
     const { panel, chapters } = openPanelOf(panels);
-    if (!panel) return { state: closedState(panels), cues: [] };
+    if (!panel) return { state: closedPanelState(document, panels), cues: [] };
     if (chapters) return { state: "chapters", cues: [] };
     // 文字稿上方的搜索框里有字：只显示了一部分，滤空了也一样。
     if (searching(panel)) return { state: "filtered", cues: [] };
@@ -304,6 +304,13 @@ export function createPanelReader({
   }
 
   return {
+    waitedForEntry(videoId, button) {
+      return waiting?.videoId === videoId && waiting.button === button && waiting.metadata === document.querySelector("ytd-watch-metadata")
+        ? now() - waiting.since : 0;
+    },
+    videoChanged() {
+      waiting = null;
+    },
     handle(message) {
       const request = message as Partial<PanelRequest> | null;
       const videoId = typeof request?.req?.videoId === "string" ? request.req.videoId : null;

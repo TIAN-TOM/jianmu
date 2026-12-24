@@ -305,6 +305,33 @@ test("只问字幕轨时交叉核对页面：标题区没加载、文字稿入�
   assert.deepEqual(await tracks(), unclear);
 });
 
+test("同一视频、同一开关和简介才能沿用等入口的时间，换页后不再沿用", async () => {
+  const w = world();
+  const reader = w.makeReader(() => ({ videoId: ID, tracks: [], defaultIndex: null, hasDefault: null, playable: true }));
+  const button = new FakeNode();
+  button.attributes.set("aria-pressed", "false");
+  w.document.found.set("ytd-watch-flexy .html5-video-player .ytp-subtitles-button", button);
+  const waited = (id = ID, target = button) => reader.waitedForEntry(id, target as unknown as HTMLElement);
+  const check = () => reader.handle({ type: "youtube.tracks", req: { videoId: ID } });
+  await check();
+  w.wait(3100);
+  await check();
+  assert.equal(waited(), 3100);
+  assert.equal(waited(OTHER), 0);
+  assert.equal(waited(ID, new FakeNode()), 0);
+  w.document.found.set("ytd-watch-metadata", new FakeNode());
+  assert.equal(waited(), 0);
+  await check();
+  w.wait(2600);
+  reader.videoChanged();
+  assert.equal(waited(), 0);
+  await check();
+  w.wait(2100);
+  w.addPanel();
+  await check();
+  assert.equal(waited(), 0);
+});
+
 test("只问字幕轨时遇到无标识的文字稿面板：只看入口和结构，不取字幕正文", async () => {
   const w = world();
   const player: PlayerTracks = { videoId: ID, tracks: [], defaultIndex: null, hasDefault: null, playable: true };

@@ -4,6 +4,8 @@ import type { ProgressText } from "./progress-text.ts";
 
 export const PROGRESS_HANT: ProgressText = {
   preparing: "正在準備…",
+  findingTranscript: "正在尋找轉錄稿…",
+  readingPlayer: "正在讀取播放器字幕…",
   qaSearching: "正在搜尋相關內容…",
   qaAnswering: "正在整理回答…",
   qaShrinking: "字幕太長，正在縮小範圍，重新向模型提問…",
