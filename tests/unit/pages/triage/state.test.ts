@@ -207,6 +207,26 @@ test("取消费用确认、改选另一步后，较早发起的配置检查不�
   }
 });
 
+test("查看提炼范围时三种语言都要列出发送的字段和费用，不启动任务", async () => {
+  const lang = signal<UiLang>("zh");
+  const snapshot = { ...LISTED, official: { [KEYS[0]!]: OFFICIAL } };
+  const fake = fakeApi(snapshot, { "config.check": { ok: true, value: { ready: true } } });
+  const state = createTriageState({ api: fake.api as never, ...deps, lang: () => lang.value });
+  await state.load();
+  await state.askVerdicts();
+  for (const [language, scope] of [
+    ["zh", /API 额度.*标题、简介、UP 主名、时长和官方总结.*模型服务.*不发送字幕或观看进度/],
+    ["zh-Hant", /API 額度.*標題、簡介、UP 主名稱、片長及官方總結.*模型服務.*不會傳送字幕或觀看進度/],
+    ["en", /API credit.*title, description, creator name, length and official summary.*model service.*doesn’t send subtitles or watch progress/],
+  ] as const) {
+    lang.value = language;
+    assert.match(state.pending.value?.lines.join(" ") ?? "", scope);
+    assert.deepEqual(state.pending.value?.videos, [KEYS[0]]);
+  }
+  state.cancel();
+  assert.deepEqual(fake.posted, []);
+});
+
 test("只确认弹窗中列出的视频，中途加入第一步时按收尾补齐的材料计算费用", async () => {
   const fake = fakeApi({ ...LISTED, running: "official" }, { "config.check": { ok: true, value: { ready: true } } });
   const state = createTriageState({ api: fake.api as never, ...deps, lang: () => "zh" });

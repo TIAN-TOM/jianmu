@@ -2464,6 +2464,10 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
       // 笔记层：空状态保留范围切换，先不显示搜索和导出。
       await tap(panel, ".mode-row [aria-label='Notes']");
       await waitIn(panel, "笔记层打开", `document.querySelector(".layer")?.open === true`);
+      // 同一侧边栏沿用上一次的范围。本视频和全部的空标题不同。
+      await tap(panel, ".notes .segment:last-child");
+      await waitIn(panel, "全部笔记的空状态", `${appText}.includes("No notes yet")`);
+      await tap(panel, ".notes .segment:first-child");
       await waitIn(panel, "笔记的空状态", `${appText}.includes("No notes for this video yet")`);
       const notes = await panel.evaluate(`({
         title: document.querySelector(".layer .overlay-title")?.textContent,
@@ -2558,6 +2562,10 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
       // 笔记层：空状态保留范围切换，先不显示搜索和导出。
       await tap(panel, `.mode-row [aria-label='${PANEL_HANT.head.notes}']`);
       await waitIn(panel, "笔记层打开", `document.querySelector(".layer")?.open === true`);
+      // 同一侧边栏沿用上一次的范围。本视频和全部的空标题不同。
+      await tap(panel, ".notes .segment:last-child");
+      await waitIn(panel, "全部笔记的空状态", `${appText}.includes(${JSON.stringify(PANEL_HANT.notes.emptyTitle)})`);
+      await tap(panel, ".notes .segment:first-child");
       await waitIn(panel, "笔记的空状态", `${appText}.includes(${JSON.stringify(PANEL_HANT.notes.emptyVideo)})`);
       const notes = await panel.evaluate(`({
         title: document.querySelector(".layer .overlay-title")?.textContent,
