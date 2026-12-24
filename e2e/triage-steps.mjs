@@ -51,6 +51,13 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
   if (!/没有官方总结/.test(rowOf(fetched, FOURTH_VIDEO)?.text ?? "")) throw new Error("没有官方总结的那个视频没标出来");
   console.log(`✓ 粗筛第一步：只问本机没有的 ${asked.length} 个，两次请求隔了 ${gaps.join("、")} ms`);
 
+  // 列表封面按视口懒加载。让最后一张也进入视口，确认列表读完后再单独统计提炼期间的全部请求。
+  await evaluate(page, 'document.querySelector(".video:last-child .cover").scrollIntoView({ block: "end", behavior: "instant" }), true');
+  await until("稍后再看列表的封面全部加载", () => evaluate(page, `(() => {
+    const covers = [...document.querySelectorAll(".video .cover img")];
+    return covers.length === ${LISTED.length} && covers.every(img => img.complete && img.naturalWidth > 0);
+  })()`));
+  await evaluate(page, 'window.scrollTo({ top: 0, behavior: "instant" }), true');
   const beforeVerdict = mock.requests.length;
   await click("查看提炼范围");
   const confirm = await until("第二步的确认", () => text(".confirm"));
