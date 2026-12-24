@@ -31,7 +31,9 @@ export const PANEL_EN: PanelText = {
     title: "Open a Bilibili video",
     impact: "Sign in to Bilibili and open a video with subtitles, or import a subtitle file.",
     study: "Press / to search subtitles. Select a timestamp to jump back, or highlight text to save a note. No API key needed.",
+    shortStudy: "Press / to search subtitles or select a timestamp to replay. No API key needed.",
     skim: "Set up a model service to generate an overview and read key points by chapter. Your provider may charge for overviews and questions.",
+    shortSkim: "Read key points by chapter. Overviews and questions use API credit.",
   },
 
   dock: {
@@ -163,7 +165,8 @@ export const PANEL_EN: PanelText = {
     searchPlaceholder: "Search notes, titles or creators",
     searchLabel: "Search notes",
     emptyTitle: "No notes yet",
-    emptyImpact: "In Study, select subtitle text and choose “Save to notes”. You can also press N on the video page to add a note at the current time.",
+    emptyVideo: "No notes for this video yet",
+    emptyImpact: "Press N on the video page, or select subtitles in Study and choose “Save to notes”.",
   },
 
   qa: {
@@ -174,8 +177,6 @@ export const PANEL_EN: PanelText = {
     copyAnswer: "Copy answer",
     citations: "Cited subtitles",
     ask: "Ask",
-    hint: "Previous questions and answers aren’t sent. If you’re following up, add the context to your question.",
-    emptyTitle: "No Q&A yet",
     failed: "Couldn't answer this question.",
     pending: "Answering…",
   },
@@ -186,6 +187,7 @@ export const PANEL_EN: PanelText = {
     explainTitle: (selection) => `Explain: ${selection}`,
     explaining: "Generating an explanation…",
     translateHint: "The model translates only subtitles that haven’t been translated yet. This uses API credit and continues even if you close the side panel.",
+    viewCost: "Translated and bilingual views translate missing subtitles using API credit. Translation continues after you close the side panel.",
     file: "Subtitles",
     copied: "Copied all subtitles",
     reload: "Reload subtitles",

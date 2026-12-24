@@ -4,6 +4,7 @@ import type { YoutubeText } from "./youtube-text.ts";
 
 export const YOUTUBE_HANT: YoutubeText = {
   title: "開啟 B 站或 YouTube 影片",
+  connected: "在 YouTube 影片頁面點選「讀取字幕」。",
   ready: "登入 B 站後，開啟有字幕的影片。使用 YouTube 時，請在影片頁面點選「讀取字幕」。",
   impact: "登入 B 站後，開啟有字幕的影片。若要使用 YouTube，請先授權，再到影片頁面點選「讀取字幕」。",
   enable: "在 YouTube 上啟用",

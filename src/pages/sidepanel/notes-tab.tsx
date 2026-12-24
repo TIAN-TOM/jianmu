@@ -224,6 +224,9 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
     return () => observer.disconnect();
   }, [state, limit]);
   const exit = useListExit(shown, (note) => note.id);
+  const noRows = state.loaded && !state.searching && !state.incomplete && !state.skipped && !state.error && !state.after && exit.rows.length === 0;
+  // 搜索没命中时仍要能改词。输入了空格也不能让正在使用的输入框消失。
+  const emptyScope = noRows && !query && !state.query;
   const p = panelText();
   const t = p.notes;
   const remove = (id: string): void => {
@@ -252,7 +255,7 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
             </button>
           ))}
         </span>
-        <span class="toolbar-actions">
+        {!emptyScope && <span class="toolbar-actions">
           <span class="toolbar-count">{state.loaded ? t.count(state.notes.length) : ""}</span>
           <Button
             variant="text"
@@ -262,9 +265,9 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
             <Icon name="download" />
             {t.exportMarkdown}
           </Button>
-        </span>
+        </span>}
       </div>
-      <div class="search-row">
+      {!emptyScope && <div class="search-row">
         <input
           class="search-input"
           type="search"
@@ -280,8 +283,8 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
             panel.notes.search?.(text.trim());
           }}
         />
-      </div>
-      <p class="hint">{t.plain}</p>
+      </div>}
+      {!emptyScope && <p class="hint">{t.plain}</p>}
       {state.searching && <p role="status">{t.searching}</p>}
       {state.incomplete && <p role="alert">{t.incomplete}</p>}
       {!!state.skipped && <p role="alert">{t.damaged(state.skipped)}</p>}
@@ -290,11 +293,11 @@ export function NotesTab({ panel }: { readonly panel: Panel }) {
           {state.error}
         </p>
       ) : null}
-      {state.loaded && !state.searching && !state.incomplete && !state.skipped && !state.error && !state.after && exit.rows.length === 0 ? (
+      {noRows ? (
         needle ? (
           <p class="empty-line">{p.notFound(needle)}</p>
         ) : (
-          <StateBlock title={t.emptyTitle} impact={t.emptyImpact} />
+          <StateBlock title={state.scope === "video" ? t.emptyVideo : t.emptyTitle} impact={t.emptyImpact} />
         )
       ) : (
         <ol ref={list} class="note-list exit-list">

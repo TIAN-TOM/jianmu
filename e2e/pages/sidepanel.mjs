@@ -209,7 +209,7 @@ const importInvalid = (panel) => panel.evaluate(`(() => {
   return true;
 })()`);
 
-test("侧边栏：长提示能用键盘读完。问答或笔记打开时只在上层显示，关提示后焦点留在原来的输入框", async (ctx) => {
+test("侧边栏：长提示能用键盘读完。问答或笔记打开时只在上层显示，关提示后焦点留在原来的控件", async (ctx) => {
   await withVideo(ctx, async (panel) => {
     const size = await panel.evaluate("[innerWidth, innerHeight]");
     await waitIn(panel, "有导入控件", '!!document.querySelector(\'input[type=file][accept*=".srt"]\')');
@@ -221,7 +221,7 @@ test("侧边栏：长提示能用键盘读完。问答或笔记打开时只在�
       await panel.setAppearance({ accentTheme: "marker", themeMode: "light", uiFontScale: Math.max(...UI_FONT_SCALES) });
       const expected = errorCopy("UNSUPPORTED_FILE", "NO_CUES", "en").cause;
       for (const [open, dialog, input] of [
-        [".mode-row .icon-button", ".layer[open]", ".layer[open] input"],
+        [".mode-row .icon-button", ".layer[open]", ".layer[open] .segment"],
         [".dock .icon-button", ".sheet[open]", ".sheet[open] .qa-form input"],
       ]) {
         await panel.evaluate('document.querySelector(".ask-entry input").focus({ preventScroll: true }), true');
@@ -540,6 +540,13 @@ test("侧边栏：重开后恢复这个视频的双语显示，缺译文的段�
       await waitIn(panel, "样例的两段字幕和视图按钮出现", `${textOf(".cue-text")} === ${JSON.stringify(first + "\n" + second)} && Boolean(document.querySelector(${JSON.stringify(button)}))`);
       await tap(panel, button);
       await waitIn(panel, "双语选项出现", `${textOf(list + " .menu-label")}.includes("双语")`);
+      const menuHints = `(() => {
+        const menu = document.querySelector(${JSON.stringify(list)});
+        const ids = [...menu.querySelectorAll(".menu-item")].map(item => item.getAttribute("aria-describedby"));
+        const hints = menu.querySelectorAll(".menu-group-hint");
+        return hints.length === 1 && hints[0].innerText.includes("额度") && !ids[0] && ids[1] === hints[0].id && ids[2] === ids[1];
+      })()`;
+      assert.equal(await panel.evaluate(menuHints), true, "原文模式也为译文和双语共用一条费用提示");
       assert.ok(await clickText(panel, list + " .menu-item", "双语"));
       const remembered = `chrome.runtime.sendMessage({ type: "transcript.displayMode", req: { video: ${JSON.stringify(VIDEO)} } }).then((reply) => reply.value?.mode)`;
       await waitIn(panel, "已记住双语", `${remembered}.then((mode) => mode === "bilingual")`);
@@ -553,7 +560,7 @@ test("侧边栏：重开后恢复这个视频的双语显示，缺译文的段�
       const hints = await panel.evaluate('[...document.querySelectorAll(".cue-tools .menu-anchor:last-child .menu-hint")].map(node => node.textContent)');
       assert.equal(hints.filter(text => text.includes("1 段未翻译，保留原文")).length, 2, "复制和 SRT 都标明未译段落");
       await tap(panel, button);
-      await waitIn(panel, "再次点双语会用额度", `[...document.querySelectorAll(${JSON.stringify(list + " .menu-item")})].some((item) => item.querySelector(".menu-label")?.textContent === "双语" && item.querySelector(".menu-hint")?.textContent.includes("额度"))`);
+      await waitIn(panel, "再次点双语会用额度", menuHints);
       assert.ok(await stillFalse(() => ctx.requests.slice(since).some((item) => "kind" in item), 20), `恢复双语以后的模型请求：${ctx.requests.slice(since).flatMap((item) => item.kind ?? [])}`);
     } finally {
       if (recordId) await editDatabase(panel, {}, { translations: [recordId] });
@@ -786,7 +793,7 @@ test("侧边栏：底下的提问框没设置 AI 服务时按回车不发请求�
     const since = Date.now();
     await askFromDock(panel, "页面测试想问的问题");
     await waitIn(panel, "问答抽屉打开", `${qaSheet}?.open === true`);
-    await waitIn(panel, "问答的空状态", `${appText}.includes("还没有问答")`);
+    assert.equal(await panel.evaluate(`${appText}.includes("还没有问答")`), false);
     assert.equal(await panel.evaluate(`document.querySelector(".qa-form input").value`), "页面测试想问的问题", "刚打的字带进抽屉");
     assert.deepEqual(
       await panel.evaluate(`(() => { const button = document.querySelector(".qa-form .button"); return { text: button?.textContent, disabled: button?.disabled }; })()`),
@@ -935,8 +942,11 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
       })()`);
       await panel.setWidth(360,800);
       const since = Date.now();
+      await panel.evaluate('document.querySelector(".ask-entry input").focus(), true');
+      await waitIn(panel, "底栏发送前提示费用", 'document.querySelector(".dock-ask-cost")?.getBoundingClientRect().height > 0');
       await askFromDock(panel, "");
       await waitIn(panel, "空着回车打开问答抽屉", `${qaSheet}?.open === true`);
+      assert.match(await panel.evaluate(textOf(".qa-hint")), /API 额度/);
       await closeQaSheet(panel);
       await tap(panel, ".dock [aria-label='问答记录']");
       await waitIn(panel, "点「问答记录」打开问答抽屉", `${qaSheet}?.open === true`);
@@ -997,11 +1007,14 @@ test("侧边栏：头部的笔记按钮打开笔记层，列出本视频的笔�
     await waitIn(panel, "字幕读到", `document.querySelectorAll(".cue").length > 0`);
     await tap(panel, ".mode-row [aria-label='笔记']");
     await waitIn(panel, "笔记层打开", `document.querySelector(".layer")?.open === true`);
-    await waitIn(panel, "笔记的空状态", `${appText}.includes("还没有笔记")`);
+    await waitIn(panel, "笔记的空状态", `${appText}.includes("这个视频还没有笔记")`);
+    assert.equal(await panel.evaluate('!document.querySelector(".notes .toolbar-actions, .notes .search-input, .notes .hint")'), true);
     const saved = await panel.evaluate(`chrome.runtime.sendMessage({ type: "notes.save", req: { video: ${JSON.stringify(VIDEO)}, atSec: 1, text: "页面测试记的一条" } })`);
     assert.equal(saved?.ok, true, JSON.stringify(saved));
     await waitIn(panel, "列出这条", `${textOf(".note-text")} === "页面测试记的一条"`);
     assert.equal(await panel.evaluate(textOf(".layer .toolbar-count")), "1 条");
+    assert.match(await panel.evaluate(textOf(".notes .hint")), /未加密/);
+    assert.ok(await panel.evaluate('document.querySelector(".notes .search-input")?.getAttribute("aria-description")?.includes("作者")'));
 
     await panel.evaluate(recordClipboard);
     await tap(panel, ".note .menu-anchor button");
@@ -2432,7 +2445,7 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
       const sheet = `[...document.querySelectorAll(".sheet")].find((node) => node.querySelector(".overlay-title")?.textContent === "Q&A")`;
       await tap(panel, ".dock [aria-label='Q&A history']");
       await waitIn(panel, "问答抽屉打开", `${sheet}?.open === true`);
-      await waitIn(panel, "问答的空状态", `${appText}.includes("No Q&A yet")`);
+      assert.equal(await panel.evaluate(`${appText}.includes("No Q&A yet")`), false);
       const qa = await panel.evaluate(`({
         placeholder: document.querySelector(".qa-form input")?.placeholder,
         button: document.querySelector(".qa-form .button")?.textContent,
@@ -2442,25 +2455,23 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
       assert.deepEqual(qa, {
         placeholder: "Ask a question",
         button: "Open settings",
-        hint: "Previous questions and answers aren’t sent. If you’re following up, add the context to your question.",
+        hint: "",
         close: "Close",
       });
       await panel.evaluate(`(${sheet}).querySelector(".overlay-head [aria-label='Close']").click(), true`);
       await waitIn(panel, "抽屉关上", `${sheet}?.open === false`);
 
-      // 笔记层：标题、范围切换、导出、搜索框和空状态。
+      // 笔记层：空状态保留范围切换，先不显示搜索和导出。
       await tap(panel, ".mode-row [aria-label='Notes']");
       await waitIn(panel, "笔记层打开", `document.querySelector(".layer")?.open === true`);
-      await waitIn(panel, "笔记的空状态", `${appText}.includes("No notes yet")`);
+      await waitIn(panel, "笔记的空状态", `${appText}.includes("No notes for this video yet")`);
       const notes = await panel.evaluate(`({
         title: document.querySelector(".layer .overlay-title")?.textContent,
         scopes: [...document.querySelectorAll(".layer .segment")].map((node) => node.textContent),
-        exportButton: document.querySelector(".layer .toolbar-actions .button")?.textContent,
-        search: document.querySelector(".layer .search-input")?.placeholder,
+        toolsHidden: !document.querySelector(".layer .toolbar-actions, .layer .search-input, .notes .hint"),
         back: document.querySelector(".layer .overlay-head .icon-button")?.getAttribute("aria-label"),
       })`);
-      assert.deepEqual(notes, { title: "Notes", scopes: ["This video", "All"], exportButton: "Export Markdown", search: "Search notes", back: "Back" });
-      assert.equal(await panel.evaluate('document.querySelector(".notes input[type=search]").getAttribute("aria-description")'), "Search notes, titles or creators");
+      assert.deepEqual(notes, { title: "Notes", scopes: ["This video", "All"], toolsHidden: true, back: "Back" });
       await tap(panel, ".layer [aria-label='Back']");
       await waitIn(panel, "笔记层关上", `document.querySelector(".layer")?.open === false`);
 
@@ -2529,7 +2540,7 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
       const sheet = `[...document.querySelectorAll(".sheet")].find((node) => node.querySelector(".overlay-title")?.textContent === ${JSON.stringify(PANEL_HANT.qa.title)})`;
       await tap(panel, `.dock [aria-label='${PANEL_HANT.dock.history}']`);
       await waitIn(panel, "问答抽屉打开", `${sheet}?.open === true`);
-      await waitIn(panel, "问答的空状态", `${appText}.includes(${JSON.stringify(PANEL_HANT.qa.emptyTitle)})`);
+      assert.equal(await panel.evaluate(`${sheet}.querySelector(".qa .state-block") === null`), true);
       const qa = await panel.evaluate(`({
         placeholder: document.querySelector(".qa-form input")?.placeholder,
         button: document.querySelector(".qa-form .button")?.textContent,
@@ -2539,24 +2550,23 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
       })`);
       assert.equal(qa.placeholder, CARD_PANEL_HANT.ask.placeholder);
       assert.equal(qa.button, CARD_PANEL_HANT.openSettings);
-      assert.equal(qa.hint, PANEL_HANT.qa.hint);
+      assert.equal(qa.hint, "");
       for (const [name, text] of Object.entries(qa)) assert.deepEqual(simplifiedIn(text), [], `问答抽屉 ${name}：${text}`);
       await panel.evaluate(`(${sheet}).querySelector(".overlay-head .icon-button").click(), true`);
       await waitIn(panel, "抽屉关上", `${sheet}?.open === false`);
 
-      // 笔记层：标题、范围切换、导出、搜索框和空状态。
+      // 笔记层：空状态保留范围切换，先不显示搜索和导出。
       await tap(panel, `.mode-row [aria-label='${PANEL_HANT.head.notes}']`);
       await waitIn(panel, "笔记层打开", `document.querySelector(".layer")?.open === true`);
-      await waitIn(panel, "笔记的空状态", `${appText}.includes(${JSON.stringify(PANEL_HANT.notes.emptyTitle)})`);
+      await waitIn(panel, "笔记的空状态", `${appText}.includes(${JSON.stringify(PANEL_HANT.notes.emptyVideo)})`);
       const notes = await panel.evaluate(`({
         title: document.querySelector(".layer .overlay-title")?.textContent,
         scopes: [...document.querySelectorAll(".layer .segment")].map((node) => node.textContent).join("|"),
-        exportButton: document.querySelector(".layer .toolbar-actions .button")?.textContent,
-        search: document.querySelector(".layer .search-input")?.placeholder,
+        toolsHidden: !document.querySelector(".layer .toolbar-actions, .layer .search-input, .notes .hint"),
         back: document.querySelector(".layer .overlay-head .icon-button")?.getAttribute("aria-label"),
         all: document.querySelector(".layer").innerText,
       })`);
-      assert.equal(notes.search, PANEL_HANT.notes.searchLabel);
+      assert.equal(notes.toolsHidden, true);
       for (const [name, text] of Object.entries(notes)) {
         assert.ok(text, `笔记层 ${name} 是空的`);
         assert.deepEqual(simplifiedIn(text), [], `笔记层 ${name}：${text}`);

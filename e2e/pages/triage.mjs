@@ -62,7 +62,8 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
   assert.equal(await page.evaluate(`document.querySelector("#triage-steps") === null`), true, "读列表之前没有两步");
 
   await clickButton(page, "读取我的稍后再看");
-  await statusHas(page, "triage-list", `共 ${TITLES.length} 个视频`);
+  await statusHas(page, "triage-list", "读取于");
+  assert.equal(await page.evaluate('document.querySelector("#triage-list h2").textContent'), `共 ${TITLES.length} 个视频`);
   const listed = await rows(page);
   assert.deepEqual(
     listed.map((row) => TITLES.find((title) => row.text.includes(title))),
@@ -85,7 +86,7 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
     for (const language of ["en", "zh-Hant"]) {
       const t = triageTextOf(language);
       await setLanguage(page, language);
-      await statusHas(page, "step-official", t.counts.pending(TITLES.length));
+      await page.waitFor("确认说明随语言切换", `document.querySelector(".confirm-question")?.textContent === ${JSON.stringify(t.askOfficial.request(TITLES.length, 0))}`);
       assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#step-official .confirm-question")].map(n => n.textContent)`), [
         t.askOfficial.request(TITLES.length, 0), t.askOfficial.cost(1), t.askOfficial.stop,
       ]);
@@ -94,10 +95,10 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
     }
   } finally {
     await setLanguage(page, "zh");
-    await statusHas(page, "step-official", "尚未查询");
+    await page.waitFor("换回中文", `document.documentElement.lang === "zh-CN"`);
   }
   await clickButton(page, "现在开始");
-  await statusHas(page, "step-official", "官方总结查询完毕", 20_000);
+  await statusHas(page, "step-official", "3 个有官方总结，1 个没有", 20_000);
   assert.equal(await page.evaluate(hasCloseNote), false, "做完以后不再摆费用提示");
   const fetched = await rows(page);
   const fourth = fetched.find((row) => row.text.includes(FOURTH_VIDEO.title));
@@ -105,7 +106,9 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
   assert.match(fourth?.text ?? "", /去视频页生成概览/);
   for (const row of fetched.filter((entry) => entry !== fourth)) assert.match(row.text, /B 站官方总结：/);
 
-  await clickButton(page, "开始提炼结论");
+  assert.equal(await page.evaluate('document.querySelector("#step-official button") === null'), true, "没有待查项不重复查询");
+  assert.match(await page.evaluate('document.querySelector("#step-verdict").innerText'), /3 个视频.*API 额度/);
+  await clickButton(page, "查看提炼范围");
   await statusHas(page, "step-verdict", "还没设置好 AI 服务");
   assert.equal(await page.evaluate(`document.querySelector(".confirm") === null`), true, "没设置好时不弹确认");
   await page.evaluate(closeOptions);
@@ -130,10 +133,12 @@ test("速览页：读列表、读完直接确认第一步、取官方总结、�
 test("速览页：重新打开时直接显示读过的列表和官方总结；设置页有打开它的入口", async ({ open }) => {
   const page = await open(PAGE_PATHS.triage, { width: WIDTH });
   await page.waitFor("直接列出读过的", `document.querySelectorAll(".video").length === ${TITLES.length}`);
-  assert.match(await statusOf(page, "triage-list"), /重新读取可查看最新列表/);
+  assert.match(await statusOf(page, "triage-list"), /读取于/);
   assert.match(await statusOf(page, "step-official"), new RegExp(`${TITLES.length - 1} 个有官方总结，1 个没有`));
   assert.equal(await page.evaluate(`document.querySelector(".confirm") === null`), true, "重新打开时不自动弹确认");
   assert.equal(await page.evaluate(hasCloseNote), false);
+  assert.equal(await page.evaluate('document.querySelector(".lede, #step-official button") === null'), true);
+  assert.equal(await page.evaluate('document.querySelector("#triage-list").innerText.includes("30 天")'), true);
 
   const options = await open(PAGE_PATHS.options, { width: WIDTH });
   await options.waitFor("设置页有速览入口", `document.getElementById("openTriage") !== null`);
@@ -163,14 +168,14 @@ test("速览页：语言选 English 以后标题、各步、按钮、分组和�
   try {
     await page.waitFor("界面换成英文", `document.documentElement.lang === "en"`);
     const english = await page.evaluate(view);
-    assert.match(english.status, /To see the latest list, read it again\./);
+    assert.match(english.status, /Read /);
     assert.deepEqual({ ...english, status: undefined }, {
       lang: "en",
       title: "Watch Later overview · Jianmu",
       heading: "Watch Later overview",
       back: "Settings",
-      sections: ["Load the list", "Step 1: Fetch Bilibili official summaries", "Step 2: Write key takeaways", "Results"],
-      buttons: ["Load my Watch Later", "Fetch official summaries", "Write takeaways", "Export Markdown"],
+      sections: ["4 videos", "Summary check complete", "Key takeaways", "Results"],
+      buttons: ["Reload list", "Review videos", "Export Markdown"],
       filters: ["All", "Watch in full", "Revisit several parts", "Revisit key moments", "Summary is enough", "Little extra detail", "No takeaway yet", "Not enough info"],
       status: undefined,
     });
@@ -182,19 +187,19 @@ test("速览页：语言选 English 以后标题、各步、按钮、分组和�
     const reopened = await open(PAGE_PATHS.triage, { width: WIDTH });
     await reopened.waitFor("重新打开后出现标题", `document.querySelector("h1") !== null`);
     assert.equal(await reopened.evaluate(`document.querySelector("h1").textContent`), "Watch Later overview");
-    await reopened.waitFor("读出列表的状态行是英文", `(document.querySelector("#triage-list .status")?.textContent ?? "").includes("To see the latest list, read it again.")`);
+    await reopened.waitFor("读出列表的状态行是英文", `(document.querySelector("#triage-list .status")?.textContent ?? "").includes("Read ")`);
 
     await setLanguage(page, "zh");
     await page.waitFor("界面换回中文", `document.documentElement.lang === "zh-CN"`);
     const chinese = await page.evaluate(view);
-    assert.match(chinese.status, /重新读取可查看最新列表/);
+    assert.match(chinese.status, /读取于/);
     assert.deepEqual({ ...chinese, status: undefined }, {
       lang: "zh-CN",
       title: "稍后再看速览 · 简幕",
       heading: "稍后再看速览",
       back: "设置",
-      sections: ["读取列表", "第一步：获取 B 站官方总结", "第二步：提炼核心结论", "结果"],
-      buttons: ["读取我的稍后再看", "开始获取官方总结", "开始提炼结论", "导出 Markdown"],
+      sections: ["共 4 个视频", "官方总结已查完", "提炼核心结论", "结果"],
+      buttons: ["重新读取列表", "查看提炼范围", "导出 Markdown"],
       filters: ["全部", "建议看完", "多处可回看", "按章回看", "读摘要即可", "原片补充不多", "尚无结论", "信息不足"],
       status: undefined,
     });
@@ -213,7 +218,7 @@ test("速览页：English 下读列表失败时，说明的原因、影响和下
   await setLanguage(page, "en");
   try {
     await page.waitFor("界面换成英文", `document.documentElement.lang === "en"`);
-    await clickButton(page, "Load my Watch Later");
+    await clickButton(page, "Reload list");
     const expected = describe("NEED_LOGIN", undefined, "en");
     await statusHas(page, "triage-list", expected);
     assert.equal(await statusOf(page, "triage-list"), expected);
@@ -234,7 +239,7 @@ test("速览页：繁体下读列表失败时，说明的原因、影响和下�
     await page.waitFor("界面换成繁体", `document.documentElement.lang === "zh-Hant"`);
     assert.equal(await page.evaluate(`document.querySelector("h1")?.textContent`), TRIAGE_HANT.heading);
     assert.match(await page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue("--font-sans")`), /PingFang TC/);
-    await clickButton(page, TRIAGE_HANT.list.read);
+    await clickButton(page, TRIAGE_HANT.list.refresh);
     const expected = describe("NEED_LOGIN", undefined, "zh-Hant");
     assert.deepEqual(charsIn(expected, SIMPLIFIED_ONLY), []);
     await statusHas(page, "triage-list", expected);
@@ -302,7 +307,7 @@ test("速览页：缺少封面或图片损坏时保留视频链接和时长，�
 
     // 用原来的列表读取按钮更新同一条视频，模拟站点会提供可用的新地址。
     await page.evaluate('document.querySelector(".video").dataset.originalRow = "true"');
-    await clickButton(page, "读取我的稍后再看");
+    await clickButton(page, "重新读取列表");
     await page.waitFor("同一行恢复正常封面", 'document.querySelector(".video[data-original-row] .cover img")?.naturalWidth > 0');
     assert.equal(await page.evaluate('document.querySelector(".video[data-original-row] img").referrerPolicy'), "no-referrer");
     assert.equal(await page.evaluate("window.failedCoverLoads"), 0);

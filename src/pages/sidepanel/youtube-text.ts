@@ -5,6 +5,7 @@ import { YOUTUBE_HANT } from "./youtube-text-hant.ts";
 
 const YOUTUBE_ZH = {
   title: "打开 B 站或 YouTube 视频",
+  connected: "在 YouTube 播放页点「读取字幕」。",
   ready: "登录 B 站后，打开有字幕的视频。在 YouTube 播放页，点击「读取字幕」。",
   impact: "登录 B 站后，打开有字幕的视频。使用 YouTube 时，请先授权，再到播放页点击「读取字幕」。",
   enable: "在 YouTube 上启用",
@@ -17,6 +18,7 @@ export type YoutubeText = typeof YOUTUBE_ZH;
 
 const YOUTUBE_EN: YoutubeText = {
   title: "Open a Bilibili or YouTube video",
+  connected: "On YouTube, select “Read subtitles” on the video page.",
   ready: "Sign in to Bilibili and open a video with subtitles. On YouTube, open a video and select “Read subtitles”.",
   impact: "Sign in to Bilibili and open a video with subtitles. For YouTube, grant access below, then select “Read subtitles” on the video page.",
   enable: "Turn on for YouTube",

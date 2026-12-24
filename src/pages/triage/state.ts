@@ -169,7 +169,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
     apply(reply.value);
     const { list, official } = reply.value;
     if (list) {
-      listStatus.value = message(() => listSummary(reply.value, lang()) + t().readAgain);
+      listStatus.value = message(() => listSummary(reply.value, lang()).trimEnd());
       officialStatus.value = message(() => officialCounts(list.items, official, lang()));
     } else {
       listStatus.value = null;
@@ -262,15 +262,15 @@ export function createTriageState(deps: TriageDeps): TriageState {
       status.value = message(() => {
         const counts = officialCounts(shown.list?.items ?? [], shown.official, lang());
         const stopped = stopText(stop, done, total, t().stopped.officialAgain, lang());
-        return stopped ? stopped + counts : t().officialDone(counts);
-      }, stop && stop !== "stopped" ? { tone: "warn" } : {});
+        return stopped ? stopped + counts : counts;
+      }, stop ? { tone: "warn" } : {});
       return;
     }
     const { written, failed } = tally;
     status.value = message(() => {
       const summary = t().written(written, failed);
       return stop === "stopped" ? t().verdictStopped(summary) : t().verdictDone(summary);
-    }, failed && stop !== "stopped" ? { tone: "warn" } : {});
+    }, failed || stop ? { tone: "warn" } : { tone: "ok" });
     // 别处同时写好的、停止时还在路上后来写好的，都从本机重新读一次。
     void load();
   }
@@ -362,10 +362,7 @@ export function createTriageState(deps: TriageDeps): TriageState {
     const list = items.peek();
     const { official } = current();
     const todo = officialTodo(list, official);
-    if (!todo.length) {
-      officialStatus.value = message(() => t().nothingToFetch(officialCounts(list, official, lang())));
-      return;
-    }
+    if (!todo.length) return;
     const skipped = list.length - todo.length;
     const minutes = Math.max(1, Math.ceil((todo.length * OFFICIAL_INTERVAL_MS) / 60_000));
     const videos = todo.map((item) => item.videoKey);

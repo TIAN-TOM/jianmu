@@ -47,13 +47,15 @@ export function TranscriptToolbar({ panel, view, onSearch, searching, results }:
   const t = p.transcript;
   const modeLabel = t.modes;
   const lines = translation.lines.value;
-  const missing = useMemo(() => mode === "original" ? 0
-    : view.transcript.segments.reduce((count, { id }) => count + (lines[id] ? 0 : 1), 0), [mode, lines, view.transcript.segments]);
-  const currentHint = missing && canStartTranslation(translation.state.value) ? t.translateHint : p.inUse;
-  const fallback = missing ? t.originalCount(missing) : "";
+  // 原文切到译文也可能发起翻译。缓存读完前按可能缺译处理，复制和导出只看当前视图。
+  const missing = useMemo(() => view.transcript.segments.reduce(
+    (count, { id }) => count + (lines[id] ? 0 : 1), 0,
+  ), [lines, view.transcript.segments]);
+  const mayTranslate = missing > 0 && canStartTranslation(translation.state.value);
+  const fallback = mode !== "original" && missing ? t.originalCount(missing) : "";
   const modeItems: MenuItem[] = (["original", "translated", "bilingual"] as const).map((item) => ({
     label: modeLabel[item],
-    ...(item === mode ? { hint: currentHint } : item !== "original" ? { hint: t.translateHint } : {}),
+    ...(item === mode ? { hint: p.inUse } : {}),
     onSelect: () => translation.setMode(item, panel.player.position.peek()?.atSec),
   }));
   const exportSrt = (): void => {
@@ -84,7 +86,8 @@ export function TranscriptToolbar({ panel, view, onSearch, searching, results }:
       {results ? <span class="search-count" role="status">{results}</span>
         : <span class="toolbar-count">{t.segments(view.transcript.segments.length)}</span>}
       <span class="toolbar-actions">
-        <Menu label={t.view} icon="chevron" text={modeLabel[mode]} items={modeItems} />
+        <Menu label={t.view} icon="chevron" text={modeLabel[mode]} items={modeItems}
+          {...(mayTranslate ? { groupHint: { from: 1, text: t.viewCost } } : {})} />
         <IconButton icon="search" label={t.search} pressed={searching} onClick={onSearch} />
         <Menu label={t.more} items={moreItems} />
       </span>

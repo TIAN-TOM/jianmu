@@ -3,7 +3,7 @@
 import { Writing } from "../shared/ui/writing.tsx";
 import { type Signal } from "@preact/signals";
 import { AnswerText, Stamp } from "../shared/ui/time-links.tsx";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
 import { cardPanelText } from "../shared/card-panel-text.ts";
 import { Icon } from "../shared/ui/icon.tsx";
 import { useComposition } from "../shared/ui/composition.ts";
@@ -36,13 +36,14 @@ export function CardAnswer({ entry, current, onSeek, onNote }: {
 }
 
 export function CardAskBox({
-  blocked, draft, current, onNote,
+  blocked, draft, current, onNote, hasHistory,
   state,
   onAsk,
   onCancel,
   onSeek,
 }: {
   readonly blocked?: boolean;
+  readonly hasHistory: boolean;
   readonly draft: Signal<string>;
   readonly current: string | null;
   readonly onNote: (at: number | null, text: string) => void;
@@ -75,6 +76,7 @@ export function CardAskBox({
   }, [value]);
   const t = cardText();
   const shared = cardPanelText();
+  const hintId = useId();
   // 没发出去（限频、没设置好、别处在答）：把问题放回框里，不用重打。
   useEffect(() => {
     if (state.phase === "failed" && state.question && !draft.peek()) draft.value = state.question;
@@ -131,6 +133,7 @@ export function CardAskBox({
           id="card-ask-input"
           ref={input}
           aria-label={shared.ask.label}
+          aria-describedby={blocked || asking ? undefined : hintId}
           placeholder={shared.ask.placeholder}
           maxLength={QUESTION_MAX}
           value={draft.value}
@@ -150,6 +153,9 @@ export function CardAskBox({
           <Icon name="enter" />
         </button>
       </form>
+      {!blocked && !asking && (
+        <p id={hintId} class="card-note">{shared.ask.cost}{hasHistory ? <> {shared.ask.context}</> : null}</p>
+      )}
     </section>
   );
 }

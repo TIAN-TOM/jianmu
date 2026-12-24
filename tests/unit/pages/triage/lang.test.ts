@@ -37,7 +37,7 @@ function setup(lang: UiLang) {
 test("简体时状态行、确认和导出都是中文", async () => {
   const { state, downloads } = setup("zh");
   await state.load();
-  assert.match(state.listStatus.value?.text ?? "", /^共 1 个视频，读取于 .+。重新读取可查看最新列表。$/);
+  assert.match(state.listStatus.value?.text ?? "", /^读取于 .+。$/);
   assert.equal(state.officialStatus.value?.text, "0 个有官方总结，1 个尚未查询。");
   state.askOfficial();
   assert.equal(state.pending.value?.lines[0], "会逐个请求 1 个视频的 B 站官方总结。");
@@ -49,7 +49,7 @@ test("简体时状态行、确认和导出都是中文", async () => {
 test("选英文时状态行、确认和导出都是英文", async () => {
   const { state, downloads } = setup("en");
   await state.load();
-  assert.match(state.listStatus.value?.text ?? "", /^1 video, read .+\. To see the latest list, read it again\.$/);
+  assert.match(state.listStatus.value?.text ?? "", /^Read .+\.$/);
   assert.equal(state.officialStatus.value?.text, "0 with an official summary, 1 not fetched yet.");
   state.askOfficial();
   assert.deepEqual(state.pending.value?.lines, [
@@ -83,7 +83,7 @@ test("英文确认区分一个和多个视频，说明费用和不会发送的�
 test("选繁体时状态行和确认是繁体", async () => {
   const { state } = setup("zh-Hant");
   await state.load();
-  assert.match(state.listStatus.value?.text ?? "", /^共 1 部影片，讀取於 .+。重新讀取可查看最新清單。$/);
+  assert.match(state.listStatus.value?.text ?? "", /^讀取於 .+。$/);
   assert.equal(state.officialStatus.value?.text, "0 部有官方總結，尚未查詢 1 部。");
   state.askOfficial();
   assert.equal(state.pending.value?.lines[0], "會逐一請求 1 部影片的 B 站官方總結。");

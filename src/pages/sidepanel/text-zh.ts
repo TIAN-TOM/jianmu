@@ -44,7 +44,9 @@ export const PANEL_ZH = {
     title: "打开一个 B 站视频",
     impact: "登录 B 站，打开有字幕的视频。也可以导入自己的字幕文件。",
     study: "不用 API 密钥。按 / 搜索字幕，点时间回看原片。选中文字就能存笔记。",
+    shortStudy: "按 / 搜字幕，点时间回看。无需 API 密钥。",
     skim: "设置模型服务后，可以生成概览，按章节读重点。生成概览和提问可能产生费用。",
+    shortSkim: "按章节读重点。生成概览和提问会使用 API 额度。",
   },
 
   dock: {
@@ -174,7 +176,8 @@ export const PANEL_ZH = {
     searchPlaceholder: "搜索笔记、视频标题或作者",
     searchLabel: "搜索笔记",
     emptyTitle: "还没有笔记",
-    emptyImpact: "在「精读」中选中字幕，点击「摘录到笔记」。也可以在视频页按 N，在当前时间点记笔记。",
+    emptyVideo: "这个视频还没有笔记",
+    emptyImpact: "在视频页按 N 记笔记，或在「精读」中选中字幕，点「摘录到笔记」。",
   },
 
   qa: {
@@ -185,8 +188,6 @@ export const PANEL_ZH = {
     copyAnswer: "复制回答",
     citations: "引用的字幕",
     ask: "提问",
-    hint: "回答时不会参考之前的问答。追问时，请在问题里补上相关信息。",
-    emptyTitle: "还没有问答",
     failed: "暂时无法回答这个问题。",
     pending: "正在回答…",
   },
@@ -197,6 +198,7 @@ export const PANEL_ZH = {
     explainTitle: (selection: string) => `解释：${selection}`,
     explaining: "正在生成解释…",
     translateHint: "模型只翻译尚未翻译的字幕，会使用 API 额度。关闭侧边栏后仍会继续。",
+    viewCost: "译文和双语会补译缺失部分，消耗 API 额度。关闭侧边栏后仍会继续。",
     file: "字幕",
     copied: "已复制全部字幕",
     reload: "重新读取字幕",
