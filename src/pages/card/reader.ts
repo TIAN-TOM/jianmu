@@ -19,6 +19,8 @@ export type Section = (typeof SECTIONS)[number];
 export type ReaderSource = {
   readonly api: PageApi;
   readonly video: VideoKey;
+  readonly tabId?: number;
+  readonly pauseForFrame?: () => void;
   readonly position: () => Promise<number | null>;
   readonly onTranscript: (view: TranscriptView) => void;
 };

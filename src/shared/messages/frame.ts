@@ -1,5 +1,5 @@
 // 解释当前画面的请求和回复。路由只在构建开关 FEATURE_FRAME_EXPLAIN 打开时进路由表；这里只有类型，不进包。
-// 侧边栏和播放器图标共用按标签页取的结果。卡片只能读自己的标签页里本片的结果。
+// 播放器图标只请求打开卡片，侧边栏按标签页取结果。卡片只能读自己的标签页里本片的结果。
 // 截下的画面只用于那一次请求，不存。
 import type { ErrorCode } from "../../core/errors.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
@@ -31,11 +31,6 @@ export interface FrameExplainRequest {
 
 export interface FrameHereRequest {
   readonly video: VideoKey;
-}
-
-export interface FrameHereView {
-  /** 侧边栏打开了：结果在侧边栏里看。没打开时页面上提示点简幕图标。 */
-  readonly opened: boolean;
 }
 
 export interface FrameRecentRequest {
@@ -75,7 +70,7 @@ export interface ImageProbeView {
 
 export interface FrameApi {
   "frame.explain": { req: FrameExplainRequest; res: FrameEntryView };
-  "frame.explainHere": { req: FrameHereRequest; res: FrameHereView };
+  "frame.explainHere": { req: FrameHereRequest; res: EmptyRequest };
   "frame.recent": { req: FrameRecentRequest; res: FrameRecentView };
   "frame.cardExplain": { req: FrameHereRequest; res: CardFrameView };
   "frame.cardRecent": { req: FrameHereRequest; res: CardFramesView };

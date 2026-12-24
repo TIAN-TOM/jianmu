@@ -50,10 +50,14 @@ function setup() {
 test("收起时不读不发；展开只读本片，确认按钮防连点，脚本点击、后台和未就绪都不发送", async () => {
   const h = setup();
   h.changed();
-  h.history.open(false);
   await h.history.send(true, true);
   assert.deepEqual(h.runtime.sent.slice(), []);
-  h.history.open(true);
+  h.history.watch();
+  await nextTurn();
+  h.timers.advance(CONFIRM_ARM_MS);
+  await h.history.send(true, true);
+  assert.equal(h.state().armed, false, "只看历史不会进入发送确认");
+  h.history.prepare();
   await nextTurn();
   assert.deepEqual(h.runtime.sent.slice(), [{ type: "frame.cardRecent", req: { video: VIDEO } }]);
   h.timers.advance(CONFIRM_ARM_MS - 1);
@@ -83,7 +87,7 @@ test("收起时不读不发；展开只读本片，确认按钮防连点，脚�
 test("后台广播更新进度和结果；主动停止只传当前视频和自己的记录编号，连点不多发", async () => {
   const h = setup();
   h.entries([{ ...running, canStop: false }]);
-  h.history.open(true);
+  h.history.prepare();
   await nextTurn();
   await h.history.cancel(true, running.id);
   h.entries([running]);
@@ -109,7 +113,7 @@ test("刚打开收到的旧记录迟到，不能覆盖随后广播读到的新�
     if (n === 1 || n === 3) await gate.promise;
     return ok({ video: VIDEO, entries: n === 2 ? [done] : [running] });
   });
-  h.history.open(true);
+  h.history.prepare();
   h.changed();
   await nextTurn();
   assert.deepEqual(h.state().entries, [done]);
@@ -131,7 +135,7 @@ test("切走、撤销同意或停用本网站后，迟到的确认回复不再�
       await gate.promise;
       return ok({ video: VIDEO, entry: running });
     });
-    h.history.open(true);
+    h.history.prepare();
     h.runtime.broadcast({ type: "site.changed", platform: "youtube", enabled: false });
     await nextTurn();
     h.timers.advance(CONFIRM_ARM_MS);
@@ -153,7 +157,7 @@ test("错片回复不展示也不会发新请求；手动重试只读历史，�
   const h = setup();
   h.runtime.reply("frame.cardRecent", (_req, n) => ok({ video: n === 1 ? OTHER : VIDEO, entries: [done] }));
   h.runtime.reply("frame.cardExplain", () => { throw new Error(BROWSER_ERRORS.portClosed); });
-  h.history.open(true);
+  h.history.prepare();
   h.timers.advance(CONFIRM_ARM_MS);
   await nextTurn();
   assert.deepEqual(h.state().entries, []);
@@ -177,12 +181,12 @@ test("发送回复还没回来时收起又展开，不会再发送一次，也�
     await gate.promise;
     return ok({ video: VIDEO, entry: running });
   });
-  h.history.open(true);
+  h.history.prepare();
   await nextTurn();
   h.timers.advance(CONFIRM_ARM_MS);
   const sending = h.history.send(true, true);
   h.history.close();
-  h.history.open(true);
+  h.history.prepare();
   await nextTurn();
   h.timers.advance(CONFIRM_ARM_MS);
   assert.equal(h.state().sending, true);
@@ -201,7 +205,7 @@ test("确认途中断线，后台已经开始处理，重读到进度后不再�
     h.entries([running]);
     throw new Error(BROWSER_ERRORS.portClosed);
   });
-  h.history.open(true);
+  h.history.prepare();
   await nextTurn();
   h.timers.advance(CONFIRM_ARM_MS);
   await h.history.send(true, true);
@@ -214,7 +218,7 @@ test("确认途中断线，后台已经开始处理，重读到进度后不再�
 test("超过有效期就收起对应记录；其他记录保持原顺序，不额外读取", async () => {
   const h = setup();
   h.entries([done, { ...done, id: "older", expiresAt: NOW + 100 }, { ...done, id: "expired", expiresAt: NOW - 1 }]);
-  h.history.open(true);
+  h.history.prepare();
   await nextTurn();
   assert.deepEqual(h.state().entries.map(({ id }) => id), [done.id, "older"]);
   h.timers.advance(100);
@@ -228,7 +232,7 @@ test("超过有效期就收起对应记录；其他记录保持原顺序，不�
 test("读历史遇到后台拒绝或限频，保留错误码，不把服务原话和标签页信息给页面", async () => {
   const h = setup();
   h.runtime.reply("frame.cardExplain", () => fail("FRAME_RATE_LIMITED", "服务原话"));
-  h.history.open(true);
+  h.history.prepare();
   h.timers.advance(CONFIRM_ARM_MS);
   await nextTurn();
   await h.history.send(true, true);
@@ -247,7 +251,7 @@ test("读历史遇到后台拒绝或限频，保留错误码，不把服务原�
 test("丢了完成广播，下一次核对只重读历史，不重新解释", async () => {
   const h = setup();
   h.entries([running]);
-  h.history.open(true);
+  h.history.prepare();
   await nextTurn();
   h.entries([done]);
   h.timers.advance(10_000);
@@ -262,7 +266,7 @@ test("等待很久后停止或完成，原来停止按钮的位置也不会因�
   for (const stopped of [true, false]) {
     const h = setup();
     h.entries([running]);
-    h.history.open(true);
+    h.history.prepare();
     await nextTurn();
     h.timers.advance(2_000);
     if (stopped) await h.history.cancel(true, running.id);

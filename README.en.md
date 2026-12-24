@@ -56,7 +56,7 @@ Select **Full outline** or **Full** to return to the chapter list. Choose **Key*
 
 In **Subtitles**, switch from **Original** to **Translated** or **Bilingual**. **Cleaned up** adds punctuation and corrects obvious transcription errors. You can read saved results immediately. Before processing more subtitles, check the number of lines and the cost notice, then select **Start translating** or **Start cleanup**.
 
-If a diagram is hard to follow, open **Explain a frame** in **Q&A** to see recent explanations for this video and review what will be sent. Nothing is captured until you select **Send a frame**. Jianmu then sends one frame and its timestamp to the selected model, along with the video title and nearby subtitles if available. You can stop the request. Your provider may still charge for data already sent.
+Select **Explain a frame** in the card header, or the viewfinder icon on the player. When the card is collapsed, only the icon appears in the header. Either shortcut pauses the video and opens **Q&A** so you can review what will be sent and see recent explanations. Nothing is captured until you select **Send a frame**. Jianmu then sends one frame and its timestamp to the selected model, along with the video title and nearby subtitles if available. You can stop the request. Your provider may still charge for data already sent.
 
 Use **More actions** to export study notes, open Settings or open the side panel. The side panel is useful for finding notes across videos, copying quotes with links and working in batches.
 

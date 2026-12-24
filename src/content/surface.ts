@@ -4,6 +4,7 @@ import { describe, type ErrorCode } from "../core/errors.ts";
 import type { AppearanceView } from "../shared/messages/core.ts";
 import type { SitePage } from "../sites/page-types.ts";
 import type { Surface, SurfaceEnv } from "./app.ts";
+import { INJECTED } from "../shared/names.ts";
 import { createCardFrame, type CardFrame } from "./card-frame.ts";
 import { createFramePress, frameIconEntries, retitleFrameIcon } from "./frame-icon.ts";
 import { createHoverIcons, NOTE_ICON, noteIcon, type HoverIconEntry } from "./hover-icons.ts";
@@ -49,6 +50,7 @@ export function createSurface({ document, page, runtime, player, frame, retire, 
     ? frame
       ? createFramePress({
           icons,
+          revealCard: () => document.getElementById(INJECTED.cardFrame)?.scrollIntoView({ block: "nearest", inline: "nearest" }),
           runtime,
           currentKey: player.currentKey,
           findMainVideo: () => page.findMainVideo(),

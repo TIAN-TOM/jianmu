@@ -26,6 +26,7 @@ import { ASK_IDLE, type AskState } from "./ask.ts";
 import { uiLang } from "../shared/ui-lang.ts";
 import { createReader, type ReaderSource } from "./reader.ts";
 import { readerText } from "./reader-text.ts";
+import { createFramePanel, FrameHeader, CardFrames } from "./card-frames.tsx";
 import { ReaderPanes } from "./reader-panes.tsx";
 import { conclusionOf } from "./glance.ts";
 import { cardText } from "./text.ts";
@@ -197,6 +198,8 @@ export function Card({
   readonly source: ReaderSource | null;
 }) {
   const reader = useMemo(() => source ? createReader(source, () => uiLang.peek()) : null, [source]);
+  const panel = useMemo(() => FEATURE_FRAME_EXPLAIN && source ? createFramePanel(source) : null, [source]);
+  const frameProps = panel && reader && source ? { panel, source, reader, collapsed: view.collapsed, fold: actions.toggle } : null;
   useLayoutEffect(() => reader?.listen(), [reader]);
   const [readingTime, setReadingTime] = useState<ReadingTime>(0);
   useLayoutEffect(() => {
@@ -368,6 +371,7 @@ export function Card({
             <Icon name="chevron" />
           </span>
         </button>
+        {FEATURE_FRAME_EXPLAIN && frameProps ? <FrameHeader {...frameProps} /> : null}
         {!view.collapsed ? (
           <button
             type="button" class="card-head-more" id="card-more-actions" ref={moreButton}
@@ -432,7 +436,8 @@ export function Card({
             </div>
           ) : null}
           {reader && source ? (
-            <ReaderPanes reader={reader} source={source} actions={actions} view={view} ready={aiReady} setup={setupHint} ask={ask}>
+            <ReaderPanes reader={reader} source={source} actions={actions} view={view} ready={aiReady} setup={setupHint} ask={ask}
+              frames={FEATURE_FRAME_EXPLAIN && frameProps ? <CardFrames {...frameProps} ready={aiReady} onSeek={actions.seek} /> : null}>
               {overview}
             </ReaderPanes>
           ) : <ScrollBody>{overview}</ScrollBody>}

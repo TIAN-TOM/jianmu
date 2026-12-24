@@ -1,5 +1,5 @@
 // 解释当前画面（测试构建打开了构建开关）：模拟的播放页上，真实的内容脚本截帧，结果从截帧指令一路看到侧边栏里的解释
-// （点图标经真实的后台：打开侧边栏、截帧、看图探测和解释请求都发到模拟的模型服务）。
+// （点图标只展开卡片，确认后截帧、看图探测和解释请求都发到模拟的模型服务）。
 // 视频元素的画面用页面自己画布的媒体流喂，颜色是自造的，截出来的像素要和画上去的一致。
 // 画面没加载好、视频对不上、加密播放、找不到视频各按各的拒绝。正在播广告、画布被污染、不在前台只在单元测试里造：
 // 模拟的播放页不报广告，无头 Chrome 里切标签页、最小化窗口，页面都还算看得见。
@@ -92,7 +92,7 @@ async function configure(launcher) {
   }`, old, { local: Object.keys(local), session: [API_KEY_SESSION_KEY] });
 }
 
-test("解释当前画面：播放页浮层多一个图标，截帧指令的拒绝分开报，截到的画面和画上去的一致，被劫持的页面改样子、骗按键都不发，真实点图标经后台解释、结果在侧边栏", async ({ open, openPage, openSidePanel }) => {
+test("解释当前画面：播放页浮层多一个图标，截帧指令的拒绝分开报，截到的画面和画上去的一致，被劫持的页面改样子、骗按键都不发，真实点图标只开卡片、确认后才发", async ({ open, openPage, openSidePanel, inPageCard, requests }) => {
   const launcher = await open(LAUNCHER);
   const restore = await configure(launcher);
   try {
@@ -173,15 +173,16 @@ test("解释当前画面：播放页浮层多一个图标，截帧指令的拒�
       assert.equal(await label(), "", `${name}：不该发出去`);
       await page.evaluate(`document.getElementById("hijack").remove(), true`);
     }
-    // 真实点击：交给后台，后台先打开侧边栏，再向这个页面要一帧、请模型解释；图标上说结果去哪儿看。
+    const inCard = await inPageCard(page);
+    const before = requests.filter((item) => item.kind === "frame" || item.kind === "probe").length;
     const box = await center();
     await reveal(box.x, box.y);
     await page.clickAt(box.x, box.y);
-    const hint = await page.waitFor(
-      "图标说结果去哪儿看",
-      `(() => { const text = document.querySelector(".${INJECTED.frameLabel}")?.textContent ?? ""; return /侧边栏|简幕图标/.test(text) ? text : null; })()`,
-    );
-    assert.match(hint, /结果在侧边栏|点简幕图标看结果/);
+    await inCard.waitFor("图标打开本片确认", '!!document.querySelector(".card-frame-send:enabled")');
+    assert.equal(await page.evaluate('document.querySelector("video").paused'), true);
+    assert.equal(requests.filter((item) => item.kind === "frame" || item.kind === "probe").length, before);
+    await inCard.click(".card-frame-send");
+    await inCard.waitFor("卡片收到结果", '!!document.querySelector(".card-frame-explanation")');
     // 侧边栏里出这一帧的解释，带时间，能跳回去。
     const panel = await openSidePanel(launcher);
     const card = await panel.waitFor("侧边栏的画面卡片收尾", `(() => { const node = document.querySelector(".frame-card"); return node && node.getAttribute("aria-busy") !== "true" ? node.textContent : null; })()`);
@@ -219,7 +220,7 @@ test("解释当前画面：播放页浮层多一个图标，截帧指令的拒�
   }
 });
 
-test("解释当前画面：问答页签先说明发送范围。确认前不发，完成后仍留在本片卡片里", async ({ open, openPage, inPageCard, requests }) => {
+test("解释当前画面：标题栏展开时有文字，收起时只留图标。确认前不发，完成后仍留在本片卡片里", async ({ open, openPage, inPageCard, requests }) => {
   const launcher = await open(LAUNCHER);
   const restore = await configure(launcher);
   try {
@@ -233,10 +234,16 @@ test("解释当前画面：问答页签先说明发送范围。确认前不发�
     await card.waitFor("卡片加载完成", '!!document.getElementById("card-generate") && document.getElementById("card")?.dataset.collapsed === "false"');
     const count = (kind) => requests.filter((request) => request.kind === kind).length;
     const before = [count("probe"), count("frame")];
-    await card.click("#tab-questions");
-    await card.waitFor("画面入口", '!!document.querySelector(".card-frame-toggle")').catch(async (error) => {
-      throw new Error(error.message + "，当前卡片显示 " + await card.evaluate('document.getElementById("card")?.innerText'));
-    });
+    const button = ".card-head-row .card-frame-toggle";
+    assert.equal(await card.evaluate('document.querySelector(".card-head-row .card-frame-toggle")?.innerText'), "解释画面");
+    await card.click("#card-toggle");
+    await card.waitFor("收起后只留可访问的取景框", 'document.querySelector(".card-frame-toggle")?.innerText === "" && document.querySelector(".card-frame-toggle")?.getAttribute("aria-label") === "解释画面" && !!document.querySelector(".card-frame-toggle svg")');
+    await card.click(button);
+    await card.waitFor("展开后可取消", '!!document.querySelector(".card-frame-dismiss")');
+    await card.click(".card-frame-dismiss");
+    await card.waitFor("取消后恢复收起状态", 'document.getElementById("card").dataset.collapsed === "true"');
+    await card.click("#card-toggle");
+    await card.waitFor("回到概览", 'document.getElementById("tab-overview")?.getAttribute("aria-selected") === "true"');
     await card.evaluate('document.querySelector(".card-frame-toggle").click()');
     assert.equal(await card.evaluate('!!document.querySelector(".card-frame-send")'), false);
     await card.click(".card-frame-toggle");
@@ -250,7 +257,7 @@ test("解释当前画面：问答页签先说明发送范围。确认前不发�
     assert.equal(await card.evaluate('document.querySelector("#tab-questions")?.getAttribute("aria-selected")'), "true");
     await card.click("#tab-overview");
     await card.click("#tab-questions");
-    await card.click(".card-frame-toggle");
+    assert.equal(await card.evaluate('!!document.querySelector(".card-frame-send")'), false);
     await card.waitFor("重新打开只查最近的本片解释", '!!document.querySelector(".card-frame-explanation")');
     assert.equal(count("frame"), before[1] + 1);
     assert.equal(await card.evaluate('document.querySelector("#card")?.dataset.collapsed'), "false");

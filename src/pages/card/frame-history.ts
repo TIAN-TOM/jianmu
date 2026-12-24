@@ -103,10 +103,9 @@ export function createCardFrameHistory({ api, video, visible, now = Date.now, af
     patch({ loading: false, readError: null });
   }
 
-  function open(trusted: boolean): void {
-    if (!trusted || !visible() || state.peek().open) return;
+  function watch(): void {
+    if (!visible() || state.peek().open) return;
     patch({ open: true, loading: true, sending: submitting });
-    arm();
     unlisten.push(
       api.on("frame.changed", () => void reload()),
       api.on("data.cleared", close),
@@ -114,6 +113,15 @@ export function createCardFrameHistory({ api, video, visible, now = Date.now, af
       api.on("site.changed", ({ platform, enabled }) => { if (!enabled && platform === parseVideoKey(video)?.platform) close(); }),
     );
     void reload();
+  }
+
+  // 单纯打开问答只读历史。只有从标题栏或播放器进入确认时才开始防连点计时。
+  function prepare(): void {
+    watch();
+    if (state.peek().open) {
+      patch({ sentId: null, actionError: null });
+      arm();
+    }
   }
 
   async function send(trusted: boolean, ready: boolean | null): Promise<void> {
@@ -161,5 +169,5 @@ export function createCardFrameHistory({ api, video, visible, now = Date.now, af
     if (mine === generation) patch({ stopping: null });
   }
 
-  return { state: state as ReadonlySignal<FrameHistoryState>, open, close, reload, send, cancel };
+  return { state: state as ReadonlySignal<FrameHistoryState>, watch, prepare, close, reload, send, cancel };
 }

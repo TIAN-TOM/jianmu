@@ -4,12 +4,9 @@ import type { FrameIconText } from "./frame-icon.ts";
 
 export const FRAME_ICON_HANT: FrameIconText = {
   title: "解釋目前畫面",
-  panelHint: "點選瀏覽器工具列上的簡幕圖示，即可在側邊欄查看結果。",
-  sending: "傳送中…",
-  tooMany: "點選太頻繁",
+  confirm: "請在卡片中確認",
+  disabled: "請在側邊欄解釋畫面",
   notSent: "沒有送出",
-  inPanel: "結果在側邊欄",
-  clickIcon: "點選簡幕圖示看結果",
   refusals: {
     NO_VIDEO: { short: "找不到影片", long: "頁面上找不到影片，所以沒有擷取畫面。" },
     AD_PLAYING: { short: "正在播廣告", long: "正在播廣告，等廣告播完再試。" },

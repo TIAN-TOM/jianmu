@@ -1,4 +1,4 @@
-/* 卡片上的画面解释。收起时只占一行，展开后的正文随卡片滚动。 */
+/* 卡片上的画面解释。标题栏入口始终可用，确认和结果随问答正文滚动。 */
 .card-frames {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -23,6 +23,31 @@
   cursor: pointer;
 }
 
+.card-frame-toggle {
+  flex: none;
+  margin-inline-end: 6px;
+  white-space: nowrap;
+}
+
+.card[data-collapsed="true"] .card-frame-toggle {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  margin-inline-end: var(--space-2);
+  border-color: transparent;
+  background: transparent;
+}
+
+.card[data-collapsed="true"] .card-frame-toggle:hover {
+  background: var(--bg-hover);
+}
+
+.card[data-collapsed="true"] .card-frame-toggle > svg {
+  width: 18px;
+  height: 18px;
+}
+
 .card-frame-toggle > svg:first-child {
   color: var(--accent-text-strong);
 }
@@ -44,10 +69,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
-}
-
-.card-frame-body {
-  padding-top: var(--space-2);
 }
 
 .card-frame-confirm {

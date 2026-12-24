@@ -1096,7 +1096,7 @@ test("卡片：英文窄栏保留完整章序和可辨认的标题，展开后�
             const pos = document.querySelector(".card-position");
             const name = document.querySelector(".card-glance-text");
             const row = document.querySelector(".card-head-row").getBoundingClientRect();
-            const controls = [".card-logo", ".card-position", ".card-glance-text", ".card-score", ".card-collapse"].map(s => document.querySelector(s));
+            const controls = [".card-logo", ".card-position", ".card-glance-text", ".card-score", ".card-collapse", ".card-frame-toggle"].map(s => document.querySelector(s));
             const boxes = controls.map(e => e.getBoundingClientRect());
             return {
               position: pos.textContent.trim(), clipped: pos.scrollWidth > pos.clientWidth + 1,
@@ -1121,7 +1121,7 @@ test("卡片：英文窄栏保留完整章序和可辨认的标题，展开后�
           const q = s => document.querySelector(s);
           const word = q(".verdict-label .verdict-name"), stars = q(".verdict-label .verdict-stars").getBoundingClientRect();
           const rect = word.getBoundingClientRect(), size = parseFloat(getComputedStyle(word).fontSize);
-          const buttons = [q(".card-collapse"), q("#tab-overview"), q("#card-more-actions")];
+          const buttons = [q(".card-collapse"), q(".card-frame-toggle"), q("#tab-overview"), q("#card-more-actions")];
           return {
             label: word.textContent, whole: word.scrollWidth <= word.clientWidth + 1 && getComputedStyle(word).textOverflow !== "ellipsis",
             scaled: Math.abs(stars.height-size)<0.1 && Math.abs(stars.width-5*size)<0.1,

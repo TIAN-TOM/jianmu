@@ -16,7 +16,7 @@ export interface FrameCapture {
   readonly video: VideoKey;
 }
 
-/** 三条指令都可能遇到的：视频已换、正在播广告、找不到视频。 */
+/** 播放器指令都可能遇到的：视频已换、正在播广告、找不到视频。 */
 export type PlayerRefusal = "VIDEO_CHANGED" | "AD_PLAYING" | "NO_VIDEO";
 
 /** 截帧另外几种拒绝：画面没加载好、受版权保护、画布被污染、标签页不在前台。 */
@@ -24,6 +24,7 @@ export type FrameRefusal = PlayerRefusal | "FRAME_NOT_READY" | "PROTECTED" | "CA
 
 export interface ContentCommands {
   "player.getState": { req: { readonly video: VideoKey }; res: PlayerState; refusal: Exclude<PlayerRefusal, "AD_PLAYING"> };
+  "player.pauseForFrame": { req: { readonly video: VideoKey }; res: { readonly atSec: number }; refusal: PlayerRefusal };
   "player.seek": { req: { readonly video: VideoKey; readonly atSec: number }; res: { readonly atSec: number }; refusal: PlayerRefusal };
   "player.captureFrame": { req: { readonly video: VideoKey; readonly maxEdge: number }; res: FrameCapture; refusal: FrameRefusal };
 }

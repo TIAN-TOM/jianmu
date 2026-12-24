@@ -168,7 +168,11 @@ function start(root: HTMLElement, api: PageApi): void {
     const video = model.currentVideo();
     const tab = model.tabId();
     const source = useMemo(() => video && tab !== null && view.visible ? {
-      api, video, position: () => position(tab, video), onTranscript: model.transcriptReady,
+      api, video, tabId: tab,
+      ...(FEATURE_FRAME_EXPLAIN ? { pauseForFrame: () => {
+        void chrome.tabs.sendMessage(tab, { type: "player.pauseForFrame", req: { video } }, { frameId: 0 }).catch(() => undefined);
+      } } : {}),
+      position: () => position(tab, video), onTranscript: model.transcriptReady,
     } : null, [video, tab, view.visible]);
     const rating = video && view.visible && !view.collapsed && (view.phase === "loaded" || view.phase === "failed")
       ? <PersonalRating key={video} api={api} video={video} channel={view.channelId} title={view.title} original={view.analysis?.verdict?.verdict} />

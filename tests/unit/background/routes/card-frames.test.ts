@@ -127,12 +127,12 @@ test("已授权的 YouTube 卡片只取当前帧，不打开文字稿。模型�
   }
 });
 
-test("卡片、侧边栏和播放页图标共用每标签页的频率上限", async () => {
+test("卡片和侧边栏共用发送频率上限，点图标只打开确认", async () => {
   const bg = setup();
   for (let i = 0; i < FRAME_LIMIT - 1; i++) assert.ok((await bg.send("frame.explain", { video: VIDEO, tabId: TAB })).ok);
   assert.ok((await bg.send("frame.cardExplain", { video: VIDEO }, card())).ok);
   assert.deepEqual(await bg.send("frame.cardExplain", { video: VIDEO }, card()), { ok: false, code: "FRAME_RATE_LIMITED" });
-  assert.deepEqual(await bg.send("frame.explainHere", { video: VIDEO }, senders.content(watchUrl(SAMPLE_ID), TAB)), { ok: false, code: "FRAME_RATE_LIMITED" });
+  assert.deepEqual(await bg.send("frame.explainHere", { video: VIDEO }, senders.content(watchUrl(SAMPLE_ID), TAB)), { ok: true, value: {} });
   assert.ok((await bg.send("frame.cardExplain", { video: VIDEO }, card(TAB + 1))).ok);
   for (const sender of [card(), card(TAB + 1)]) assert.ok(await until(async () => (await entries(bg, VIDEO, sender)).every((row) => row.state !== "running")));
 });

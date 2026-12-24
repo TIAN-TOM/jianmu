@@ -1,6 +1,5 @@
 // 播放页上「解释当前画面」的图标：和笔记图标同一个浮层。只在构建开关 FEATURE_FRAME_EXPLAIN 打开时进包，只从开关分支引用。
-// 点了先在页面上看能不能截（没视频、正在播广告、视频还在切换就地提示），能截就交给后台：后台先打开侧边栏，
-// 再向这个页面要当前一帧、请模型解释，结果显示在侧边栏里。截下的画面不落盘，只用于那一次请求。
+// 图标只请当前标签页的卡片显示确认。暂停和确认与点卡片标题栏走同一条路径。
 // 模块顶层只放字面量和函数，理由见 frame.ts 开头。
 import { describe } from "../core/errors.ts";
 import { inLang, type OutputLang } from "../core/output-lang.ts";
@@ -15,12 +14,9 @@ import type { ContentRuntime } from "./runtime.ts";
 
 const FRAME_ZH = {
   title: "解释当前画面",
-  panelHint: "点击浏览器工具栏上的简幕图标，可在侧边栏查看结果。",
-  sending: "发送中…",
-  tooMany: "点击太频繁",
+  confirm: "请在卡片中确认",
+  disabled: "请在侧边栏解释画面",
   notSent: "未发送",
-  inPanel: "结果在侧边栏",
-  clickIcon: "点简幕图标看结果",
   // 闪在图标旁边的短说法，完整说明放在悬停提示里。
   refusals: {
     NO_VIDEO: { short: "没找到视频", long: "页面上没找到视频，所以没有截取画面。" },
@@ -37,12 +33,9 @@ export type FrameIconText = typeof FRAME_ZH;
 
 const FRAME_EN: FrameIconText = {
   title: "Explain this frame",
-  panelHint: "The result is in the side panel. Click the Jianmu icon in the browser toolbar to open it.",
-  sending: "Sending…",
-  tooMany: "Try again shortly",
+  confirm: "Confirm in the card",
+  disabled: "Use the side panel",
   notSent: "Not sent",
-  inPanel: "Result in side panel",
-  clickIcon: "Click the Jianmu icon",
   refusals: {
     NO_VIDEO: { short: "No video found", long: "No video found on the page, so nothing was captured." },
     AD_PLAYING: { short: "Ad playing", long: "An ad is playing. Wait for it to finish, then try again." },
@@ -78,7 +71,7 @@ export function retitleFrameIcon(icons: Pick<HoverIcons, "icon">, lang: OutputLa
 
 export interface FramePressDeps {
   readonly icons: HoverIcons;
-  /** 交给后台：先打开侧边栏，再截帧、请模型解释。 */
+  /** 交给后台：只请本片卡片显示确认。 */
   readonly runtime: Pick<ContentRuntime, "send">;
   readonly currentKey: () => VideoKey | null;
   readonly findMainVideo: () => MainVideo;
@@ -88,11 +81,12 @@ export interface FramePressDeps {
   readonly gone: () => boolean;
   readonly onGone: () => void;
   /** 界面语言。 */
+  readonly revealCard?: () => void;
   readonly lang: () => OutputLang;
 }
 
-/** 回点图标时要做的事：页面上看得出的拒绝就地提示，不发；其余交给后台，结果在侧边栏里看。 */
-export function createFramePress({ icons, runtime, currentKey, findMainVideo, confirmed, gone, onGone, lang }: FramePressDeps): () => Promise<void> {
+/** 回点图标时要做的事：页面上看得出的拒绝就地提示，不发；其余只请卡片显示确认。 */
+export function createFramePress({ icons, runtime, currentKey, findMainVideo, confirmed, gone, onGone, lang, revealCard }: FramePressDeps): () => Promise<void> {
   let busy = false;
   const icon = (): ReturnType<HoverIcons["icon"]> => icons.icon(INJECTED.frameButton);
   const text = (): FrameIconText => frameIconText(lang());
@@ -111,17 +105,18 @@ export function createFramePress({ icons, runtime, currentKey, findMainVideo, co
     if (main.status === "ad") return refuse("AD_PLAYING");
     if (!confirmed()) return refuse("VIDEO_CHANGED");
     busy = true;
-    icon()?.flash(text().sending, 0);
     try {
       const reply = await runtime.send("frame.explainHere", { video });
       if (gone()) return onGone();
       if (!reply.ok) {
         icon()?.setTitle(describe(reply.code, reply.detail, lang()));
-        icon()?.flash(reply.code === "FRAME_RATE_LIMITED" ? text().tooMany : text().notSent);
+        icon()?.flash(reply.code === "CARD_DISABLED" ? text().disabled : text().notSent);
         return;
       }
-      icon()?.setTitle(reply.value.opened ? text().title : text().panelHint);
-      icon()?.flash(reply.value.opened ? text().inPanel : text().clickIcon);
+      if (currentKey() !== video) return refuse("VIDEO_CHANGED");
+      icon()?.setTitle(text().title);
+      icon()?.flash(text().confirm);
+      revealCard?.();
     } finally {
       busy = false;
     }

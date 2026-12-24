@@ -82,7 +82,9 @@ export type Broadcast =
   | { readonly type: "auto.changed"; readonly paused: AutoPauseReason | null }
   /** 要用户另外授权的站（YouTube）授权有了变化：撤权时那个站上的内容脚本整套撤下，侧边栏重新认当前页。 */
   | { readonly type: "site.changed"; readonly platform: Platform; readonly enabled: boolean }
-  /** 解释当前画面：这个标签页的解释有了变化，侧边栏按标签页重读（只在构建开关打开时发）。 */
+  /** 播放器图标只让本标签页、本片的卡片打开确认。 */
+  | { readonly type: "frame.requested"; readonly tabId: number; readonly video: VideoKey }
+  /** 解释有了变化，卡片和侧边栏按标签页重读。 */
   | { readonly type: "frame.changed"; readonly tabId: number };
 
 export type BroadcastType = Broadcast["type"];
