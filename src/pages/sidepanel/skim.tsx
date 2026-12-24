@@ -14,7 +14,7 @@ import { keyChapterStarts } from "../../core/ai/verdict.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
 import { overviewWasShortened, type LearningAnalysis } from "../../core/notes/records.ts";
 import { partialChapters } from "../shared/ui/chapters.ts";
-import { breaksToShow, lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
+import { breaksToShow, chapterTranscript, lineBreaks, splitRuns } from "../../core/transcript/lines.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { TranscriptSegment } from "../../core/transcript/segment.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
@@ -111,7 +111,7 @@ function Chapters({
   partial,
   matching,
   videoTitle,
-  segments,
+  segments: source,
   cues,
   totalSec,
 }: {
@@ -125,6 +125,7 @@ function Chapters({
   readonly cues: readonly CueView[];
   readonly totalSec: number | undefined;
 }) {
+  const segments = useMemo(() => matching ? chapterTranscript(source, cues, analysis.chapters) : source, [source, cues, analysis, matching]);
   const breaks = useMemo(() => lineBreaks(segments, cues), [segments, cues]);
   const [expanded, setExpanded] = useState<readonly number[]>([]);
   const [opened, setOpened] = useState<{ time: ReadingTime; items: readonly number[] }>({ time: 0, items: [] });

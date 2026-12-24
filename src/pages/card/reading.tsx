@@ -3,6 +3,7 @@ import { useMemo } from "preact/hooks";
 import { groupQuotesIntoChapters, type QuotePart } from "../../core/ai/chunking.ts";
 import { keyChapterStarts } from "../../core/ai/verdict.ts";
 import type { LearningAnalysis } from "../../core/notes/records.ts";
+import { chapterTranscript } from "../../core/transcript/lines.ts";
 import { formatDuration } from "../../core/transcript/seconds.ts";
 import type { TranscriptSegment } from "../../core/transcript/segment.ts";
 import { trimmedOrEmpty } from "../../shared/guards.ts";
@@ -67,7 +68,11 @@ export function CardReading({ analysis, context, partial, current, onSeek, onSou
   const t = readingText();
   const source = reader?.transcript.value;
   const matched = !!source && !source.subtitleMismatch && !partial && !!basis && source.transcript.ref.fingerprint === basis;
-  const segments = matched ? source.transcript.segments : EMPTY;
+  const segments = useMemo(() => {
+    if (!matched) return EMPTY;
+    const { segments, cues } = source.transcript;
+    return chapterTranscript(segments, cues, analysis.chapters);
+  }, [matched, source, analysis]);
   const starts = useMemo(() => keyChapterStarts(analysis), [analysis]);
   const { entries, groups, orphans } = useMemo(() => {
     const topics = chaptersInOrder(analysis).map((row) => ({

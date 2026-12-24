@@ -3,7 +3,7 @@ import { RATINGS_HANT } from "./ratings-text-hant.ts";
 import { byLang } from "./ui-lang.ts";
 
 const ZH = {
-  rate: "评分",
+  rate: "我来评",
   mine: "我的评分",
   count: (n: number) => `已评 ${n} 个视频。`,
   clear: "清空个人评分",
@@ -34,7 +34,7 @@ const ZH = {
 export type RatingsText = typeof ZH;
 
 const EN: RatingsText = {
-  rate: "Rate",
+  rate: "Rate video",
   mine: "My rating",
   count: (n) => `You’ve rated ${n} ${n === 1 ? "video" : "videos"}.`,
   clear: "Clear my ratings",

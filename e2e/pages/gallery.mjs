@@ -83,7 +83,7 @@ test("组件样张：每种星数配短词，读屏只读一次星数和短词�
     const stars = 5 - index;
     assert.deepEqual(verdict.marks, stars > 0 ? [1, 2, 3, 4, 5].map((n) => n <= stars ? "currentColor" : "none") : []);
     assert.equal(verdict.hidden, stars > 0 ? "true" : null);
-    assert.equal(verdict.spoken, stars > 0 ? `${stars} 星，满分 5 星，${expected[index]}` : null);
+    assert.equal(verdict.spoken, stars > 0 ? `回看价值 ${stars} 星，满分 5 星，${expected[index]}` : null);
   }
   assert.ok(state.verdicts.every((verdict) => verdict.label === "核心结论"));
   assert.deepEqual(
@@ -107,7 +107,7 @@ test("组件样张：三套主题显示判断星和重点章节", async ({ open 
           stars: [...document.querySelectorAll("#verdicts .verdict-stars")].filter(shown).map((svg) => ({
             height: svg.getBoundingClientRect().height,
             width: svg.getBoundingClientRect().width,
-            fontSize: parseFloat(getComputedStyle(svg.parentElement.querySelector(".verdict-name")).fontSize),
+            fontSize: parseFloat(getComputedStyle(svg.closest(".verdict-label").querySelector(".verdict-name")).fontSize),
           })),
           total: shown(document.querySelector("#rail-key .chapters-total")) ? document.querySelector("#rail-key .chapters-total").textContent : null,
           rows: [...document.querySelectorAll("#rail-key .chapter")].map((row) => ({

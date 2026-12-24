@@ -18,7 +18,7 @@ export const SHARED_EN: SharedText = {
     empty: "No matching chapters",
     all: (count) => `All (${count})`,
     highlights: (count) => `Key (${count})`,
-    watchTime: (minutes, seconds) => minutes === 0 ? `${seconds}s of video` : seconds === 0 ? `${minutes}m of video` : `${minutes}m ${seconds}s of video`,
+    watchTime: (minutes, seconds) => minutes === 0 ? `${seconds}s total` : seconds === 0 ? `${minutes}m total` : `${minutes}m ${seconds}s total`,
     footage: (time) => `Key chapters cover ${time} of the video`,
     digest: "Summaries",
     titles: "Titles only",
@@ -29,6 +29,7 @@ export const SHARED_EN: SharedText = {
   },
 
   verdict: {
+    rewatch: "Rewatch value",
     why: "Why this rating?",
     criteria: {
       detail: ["Extra detail", "Little", "Examples", "Full process"],
@@ -37,7 +38,7 @@ export const SHARED_EN: SharedText = {
       spread: ["Worth revisiting", "One or two parts", "Several parts", "Throughout"],
     },
     evidenceNote: "Based on the material provided. Claims haven’t been independently verified.",
-    stars: (stars: number, name: string) => `${stars} out of 5 stars, ${name}`,
+    stars: (stars: number, name: string) => `Rewatch value: ${stars} out of 5 stars, ${name}`,
     label: "Key takeaway",
     stale: "Based on old subtitles",
     incomplete: "Incomplete",

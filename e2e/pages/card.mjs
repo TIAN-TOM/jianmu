@@ -313,7 +313,7 @@ test("卡片：收起的一行优先写当前章，位置不明时写摘要，�
   // 有结论、也知道播到哪：当前章之后写星级；很长，截断成一行，卡片不变高；箭头仍然在卡片里。
   const glance = await read("#collapsed-glance");
   assert.equal(glance.verdict, "★3");
-  assert.equal(glance.ratingText, "3 星，满分 5 星，按章回看");
+  assert.equal(glance.ratingText, "回看价值 3 星，满分 5 星，按章回看");
   assert.match(glance.glance, /^11\/16 样例章节 11：/);
   assert.equal(glance.cut, true, "放不下的章节名截断");
   assert.equal(glance.height, CARD_HEIGHT.initial);
@@ -615,23 +615,24 @@ test("卡片：结论带着评论区时，口碑那一行默认收着、点开�
     expanded: document.querySelector("#card-overview .comment-fold-head")?.getAttribute("aria-expanded") ?? null,
     points: [...document.querySelectorAll("#card-comment-points .comment-point-text")].map((node) => node.textContent),
   }))()`);
-  assert.deepEqual(await read(), { line: "已读 17 条评论 有争议 样例评论区的一句话", expanded: "false", points: [] });
+  assert.deepEqual(await read(), { line: "已读 17 条评论 有争议", expanded: "false", points: [] });
   await page.evaluate(`(document.querySelector("#card-overview .comment-fold-head").click(), true)`);
   await page.waitFor("点开露出要点", `document.querySelectorAll("#card-comment-points .comment-point-text").length === 2`);
   assert.equal((await read()).expanded, "true");
+  assert.equal(await page.evaluate('document.querySelector("#card-comment-points .comment-line-text").innerText'), "样例评论区的一句话");
   assert.deepEqual(await page.evaluate(`[...document.querySelectorAll(".comment-point summary")].map(node => node.querySelector(".comment-count")?.textContent ?? null)`), [null, "2 条评论"]);
   await page.evaluate(`(document.querySelector("#card-comment-points .comment-point summary").click(), true)`);
   await page.waitFor("要点点开露出原评论", `document.querySelector("#card-comment-points .comment-quote-text")?.textContent === "样例原评论一"`);
   assert.equal(await page.evaluate(`document.querySelector("#card-comment-points .comment-quote-meta")?.textContent ?? ""`), "置顶 · 赞 120");
 });
 
-test("卡片：评论少时仍显示读取条数，旧记录不猜数量，没读到时省去整行。只有有要点的行能点开", async ({ open }) => {
+test("卡片：评论少时仍显示读取条数，旧记录不猜数量，没读到时省去整行。有短评或要点的行能点开", async ({ open }) => {
   for (const [hash, visible, clickable] of [
     ["", false, false],
     ["#comments-few-legacy-only", false, false],
     ["#comments-few-only", true, false],
     ["#comments-filtered-only", true, false],
-    ["#comments-only", true, false],
+    ["#comments-only", true, true],
     ["#comments-few", true, true],
     ["#comments", true, true],
   ]) {
@@ -642,6 +643,7 @@ test("卡片：评论少时仍显示读取条数，旧记录不猜数量，没�
       return [Boolean(line), Boolean(button), Boolean(document.querySelector("#card-overview .card-chevron"))];
     })()`);
     assert.deepEqual(row, [visible, clickable, clickable], hash);
+    if (hash === "#comments-few") assert.equal(await page.evaluate("document.querySelector('.comment-fold-head').innerText.trim()"), "已读 2 条评论");
     if (hash === "#comments-few-only") assert.equal(await page.evaluate("document.querySelector('.comment-line').textContent"), "已读 2 条评论");
     if (hash === "#comments-filtered-only") assert.equal(await page.evaluate("document.querySelector('.comment-line').textContent"), "已读 17 条评论", "过滤后不足三条不代表读到的少");
   }
@@ -964,11 +966,11 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
     });
     const glance = await open(`${SAMPLE}#collapsed-glance`);
     assert.equal(await glance.evaluate(`document.querySelector(".card-score").textContent`), "★3");
-    assert.equal(await glance.evaluate(`document.querySelector(".card-score").getAttribute("aria-label")`), "3 out of 5 stars, Revisit key moments");
+    assert.equal(await glance.evaluate(`document.querySelector(".card-score").getAttribute("aria-label")`), "Rewatch value: 3 out of 5 stars, Revisit key moments");
     assert.equal(await glance.evaluate('document.getElementById("card-panel") === null'), true);
 
     const comments = await open(`${SAMPLE}#comments`);
-    assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("17 comments read Divided "));
+    assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("17 comments read Divided"));
 
     const flagged = await open(`${SAMPLE}#comments-errors`);
     await flagged.setWidth(NARROWEST, CARD_HEIGHT.max);
@@ -998,7 +1000,7 @@ test("卡片：语言选 English 以后，打开的卡片第一帧就是英文�
       sections: ["概览", "字幕", "问答", "笔记"],
       toggle: "收起总结卡片",
     });
-    await glance.waitFor("收起的一行换回中文", `document.querySelector(".card-score").getAttribute("aria-label") === "3 星，满分 5 星，按章回看"`);
+    await glance.waitFor("收起的一行换回中文", `document.querySelector(".card-score").getAttribute("aria-label") === "回看价值 3 星，满分 5 星，按章回看"`);
   } finally {
     await setLanguage(options, "zh");
   }
@@ -1169,11 +1171,11 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
     assert.match(await page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue("--font-sans")`), /PingFang TC/);
     const glance = await open(`${SAMPLE}#collapsed-glance`);
     assert.equal(await glance.evaluate(`document.querySelector(".card-score").textContent`), "★3");
-    assert.equal(await glance.evaluate(`document.querySelector(".card-score").getAttribute("aria-label")`), `3 星，滿分 5 星，${verdictName(3, "zh-Hant")}`);
+    assert.equal(await glance.evaluate(`document.querySelector(".card-score").getAttribute("aria-label")`), `回看價值 3 星，滿分 5 星，${verdictName(3, "zh-Hant")}`);
     assert.deepEqual(simplifiedIn(await glance.evaluate(`document.getElementById("card-toggle").title`)), []);
 
     const comments = await open(`${SAMPLE}#comments`);
-    assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("已讀 17 則留言 有爭議 "));
+    assert.ok((await comments.evaluate(`document.querySelector(".card-comment-line").textContent`)).startsWith("已讀 17 則留言 有爭議"));
 
     const failed = await open(`${SAMPLE}#load-failed`);
     const limited = describe("RATE_LIMITED", undefined, "zh-Hant");
@@ -1187,7 +1189,7 @@ test("卡片：语言选繁体以后，打开的卡片第一帧就是繁体、<h
     await setLanguage(options, "zh");
     await page.waitFor("卡片换回简体", `document.documentElement.lang === "zh-CN"`);
     assert.equal(await page.evaluate(`document.querySelector(".card-name")?.textContent`), "简幕");
-    await glance.waitFor("收起的一行换回简体", `document.querySelector(".card-score").getAttribute("aria-label") === "3 星，满分 5 星，按章回看"`);
+    await glance.waitFor("收起的一行换回简体", `document.querySelector(".card-score").getAttribute("aria-label") === "回看价值 3 星，满分 5 星，按章回看"`);
   } finally {
     await setLanguage(options, "zh");
   }
@@ -1520,4 +1522,31 @@ test("卡片：十分钟档展开章节时保留本机字幕摘录、时间和�
   assert.equal((await excerpts(quote)).length, 1);
   await page.click(line + " .card-excerpt .reader-button:last-child");
   await page.waitFor("时间和正文进入笔记", 'document.querySelector(".card-notes-input")?.value.includes("检查头部") && document.querySelector(".card-notes-position")?.innerText.includes("0:12")');
+});
+
+test("卡片：章节工具和高亮首行保持间距，换行和筛选后也不相贴", async ({ open }) => {
+  const page = await open(`${SAMPLE}?reading=timed&personal=yes&verdict=2#follow`);
+  await page.setReducedMotion(true);
+  await page.waitFor("可筛选章节", '!!document.querySelector(".chapter-range")');
+  const check = async () => {
+    const gap = await page.evaluate(`(() => {
+      const head = document.querySelector(".chapters-head").getBoundingClientRect();
+      const first = document.querySelector(".chapter-list .chapter").getBoundingClientRect();
+      return first.top - head.bottom;
+    })()`);
+    assert.ok(gap >= 6, `工具栏和首章只隔了 ${gap}px`);
+    assert.equal(await page.overflowsX(), false);
+  };
+  for (const [width, scale, accentTheme] of [[411, 100, "marker"], [300, 125, "timecode"], [360, 100, "band"]]) {
+    await page.setWidth(width, CARD_HEIGHT.max);
+    await page.setAppearance({ accentTheme, themeMode: "light", uiFontScale: scale });
+    await page.evaluate("window.playChapter(0)");
+    await page.waitFor("第一章高亮", '!!document.querySelector(".chapter-list .chapter:first-child[aria-current]")');
+    await check();
+    await page.click(".chapter-key-filter");
+    await page.evaluate("window.playChapter(1)");
+    await page.waitFor("第一处重点高亮", 'document.querySelector(".chapter-list .chapter:first-child[aria-current]")?.dataset.index === "1"');
+    await check();
+    await page.click(".chapter-all-filter");
+  }
 });

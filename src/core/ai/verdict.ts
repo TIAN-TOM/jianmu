@@ -268,14 +268,7 @@ export interface Verdict {
   comments?: CommentView;
 }
 
-/** 重点章节最多几个。 */
-export const KEY_CHAPTERS_MAX = 3;
-
-/**
- * 重点章节的本机校验：每一项规范成整秒，和现有章节的起始秒精确对上才留；
- * 去重，最多三个，允许第 0 秒，按时间先后排。缺字段、格式错、对不上的只是丢掉，不连累结论。
- * 超过三个时留模型先给的那几个。
- */
+/** 只保留有对应章节的整秒起点。上限沿用写结论时能看到的章节数，不按固定名额截断成套步骤。 */
 export function validKeyStarts(raw: unknown, chapterStarts: readonly unknown[] | null | undefined): number[] {
   if (!Array.isArray(raw)) return [];
   const items: readonly unknown[] = raw;
@@ -284,14 +277,13 @@ export function validKeyStarts(raw: unknown, chapterStarts: readonly unknown[] |
       .map((start) => startSecondsOf(start))
       .filter((start): start is number => start !== null),
   );
-  const kept: number[] = [];
+  const kept = new Set<number>();
   for (const item of items) {
-    if (kept.length >= KEY_CHAPTERS_MAX) break;
+    if (kept.size >= known.size || kept.size >= REQUEST_LIMITS.chapters) break;
     const start = startSecondsOf(item);
-    if (start === null || !known.has(start) || kept.includes(start)) continue;
-    kept.push(start);
+    if (start !== null && known.has(start)) kept.add(start);
   }
-  return kept.sort((a, b) => a - b);
+  return [...kept].sort((a, b) => a - b);
 }
 
 interface KeyedAnalysis {
@@ -346,8 +338,7 @@ export interface VerdictCheck {
 }
 
 /**
- * 各字段按字符截断的上限，比提示词要求的长度留出余量。简体、繁体按提示词的 80 字、50 字算；
- * 英文按 50 词、30 词算，一个词连空格六七个字符，同样留一倍多的余量，免得截成半句。
+ * 按字符限制异常长的输出。给提示词要求的篇幅留出余量，英文还需计入空格和长词。
  */
 export const VERDICT_CLIP: Readonly<Record<OutputLang, { readonly summary: number; readonly value: number; readonly reason: number }>> = Object.freeze({
   zh: Object.freeze({ summary: 200, value: 120, reason: 120 }),

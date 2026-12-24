@@ -16,8 +16,8 @@ export const SHARED_HANT: SharedText = {
     found: (count, total) => `共 ${total} 章，找到 ${count} 章`,
     empty: "沒有符合的章節",
     all: (count) => `全部 ${count}`,
-    highlights: (count) => `重點 ${count}`,
-    watchTime: (minutes, seconds) => minutes === 0 ? `原片 ${seconds} 秒` : seconds === 0 ? `原片 ${minutes} 分鐘` : `原片 ${minutes}分${seconds}秒`,
+    highlights: (count) => `重點 ${count} 章`,
+    watchTime: (minutes, seconds) => minutes === 0 ? `共 ${seconds} 秒` : seconds === 0 ? `共 ${minutes} 分鐘` : `共 ${minutes}分${seconds}秒`,
     footage: (time) => `重點章節在原片中共 ${time}`,
     digest: "展開摘要",
     titles: "收合摘要",
@@ -28,6 +28,7 @@ export const SHARED_HANT: SharedText = {
   },
 
   verdict: {
+    rewatch: "回看價值",
     why: "評分依據",
     criteria: {
       detail: ["原片補充", "很少", "有例子", "有完整過程"],
@@ -36,7 +37,7 @@ export const SHARED_HANT: SharedText = {
       spread: ["回看範圍", "集中在一兩處", "分布在幾段", "貫穿全片"],
     },
     evidenceNote: "評分只依據現有資料，相關說法未經獨立查證。",
-    stars: (stars: number, name: string) => `${stars} 星，滿分 5 星，${name}`,
+    stars: (stars: number, name: string) => `回看價值 ${stars} 星，滿分 5 星，${name}`,
     label: "核心結論",
     stale: "根據舊字幕",
     incomplete: "不完整",

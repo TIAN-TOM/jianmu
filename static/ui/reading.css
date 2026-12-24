@@ -68,6 +68,14 @@
   flex-wrap: wrap;
 }
 
+.verdict-score {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
 .verdict-name {
   flex: 1 1 min-content;
 }
@@ -200,12 +208,18 @@
   font-weight: var(--fw-medium);
 }
 
+/* 工具栏内部的 gap 管不到下面的目录。标题和筛选工具共用这一道间距。 */
 .chapters-head {
+  margin-block-end: var(--space-2);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1) var(--space-2);
   flex-wrap: wrap;
+}
+
+.chapters-head .section-title {
+  margin-bottom: 0;
 }
 
 .chapter-range {

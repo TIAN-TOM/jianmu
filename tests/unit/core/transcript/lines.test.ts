@@ -2,7 +2,7 @@
 // 一行原始字幕被切进两段、对不上的字幕都处理得住。段落本身（分段规则）不变。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { breaksToShow, hasPunctuation, lineBreaks, splitRuns, timedLines } from "../../../../src/core/transcript/lines.ts";
+import { breaksToShow, chapterLines, chapterTranscript, hasPunctuation, lineBreaks, splitRuns, timedLines } from "../../../../src/core/transcript/lines.ts";
 import { groupTranscriptEntries } from "../../../../src/core/transcript/segment.ts";
 
 const cue = (start: number, text: string) => ({ start, duration: 2, text });
@@ -89,4 +89,26 @@ test("搜索高亮切出来的片段按断处再切：高亮跨过断处时两�
   ]);
   assert.deepEqual(splitRuns(runs, []), [runs]);
   assert.deepEqual(splitRuns([{ text: "甲乙" }, { text: "丙" }], [2]), [[{ text: "甲乙" }], [{ text: "丙" }]], "断处正好在片段交界");
+});
+
+test("生成时只用对齐的行首，读原文时只拆跨章段落，保留整份原字幕", () => {
+  const cues = [cue(0.3, "上章"), cue(0.7, "结尾"), cue(4.5, "新题"), cue(8, "做法")];
+  const segments = groupTranscriptEntries(cues);
+  assert.equal(segments.length, 1);
+  const before = structuredClone(segments);
+  const rows = segments.flatMap(chapterLines(segments, cues));
+  assert.deepEqual(rows.map(s => [s.start, s.text]), [[0.3, "上章结尾"], [4.5, "新题"], [8, "做法"]]);
+  const reading = chapterTranscript(segments, cues, [{ timestampSeconds: 0 }, { timestampSeconds: 4 }]);
+  assert.deepEqual(reading.map(s => [s.start, s.text]), [[0.3, "上章结尾"], [4.5, "新题做法"]]);
+  assert.equal(new Set(reading.map(s => s.id)).size, 2);
+  assert.deepEqual(segments, before);
+  assert.equal(chapterTranscript(segments, cues, [{ timestampSeconds: 0 }]), segments);
+  assert.deepEqual(segments.flatMap(chapterLines(segments, cues, undefined, 4)), segments);
+});
+
+test("缺少原字幕、文字错版或时序错误时沿用段首，不能凭字数猜时间", () => {
+  const segments = groupTranscriptEntries([cue(0, "First"), cue(4, "another topic")]);
+  for (const cues of [[], [cue(0, "First"), cue(4, "other")], [cue(9, "First"), cue(2, "another topic")]]) {
+    assert.deepEqual(segments.flatMap(chapterLines(segments, cues)), segments);
+  }
 });
