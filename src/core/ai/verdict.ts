@@ -1,6 +1,7 @@
 // 核心结论：观看星级、给模型的输入和结果校验。
 import { inLang, type OutputLang } from "../output-lang.ts";
 import { overviewWasShortened, type LearningAnalysis } from "../notes/records.ts";
+import { isCoreRole, type CoreRole } from "./evidence.ts";
 import { unmatchedQuantity } from "./quantities.ts";
 import { exceedsLimits, REQUEST_LIMITS } from "./coverage.ts";
 import { storedCommentView, type CommentView } from "./comments.ts";
@@ -138,6 +139,7 @@ function describeCoverage({ failures, truncated, selection }: Coverage): string 
 }
 
 interface VerdictChapter {
+  readonly role?: CoreRole | undefined;
   readonly timestamp?: string;
   readonly title?: string;
   readonly summary?: string;
@@ -168,7 +170,8 @@ export function verdictInputs(
   const chaptersText = chapters
     .map((chapter) => {
       const summary = inline(chapter?.summary);
-      return `[${inline(chapter?.timestamp)}] ${inline(chapter?.title)}${summary ? `：${summary}` : ""}`;
+      const mark = isCoreRole(chapter?.role) ? "【主线】" : "";
+      return `[${inline(chapter?.timestamp)}] ${mark}${inline(chapter?.title)}${summary ? `：${summary}` : ""}`;
     })
     .join("\n");
   const quotesText = quotes

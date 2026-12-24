@@ -103,6 +103,7 @@ test("schema 描述对象整棵冻结，请求层顺手改了也影响不到别�
 
 test("普通和带评论的结论用同一套评分依据，不支持的字段和分档不能混入", () => {
   for (const descriptor of [SCHEMAS.VERDICT, VERDICT_WITH_COMMENTS]) {
+    assert.deepEqual(Object.keys(descriptor.schema.properties).slice(0, 3), ["keyChapters", "summary", "value"]);
     const criteria = descriptor.schema.properties.criteria;
     assert.ok(criteria);
     assertPortable(criteria, descriptor.name);
@@ -160,7 +161,7 @@ test("schema 拒绝提示词之外的形状：缺字段、多字段、自创档�
   );
 });
 
-// 名字和字段顺序原样进请求：结构化输出按字段顺序生成，先写摘要再下判断；名字出现在 OpenAI 的请求里。
+// 名字和字段顺序原样进请求：结构化输出按字段顺序生成，先选重点再写摘要和判断；名字出现在 OpenAI 的请求里。
 // 只比 deepEqual 拦不住换顺序，这里比序列化后的文字。
 test("五份输出结构的名字、字段和顺序逐字节固定", () => {
   const text = { type: "string" };
@@ -177,8 +178,8 @@ test("五份输出结构的名字、字段和顺序逐字节固定", () => {
               type: "array",
               items: {
                 type: "object",
-                properties: { start: text, title: text, summary: text },
-                required: ["start", "title", "summary"],
+                properties: { start: text, role: { type: "string", enum: ["step", "principle", "other"] }, title: text, summary: text },
+                required: ["start", "role", "title", "summary"],
                 additionalProperties: false,
               },
             },
@@ -205,9 +206,9 @@ test("五份输出结构的名字、字段和顺序逐字节固定", () => {
         schema: {
           type: "object",
           properties: {
+            keyChapters: { type: "array", items: text },
             summary: text,
             value: text,
-            keyChapters: { type: "array", items: text },
             criteria: {
               type: "object",
               properties: {
@@ -223,7 +224,7 @@ test("五份输出结构的名字、字段和顺序逐字节固定", () => {
             verdict: { anyOf: [{ type: "integer", enum: [5, 4, 3, 2, 1] }, { type: "string", enum: ["信息不足"] }] },
             translatedTitle: text,
           },
-          required: ["summary", "value", "keyChapters", "criteria", "reason", "verdict", "translatedTitle"],
+          required: ["keyChapters", "summary", "value", "criteria", "reason", "verdict", "translatedTitle"],
           additionalProperties: false,
         },
       },

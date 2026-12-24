@@ -3,12 +3,12 @@
 import { readingFocus, readingProfile } from "../../../core/ai/video-reading.ts";
 import type { CommentMaterial } from "../../../core/ai/comments.ts";
 import { exceedsLimits, REQUEST_LIMITS } from "../../../core/ai/coverage.ts";
-import { selectEvidence } from "../../../core/ai/evidence.ts";
+import { isCoreRole, selectEvidence } from "../../../core/ai/evidence.ts";
 import { parseLooseJson } from "../../../core/ai/parse.ts";
 import { localizePrompt, type PromptVariables } from "../../../core/ai/prompt.ts";
 import { VERDICT } from "../../../core/ai/schemas.ts";
 import { taskCanceledError, throwIfTaskCanceled } from "../../../core/ai/transport/index.ts";
-import { validateVerdict, verdictInputs, type CoverageGap, type Verdict, type VerdictAnalysis } from "../../../core/ai/verdict.ts";
+import { validKeyStarts, validateVerdict, verdictInputs, type CoverageGap, type Verdict, type VerdictAnalysis } from "../../../core/ai/verdict.ts";
 import type { Limiter } from "../../../core/concurrency.ts";
 import { overviewWasShortened, type LearningAnalysis } from "../../../core/notes/records.ts";
 import type { OutputLang } from "../../../core/output-lang.ts";
@@ -120,7 +120,12 @@ export type VerdictOutcome = { readonly verdict: VerdictResult } | { readonly ca
 /** 存着的概览里只取结论要喂的几样：章节的时间、标题、摘要，金句的时间和原话。 */
 export function verdictMaterial(analysis: LearningAnalysis): VerdictAnalysis {
   return {
-    chapters: (analysis.chapters ?? []).map((chapter) => ({ timestamp: stringOrEmpty(chapter.timestamp), title: stringOrEmpty(chapter.title), summary: stringOrEmpty(chapter.summary) })),
+    chapters: (analysis.chapters ?? []).map(chapter => ({
+      role: chapter.role,
+      timestamp: stringOrEmpty(chapter.timestamp),
+      title: stringOrEmpty(chapter.title),
+      summary: stringOrEmpty(chapter.summary),
+    })),
     keyQuotes: (analysis.keyQuotes ?? []).map((quote) => ({ timestamp: stringOrEmpty(quote.timestamp), quote: stringOrEmpty(quote.quote) })),
   };
 }
@@ -138,7 +143,7 @@ export async function concludeOverview(
     const chapters = selectEvidence(analysis.chapters ?? [], REQUEST_LIMITS.chapters);
     const keyQuotes = selectEvidence(analysis.keyQuotes ?? [], REQUEST_LIMITS.keyQuotes);
     const selection = exceedsLimits(analysis, REQUEST_LIMITS)
-      ? `按时间顺序从 ${analysis.chapters?.length ?? 0} 章和 ${analysis.keyQuotes?.length ?? 0} 条金句中选取 ${chapters.length} 章和 ${keyQuotes.length} 条金句。保留首尾，优先纳入明确的更正和适用条件。只根据列出的材料归纳，不推断未选取的部分。`
+      ? `按时间顺序从 ${analysis.chapters?.length ?? 0} 章和 ${analysis.keyQuotes?.length ?? 0} 条金句中选取 ${chapters.length} 章和 ${keyQuotes.length} 条金句。保留首尾，优先纳入更正、适用条件和主线步骤。只根据列出的材料归纳，不推断未选取的部分。`
       : "";
     const inputs = verdictInputs(verdictMaterial({ chapters, keyQuotes }), {
       failures, truncated: analysis.truncatedRanges,
@@ -149,7 +154,12 @@ export async function concludeOverview(
     const incomplete = failures.length > 0 || overviewWasShortened(analysis);
     const headings = (analysis.chapters ?? []).map((chapter) => stringOrEmpty(chapter.title));
     const verdict = await requestVerdict(deps, { variables, title: stage.title, signal: stage.signal, incomplete, chapterStarts, headings, comments: stage.comments });
-    return verdict ? { verdict } : { failed: true };
+    if (!verdict) return { failed: true };
+    // 只补齐实际送入汇总的主线章节。不靠标题编号猜测，也不改官方提纲或旧概览。
+    const core = chapters.filter(chapter => isCoreRole(chapter.role)).map(chapter => chapter.timestampSeconds);
+    if (!core.length) return { verdict };
+    const keyStarts = validKeyStarts([...core, ...(verdict.keyStarts ?? [])], chapterStarts);
+    return { verdict: { ...verdict, keyStarts } };
   } catch (error) {
     if ((error as { readonly code?: unknown } | null)?.code === "TASK_CANCELED" || stage.signal.aborted) return { canceled: true };
     deps.log.error("核心结论生成失败", errorLabel(error));

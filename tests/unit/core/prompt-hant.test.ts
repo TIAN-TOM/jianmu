@@ -26,6 +26,17 @@ function sectionsIn(file: string, lang: "zh" | "zh-Hant" | "en", headings: reado
   return Object.fromEntries(headings.map((heading) => [heading, extractPromptSection(localized, heading, {})]));
 }
 
+test("中文分章和汇总都要改写字幕语序，有正例，英文输出不套用中文例句", () => {
+  for (const file of ["skim/chapters.md", "skim/verdict.md", "skim/verdict-comments.md"]) {
+    const text = read(file);
+    const zh = langVariables(text, "zh").writingRule;
+    const hant = langVariables(text, "zh-Hant").writingRule;
+    assert.match(zh ?? "", /连上/);
+    assert.match(hant ?? "", /連上/);
+    assert.doesNotMatch(localizePrompt(text, "en").split("## 中文规则")[0]!, /连上|連上/);
+  }
+});
+
 test("有无评论、三种输出语言都先选阅读重点，独立于回看评分", () => {
   for (const file of ["skim/verdict.md", "skim/verdict-comments.md"]) {
     for (const lang of ["zh", "zh-Hant", "en"] as const) {
@@ -40,6 +51,8 @@ test("有无评论、三种输出语言都先选阅读重点，独立于回看�
       assert.match(system, /怎么做、如何检验/);
       assert.match(system, /能照着做的实例/);
       assert.match(rule, /官方提纲时给空数组/);
+      assert.ok(system.indexOf(rule) < system.indexOf("summary："));
+      assert.match(system, /逐项核对【主线】/);
       assert.ok(system.indexOf(rule) < system.indexOf("criteria "));
     }
   }

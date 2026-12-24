@@ -1464,3 +1464,41 @@ test("「尽量整份」补失败块又是块太大：报块太大、提示换�
   assert.equal(codeOf(await h.retry().result), "WHOLE_CHUNK_TOO_BIG");
   assert.deepEqual(await h.record(), before, "存着的概览原样留着");
 });
+
+test("分章确认的必要步骤和并列原则在汇总漏选时仍保留，示范和无关编号不自动入选", async () => {
+  for (const role of ["step", "principle"]) {
+    const titles = ["第一场访谈", "先测量窗框", "算出余量", "标出裁切线", "裁下布料", "样品对比", "第二场访谈"];
+    const h = overviewHarness({
+      segments: titles.map((text, i) => ({ id: String(i), start: i * 20, text, texts: [text] })),
+      respond: ({ isVerdict }) => isVerdict ? keyedVerdict(["0:20", "1:00", "1:20", "1:40", "9:59"])
+        : { text: JSON.stringify({ chapters: titles.map((title, i) => ({
+          title, start: formatTimestamp(i * 20), summary: title + "。", role: i === 0 ? "unknown" : i <= 4 ? role : "other",
+        })) }) },
+    });
+    const { analysis } = value(await h.generate().result);
+    assert.deepEqual(analysis.verdict?.keyStarts, [20, 40, 60, 80, 100]);
+    assert.equal(h.chunkAsks().length, 1);
+    assert.equal(h.verdictAsks().length, 1);
+    assert.ok(h.verdictAsks()[0]!.user.includes("[0:40] 【主线】算出余量"));
+    assert.deepEqual(checkOverview(await h.record())?.analysis.verdict?.keyStarts, [20, 40, 60, 80, 100]);
+  }
+});
+
+test("跨块的必要步骤不会被空重点覆盖，也不把无效时间和伪造的角色带进来", async () => {
+  const h = overviewHarness({
+    segments: [0, 30, 60, 90].map((start, i) => ({ start, id: String(i), text: "一段样例", texts: ["一段样例"] })),
+    chunkOptions: { maxChars: 4, singleChars: 0 },
+    respond: ({ isVerdict, user }) => {
+      if (isVerdict) return keyedVerdict([]);
+      const start = Number(/minTimestampSeconds=(\d+)/.exec(user)?.[1]);
+      return { text: JSON.stringify({ chapters: [
+        { title: "第" + start + "章", start: formatTimestamp(start), role: start < 60 ? "step" : ["step"] },
+        { title: "假时间", start: "3:59", role: "principle" },
+      ] }) };
+    },
+  });
+  const { analysis } = value(await h.generate().result);
+  assert.equal(h.chunkAsks().length, 4);
+  assert.equal(analysis.verdict?.incomplete, true);
+  assert.deepEqual(analysis.verdict?.keyStarts, [0, 30]);
+});

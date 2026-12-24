@@ -12,9 +12,9 @@ export const VERDICT_WITH_COMMENTS: ResponseSchema = {
   schema: {
     type: "object",
     properties: {
+      keyChapters: { type: "array", items: text },
       summary: text,
       value: text,
-      keyChapters: { type: "array", items: text },
       criteria: CRITERIA_SCHEMA,
       reason: text,
       verdict: { anyOf: [{ type: "integer", enum: VERDICT_STARS }, { type: "string", enum: ["信息不足"] }] },
@@ -37,7 +37,7 @@ export const VERDICT_WITH_COMMENTS: ResponseSchema = {
         additionalProperties: false,
       },
     },
-    required: ["summary", "value", "keyChapters", "criteria", "reason", "verdict", "translatedTitle", "comments"],
+    required: ["keyChapters", "summary", "value", "criteria", "reason", "verdict", "translatedTitle", "comments"],
     additionalProperties: false,
   },
 };
