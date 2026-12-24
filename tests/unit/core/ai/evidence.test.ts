@@ -145,3 +145,13 @@ test("核对中英文数量级和百分点，单位不同的数字不能充当�
   assert.equal(unmatchedQuantity(lesson("下降 8 个百分点", "8 percentage points")), "");
   assert.equal(unmatchedQuantity(lesson("4 万公斤", "4 亿人")), "");
 });
+
+test("长目录取材为成套操作留位置，仍保留首尾、更正和限制", () => {
+  const chapters = Array.from({ length: 200 }, (_, i) => ({
+    title: "内容" + i, summary: i === 81 ? "更正用量" : i === 83 ? "仅限室内" : String(i),
+    role: i >= 55 && i <= 61 ? "step" : "other",
+  }));
+  const sample = selectEvidence(chapters, 20);
+  assert.equal(sample.length, 20);
+  for (const i of [0, 55, 56, 57, 58, 59, 60, 61, 81, 83, 199]) assert.ok(sample.includes(chapters[i]!));
+});

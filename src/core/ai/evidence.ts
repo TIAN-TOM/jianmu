@@ -12,7 +12,13 @@ export function evidenceKind(text: string): "correction" | "condition" | null {
   return null;
 }
 
+/** 分章时直接从字幕识别。只保留核心方法中的必要步骤和并列原则。 */
+export const CHAPTER_ROLES = ["step", "principle", "other"] as const;
+export type CoreRole = Exclude<typeof CHAPTER_ROLES[number], "other">;
+export const isCoreRole = (role: unknown): role is CoreRole => role === "step" || role === "principle";
+
 interface Entry {
+  readonly role?: unknown;
   readonly title?: unknown;
   readonly summary?: unknown;
   readonly quote?: unknown;
@@ -20,16 +26,18 @@ interface Entry {
 
 const words = (value: unknown) => typeof value === "string" ? value.trim() : "";
 
-/** 首尾始终保留。更正优先于限制，至多占用中间三分之一的名额，其余按时间分布。 */
+/** 保留首尾，先为更正和限制预留至多三分之一，再保住成套步骤，其余按时间分布。 */
 export function selectEvidence<T extends Entry>(items: readonly T[], limit: number): readonly T[] {
   if (items.length <= limit || limit < 5) return acrossTimeline(items, limit);
   const corrections: number[] = [];
   const conditions: number[] = [];
+  const core: number[] = [];
   const seen = new Set<string>();
   const details = items.map((item, index) => {
     const title = words(item.title);
     const detail = words(item.summary) || words(item.quote);
     const text = (title + " " + detail).trim();
+    if (index > 0 && index < items.length - 1 && isCoreRole(item.role)) core.push(index);
     if (index > 0 && index < items.length - 1 && !seen.has(text)) {
       const kind = evidenceKind(text);
       if (kind === "correction") corrections.push(index);
@@ -41,6 +49,8 @@ export function selectEvidence<T extends Entry>(items: readonly T[], limit: numb
   const budget = Math.floor((limit - 2) / 3);
   const keep = new Set(acrossTimeline(corrections, budget));
   for (const index of acrossTimeline(conditions, budget - keep.size)) keep.add(index);
+  // 先保住已选的更正和限制，给首尾各留一席。主线超过剩余名额时沿时间轴取样。
+  for (const index of acrossTimeline(core.filter(i => !keep.has(i)), limit - 2 - keep.size)) keep.add(index);
   const rest = details.map((_, i) => i).filter((i) => !keep.has(i));
   const spread = acrossTimeline(rest, limit - keep.size);
   const selected = new Set([...keep, ...spread]);

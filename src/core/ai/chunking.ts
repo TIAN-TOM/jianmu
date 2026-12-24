@@ -1,7 +1,7 @@
 // 概览分块、多块合并、失败补块，章节归类，翻译批次和输出预算。
 import { formatTimestamp } from "../transcript/segment.ts";
 import { exceedsLimits, OVERVIEW_LIMITS } from "./coverage.ts";
-import { selectEvidence } from "./evidence.ts";
+import { selectEvidence, type CoreRole } from "./evidence.ts";
 import { validateAnalysis, type Analysis } from "./validate.ts";
 
 // 分块时只用分段器算出的范围。整份时间戳文本只认行首的时间，和元数据时长取较大值。
@@ -145,6 +145,7 @@ function tailSegments<T extends AnalysisSegment>(group: readonly T[] | undefined
 }
 
 export interface ChapterPart {
+  readonly role?: CoreRole;
   readonly title?: unknown;
   readonly summary?: unknown;
   readonly timestampSeconds: number;
