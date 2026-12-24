@@ -32,7 +32,7 @@ export const PANEL_HANT: PanelText = {
     study: "不需要 API 金鑰。按 / 搜尋字幕，點選時間回看片段。選取文字就能儲存筆記。",
     shortStudy: "按 / 搜尋字幕，點選時間回看。不需 API 金鑰。",
     skim: "設定模型服務後，就能生成概覽，依章節閱讀重點。生成概覽和提問可能產生費用。",
-    shortSkim: "按章節閱讀重點。生成概覽和提問會使用 API 額度。",
+    shortSkim: "按章節閱讀重點。",
   },
 
   dock: {

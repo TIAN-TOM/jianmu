@@ -21,7 +21,7 @@ import { SettingsExit } from "./settings-exit.tsx";
 import { LayerToast, PanelNotice } from "./toast-view.tsx";
 import { pickNotice, type NoticeEntry } from "../shared/ui/notice.ts";
 import type { ComponentChildren } from "preact";
-import { useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { StateBlock } from "../shared/ui/state-block.tsx";
 import { stateCopy } from "../shared/ui/state.ts";
 import { Layer, Sheet } from "../shared/ui/overlay.tsx";
@@ -147,9 +147,7 @@ function AskBox({ panel }: { readonly panel: Panel }) {
   const input = useRef<HTMLInputElement>(null);
   const ask = cardPanelText().ask;
   const t = panelText();
-  const hintId = useId();
-  const reason = askReason(panel);
-  const ready = canSend(reason, question);
+  const ready = canSend(askReason(panel), question);
   const label = ready ? ask.send : t.dock.open;
   const open = (): void => {
     panel.qaOpen.value = true;
@@ -168,7 +166,7 @@ function AskBox({ panel }: { readonly panel: Panel }) {
   return (
     <>
       <form class="ask-entry" onSubmit={submit}>
-        <input {...composition.input} ref={input} class="search-input" type="text" aria-label={ask.label} aria-describedby={reason ? undefined : hintId} placeholder={ask.placeholder} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
+        <input {...composition.input} ref={input} class="search-input" type="text" aria-label={ask.label} placeholder={ask.placeholder} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
         {question.trim() ? (
           <button class="ask-send" data-ready={ready ? "true" : undefined} type="submit" aria-label={label} aria-keyshortcuts="Enter" title={label}>
             <Icon name={ready ? "enter" : "message"} />
@@ -176,7 +174,6 @@ function AskBox({ panel }: { readonly panel: Panel }) {
         ) : null}
       </form>
       <IconButton icon="task" label={t.dock.history} onClick={open} />
-      {!reason && <p class="dock-ask-cost" id={hintId}>{ask.cost}</p>}
     </>
   );
 }
