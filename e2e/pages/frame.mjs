@@ -174,10 +174,22 @@ test("解释当前画面：播放页浮层多一个图标，截帧指令的拒�
       await page.evaluate(`document.getElementById("hijack").remove(), true`);
     }
     const inCard = await inPageCard(page);
+    // 站点的网页全屏会挡住卡片，不能把用户送到看不见的确认区。
+    await page.evaluate('document.querySelector(".bpx-player-container").dataset.screen = "web"');
+    const web = await center();
+    await reveal(web.x, web.y);
+    await page.clickAt(web.x, web.y);
+    await page.waitFor("提示先退出网页全屏", 'document.querySelector(".' + INJECTED.frameLabel + '")?.textContent === "请先退出全屏"');
+    assert.equal(await inCard.evaluate('!!document.querySelector(".card-frame-send")'), false);
+    await page.evaluate('document.querySelector(".bpx-player-container").dataset.screen = "normal"');
+    await page.waitFor("退出提示消失", '(document.querySelector(".' + INJECTED.frameLabel + '")?.textContent ?? "") === ""');
+    await page.evaluate('document.getElementById("bilibili-player").requestFullscreen().then(() => true)', { userGesture: true });
+    assert.equal(await page.evaluate("document.fullscreenElement?.id"), "bilibili-player");
     const before = requests.filter((item) => item.kind === "frame" || item.kind === "probe").length;
     const box = await center();
     await reveal(box.x, box.y);
     await page.clickAt(box.x, box.y);
+    await page.waitFor("退出浏览器全屏后能看到卡片", "document.fullscreenElement === null");
     await inCard.waitFor("图标打开本片确认", '!!document.querySelector(".card-frame-send:enabled")');
     assert.equal(await page.evaluate('document.querySelector("video").paused'), true);
     assert.equal(requests.filter((item) => item.kind === "frame" || item.kind === "probe").length, before);

@@ -5,6 +5,7 @@ import type { FrameIconText } from "./frame-icon.ts";
 export const FRAME_ICON_HANT: FrameIconText = {
   title: "解釋目前畫面",
   confirm: "請在卡片中確認",
+  exitFirst: "請先離開全螢幕",
   disabled: "請在側邊欄解釋畫面",
   notSent: "沒有送出",
   refusals: {

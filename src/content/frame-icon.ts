@@ -15,6 +15,7 @@ import type { ContentRuntime } from "./runtime.ts";
 const FRAME_ZH = {
   title: "解释当前画面",
   confirm: "请在卡片中确认",
+  exitFirst: "请先退出全屏",
   disabled: "请在侧边栏解释画面",
   notSent: "未发送",
   // 闪在图标旁边的短说法，完整说明放在悬停提示里。
@@ -34,6 +35,7 @@ export type FrameIconText = typeof FRAME_ZH;
 const FRAME_EN: FrameIconText = {
   title: "Explain this frame",
   confirm: "Confirm in the card",
+  exitFirst: "Exit fullscreen first",
   disabled: "Use the side panel",
   notSent: "Not sent",
   refusals: {
@@ -80,8 +82,9 @@ export interface FramePressDeps {
   /** 扩展断了联系：交给界面收场。 */
   readonly gone: () => boolean;
   readonly onGone: () => void;
+  /** 卡片在全屏播放器外时，先恢复到能看到确认的布局。 */
+  readonly revealCard?: () => Promise<boolean>;
   /** 界面语言。 */
-  readonly revealCard?: () => void;
   readonly lang: () => OutputLang;
 }
 
@@ -106,6 +109,12 @@ export function createFramePress({ icons, runtime, currentKey, findMainVideo, co
     if (!confirmed()) return refuse("VIDEO_CHANGED");
     busy = true;
     try {
+      if (revealCard) {
+        const shown = await revealCard();
+        if (gone()) return onGone();
+        if (currentKey() !== video || !confirmed()) return refuse("VIDEO_CHANGED");
+        if (!shown) return icon()?.flash(text().exitFirst);
+      }
       const reply = await runtime.send("frame.explainHere", { video });
       if (gone()) return onGone();
       if (!reply.ok) {
@@ -116,7 +125,6 @@ export function createFramePress({ icons, runtime, currentKey, findMainVideo, co
       if (currentKey() !== video) return refuse("VIDEO_CHANGED");
       icon()?.setTitle(text().title);
       icon()?.flash(text().confirm);
-      revealCard?.();
     } finally {
       busy = false;
     }
