@@ -32,7 +32,12 @@ const SCALED = new RegExp(
 export function quantities(text: unknown): Quantity[] {
   if (typeof text !== "string" || !/[0-9０-９]/.test(text)) return [];
   const found: Quantity[] = [];
-  const source = text.normalize("NFKC");
+  // 只在核对副本上展开百分数区间。两端共享单位，连字符不能当成第二个数的负号。
+  // 不推断中间值，也不把百分点、时间或版本号当成百分比。
+  const source = text.normalize("NFKC").replace(
+    /(?<![a-z0-9_.:+−-]|[0-9],)([+−-]?\d+(?:\.\d+)?)(?:[ \t]*(?:%|per ?cent\b))?[ \t]*(?:[-–—~至到]|\bto\b)[ \t]*([+−-]?\d+(?:\.\d+)?)[ \t]*(?:%|per ?cent\b)/gi,
+    "$1% $2%",
+  );
   let last: { start: number; end: number; multiplier: number } | undefined;
   for (const match of source.matchAll(MEASURE)) {
     const [label, number, unit] = match;
