@@ -1,6 +1,7 @@
 // 菜单：用浏览器的弹出层，点外面或按 Esc 自动收起。打开后焦点在第一项，上下方向键移动；
 // 选了一项或收起以后，焦点回到打开它的按钮。摆好位置才露出来，从挨着按钮的那个角长出来；收起是瞬间的。
-import { useCallback, useEffect, useId, useRef } from "preact/hooks";
+import { Fragment } from "preact";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
 import { Icon } from "./icon.tsx";
 import type { IconName } from "./icons.ts";
 import { rovingTarget } from "./keys.ts";
@@ -24,9 +25,11 @@ export interface MenuProps {
   /** 按钮上的可见文字；不给就是只有图标的按钮。 */
   readonly text?: string;
   readonly items: readonly MenuItem[];
+  /** 从指定项开始的几项共用同一行说明，逐项聚焦时也能听到。 */
+  readonly groupHint?: { readonly from: number; readonly text: string };
 }
 
-export function Menu({ label, context, icon = "more", text, items }: MenuProps) {
+export function Menu({ label, context, icon = "more", text, items, groupHint }: MenuProps) {
   const id = useId();
   const detail = context?.trim().replace(/\s+/g, " ").replace(/^(.{36}).+$/u, "$1…");
   const name = detail ? `${label} · ${detail}` : label;
@@ -46,6 +49,8 @@ export function Menu({ label, context, icon = "more", text, items }: MenuProps) 
     // 开在按钮上面还是下面：进场时从挨着按钮的那一边长出来。
     menu.dataset["side"] = at.top < box.top ? "top" : "bottom";
   }, []);
+  // 异步读到本机结果后，说明可能变化，重新核对弹出位置。
+  useLayoutEffect(place, [place, groupHint?.text]);
   useEffect(() => () => window.removeEventListener("resize", place), [place]);
   const hide = (): void => {
     if (popup.current?.matches(":popover-open")) popup.current.hidePopover();
@@ -101,23 +106,26 @@ export function Menu({ label, context, icon = "more", text, items }: MenuProps) 
       </button>
       <div ref={popup} id={`${id}-menu`} class="menu" popover="auto" role="menu" aria-label={name} onToggle={onToggle} onKeyDown={onKeyDown}>
         {items.map((item, index) => (
-          <button
-            key={index}
-            type="button"
-            class="menu-item"
-            role="menuitem"
-            data-danger={item.danger ? "true" : undefined}
-            aria-disabled={item.disabled ? "true" : undefined}
-            onClick={() => {
-              if (item.disabled) return;
-              hide();
-              trigger.current?.focus();
-              item.onSelect();
-            }}
-          >
-            <span class="menu-label">{item.label}</span>
-            {item.hint ? <span class="menu-hint">{item.hint}</span> : null}
-          </button>
+          <Fragment key={index}>
+            {groupHint?.from === index ? <div class="menu-hint menu-group-hint" id={`${id}-hint`}>{groupHint.text}</div> : null}
+            <button
+              aria-describedby={groupHint && index >= groupHint.from ? `${id}-hint` : undefined}
+              type="button"
+              class="menu-item"
+              role="menuitem"
+              data-danger={item.danger ? "true" : undefined}
+              aria-disabled={item.disabled ? "true" : undefined}
+              onClick={() => {
+                if (item.disabled) return;
+                hide();
+                trigger.current?.focus();
+                item.onSelect();
+              }}
+            >
+              <span class="menu-label">{item.label}</span>
+              {item.hint ? <span class="menu-hint">{item.hint}</span> : null}
+            </button>
+          </Fragment>
         ))}
       </div>
     </span>

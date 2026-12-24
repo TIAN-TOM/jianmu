@@ -333,3 +333,29 @@
     max-width: 320px;
   }
 }
+
+/* 有列表时让查询结果和下一步并排，窄屏和长文案自然换行。 */
+.triage-page .step-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.step-row > .actions {
+  margin-inline-start: auto;
+}
+
+.step-row > .status {
+  min-width: 0;
+  min-height: 0;
+}
+
+.step-row > .status:empty {
+  display: none;
+}
+
+#triage-list.step-row > .hint,
+#step-verdict > .status[data-tone] {
+  flex-basis: 100%;
+}

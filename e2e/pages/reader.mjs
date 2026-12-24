@@ -41,6 +41,7 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
   const initial = count();
   await tab("transcript");
   await card.waitFor("先查本机", '!!document.querySelector("#read-subtitles")');
+  assert.match(await card.evaluate('document.getElementById("pane-transcript").innerText'), /尚未读取字幕.*SRT.*VTT/);
   await card.click("#read-subtitles");
   await card.waitFor("字幕已加载", '!!document.querySelector(".reader-line")');
   const line = await card.evaluate('document.querySelector(".reader-line").innerText');
@@ -72,6 +73,7 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
   assert.equal(count(), initial, "搜索、记笔记和准备问题都不消耗模型额度");
   await tab("overview");
   await tab("questions");
+  assert.match(await card.evaluate('document.querySelector(".card-ask").innerText'), /提问可能消耗 API 额度/);
   await card.click(".card-ask-send");
   await card.waitFor("回答和引用", '!!document.querySelector("#card-answer .stamp")');
   assert.equal(count(), initial + 1);

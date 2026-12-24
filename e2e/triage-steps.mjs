@@ -40,7 +40,7 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
   // 读完列表就摆出第一步的确认，直接点「现在开始」。
   await until("第一步的确认", async () => (await text("#step-official .confirm")) !== "");
   await click("现在开始");
-  await until("第一步取完", async () => (await text("#step-official .status")).includes("官方总结查询完毕"));
+  await until("第一步取完", async () => (await text("#step-official")).includes("官方总结已查完"));
   const summaries = mock.requests.slice(beforeOfficial).filter(officialRead);
   const asked = summaries.map((entry) => entry.video);
   // 前面的步骤读过两个视频，官方总结已经在本机缓存里。
@@ -51,15 +51,26 @@ export async function triageFlow({ until, evaluate, cdp, findSession, mock, exte
   if (!/没有官方总结/.test(rowOf(fetched, FOURTH_VIDEO)?.text ?? "")) throw new Error("没有官方总结的那个视频没标出来");
   console.log(`✓ 粗筛第一步：只问本机没有的 ${asked.length} 个，两次请求隔了 ${gaps.join("、")} ms`);
 
+  // 列表封面按视口懒加载。让最后一张也进入视口，确认列表读完后再单独统计提炼期间的全部请求。
+  await evaluate(page, 'document.querySelector(".video:last-child .cover").scrollIntoView({ block: "end", behavior: "instant" }), true');
+  await until("稍后再看列表的封面全部加载", () => evaluate(page, `(() => {
+    const covers = [...document.querySelectorAll(".video .cover img")];
+    return covers.length === ${LISTED.length} && covers.every(img => img.complete && img.naturalWidth > 0);
+  })()`));
+  await evaluate(page, 'window.scrollTo({ top: 0, behavior: "instant" }), true');
   const beforeVerdict = mock.requests.length;
-  await click("开始提炼结论");
+  await click("查看提炼范围");
   const confirm = await until("第二步的确认", () => text(".confirm"));
   // 之前生成过概览的两个视频已经有结论。
   if (!confirm.includes("会给 1 个有官方总结的视频提炼核心结论") || !confirm.includes("跳过已有结论的 2 个视频")) throw new Error(`第二步的确认不对：${confirm}`);
   // 第二步花额度：等确认时摆着「关掉页面……仍可能产生费用」。
   if (!(await text("#triage-steps .note")).includes("仍可能产生费用")) throw new Error("第二步等确认时没有计费提示");
-  await click("现在开始");
-  await until("第二步写完", async () => (await text("#step-verdict .status")).includes("结论处理完毕。写好 1 个"));
+  assert.equal((await text("#step-verdict")).split("不发送字幕或观看进度").length, 2, "发送范围只说一次");
+  assert.equal(mock.requests.slice(beforeVerdict).filter(r => r.kind === "verdict").length, 0, "查看范围不调用模型");
+  await click("确认提炼（1 个视频）");
+  await until("第二步写完", async () => (await text("#step-verdict .status")).includes("3 个视频有结论"));
+  assert.match(await text("#step-verdict .status"), /1 个视频没有官方总结/);
+  assert.equal(await evaluate(page, 'document.querySelector("#triage-steps button") === null'), true);
   const during = mock.requests.slice(beforeVerdict);
   const site = during.filter((entry) => !entry.provider);
   if (site.length) throw new Error(`第二步向平台发了请求：${site.map((entry) => entry.path).join("、")}`);

@@ -1,7 +1,7 @@
 // 稍后再看粗筛页：读取列表、第一步取官方总结、第二步写一句话结论、按判断分组筛选、导出 Markdown。
 // 没确认启用时给一个去设置页启用的按钮，这一页不能确认。状态和动作都在 state.ts，这里只渲染。
 // 第二步没有可写的视频时不摆按钮，只说为什么；「关掉这个页面……」是费用提示，只在第二步（写结论）在跑或在等确认时显示。
-import { hasOfficialContent, isOfficialDone } from "../../core/triage/batch.ts";
+import { hasOfficialContent, isOfficialDone, officialTodo, verdictTodo } from "../../core/triage/batch.ts";
 import { signal } from "@preact/signals";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { formatDuration, progressText } from "../../core/triage/export.ts";
@@ -71,9 +71,10 @@ function Confirm({ state }: { readonly state: TriageState }) {
           {line}
         </p>
       ))}
+      {ask.step === "verdict" ? <p class="hint note">{t.closeNote}</p> : null}
       <div class="actions">
         <Button variant="primary" onClick={() => state.confirm()}>
-          {t.confirm}
+          {ask.step === "verdict" ? t.verdict.confirm(ask.videos.length) : t.confirm}
         </Button>
         <Button variant="text" onClick={cancel}>
           {t.cancel}
@@ -110,24 +111,54 @@ function Steps({ state, optionsUrl }: { readonly state: TriageState; readonly op
   const running = state.running.value;
   const idle = state.verdictIdle.value;
   const t = triageText();
+  const snapshot = state.snapshot.value;
+  const items = state.items.value;
+  if (!snapshot || !items.length) return null;
+  const { official, verdicts } = snapshot;
+  const checked = !officialTodo(items, official).length && running !== "official" && pending?.step !== "official";
+  const officialStatus = state.officialStatus.value;
+  const verdictStatus = state.verdictStatus.value;
+  const ask = pending?.step;
+  // 有重试项、正在跑、被停止或有报错时，不能让合计盖住原来的操作和提示。
+  const finished = checked && !running && !ask && idle && !officialStatus?.tone && (!verdictStatus || verdictStatus.tone === "ok");
+  if (finished) {
+    const written = items.filter((item) => hasVerdict(verdicts[item.videoKey])).length;
+    const without = items.filter((item) => item.available !== false && !hasVerdict(verdicts[item.videoKey]) && !hasOfficialContent(official[item.videoKey])).length;
+    return (
+      <section class="card" id="triage-steps">
+        <div id="step-verdict" class="step step-row">
+          <h2>{t.verdict.shortTitle}</h2>
+          <p class="status" role="status">
+            {written ? t.completed(written) : idleText(idle, uiLang.value)}
+            {written && without ? " " + t.noSummary(without) : null}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section class="card" id="triage-steps">
-      <div class="step" id="step-official">
-        <h2>{t.official.title}</h2>
-        <p class="hint">{t.official.hint}</p>
-        <StepActions state={state} step="official" />
-        {pending?.step === "official" ? <Confirm state={state} /> : null}
-        <StatusLine status={state.officialStatus.value} />
+      <div class={checked ? "step step-row" : "step"} id="step-official">
+        <h2>{checked ? t.official.done : t.official.title}</h2>
+        {!checked && !ask && !running && <p class="hint">{t.official.hint}</p>}
+        {!checked && <StepActions state={state} step="official" />}
+        {ask === "official" ? <Confirm state={state} /> : <StatusLine status={officialStatus} />}
       </div>
-      <div class="step" id="step-verdict">
-        <h2>{t.verdict.title}</h2>
-        <p class="hint">{t.verdict.hint}</p>
-        {idle ? <p class="hint">{idleText(idle, uiLang.value)}</p> : <StepActions state={state} step="verdict" />}
-        {pending?.step === "verdict" ? <Confirm state={state} /> : null}
-        <StatusLine status={state.verdictStatus.value} onSettings={() => openSettings(state, optionsUrl, "ai-service")} />
+      <div class={ask === "verdict" ? "step" : "step step-row"} id="step-verdict">
+        <h2>{checked ? t.verdict.shortTitle : t.verdict.title}</h2>
+        {ask === "verdict" ? <Confirm state={state} /> : (
+          <>
+            {idle ? <p class="hint">{idle === "no-official" ? t.verdict.hint : idleText(idle, uiLang.value)}</p>
+              : <>
+                {!running && <p class="hint">{t.verdict.range(verdictTodo(items, official, verdicts).length)}</p>}
+                <StepActions state={state} step="verdict" />
+              </>}
+            <StatusLine status={verdictStatus} onSettings={() => openSettings(state, optionsUrl, "ai-service")} />
+          </>
+        )}
       </div>
-      {/* 计费提示只跟第二步：第一步不花额度，它自己的确认里已经说了关掉页面会停。 */}
-      {running === "verdict" || pending?.step === "verdict" ? <p class="hint note">{t.closeNote}</p> : null}
+      {running === "verdict" ? <p class="hint note">{t.closeNote}</p> : null}
     </section>
   );
 }
@@ -279,7 +310,7 @@ function Results({ state }: { readonly state: TriageState }) {
 
 export function App({ state, activation, optionsUrl }: { readonly state: TriageState; readonly activation: Activation; readonly optionsUrl: string }) {
   const view = activation.view.value;
-  const hasList = state.snapshot.value?.list != null;
+  const list = state.snapshot.value?.list;
   const loadFailure = state.loadFailure.value;
   const t = triageText();
   return (
@@ -291,7 +322,7 @@ export function App({ state, activation, optionsUrl }: { readonly state: TriageS
           {t.back}
         </a>
       </header>
-      <p class="lede">{t.lede}</p>
+      {!list && <p class="lede">{t.lede}</p>}
       {view.state === "loading" ? <p class="hint">{t.activationLoading}</p> : null}
       {view.state === "failed" ? (
         <StateBlock {...stateCopy(view.failure.code, view.failure.detail, uiLang.value)} primary={{ label: t.retry, onClick: () => void activation.load() }} />
@@ -302,18 +333,19 @@ export function App({ state, activation, optionsUrl }: { readonly state: TriageS
       {activation.enabled.value ? (
         <>
           {loadFailure ? <StateBlock {...stateCopy(loadFailure.code, loadFailure.detail, uiLang.value)} primary={{ label: t.retry, onClick: () => void state.load() }} /> : null}
-          <section class="card" id="triage-list">
-            <h2>{t.list.title}</h2>
-            <p class="hint">{t.list.hint}</p>
+          <section class={list ? "card step-row" : "card"} id="triage-list">
+            <h2>{list ? t.list.size(list.items.length) : t.list.title}</h2>
+            {!list && <p class="hint">{t.list.hint}</p>}
+            {list && <StatusLine status={state.listStatus.value} />}
             <div class="actions">
-              <Button variant={hasList ? "secondary" : "primary"} disabled={state.running.value !== null} onClick={() => state.readList()}>
-                <Icon name={hasList ? "refresh" : "chapters"} />
-                {state.running.value === "list" ? t.list.reading : t.list.read}
+              <Button variant={list ? "secondary" : "primary"} disabled={state.running.value !== null} onClick={() => state.readList()}>
+                <Icon name={list ? "refresh" : "chapters"} />
+                {state.running.value === "list" ? t.list.reading : list ? t.list.refresh : t.list.read}
               </Button>
             </div>
-            <StatusLine status={state.listStatus.value} />
+            {list ? <p class="hint">{t.list.saved}</p> : <StatusLine status={state.listStatus.value} />}
           </section>
-          {hasList ? (
+          {list ? (
             <>
               <Steps state={state} optionsUrl={optionsUrl} />
               <Results state={state} />

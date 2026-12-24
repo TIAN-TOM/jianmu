@@ -16,7 +16,7 @@ export const READER_HANT: ReaderText = {
   confirmRemove: "移除後可以重新讀取平台字幕，不會刪除原始檔案。",
   remove: "確認移除",
   reading: "正在讀取字幕…",
-  readHint: "本機還沒有這部影片的字幕。可以從平台讀取，也可以匯入 SRT 或 VTT 檔案。",
+  readHint: "尚未讀取字幕。支援匯入 SRT 或 VTT。",
   needSource: "有了字幕，就可以針對這部影片提問。",
   seeSource: "查看字幕",
   timeline: "字幕時間與影片長度不符，跳轉位置可能有誤。",

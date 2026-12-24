@@ -73,7 +73,7 @@ function Questions({ reader, view, ask, actions, ready, setup, onNote }: Omit<Pr
         </div>
       ) : null}
       {form ? (
-        <CardAskBox draft={reader.question} blocked={ready !== true} state={ask} current={view.transcriptFingerprint}
+        <CardAskBox hasHistory={!!ask.entry || entries.length > 0} draft={reader.question} blocked={ready !== true} state={ask} current={view.transcriptFingerprint}
           onNote={onNote} onAsk={actions.ask} onCancel={actions.cancelAsk} onSeek={actions.seek} />
       ) : (
         <div class="reader-empty">

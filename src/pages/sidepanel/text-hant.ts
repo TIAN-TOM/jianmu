@@ -30,7 +30,9 @@ export const PANEL_HANT: PanelText = {
     title: "打開一部 B 站影片",
     impact: "登入 B 站，開啟有字幕的影片。也可以匯入自己的字幕檔。",
     study: "不需要 API 金鑰。按 / 搜尋字幕，點選時間回看片段。選取文字就能儲存筆記。",
+    shortStudy: "按 / 搜尋字幕，點選時間回看。不需 API 金鑰。",
     skim: "設定模型服務後，就能生成概覽，依章節閱讀重點。生成概覽和提問可能產生費用。",
+    shortSkim: "按章節閱讀重點。生成概覽和提問會使用 API 額度。",
   },
 
   dock: {
@@ -158,7 +160,8 @@ export const PANEL_HANT: PanelText = {
     searchPlaceholder: "搜尋筆記、影片標題或創作者",
     searchLabel: "搜尋筆記",
     emptyTitle: "還沒有筆記",
-    emptyImpact: "在「精讀」中選取字幕，點選「摘錄到筆記」。也可以在影片頁面按 N，在目前時間點做筆記。",
+    emptyVideo: "這部影片還沒有筆記",
+    emptyImpact: "在影片頁面按 N 做筆記，或在「精讀」中選取字幕，點選「摘錄到筆記」。",
   },
 
   qa: {
@@ -169,8 +172,6 @@ export const PANEL_HANT: PanelText = {
     copyAnswer: "複製回答",
     citations: "引用的字幕",
     ask: "提問",
-    hint: "回答時不會參考先前的問答。若要追問，請在問題中補充相關資訊。",
-    emptyTitle: "還沒有問答",
     failed: "無法回答這個問題。",
     pending: "正在回答…",
   },
@@ -181,6 +182,7 @@ export const PANEL_HANT: PanelText = {
     explainTitle: (selection) => `解釋：${selection}`,
     explaining: "正在請模型解釋…",
     translateHint: "模型只翻譯尚未翻譯的字幕，會使用 API 額度。關閉側邊欄後仍會繼續。",
+    viewCost: "譯文和雙語會補譯缺少的部分，使用 API 額度。關閉側邊欄後仍會繼續。",
     file: "字幕",
     copied: "已複製全部字幕",
     reload: "重新讀取字幕",

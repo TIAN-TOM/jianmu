@@ -56,7 +56,7 @@ export function listSummary(snapshot: TriageSnapshot, lang: UiLang): string {
   const t = triageTextOf(lang).summary;
   const list = snapshot.list;
   if (!list) return "";
-  const parts = [t.total(list.items.length, formatDateTime(list.fetchedAt))];
+  const parts = [t.readAt(formatDateTime(list.fetchedAt))];
   if (list.count > list.items.length) parts.push(t.short(list.count, list.items.length));
   const unavailable = list.items.filter((item) => item.available === false).length;
   if (unavailable) parts.push(t.unavailable(unavailable));

@@ -11,7 +11,7 @@ import { useComposition } from "../shared/ui/composition.ts";
 import { useListExit, type ExitRowProps } from "../shared/ui/list-exit.ts";
 import { Menu } from "../shared/ui/menu.tsx";
 import { ServiceSaid } from "../shared/ui/notice.tsx";
-import { StateBlock } from "../shared/ui/state-block.tsx";
+import { useId } from "preact/hooks";
 import { StaleTranscriptLine } from "../shared/ui/verdict-block.tsx";
 import { answerCopyText, copyText } from "./copy.ts";
 import type { Panel } from "./panel.ts";
@@ -72,6 +72,8 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
   const current = transcript.state === "ready" ? transcript.view.transcript.ref.fingerprint : null;
   const t = panelText().qa;
   const reason = askReason(panel);
+  const hintId = useId();
+  const ask = cardPanelText().ask;
   const cfg = panel.config.state.value;
   const setup = needsSetup(cfg);
   const locked = cfg.state==="checked" && cfg.view.missing==="locked";
@@ -94,7 +96,7 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
     <div class="qa">
       <form class="qa-form" onSubmit={submit}>
         {/* 抽屉打开时焦点直接进这个框，不停在关闭按钮上。 */}
-        <input {...composition.input} class="search-input" type="text" autoFocus placeholder={cardPanelText().ask.placeholder} aria-label={t.ask} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
+        <input {...composition.input} class="search-input" type="text" autoFocus placeholder={ask.placeholder} aria-label={t.ask} aria-describedby={hintId} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
         {locked ? (
           <Button variant="primary" disabled={panel.unlockBusy.value} onClick={()=>void unlockPanel(panel,unlockAsk ? ()=>{
             if (panel.draft.peek() !== question || !canSend(askReason(panel),question)) return;
@@ -111,7 +113,10 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
           </Button>
         )}
       </form>
-      <p class="qa-hint">{t.hint}</p>
+      <p class="qa-hint" id={hintId}>
+        {!reason || unlockAsk ? ask.cost : null}
+        {state.entries.length > 0 ? <> {ask.context}</> : null}
+      </p>
       {state.error ? (
         <p class="error-line" role="alert">
           {state.error}
@@ -132,9 +137,6 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
           <Entry key={row.key} panel={panel} entry={row.item} unsaved={state.unsavedId === row.key} current={current} row={exit.rowProps(row)} onDelete={() => remove(row.key)} />
         ))}
       </ol>
-      {state.loaded && exit.rows.length === 0 && state.pending.length === 0 ? (
-        <StateBlock title={t.emptyTitle} />
-      ) : null}
     </div>
   );
 }
