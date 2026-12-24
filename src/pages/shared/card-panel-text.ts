@@ -15,7 +15,6 @@ const CARD_PANEL_ZH = {
   ask: {
     label: "针对这个视频提问",
     placeholder: "输入问题",
-    cost: "提问可能消耗 API 额度，长视频用量可能更高。",
     context: "回答不参考之前的问答。追问请补充背景。",
     send: "发送",
     answering: "正在查找相关字幕并整理回答…",
@@ -38,7 +37,6 @@ const CARD_PANEL_EN: CardPanelText = {
   ask: {
     label: "Ask about this video",
     placeholder: "Ask a question",
-    cost: "Questions may use API credit, especially for long videos.",
     context: "Answers don’t use earlier Q&A. Include context when following up.",
     send: "Send",
     answering: "Checking the subtitles for an answer…",

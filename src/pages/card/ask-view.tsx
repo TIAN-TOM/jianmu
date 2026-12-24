@@ -82,6 +82,7 @@ export function CardAskBox({
     if (state.phase === "failed" && state.question && !draft.peek()) draft.value = state.question;
   }, [state.phase, state.question, draft]);
   const asking = state.phase === "asking";
+  const showContext = hasHistory && !blocked && !asking;
   const submit = (event: { isTrusted: boolean }) => {
     if (!event.isTrusted || blocked || asking || !input.current || composition.active.current) return;
     const question = input.current.value;
@@ -133,7 +134,7 @@ export function CardAskBox({
           id="card-ask-input"
           ref={input}
           aria-label={shared.ask.label}
-          aria-describedby={blocked || asking ? undefined : hintId}
+          aria-describedby={showContext ? hintId : undefined}
           placeholder={shared.ask.placeholder}
           maxLength={QUESTION_MAX}
           value={draft.value}
@@ -153,9 +154,7 @@ export function CardAskBox({
           <Icon name="enter" />
         </button>
       </form>
-      {!blocked && !asking && (
-        <p id={hintId} class="card-note">{shared.ask.cost}{hasHistory ? <> {shared.ask.context}</> : null}</p>
-      )}
+      {showContext && <p id={hintId} class="card-note">{shared.ask.context}</p>}
     </section>
   );
 }

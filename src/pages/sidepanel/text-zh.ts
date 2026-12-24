@@ -46,7 +46,7 @@ export const PANEL_ZH = {
     study: "不用 API 密钥。按 / 搜索字幕，点时间回看原片。选中文字就能存笔记。",
     shortStudy: "按 / 搜字幕，点时间回看。无需 API 密钥。",
     skim: "设置模型服务后，可以生成概览，按章节读重点。生成概览和提问可能产生费用。",
-    shortSkim: "按章节读重点。生成概览和提问会使用 API 额度。",
+    shortSkim: "按章节读重点。",
   },
 
   dock: {

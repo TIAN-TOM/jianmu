@@ -73,6 +73,7 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
   const t = panelText().qa;
   const reason = askReason(panel);
   const hintId = useId();
+  const hasHistory = state.entries.length > 0;
   const ask = cardPanelText().ask;
   const cfg = panel.config.state.value;
   const setup = needsSetup(cfg);
@@ -96,7 +97,7 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
     <div class="qa">
       <form class="qa-form" onSubmit={submit}>
         {/* 抽屉打开时焦点直接进这个框，不停在关闭按钮上。 */}
-        <input {...composition.input} class="search-input" type="text" autoFocus placeholder={ask.placeholder} aria-label={t.ask} aria-describedby={hintId} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
+        <input {...composition.input} class="search-input" type="text" autoFocus placeholder={ask.placeholder} aria-label={t.ask} aria-describedby={hasHistory ? hintId : undefined} value={question} onInput={(event) => (panel.draft.value = event.currentTarget.value)} />
         {locked ? (
           <Button variant="primary" disabled={panel.unlockBusy.value} onClick={()=>void unlockPanel(panel,unlockAsk ? ()=>{
             if (panel.draft.peek() !== question || !canSend(askReason(panel),question)) return;
@@ -113,10 +114,7 @@ export function QaTab({ panel }: { readonly panel: Panel }) {
           </Button>
         )}
       </form>
-      <p class="qa-hint" id={hintId}>
-        {!reason || unlockAsk ? ask.cost : null}
-        {state.entries.length > 0 ? <> {ask.context}</> : null}
-      </p>
+      {hasHistory && <p class="qa-hint" id={hintId}>{ask.context}</p>}
       {state.error ? (
         <p class="error-line" role="alert">
           {state.error}

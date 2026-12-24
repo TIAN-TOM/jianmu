@@ -33,7 +33,7 @@ export const PANEL_EN: PanelText = {
     study: "Press / to search subtitles. Select a timestamp to jump back, or highlight text to save a note. No API key needed.",
     shortStudy: "Press / to search subtitles or select a timestamp to replay. No API key needed.",
     skim: "Set up a model service to generate an overview and read key points by chapter. Your provider may charge for overviews and questions.",
-    shortSkim: "Read key points by chapter. Overviews and questions use API credit.",
+    shortSkim: "Read key points by chapter.",
   },
 
   dock: {

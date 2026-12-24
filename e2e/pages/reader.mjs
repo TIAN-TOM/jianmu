@@ -73,9 +73,11 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
   assert.equal(count(), initial, "搜索、记笔记和准备问题都不消耗模型额度");
   await tab("overview");
   await tab("questions");
-  assert.match(await card.evaluate('document.querySelector(".card-ask").innerText'), /提问可能消耗 API 额度/);
+  assert.doesNotMatch(await card.evaluate('document.querySelector(".card-ask").innerText'), /API 额度|追问/);
+  assert.equal(await card.evaluate('document.getElementById("card-ask-input").hasAttribute("aria-describedby")'), false);
   await card.click(".card-ask-send");
   await card.waitFor("回答和引用", '!!document.querySelector("#card-answer .stamp")');
+  assert.equal(await card.evaluate('document.querySelector(".card-ask > .card-note")?.innerText'), "回答不参考之前的问答。追问请补充背景。");
   assert.equal(count(), initial + 1);
   await tab("overview");
   await card.click("#card-generate");

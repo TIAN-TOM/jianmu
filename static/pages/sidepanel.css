@@ -1345,24 +1345,6 @@ body {
   transition-duration: 0ms;
 }
 
-/* 在提问框上方提示费用。出现时输入框仍靠底，关掉提示不会挤走发送按钮。 */
-.dock-ask-cost {
-  display: none;
-  order: -1;
-  flex-basis: 100%;
-  font-size: var(--fs-meta);
-  color: var(--text-muted);
-}
-
-.ask-entry:focus-within ~ .dock-ask-cost,
-.ask-entry:has(.ask-send[data-ready="true"]) ~ .dock-ask-cost {
-  display: block;
-}
-
-.qa-hint:empty {
-  display: none;
-}
-
 .menu-group-hint {
   padding: var(--space-2) var(--space-3) var(--space-1);
   border-top: 1px solid var(--border);

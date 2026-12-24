@@ -943,10 +943,11 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
       await panel.setWidth(360,800);
       const since = Date.now();
       await panel.evaluate('document.querySelector(".ask-entry input").focus(), true');
-      await waitIn(panel, "底栏发送前提示费用", 'document.querySelector(".dock-ask-cost")?.getBoundingClientRect().height > 0');
+      assert.doesNotMatch(await panel.evaluate(textOf(".dock")), /API 额度/);
       await askFromDock(panel, "");
       await waitIn(panel, "空着回车打开问答抽屉", `${qaSheet}?.open === true`);
-      assert.match(await panel.evaluate(textOf(".qa-hint")), /API 额度/);
+      assert.equal(await panel.evaluate('document.querySelector(".qa-form input").hasAttribute("aria-describedby")'), false);
+      assert.doesNotMatch(await panel.evaluate(`${qaSheet}.innerText`), /API 额度|追问/);
       await closeQaSheet(panel);
       await tap(panel, ".dock [aria-label='问答记录']");
       await waitIn(panel, "点「问答记录」打开问答抽屉", `${qaSheet}?.open === true`);
@@ -970,6 +971,7 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
         throw new Error(`${error.message}\n抽屉里显示：${await panel.evaluate(`(${qaSheet})?.innerText ?? ""`)}`);
       });
       await waitIn(panel, "答案在抽屉里", `${textOf(".qa-entry .qa-answer")}.includes("模拟服务的回答")`, 20_000);
+      assert.equal(await panel.evaluate(textOf(".qa-hint")), "回答不参考之前的问答。追问请补充背景。");
       assert.ok((await panel.evaluate(textOf(".qa-entry .qa-question"))).includes("页面测试从底下问的"));
       assert.equal(await panel.evaluate(`document.querySelector(${JSON.stringify(ASK_INPUT)}).value`), "", "发出去以后清空");
       await closeQaSheet(panel);
@@ -2449,13 +2451,13 @@ test("侧边栏：语言选 English 以后，模式切换、底部工具条、�
       const qa = await panel.evaluate(`({
         placeholder: document.querySelector(".qa-form input")?.placeholder,
         button: document.querySelector(".qa-form .button")?.textContent,
-        hint: document.querySelector(".qa-hint")?.textContent,
+        hint: document.querySelector(".qa-hint") !== null,
         close: (${sheet}).querySelector(".overlay-head .icon-button")?.getAttribute("aria-label"),
       })`);
       assert.deepEqual(qa, {
         placeholder: "Ask a question",
         button: "Open settings",
-        hint: "",
+        hint: false,
         close: "Close",
       });
       await panel.evaluate(`(${sheet}).querySelector(".overlay-head [aria-label='Close']").click(), true`);
@@ -2548,13 +2550,13 @@ test("侧边栏：语言选繁体以后，模式切换、底部工具条、各�
       const qa = await panel.evaluate(`({
         placeholder: document.querySelector(".qa-form input")?.placeholder,
         button: document.querySelector(".qa-form .button")?.textContent,
-        hint: document.querySelector(".qa-hint")?.textContent,
+        hint: document.querySelector(".qa-hint") !== null,
         close: (${sheet}).querySelector(".overlay-head .icon-button")?.getAttribute("aria-label"),
         all: (${sheet}).innerText,
       })`);
       assert.equal(qa.placeholder, CARD_PANEL_HANT.ask.placeholder);
       assert.equal(qa.button, CARD_PANEL_HANT.openSettings);
-      assert.equal(qa.hint, "");
+      assert.equal(qa.hint, false);
       for (const [name, text] of Object.entries(qa)) assert.deepEqual(simplifiedIn(text), [], `问答抽屉 ${name}：${text}`);
       await panel.evaluate(`(${sheet}).querySelector(".overlay-head .icon-button").click(), true`);
       await waitIn(panel, "抽屉关上", `${sheet}?.open === false`);
