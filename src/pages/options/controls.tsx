@@ -1,8 +1,22 @@
 // 设置页各节共用的小组件：状态行、「AI 服务」一节跟着控件走的状态行、就地确认。
-import { useState } from "preact/hooks";
+import { useId, useState } from "preact/hooks";
 import { Button } from "../shared/ui/button.tsx";
 import type { AiPlace, OptionsState, Status } from "./state.ts";
 import { optionsText } from "./text.ts";
+
+/** 紧跟简短提示，展开时不切换设置值。 */
+export function HintDetails({ label, text }: { readonly label: string; readonly text: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <>
+      <button type="button" class="hint-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        {open ? optionsText().collapse : label}
+      </button>
+      <span id={id} class="hint-detail" hidden={!open}>{text}</span>
+    </>
+  );
+}
 
 /**
  * inline：跟在某个控件下面，没有内容时不占地方；不带时留着一行的高度，免得下面的内容跳。
@@ -26,7 +40,7 @@ export function StatusLine({ status, inline = false, at }: { readonly status: St
  */
 export function AiStatusLine({ state, at }: { readonly state: OptionsState; readonly at: AiPlace }) {
   const status = state.aiStatus.value;
-  return <StatusLine status={status?.at === at ? status : null} inline={at !== "actions"} at={at} />;
+  return <StatusLine status={status?.at === at ? status : null} inline at={at} />;
 }
 
 /**

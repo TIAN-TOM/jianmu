@@ -4,7 +4,7 @@ import type { YoutubeText } from "./youtube-text.ts";
 
 export const YOUTUBE_HANT: YoutubeText = {
   title: "YouTube",
-  hint: "啟用後，簡幕會讀取 YouTube 影片頁面上的影片資訊和字幕。",
+  hint: "啟用後會讀取影片資訊和字幕。",
   disable: "停用",
   disableQuestion: "停用後，簡幕會從已開啟的 YouTube 頁面上移除，本機的筆記和概覽不會刪除。",
   disableConfirm: "停用",

@@ -25,7 +25,7 @@ import * as SETTINGS from "../../../src/shared/settings-schema.ts";
 
 const HTTPS_ERROR = "API 地址要以 https:// 开头。只有本机地址（localhost、127.0.0.1）可以用 http://。";
 const KEY_ERROR = "请填写 API 密钥。未勾选「使用通行密钥加密保存」时，重启浏览器或重新加载简幕后需要重新填写。";
-const MODEL_ERROR = "请填写模型名称，或点击「获取模型列表」后从列表中选择。";
+const MODEL_ERROR = "请填写模型名称，或点击「保存并获取模型列表」后从列表中选择。";
 const STALE_FINGERPRINT = "0000000000000000";
 const OPENAI_KEY = "sk-openai-secret";
 

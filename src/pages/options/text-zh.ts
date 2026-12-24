@@ -18,6 +18,7 @@ export interface ExportedCounts {
 export const OPTIONS_ZH = {
   title: "简幕设置",
   jump: "跳转到设置项",
+  collapse: "收起",
   retry: "重试",
   cancel: "取消",
   activationLoading: "正在检查简幕是否已启用…",
@@ -47,28 +48,29 @@ export const OPTIONS_ZH = {
 
   card: {
     title: "播放页",
-    hint: "关闭卡片后，点击浏览器工具栏里的简幕图标即可打开侧边栏。",
+    hint: "关闭卡片后，点工具栏的简幕图标打开侧边栏。",
     toggle: "在视频右侧显示总结卡片",
   },
 
   triage: {
     title: "稍后再看速览",
-    hint: "先看每个视频的要点，再筛选和导出。读取 B 站列表和官方总结不消耗 API 额度。",
+    hint: "读取 B 站列表和官方总结不消耗 API 额度。",
     open: "打开稍后再看速览",
   },
 
   data: {
     addressFailure:"暂时无法读取服务地址，已停用模型请求。你仍可以锁定或删除密钥。",
     checking:"正在核对本机资料…",recovery:"如仍可读取，请先导出并核对资料。请勿关闭浏览器、卸载扩展或清除数据。需要恢复时，请在新的 Chrome 个人资料中核对独立备份。",legacyTitle:"导出旧副本",legacy:"仅含升级前留下的可读记录，可能不含最近的修改。请与最新资料分开保管。",unknownCount:"只导出了可读资料，无法确定遗漏数量。",noReadable:"没有可读取的资料，未生成导出文件。",
-    protection:"简幕会在本机自动加密学习资料，无需另设密码。能使用这份 Chrome 个人资料的人仍可查看学习资料。锁定 API 密钥只会限制模型服务的使用。", warning:"JSON 和 Markdown 导出文件未加密，请妥善保管。导入的字幕请自行保留原文件。", partial:"仅导出可读资料",partialCount:(n:number,m:number)=>`已导出 ${n} 条，未导出 ${m} 条。`, phases:{rescue:"部分数据尚未清除。请先导出其他仍可读取的资料，再重试。",unconfirmed:"之前的清除请求无法核验，旧资料的加密已暂停。请先导出资料，再决定是否重新清除。","ready": "学习资料已启用本机加密。", "copy": "正在加密旧资料。", "waiting": "旧副本暂时保留，简幕会在下次启动浏览器时再次核对。", "verify": "正在复核已加密的资料。", "clean": "正在清理已核对的旧副本。", "damaged": "部分资料暂时无法打开，请重试或导出可读资料。", "protected": "无法核验资料或密钥。请保留当前的 Chrome 个人资料，不要卸载扩展或清除数据。", "quota": "存储空间不足，请释放空间后重试。", "blocked": "请关闭其他正在使用简幕数据库的窗口，再重试。", "clearing": "清除未完成，请重试。"},
+    protection:"简幕会在本机自动加密学习资料，无需另设密码。能使用这份 Chrome 个人资料的人仍可查看学习资料。锁定 API 密钥只会限制模型服务的使用。", warning: "导出文件未加密，请妥善保管。", partial:"仅导出可读资料",partialCount:(n:number,m:number)=>`已导出 ${n} 条，未导出 ${m} 条。`, phases:{rescue:"部分数据尚未清除。请先导出其他仍可读取的资料，再重试。",unconfirmed:"之前的清除请求无法核验，旧资料的加密已暂停。请先导出资料，再决定是否重新清除。","ready": "学习资料已启用本机加密。", "copy": "正在加密旧资料。", "waiting": "旧副本暂时保留，简幕会在下次启动浏览器时再次核对。", "verify": "正在复核已加密的资料。", "clean": "正在清理已核对的旧副本。", "damaged": "部分资料暂时无法打开，请重试或导出可读资料。", "protected": "无法核验资料或密钥。请保留当前的 Chrome 个人资料，不要卸载扩展或清除数据。", "quota": "存储空间不足，请释放空间后重试。", "blocked": "请关闭其他正在使用简幕数据库的窗口，再重试。", "clearing": "清除未完成，请重试。"},
     title: "学习资料",
-    hint: "备份不含个人评分、API 密钥、设置和导入的字幕文件。恢复时只合并资料，不删除本机独有的内容。",
+    hint: "备份不含评分、API 密钥、设置和导入的字幕，请保留字幕原件。",
+    restoreHint: "恢复时只合并资料，不删除本机独有的内容。",
     exporting: "正在导出",
     export: "导出备份",
     importing: "正在恢复",
     import: "恢复备份",
     clearTitle: "清除本机数据",
-    clearHint: "清除缓存会保留学习资料、个人评分和设置。删除前可先备份学习资料。个人评分无法从备份中恢复。",
+    clearHint: "清除缓存会保留学习资料、评分和设置。删除前建议先备份，评分无法从备份恢复。",
     clearCache: "清除缓存",
     clearCacheQuestion: "清除字幕和视频信息的缓存，以及速览读到的列表？笔记、概览、问答和设置都会保留。",
     clearCacheConfirm: "清除缓存",
@@ -95,7 +97,7 @@ export const OPTIONS_ZH = {
   preferences: {
     heading: "我的评分",
     notice: "仅在本机保留最近 500 个视频的评分，不上传，也不备份。",
-    empty: "在卡片或侧边栏点击星星评分，简幕会在本机调整推荐分。",
+    empty: "在卡片或侧边栏点星星评分，简幕会在本机调整推荐分。",
     title: "评分如何影响推荐",
     explain: "下图按类型估算新视频的推荐分变化，单位是星。频道和模型原分也会影响最终结果。",
     unknown: "未识别出视频类型。",
@@ -107,7 +109,9 @@ export const OPTIONS_ZH = {
 
   modes: {
     title: "速读和精读",
-    hint: "不到 5 分钟的视频默认用精读，其余用速读。手动切换后，简幕会记住你为这个 UP 主或频道选择的模式。速读时播放满 1 分钟，如果没检测到侧边栏已打开，简幕可能自动切到精读。点击「回到速读」可以撤销。",
+    hint: "不足 5 分钟的视频默认用精读，其余用速读。手动切换后，简幕会记住你为这个 UP 主或频道选的模式。",
+    more: "何时自动切换？",
+    details: "速读时播放满 1 分钟，如果没检测到侧边栏已打开，简幕可能自动切到精读。点「回到速读」可撤销。",
     clear: "清除频道阅读偏好",
     clearQuestion: "清除所有频道的阅读偏好？清除后，简幕会根据视频时长选择速读或精读。",
     clearConfirm: "清除",
@@ -118,7 +122,7 @@ export const OPTIONS_ZH = {
 
   ai: {
     title: "AI 服务",
-    hint: "选择服务商，填写模型名称和 API 密钥。列表里没有你的服务商时，请选「自定义」。密钥只会发送到你选择的服务地址。",
+    hint: "找不到服务商？选「自定义」。密钥只发往所选服务地址。",
     regionTitle: "先选一类服务",
     regions: { domestic: "国内服务", overseas: "海外服务" },
     regionHint: "此选项只会预填下方的服务商。数据存放在哪里，由各服务商决定。",
@@ -153,19 +157,21 @@ export const OPTIONS_ZH = {
     clearKey: "清除密钥",
     clearKeyQuestion: "删除本次会话中的 API 密钥和本机加密保存的副本？下次使用这项服务时，需要重新填写密钥。",
     clearKeyConfirm: "删除密钥",
-    keyHint: "默认在退出浏览器或重新加载简幕时清空 API 密钥，下次使用时需要重新填写。",
+    keyHint: "默认只在本次会话使用。退出浏览器或重新加载简幕后需重填。",
+    keyDestination: "密钥只发往所选服务地址。",
+    session: "仅本次会话使用，重启浏览器或重新加载简幕后需重填。",
     // 只在选了 Ollama 或自定义时接在 keyHint 后面，句子之间要空格的语言把空格写在开头。
     localKeyHint: "本机的服务不需要密钥时可以留空。",
     remember: "使用通行密钥加密保存",
-    rememberHint: "重启浏览器后需要验证身份。加密后的 API 密钥只保存在本机，不会包含在备份中。通行密钥可能由凭据提供方同步。删除加密的密钥不会删除通行密钥。",
+    rememberHint: "勾选并保存后，API 密钥只存在本机，不进备份。重启浏览器后需验证身份。",
+    rememberDetails: "通行密钥可能由凭据提供方同步，删除 API 密钥不会删除通行密钥。",
     model: "模型",
     modelPlaceholder: "输入模型名称，或从列表中选择",
     modelPick: "从列表里选",
     fetching: "正在获取",
-    fetch: "获取模型列表",
-    modelHint: "获取前会先保存上面填的内容。",
+    fetch: "保存并获取模型列表",
     featureModels: "按功能选模型（可选）",
-    featureHint: "留空时使用上方的默认模型。核心结论、翻译和划词解释可以改用更快、更便宜的模型。切换服务商时，这些选项会清空。",
+    featureHint: "留空使用默认模型。切换服务商会清空这些选择。",
     featurePick: (feature: string) => `${feature}：从列表里选`,
     slots: {
       analysis: "概览",
@@ -180,9 +186,10 @@ export const OPTIONS_ZH = {
     saving: "正在保存",
     save: "保存",
     testing: "正在测试",
-    test: "测试连接",
-    testAll: "测试全部模型",
-    hostHint: "保存时，简幕只会申请访问所选服务商的域名。测试连接会先保存设置，再向每个待测模型发送简短请求，可能产生费用。",
+    test: "保存并测试连接",
+    testAll: "保存并测试全部模型",
+    hostHint: "保存时只申请访问所选服务商的域名。",
+    testHint: "测试会向每个待测模型发送请求，可能产生费用。",
     advanced: "高级（推理强度、概览分块）",
     chunk: "概览分块",
     chunks: {
@@ -191,7 +198,7 @@ export const OPTIONS_ZH = {
       long: "较长（请求较少，通常更快）",
       whole: "尽量整份（请求较少，需要支持长上下文的模型，较容易超时）",
     } satisfies Readonly<Record<AnalysisChunkMode, string>>,
-    chunkHint: "多数模型用自动就好。内容有遗漏或请求超时，就选「较短」。模型的上下文够长时，可以试试「尽量整份」，超时再换回其他选项。改了马上生效。",
+    chunkHint: "建议用「自动」。有遗漏或超时时，试试「较短」。更改立即生效。",
   },
 
   consent: {
@@ -210,7 +217,7 @@ export const OPTIONS_ZH = {
 
   efforts: {
     title: "推理强度",
-    hint: "推理强度越高，模型可能需要更长时间，费用也可能增加。如果不支持所选档位，简幕会标明实际采用的最接近档位。更改立即生效。",
+    hint: "推理强度越高，耗时和费用可能越高。不支持时会标出实际档位。更改立即生效。",
     pending: "服务商或模型已更改，保存后才会标出实际档位。",
     labels: { off: "关", low: "低", medium: "中", high: "高" } satisfies Readonly<Record<Effort, string>>,
     cannotDisable: (lowest: string) => `这个模型无法关闭推理，将使用最低档「${lowest}」`,
@@ -231,15 +238,18 @@ export const OPTIONS_ZH = {
 
   auto: {
     title: "打开时生成概览",
-    hint: "开启后，超过设定时长的视频会自动生成概览和核心结论。后台标签页和开启时已打开的视频也会排队。即使还没观看，也可能发送字幕和视频信息并产生费用。同时最多处理 2 个视频，10 分钟内最多 40 个。外文字幕不会自动翻译。",
-    instant: "更改立即生效。",
-    toggle: "打开时生成概览（消耗 API 额度）",
+    hint: "开启时已打开的视频和后台标签页中的视频也会排队。",
+    cost: "观看前就可能发送字幕和视频信息并产生费用。",
+    more: "数量上限和翻译",
+    details: "同时最多处理 2 个视频，10 分钟内最多 40 个。外文字幕不会自动翻译。",
+    toggle: "自动生成概览和核心结论（立即生效）",
     askLabel: "开启前先同意数据说明",
     askUpdated: "数据说明有更新，开启前要先同意新增的内容：",
     ask: "开启前要先同意数据说明：",
     agreeAndOn: "同意并开启",
-    minutes: "超过多少分钟的视频才生成概览",
-    minutesHint: (min: number, max: number) => `请输入 ${min} 至 ${max} 的整数。填 0 表示不限制视频时长。`,
+    minutes: "视频时长超过",
+    minutesUnit: "分钟时生成",
+    minutesHint: (min: number, max: number) => `填 ${min} 到 ${max} 的整数，0 表示不限时长。`,
     aboveMax: (max: number, minutes: number) => `最多 ${max} 分钟，已改成 ${minutes}。`,
     belowMin: (min: number, minutes: number) => `最少 ${min} 分钟，已改成 ${minutes}。`,
     notWhole: (minutes: number) => `只能填整数，已改成 ${minutes}。`,
@@ -268,7 +278,7 @@ export const OPTIONS_ZH = {
         ? `${feature}（${model}）连接正常。`
         : `${feature}（${model}）返回了「${reply}」${truncated ? "（回复已截断）" : ""}。`,
     testFailed: (feature: string, reason: string) => `${feature}：${reason}`,
-    rememberAfterSave: "点击「保存」后，简幕才会在本机加密保存 API 密钥。",
+    rememberAfterSave: "点击「保存」后生效。",
     rememberOff: "已移除本机加密保存的副本。API 密钥只保留到本次会话结束。",
     rememberOffFailed: (reason: string) => `未能改为仅在本次会话使用。${reason}`,
     keyCleared: "已删除保存的 API 密钥。",

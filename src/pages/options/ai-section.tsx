@@ -225,11 +225,12 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
   const working = busy !== null;
   const same = form.presetId === saved.presetId && form.protocol === saved.protocol && originOf(form.aiBaseUrl) === originOf(saved.aiBaseUrl);
   const existing = same && (saved.hasKey || saved.rememberApiKey);
+  const enteringKey = !existing || changing;
   const capable = typeof PublicKeyCredential !== "undefined" && typeof chrome.storage.local.setAccessLevel === "function";
   return (
     <section class="card" id="ai-service" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t.title}</h2>
-      <p class="hint">{t.hint}</p>
+      {enteringKey && <p class="hint">{t.hint}</p>}
       {showsRegionChooser(saved) ? (
         <div class="field">
           <span class="field-label">{t.regionTitle}</span>
@@ -253,7 +254,7 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
             </option>
           ))}
         </select>
-        {preset?.docsUrl ? (
+        {enteringKey && preset?.docsUrl ? (
           <span class="field-hint">
             {t.docsBefore}
             <a href={preset.docsUrl} target="_blank" rel="noreferrer">
@@ -298,7 +299,10 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
       <div class="field">
         <span class="field-label">{t.apiKey}</span>
         {existing && <div class="key-management">
-          <p>{saved.endpointUnavailable?optionsText().data.addressFailure:saved.keyLocked ? k.locked : saved.rememberApiKey ? k.open : k.session}</p>
+          <p>
+            {saved.endpointUnavailable ? optionsText().data.addressFailure : saved.keyLocked ? k.locked : saved.rememberApiKey ? k.open : t.session}
+            {!changing && !saved.endpointUnavailable && <span class="field-hint key-destination">{t.keyDestination}</span>}
+          </p>
           <div class="actions">
             {saved.endpointUnavailable&&saved.hasKey&&<Button onClick={()=>void state.manageKey("lock")}>{k.lock}</Button>}
             {!saved.endpointUnavailable&&saved.rememberApiKey && (saved.keyLocked ?
@@ -317,20 +321,23 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
             </div>
           </details>}
         </div>}
-        {(!existing || changing) && <input class="input" id="aiApiKey" aria-label={t.apiKey} type="password" autocomplete="off"
+        {enteringKey && <input class="input" id="aiApiKey" aria-label={t.apiKey} type="password" autocomplete="off"
           spellcheck={false} placeholder="sk-..." disabled={working} value={form.aiApiKey}
           onInput={(event)=>state.editKey(event.currentTarget.value)} />}
         <AiStatusLine state={state} at="key" />
-        {(!existing || changing) && <span class="field-hint">{t.keyHint}{custom || form.presetId==="ollama" ? t.localKeyHint : null}</span>}
+        {enteringKey && !form.rememberApiKey && <span class="field-hint">{t.keyHint}{custom || form.presetId==="ollama" ? t.localKeyHint : null}</span>}
       </div>
-      {(!existing || !saved.rememberApiKey || changing) && (form.presetId!=="ollama" || form.aiApiKey || saved.hasKey) &&
+      {(enteringKey || !saved.rememberApiKey) && (form.presetId!=="ollama" || form.aiApiKey || saved.hasKey) &&
         <div class="key-management">
           {capable && <label class="check">
             <input id="rememberApiKey" type="checkbox" checked={form.rememberApiKey} disabled={working}
               onChange={(event)=>void state.setRemember(event.currentTarget.checked)} />
             <span>{t.remember}</span>
           </label>}
-          <span class="field-hint">{capable ? t.rememberHint : k.unavailable}</span>
+          <span class="field-hint">
+            {capable ? t.rememberHint : k.unavailable}
+            {capable && form.rememberApiKey && <> {t.rememberDetails}</>}
+          </span>
           <AiStatusLine state={state} at="remember" />
         </div>}
 
@@ -354,7 +361,6 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
           </span>
           <AiStatusLine state={state} at="model" />
         </div>
-        <span class="field-hint">{t.modelHint}</span>
       </div>
 
       <details class="field" id="featureModels" open={hasFeatureModels}>
@@ -394,8 +400,10 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
           </Button>
         ) : null}
       </div>
-      <AiStatusLine state={state} at="actions" />
-      <p class="hint">{t.hostHint}</p>
+      <div class="connection-info">
+        <p class="hint">{t.hostHint} <strong>{t.testHint}</strong></p>
+        <AiStatusLine state={state} at="actions" />
+      </div>
 
       <AdvancedBlock state={state} saved={saved} />
     </section>

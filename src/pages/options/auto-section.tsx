@@ -7,9 +7,10 @@ import type { AutoPauseReason } from "../../shared/messages/ai.ts";
 import { AUTO_OVERVIEW_MINUTES } from "../../shared/settings-schema.ts";
 import { dataConsentStatus } from "../../shared/consent-status.ts";
 import { Button } from "../shared/ui/button.tsx";
+import { autoCommentCost } from "./auto-comment-cost.ts";
 import { autoMinutesHint, settleAutoMinutes } from "./auto-minutes.ts";
 import { ConsentLines } from "./ai-section.tsx";
-import { StatusLine } from "./controls.tsx";
+import { HintDetails, StatusLine } from "./controls.tsx";
 import type { OptionsState } from "./state.ts";
 import type { PageApi } from "../shared/api.ts";
 import { sharedText } from "../shared/text.ts";
@@ -67,8 +68,10 @@ export function AutoSection({ state, api }: { readonly state: OptionsState; read
   return (
     <section class="card" id="auto-overview" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t.title}</h2>
-      <p class="hint">{t.hint}</p>
-      <p class="field-hint">{t.instant}</p>
+      <p class="hint">
+        {t.hint} <strong>{FEATURE_COMMENTS ? autoCommentCost() : t.cost}</strong>
+        <HintDetails label={t.more} text={t.details} />
+      </p>
       <label class="check">
         <input
           id="autoOverview"
@@ -108,11 +111,13 @@ export function AutoSection({ state, api }: { readonly state: OptionsState; read
           </div>
         </div>
       ) : null}
-      <label class="field">
-        <span class="field-label">{t.minutes}</span>
+      <div class="minutes-row">
+        <label for="autoOverviewMinutes" id={`${id}-minimum`}>{t.minutes}</label>
         <input
           class="input"
           id="autoOverviewMinutes"
+          aria-labelledby={`${id}-minimum ${id}-unit`}
+          aria-describedby={`${id}-range`}
           type="number"
           inputMode="numeric"
           min={AUTO_OVERVIEW_MINUTES.min}
@@ -131,8 +136,9 @@ export function AutoSection({ state, api }: { readonly state: OptionsState; read
             void state.saveInstant({ autoOverviewMinutes: settled.minutes });
           }}
         />
-        <span class="field-hint">{autoMinutesHint(uiLang.value)}</span>
-      </label>
+        <label for="autoOverviewMinutes" id={`${id}-unit`}>{t.minutesUnit}</label>
+        <span class="field-hint" id={`${id}-range`}>{autoMinutesHint(uiLang.value)}</span>
+      </div>
       <StatusLine status={state.autoStatus.value ?? (minutesNote ? { text: minutesNote, tone: "warn" } : null)} />
     </section>
   );

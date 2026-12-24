@@ -7,7 +7,7 @@ import { AUTO_OVERVIEW_MINUTES } from "../../../../src/shared/settings-schema.ts
 const { min, max } = AUTO_OVERVIEW_MINUTES;
 
 test("范围说明取设置结构里的上下限，并说清 0 是什么意思", () => {
-  assert.equal(autoMinutesHint("zh"), `请输入 ${min} 至 ${max} 的整数。填 0 表示不限制视频时长。`);
+  assert.equal(autoMinutesHint("zh"), `填 ${min} 到 ${max} 的整数，0 表示不限时长。`);
 });
 
 test("超过上限：存上限，说最多多少", () => {
@@ -19,7 +19,7 @@ test("低于下限：存下限，说最少多少", () => {
 });
 
 test("选英文时说明和提示是英文", () => {
-  assert.equal(autoMinutesHint("en"), `Enter a whole number from ${min} to ${max}. Enter 0 to remove the minimum length.`);
+  assert.equal(autoMinutesHint("en"), `Enter a whole number from ${min} to ${max}. Use 0 for any length.`);
   assert.deepEqual(settleAutoMinutes("99999", "en"), { minutes: max, note: `The maximum is ${max} minutes, so it's been set to ${max}.` });
 });
 

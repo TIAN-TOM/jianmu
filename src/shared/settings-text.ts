@@ -5,14 +5,14 @@ import { CHECK_HANT } from "./settings-text-hant.ts";
 
 const CHECK_ZH = {
   missingKey: "请填写 API 密钥。未勾选「使用通行密钥加密保存」时，重启浏览器或重新加载简幕后需要重新填写。",
-  missingModel: "请填写模型名称，或点击「获取模型列表」后从列表中选择。",
+  missingModel: "请填写模型名称，或点击「保存并获取模型列表」后从列表中选择。",
 };
 
 export type SettingsCheckText = typeof CHECK_ZH;
 
 const CHECK_EN: SettingsCheckText = {
   missingKey: "Enter your API key. Unless you select “Encrypt and save with a passkey”, you’ll need to enter it again after restarting the browser or reloading Jianmu.",
-  missingModel: "Enter a model name, or click “Fetch model list” and choose one.",
+  missingModel: "Enter a model name, or click “Save and load models” and choose one.",
 };
 
 /** 指定语言那份提示。 */

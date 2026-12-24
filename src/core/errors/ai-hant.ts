@@ -26,11 +26,11 @@ export const AI_ERROR_TEXT_HANT: Readonly<Record<AiErrorCode, ErrorCopy>> = {
   MODEL_OR_ENDPOINT_NOT_FOUND: {
     cause: "AI 服務找不到這個模型或端點。",
     impact: NO_RESULT,
-    next: "請在設定頁確認模型名稱和 API 網址，也可以點選「取得模型清單」後從清單中選擇。",
+    next: "請在設定頁確認模型名稱和 API 網址，也可以點選「儲存並取得模型清單」後從清單中選擇。",
   },
   AI_RATE_LIMITED: { cause: "AI 服務正在限制請求頻率，也可能是帳戶額度用完了。", impact: NO_RESULT, next: "請稍候幾分鐘再試。若仍無法使用，請到服務商後台查看剩餘額度。" },
   AI_SERVICE_BUSY: { cause: "AI 服務暫時忙碌或發生錯誤。", impact: NO_RESULT, next: "稍後再試。" },
-  AI_SERVICE_ERROR: { cause: "AI 服務發生錯誤。", impact: NO_RESULT, next: "請稍後再試。如果問題持續，請到設定頁點選「測試連線」查看原因。" },
+  AI_SERVICE_ERROR: { cause: "AI 服務發生錯誤。", impact: NO_RESULT, next: "請稍後再試。如果問題持續，請到設定頁點選「儲存並測試連線」查看原因。" },
   AI_NETWORK_ERROR: {
     cause: "連不上 AI 服務。",
     impact: NO_RESULT,
