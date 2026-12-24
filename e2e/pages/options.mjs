@@ -734,7 +734,7 @@ test("设置页：打开时生成概览默认关；没同意时勾开关先列�
   assert.equal(await page.evaluate(`document.getElementById("autoOverview").checked`), false);
   assert.equal(await page.evaluate(`document.getElementById("autoOverviewMinutes").value`), "10");
   const sectionText = await page.evaluate(`document.getElementById("auto-overview").innerText`);
-  assert.match(sectionText, /立即生效/);
+  assert.match(sectionText, /开关和时长设置立即生效/);
   assert.match(sectionText, /已打开.*后台标签页.*字幕.*视频信息.*首批热评.*费用/);
   assert.doesNotMatch(sectionText, /40 个/);
   await page.click("#auto-overview .hint-toggle");

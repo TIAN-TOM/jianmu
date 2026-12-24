@@ -226,7 +226,7 @@ export const OPTIONS_EN: OptionsText = {
     cost: "Subtitles and video details may be sent and charges may apply before you watch.",
     more: "Limits and translation",
     details: "Up to 2 videos at a time and 40 in 10 minutes. Subtitles are not translated automatically.",
-    toggle: "Generate overviews and key takeaways automatically (takes effect immediately)",
+    toggle: "Generate overviews and key takeaways automatically (both settings take effect immediately)",
     askLabel: "Agree to the data notice before turning this on",
     askUpdated: "The data notice has changed. Agree to what's new before turning this on:",
     ask: "Agree to the data notice before turning this on:",
