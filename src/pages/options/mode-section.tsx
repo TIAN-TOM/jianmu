@@ -6,7 +6,7 @@ import type { RatingSummary } from "../../core/ratings.ts";
 import { Button } from "../shared/ui/button.tsx";
 import type { PageApi } from "../shared/api.ts";
 import { ratingsText } from "../shared/ratings-text.ts";
-import { Confirmable, StatusLine } from "./controls.tsx";
+import { Confirmable, HintDetails, StatusLine } from "./controls.tsx";
 import type { Status } from "./state.ts";
 import { optionsText } from "./text.ts";
 
@@ -92,7 +92,7 @@ function MyRatings({ api, asking, onOpenChange }: { readonly api: ModeApi; reado
   return (
     <div id="personal-ratings">
       <h3>{prefs.heading}</h3>
-      <p class="hint">{count !== null ? t.count(count) + " " : ""}{count === 0 ? prefs.empty : prefs.notice}</p>
+      <p class="hint">{count !== null && (count > 0 || cleared) ? t.count(count) + " " : ""}{count === 0 ? prefs.empty : prefs.notice}</p>
       {count ? (
         <details ref={details} onToggle={refresh}>
           <summary>{prefs.title}</summary>
@@ -140,7 +140,7 @@ export function ModeSection({ api }: { readonly api: ModeApi }) {
   return (
     <section class="card" id="modes" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t.title}</h2>
-      <p class="hint">{t.hint}</p>
+      <p class="hint">{t.hint}<HintDetails label={t.more} text={t.details} /></p>
       {count ? <p class="field-hint">{t.count(count)}</p> : null}
       {count !== 0 ? <Confirmable open={asking === "modes"} onOpenChange={(open) => setAsking(open ? "modes" : null)} label={t.clear} question={t.clearQuestion} confirmLabel={t.clearConfirm} onConfirm={() => void clear()} /> : null}
       <StatusLine status={status} inline />

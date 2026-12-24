@@ -935,3 +935,49 @@ a.button {
 .key-menu[open] > summary {
   margin-bottom: var(--space-2);
 }
+
+.key-destination {
+  margin-inline-start: var(--space-3);
+}
+
+.connection-info {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.hint-toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-inline-start: var(--space-2);
+  min-height: 1.5rem;
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-medium);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.hint-toggle:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.hint-detail:not([hidden]) {
+  display: block;
+  font-size: var(--fs-meta);
+  margin-top: var(--space-2);
+}
+
+.minutes-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.minutes-row .input {
+  width: 5rem;
+}
+
+.backup-actions {
+  align-items: center;
+}

@@ -148,11 +148,11 @@ function CardSection({ state }: { readonly state: OptionsState }) {
   return (
     <section class="card" id="playback">
       <h2>{t.title}</h2>
-      <p class="hint">{t.hint}</p>
       <label class="check">
         <input id="inPageCard" type="checkbox" checked={saved.inPageCard} onChange={(event) => void state.saveInstant({ inPageCard: event.currentTarget.checked })} />
         <span>{t.toggle}</span>
       </label>
+      {!saved.inPageCard && <p class="hint">{t.hint}</p>}
     </section>
   );
 }
@@ -224,9 +224,8 @@ function DataSection({ state, enabled }: { readonly state: OptionsState; readonl
         {(phase==="protected"||phase==="damaged"||phase==="unconfirmed"||phase==="rescue")&&<details><summary>{t.legacyTitle}</summary><p>{t.legacy}</p>
           <Button disabled={working} onClick={()=>void state.exportBackup(true,true)}>{t.legacyTitle}</Button></details>}
       </div>}
-      <p class="hint">{t.hint}</p>
-      <p class="hint">{t.warning}</p>
-      <div class="actions">
+      <p class="hint"><strong>{t.warning}</strong> {t.hint}</p>
+      <div class="actions backup-actions">
         <Button disabled={working} onClick={() => void state.exportBackup()}>
           <Icon name="download" />
           {busy === "export" ? t.exporting : t.export}
@@ -237,6 +236,7 @@ function DataSection({ state, enabled }: { readonly state: OptionsState; readonl
               <Icon name="upload" />
               {busy === "import" ? t.importing : t.import}
             </Button>
+            <span class="field-hint">{t.restoreHint}</span>
             <input
               ref={file}
               id="backupImportInput"

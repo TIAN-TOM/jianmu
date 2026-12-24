@@ -272,7 +272,7 @@ test("设置页：画面解释的检测按钮和模型框留有间距，窄屏�
   await fill(page, "#aiModel", "sample-vision");
   await page.click("#dataConsent");
   await page.waitFor("已同意", 'document.getElementById("dataConsent").checked');
-  await clickButton(page, "获取模型列表");
+  await clickButton(page, "保存并获取模型列表");
   await statusStarts(page, "ai-service", "已保存，找到");
   await page.evaluate('document.querySelector("#featureModels").open = true');
   await clickButton(page, "测试识图能力", "#featureModels");
@@ -327,7 +327,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   // 状态行跟着点的那个控件走：拉取的结果紧挨在模型框下面，不用滚到这一节最底下找。
   // 拉取先保存过，状态行说出来；框里预填的型号不在拉到的列表里，多提醒一句。
   const prefilled = await page.evaluate(`document.getElementById("aiModel").value`);
-  await clickButton(page, "获取模型列表");
+  await clickButton(page, "保存并获取模型列表");
   assert.equal(
     await statusStarts(page, "ai-service", "已保存，找到"),
     `已保存，找到 1 个模型。可以直接在模型框中选择。列表中没有「${prefilled}」。请核对模型名称。有些服务也接受列表外的别名。`,
@@ -406,11 +406,11 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存。");
   assert.equal(await page.evaluate(`document.getElementById("rememberAsk") === null`), true, "答过不用，不再问");
   assert.equal((await placedStatus(page, "#aiModel")).at, "actions");
-  await clickButton(page, "测试连接");
+  await clickButton(page, "保存并测试连接");
   assert.equal(await statusStarts(page, "ai-service", "默认模型"), `默认模型（${ANTHROPIC.model}）连接正常。`);
   assert.deepEqual((({ at, shown }) => ({ at, shown }))(await placedStatus(page, "#aiModel")), { at: "actions", shown: 1 });
   // 框里换成列表里有的型号以后再拉，不再提醒。
-  await clickButton(page, "获取模型列表");
+  await clickButton(page, "保存并获取模型列表");
   await page.waitFor("再拉一次只说已保存和拉到几个", `${statusText("ai-service")} === "已保存，找到 1 个模型。可以直接在模型框中选择。"`);
 
   const stored = await page.evaluate(`Promise.all([chrome.storage.local.get(null), chrome.storage.session.get(${JSON.stringify(API_KEY_SESSION_KEY)})])`);
@@ -448,6 +448,13 @@ test("设置页：只在保存前选择加密，默认不打扰，保存后不�
   await fill(page,"#preset",ANTHROPIC.presetId);
   await fill(page,"#aiApiKey",ANTHROPIC.key);
   assert.equal(await page.evaluate('!!document.querySelector("#rememberApiKey")?.checked'),false);
+  const keyCopy = () => page.evaluate('document.querySelector("#ai-service").innerText');
+  assert.match(await keyCopy(), /控制台/);
+  assert.doesNotMatch(await keyCopy(), /凭据提供方/);
+  await page.click("#rememberApiKey");
+  assert.match(await keyCopy(), /凭据提供方.*不会删除通行密钥/);
+  await page.click("#rememberApiKey");
+  assert.doesNotMatch(await keyCopy(), /凭据提供方/);
   await page.click("#dataConsent");
   await clickButton(page,"保存");
   await statusStarts(page,"ai-service","已保存");
@@ -456,8 +463,37 @@ test("设置页：只在保存前选择加密，默认不打扰，保存后不�
   const data=await page.evaluate("chrome.storage.local.get(null)");
   assert.equal(data[API_KEY_LOCAL_KEY],undefined);
   assert.equal(JSON.stringify(data).includes(ANTHROPIC.key),false);
+  assert.doesNotMatch(await keyCopy(), /控制台|找不到服务商/);
+  assert.match(await keyCopy(), /重启浏览器或重新加载简幕后需重填/);
+  assert.match(await keyCopy(), /密钥只发往所选服务地址/);
   await clickButton(page,"更换 API 密钥");
   await page.waitFor("输入新密钥", 'document.querySelector("#aiApiKey")?.value===""');
+  assert.match(await keyCopy(), /控制台/);
+});
+
+test("设置页：阅读模式按需解释，只有关闭卡片才提示入口，费用和备份风险始终可见", async ({ open }) => {
+  const page = await freshOptions(open);
+  await enable(page);
+  const text = (id) => page.call("(id) => document.getElementById(id).innerText", id);
+  assert.doesNotMatch(await text("modes"), /播放满 1 分钟/);
+  await page.click("#modes .hint-toggle");
+  assert.match(await text("modes"), /播放满 1 分钟.*回到速读/);
+  await page.click("#modes .hint-toggle");
+  assert.doesNotMatch(await text("modes"), /播放满 1 分钟/);
+  assert.doesNotMatch(await text("playback"), /工具栏/);
+  await page.click("#inPageCard");
+  await page.waitFor("卡片关闭后提示侧边栏入口", 'document.querySelector("#playback").innerText.includes("工具栏")');
+  await page.click("#inPageCard");
+  await page.waitFor("重新打开后收起提示", '!document.querySelector("#playback").innerText.includes("工具栏")');
+  assert.match(await text("ai-service"), /每个待测模型.*费用/);
+  assert.match(await text("learning-data"), /导出文件未加密.*备份不含评分/);
+  assert.match(await text("learning-data"), /清除缓存会保留学习资料、评分和设置/);
+  for (const lang of ["en", "zh-Hant", "zh"]) {
+    await fill(page, "#language", lang);
+    await page.waitFor("语言切换", `document.documentElement.lang === "${lang === "zh" ? "zh-CN" : lang}"`);
+    await page.setWidth(320);
+    assert.equal(await page.overflowsX(), false, lang);
+  }
 });
 
 /** 本机的 OpenAI 兼容服务，只开 http、不要密钥。记下每个请求的地址和认证头。models 是它列出的模型。 */
@@ -511,7 +547,7 @@ test("设置页：拉到很多模型时，候选列表自己滚、长名字折�
     await fill(page, "#aiBaseUrl", local.base);
     await page.click("#dataConsent");
     await page.waitFor("同意记下了", `document.getElementById("dataConsent").checked`);
-    await clickButton(page, "获取模型列表");
+    await clickButton(page, "保存并获取模型列表");
     await statusStarts(page, "ai-service", `已保存，找到 ${MANY_MODELS.length} 个模型`);
 
     const list = () =>
@@ -557,7 +593,7 @@ test("设置页：拉到很多模型时，候选列表自己滚、长名字折�
     await page.waitFor("键盘重新打开长列表", expanded(true));
     await page.press("Tab");
     await page.waitFor("离开模型框后关闭列表，焦点不落到滚动容器", expanded(false));
-    assert.equal((await page.focused()).text, "获取模型列表");
+    assert.equal((await page.focused()).text, "保存并获取模型列表");
 
     // 打字：按空白隔开的每一段筛，不分大小写，命中的字标出来；不替人选第一个，回车只收起，框里还是打的字。
     await fill(page, "#aiModel", "FAST small");
@@ -621,13 +657,13 @@ test("设置页：自定义填本机 http 地址、密钥留空，保存、拉�
 
     // 模型还没填，先保存拿到授权；提示只说缺模型，不要密钥。
     await clickButton(page, "保存");
-    assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存，但 AI 功能暂时无法使用：请填写模型名称，或点击「获取模型列表」后从列表中选择。");
-    await clickButton(page, "获取模型列表");
+    assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存，但 AI 功能暂时无法使用：请填写模型名称，或点击「保存并获取模型列表」后从列表中选择。");
+    await clickButton(page, "保存并获取模型列表");
     assert.equal(await statusStarts(page, "ai-service", "已保存，找到"), "已保存，找到 1 个模型。请在模型框中选择一个，再点击「保存」。");
     await fill(page, "#aiModel", "local-model");
     await clickButton(page, "保存");
     await page.waitFor("模型存下", `chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}]?.aiModel === "local-model")`);
-    await clickButton(page, "测试连接");
+    await clickButton(page, "保存并测试连接");
     assert.equal(await statusStarts(page, "ai-service", "默认模型"), "默认模型（local-model）连接正常。");
 
     const stored = await page.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}])`);
@@ -656,7 +692,7 @@ test("设置页：选 Ollama 预设，地址和协议跟着预设走、不显示
 
   // 只保存、不拉模型列表也不测试连接：保存不访问本机服务。提示只说缺模型，不要密钥。
   await clickButton(page, "保存");
-  assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存，但 AI 功能暂时无法使用：请填写模型名称，或点击「获取模型列表」后从列表中选择。");
+  assert.equal(await statusStarts(page, "ai-service", "已保存"), "已保存，但 AI 功能暂时无法使用：请填写模型名称，或点击「保存并获取模型列表」后从列表中选择。");
   const stored = await page.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}])`);
   assert.deepEqual([stored.presetId, stored.protocol, stored.aiBaseUrl], ["ollama", "openai", "http://localhost:11434/v1"]);
   const session = await page.evaluate(`chrome.storage.session.get(${JSON.stringify(API_KEY_SESSION_KEY)}).then((items) => items[${JSON.stringify(API_KEY_SESSION_KEY)}]?.key ?? "")`);
@@ -676,10 +712,10 @@ test("设置页：本机服务回 403 时，拉模型列表和测试连接都说
     await page.click("#dataConsent");
     await page.waitFor("同意记下了", `document.getElementById("dataConsent").checked`);
 
-    await clickButton(page, "获取模型列表");
+    await clickButton(page, "保存并获取模型列表");
     await page.waitFor("拉列表报来源被拒", `${statusText("ai-service")}.includes("OLLAMA_ORIGINS")`);
     assert.match(await statusOf(page, "ai-service"), /多半不是密钥的问题/);
-    await clickButton(page, "测试连接");
+    await clickButton(page, "保存并测试连接");
     await page.waitFor("测试连接的提示换了一次", `${statusText("ai-service")}.startsWith("默认模型")`);
     const tested = await statusOf(page, "ai-service");
     assert.match(tested, /多半不是密钥的问题.*OLLAMA_ORIGINS/);
@@ -697,9 +733,15 @@ test("设置页：打开时生成概览默认关；没同意时勾开关先列�
   const stored = () => page.evaluate(`chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}] ?? {})`);
   assert.equal(await page.evaluate(`document.getElementById("autoOverview").checked`), false);
   assert.equal(await page.evaluate(`document.getElementById("autoOverviewMinutes").value`), "10");
-  const sectionText = await page.evaluate(`document.getElementById("auto-overview").textContent`);
-  assert.match(sectionText, /更改立即生效/);
-  assert.ok(sectionText.includes(`${AUTO_OVERVIEW_MINUTES.min} 至 ${AUTO_OVERVIEW_MINUTES.max} 的整数`), "写明时长的范围");
+  const sectionText = await page.evaluate(`document.getElementById("auto-overview").innerText`);
+  assert.match(sectionText, /开关和时长设置立即生效/);
+  assert.match(sectionText, /已打开.*后台标签页.*字幕.*视频信息.*首批热评.*费用/);
+  assert.doesNotMatch(sectionText, /40 个/);
+  await page.click("#auto-overview .hint-toggle");
+  assert.match(await page.evaluate('document.getElementById("auto-overview").innerText'), /2 个视频.*10 分钟.*40 个.*不会自动翻译/);
+  await page.click("#auto-overview .hint-toggle");
+  assert.equal(await page.evaluate('document.getElementById("autoOverview").checked'), false);
+  assert.ok(sectionText.includes(`${AUTO_OVERVIEW_MINUTES.min} 到 ${AUTO_OVERVIEW_MINUTES.max} 的整数`), "写明时长的范围");
 
   await page.click("#autoOverview");
   await page.waitFor("列出数据说明", `document.querySelector("#auto-overview .consent-lines") !== null`);
@@ -709,7 +751,6 @@ test("设置页：打开时生成概览默认关；没同意时勾开关先列�
     assert.match(line, /21 条字幕/);
     assert.match(line, /后台.*已打开.*费用/);
   }
-  assert.match(sectionText, /后台.*已打开.*费用/);
   assert.equal(await page.evaluate(`document.getElementById("autoOverview").checked`), false, "同意之前不打开");
   assert.equal((await stored()).autoOverview, false);
 
@@ -978,7 +1019,7 @@ test("设置页：语言选 English 以后，标题、各节标题和按钮马�
     title: "Jianmu settings",
     heading: "Jianmu settings",
     sections: ["AI service", "YouTube", "Summarise on open", "Skim and Study", "Video page", "Appearance", "Watch Later overview", "Saved data", "About"],
-    buttons: ["Save", "Test connection", "Export backup", "Restore backup", "Clear cache", "Delete all notes", "Clear all data"],
+    buttons: ["Save", "Save and test connection", "Export backup", "Restore backup", "Clear cache", "Delete all notes", "Clear all data"],
     languages: ["Match browser", "简体中文", "繁體中文", "English"],
   };
   const chinese = {
@@ -986,7 +1027,7 @@ test("设置页：语言选 English 以后，标题、各节标题和按钮马�
     title: "简幕设置",
     heading: "简幕设置",
     sections: ["AI 服务", "YouTube", "打开时生成概览", "速读和精读", "播放页", "外观", "稍后再看速览", "学习资料", "关于"],
-    buttons: ["保存", "测试连接", "导出备份", "恢复备份", "清除缓存", "删除全部笔记", "清除全部数据"],
+    buttons: ["保存", "保存并测试连接", "导出备份", "恢复备份", "清除缓存", "删除全部笔记", "清除全部数据"],
     languages: ["跟随浏览器", "简体中文", "繁體中文", "English"],
   };
   assert.deepEqual(await page.evaluate(view), chinese);
@@ -1025,7 +1066,7 @@ test("设置页：语言选「繁體中文」以后，标题、各节标题和�
     title: "簡幕設定",
     heading: "簡幕設定",
     sections: ["AI 服務", "YouTube", "開啟時產生概覽", "速讀和精讀", "播放頁", "外觀", "稍後再看速覽", "學習資料", "關於"],
-    buttons: ["儲存", "測試連線", "匯出備份", "還原備份", "清除快取", "刪除全部筆記", "清除全部資料"],
+    buttons: ["儲存", "儲存並測試連線", "匯出備份", "還原備份", "清除快取", "刪除全部筆記", "清除全部資料"],
     languages: ["跟隨瀏覽器", "简体中文", "繁體中文", "English"],
   };
   const chinese = {
@@ -1033,7 +1074,7 @@ test("设置页：语言选「繁體中文」以后，标题、各节标题和�
     title: "简幕设置",
     heading: "简幕设置",
     sections: ["AI 服务", "YouTube", "打开时生成概览", "速读和精读", "播放页", "外观", "稍后再看速览", "学习资料", "关于"],
-    buttons: ["保存", "测试连接", "导出备份", "恢复备份", "清除缓存", "删除全部笔记", "清除全部数据"],
+    buttons: ["保存", "保存并测试连接", "导出备份", "恢复备份", "清除缓存", "删除全部笔记", "清除全部数据"],
     languages: ["跟随浏览器", "简体中文", "繁體中文", "English"],
   };
   const fontSans = `getComputedStyle(document.documentElement).getPropertyValue("--font-sans")`;
@@ -1183,7 +1224,7 @@ test("设置页：English 下数据说明的条目、勾选框和校验提示都
   await page.click("#dataConsent");
   await clickButton(page, "Save");
   assert.equal(await statusStarts(page, "ai-service", "Saved"), "Saved.");
-  await clickButton(page, "Test connection");
+  await clickButton(page, "Save and test connection");
   // 这里没选型号，用的是服务商预设的默认型号。
   assert.match(await statusStarts(page, "ai-service", "Default model"), /^Default model \([^)]+\) is connected\.$/);
 
@@ -1274,7 +1315,7 @@ test("设置页：推理强度新安装全关；每项功能单独选，改了�
   const initial = await efforts();
   assert.deepEqual(Object.keys(initial), FEATURE_MODEL_SLOTS.map(({ id }) => id), "每项用到模型的功能一行");
   assert.ok(Object.values(initial).every((value) => value === "off"), JSON.stringify(initial));
-  assert.match(await page.evaluate(`document.getElementById("featureEfforts").textContent`), /可能需要更长时间.*费用也可能增加/);
+  assert.match(await page.evaluate(`document.getElementById("featureEfforts").textContent`), /耗时和费用可能越高/);
   // 两项收在一个折叠里：都是默认值时收着，标题写明里面是什么。
   assert.deepEqual(
     await page.evaluate(`(() => { const fold = document.getElementById("advanced"); return [fold.open, fold.querySelector("summary").textContent, fold.contains(document.getElementById("featureEfforts")), fold.contains(document.getElementById("analysisChunkMode"))]; })()`),

@@ -400,6 +400,10 @@ test("评论区那几条说明只进日用包：日用构建的后台、设置�
   };
   const markers = ["第一批热评", "first batch of top comments", "第一批熱門留言", "src/core/consent-comments"];
   const [release, daily] = await Promise.all([pick(RELEASE_FEATURES), pick(DAILY_FEATURES)]);
+  for (const marker of ["视频信息和首批热评", "video details and the first batch of top comments", "影片資訊和首批熱門留言"]) {
+    assert.ok(daily.get("build/pages/options.js")?.includes(marker), `日用包自动概览开关缺少 ${marker}`);
+    assert.ok(!release.get("build/pages/options.js")?.includes(marker), `发行包自动概览开关多出 ${marker}`);
+  }
   for (const file of files) {
     for (const marker of markers) {
       assert.ok(daily.get(file)?.includes(marker), `日用构建的 ${file} 里没有 ${marker}`);

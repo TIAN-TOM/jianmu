@@ -6,6 +6,7 @@ import type { OptionsText } from "./text-zh.ts";
 export const OPTIONS_EN: OptionsText = {
   title: "Jianmu settings",
   jump: "Jump to a section",
+  collapse: "Show less",
   retry: "Try again",
   cancel: "Cancel",
   activationLoading: "Checking whether Jianmu is turned on…",
@@ -33,28 +34,29 @@ export const OPTIONS_EN: OptionsText = {
 
   card: {
     title: "Video page",
-    hint: "If you turn off the card, you can still open the side panel from the Jianmu icon in the browser toolbar.",
+    hint: "You can still open the side panel from the Jianmu toolbar icon.",
     toggle: "Show the summary card beside the video",
   },
 
   triage: {
     title: "Watch Later overview",
-    hint: "Read what each video covers, then filter and export your list. Loading your Bilibili list and the official summaries uses no API credit.",
+    hint: "Loading your Bilibili list and official summaries uses no API credit.",
     open: "Open Watch Later overview",
   },
 
   data: {
     addressFailure:"Jianmu can’t read the service address right now. Model requests are disabled. You can still lock or delete your key.",
     checking:"Checking local data…",recovery:"Export and check any readable data first. Keep this browser open, and don't uninstall the extension or clear data. If you need to restore, check your separate backups in a new Chrome profile.",legacyTitle:"Export older copies",legacy:"Includes only readable copies kept from before the upgrade. They may not include your latest edits. Keep them separate from your current data.",unknownCount:"Only readable items were exported. The number missing is unknown.",noReadable:"No readable items to export. No file was created.",
-    protection:"Jianmu automatically encrypts your study data on this device. You don’t need a separate password. Anyone who can use this Chrome profile can still read that data. Locking your API key only limits access to the model service.", warning:"JSON and Markdown exports are not encrypted. Keep them safe, and keep the original files for any subtitles you imported.", partial:"Export readable items only",partialCount:(n:number,m:number)=>`Exported ${plural(n, "item", "items")}. Skipped ${m}.`, phases:{rescue:"Some data couldn’t be cleared. Export the other data you can still access before trying again.",unconfirmed:"An earlier clear request could not be verified. Encryption of existing data is paused. Export your data before deciding whether to clear it again.","ready": "Local encryption is on for study data.", "copy": "Encrypting existing data…", "waiting": "The originals are still kept. Verification will run the next time the browser starts.", "verify": "Verifying encrypted data…", "clean": "Removing verified originals…", "damaged": "Some items cannot be opened. Retry or export readable items.", "protected": "The data or keys can't be verified. Keep this Chrome profile, and don't uninstall the extension or clear data.", "quota": "Not enough storage space. Free up some space and retry.", "blocked": "Close other windows using Jianmu’s database, then try again.", "clearing": "Clearing is incomplete. Please retry."},
+    protection:"Jianmu automatically encrypts your study data on this device. You don’t need a separate password. Anyone who can use this Chrome profile can still read that data. Locking your API key only limits access to the model service.", warning: "Exported files are not encrypted. Keep them safe.", partial:"Export readable items only",partialCount:(n:number,m:number)=>`Exported ${plural(n, "item", "items")}. Skipped ${m}.`, phases:{rescue:"Some data couldn’t be cleared. Export the other data you can still access before trying again.",unconfirmed:"An earlier clear request could not be verified. Encryption of existing data is paused. Export your data before deciding whether to clear it again.","ready": "Local encryption is on for study data.", "copy": "Encrypting existing data…", "waiting": "The originals are still kept. Verification will run the next time the browser starts.", "verify": "Verifying encrypted data…", "clean": "Removing verified originals…", "damaged": "Some items cannot be opened. Retry or export readable items.", "protected": "The data or keys can't be verified. Keep this Chrome profile, and don't uninstall the extension or clear data.", "quota": "Not enough storage space. Free up some space and retry.", "blocked": "Close other windows using Jianmu’s database, then try again.", "clearing": "Clearing is incomplete. Please retry."},
     title: "Saved data",
-    hint: "Backups exclude personal ratings, API keys, settings and imported subtitle files. Restoring a backup merges it into your current data and keeps anything stored only on this device.",
+    hint: "Backups exclude ratings, API keys, settings and imported subtitles. Keep your original subtitle files.",
+    restoreHint: "Restoring merges data and keeps anything unique to this device.",
     exporting: "Exporting…",
     export: "Export backup",
     importing: "Restoring…",
     import: "Restore backup",
     clearTitle: "Clear local data",
-    clearHint: "Clearing the cache keeps your study data, personal ratings and settings. You can back up your study data before deleting it. Personal ratings can't be restored from a backup.",
+    clearHint: "Clearing the cache keeps your study data, ratings and settings. Back up before deleting data. Ratings cannot be restored from a backup.",
     clearCache: "Clear cache",
     clearCacheQuestion: "Clear cached subtitles and video details, plus the Watch Later overview list? Notes, overviews, Q&A and settings are kept.",
     clearCacheConfirm: "Clear cache",
@@ -93,7 +95,9 @@ export const OPTIONS_EN: OptionsText = {
 
   modes: {
     title: "Skim and Study",
-    hint: "Videos under 5 minutes open in Study by default. Others open in Skim. If you switch modes manually, Jianmu remembers your choice for that channel. After 1 minute of playback in Skim, Jianmu may switch to Study unless it detects that the side panel is open. Select “Back to Skim” to undo the switch.",
+    hint: "Videos under 5 minutes open in Study by default. Others open in Skim. Switch manually to set the mode for that channel.",
+    more: "When does the mode change?",
+    details: "After 1 minute of playback in Skim, Jianmu may switch to Study unless it detects that the side panel is open. Select “Back to Skim” to undo the switch.",
     clear: "Clear saved reading modes",
     clearQuestion: "Clear the reading modes saved for all channels? Videos will open in Skim or Study based on their length.",
     clearConfirm: "Clear",
@@ -104,7 +108,7 @@ export const OPTIONS_EN: OptionsText = {
 
   ai: {
     title: "AI service",
-    hint: "Choose a provider and enter your model name and API key. Select “Custom” if your provider isn’t listed. Jianmu sends your key only to the address you choose.",
+    hint: "Provider not listed? Select “Custom”. Your key goes only to the address you choose.",
     regionTitle: "Pick a starting point",
     regions: { domestic: "Services in China", overseas: "International services" },
     regionHint: "This selection only fills in the provider below. Each provider determines where your data is stored.",
@@ -138,18 +142,20 @@ export const OPTIONS_EN: OptionsText = {
     clearKey: "Clear key",
     clearKeyQuestion: "Delete your API key from this session and any encrypted copy on this device? You’ll need to enter it again to use this service.",
     clearKeyConfirm: "Delete key",
-    keyHint: "By default, your key is cleared when you quit the browser or reload Jianmu. You’ll need to enter it again next time.",
+    keyHint: "By default, re-enter your key after quitting the browser or reloading Jianmu.",
+    keyDestination: "Your key goes only to the address you choose.",
+    session: "For this session only. Re-enter your key after restarting the browser or reloading Jianmu.",
     localKeyHint: " If a service on this computer doesn't need a key, leave this blank.",
     remember: "Encrypt and save with a passkey",
-    rememberHint: "After restarting Chrome, you'll need to verify your identity. The encrypted API key stays on this device and is excluded from backups. Your passkey provider may sync the passkey. Removing the encrypted key doesn't delete the passkey.",
+    rememberHint: "If selected and saved, your API key stays on this device and out of backups. Verify your identity after restarting Chrome.",
+    rememberDetails: "Your passkey provider may sync the passkey. Removing the API key does not delete the passkey.",
     model: "Model",
     modelPlaceholder: "Enter a model name or choose one from the list",
     modelPick: "Choose from fetched models",
     fetching: "Fetching…",
-    fetch: "Fetch model list",
-    modelHint: "Fetching saves the form first.",
+    fetch: "Save and load models",
     featureModels: "Models per feature (optional)",
-    featureHint: "Leave a field blank to use the default model above. Key takeaways, translation and selection explanations can use a faster, cheaper model. These fields are cleared when you change provider.",
+    featureHint: "Leave blank to use the default model. Changing providers clears these choices.",
     featurePick: (feature) => `${feature}: choose from fetched models`,
     slots: {
       analysis: "Overview",
@@ -164,9 +170,10 @@ export const OPTIONS_EN: OptionsText = {
     saving: "Saving…",
     save: "Save",
     testing: "Testing…",
-    test: "Test connection",
-    testAll: "Test all models",
-    hostHint: "When you save, Jianmu requests access only to the selected provider’s domain. Connection tests save your settings first, then send a short request to each model you test. Your provider may charge for these requests.",
+    test: "Save and test connection",
+    testAll: "Save and test all models",
+    hostHint: "Saving requests access only to the selected provider’s domain.",
+    testHint: "Testing sends a request to each model you test and may incur charges.",
     advanced: "Advanced (reasoning effort, overview chunk size)",
     chunk: "Overview chunk size",
     chunks: {
@@ -175,7 +182,7 @@ export const OPTIONS_EN: OptionsText = {
       long: "Longer: fewer requests, usually faster",
       whole: "Whole video where possible: fewer requests, requires a long context window and may time out",
     },
-    chunkHint: "“Automatic” works for most models. Try “Shorter” if details are missing or requests time out. For models with a long context window, try “Whole video where possible”. Switch back if requests time out. Changes take effect immediately.",
+    chunkHint: "Start with “Automatic”. Try “Shorter” if details are missing or requests time out. Changes take effect immediately.",
   },
 
   consent: {
@@ -194,7 +201,7 @@ export const OPTIONS_EN: OptionsText = {
 
   efforts: {
     title: "Reasoning effort",
-    hint: "Higher reasoning levels may take longer and cost more. If the model doesn’t support your choice, Jianmu shows the closest available level it will use. Changes take effect immediately.",
+    hint: "Higher reasoning levels may take longer and cost more. If your choice is unavailable, the actual level is shown. Changes take effect immediately.",
     pending: "You've changed the provider or model. The actual levels will show once you save.",
     labels: { off: "Off", low: "Low", medium: "Medium", high: "High" },
     cannotDisable: (lowest) => `Reasoning can’t be turned off for this model. Jianmu uses the lowest level, “${lowest}”.`,
@@ -215,15 +222,18 @@ export const OPTIONS_EN: OptionsText = {
 
   auto: {
     title: "Summarise on open",
-    hint: "When this is on, videos longer than the length you set are queued for an overview and key takeaway. This includes background tabs and videos already open when you turn it on. Subtitles and video details may be sent, and charges may apply, before you watch. Up to 2 videos are processed at once, and up to 40 in 10 minutes. Subtitles aren't translated automatically.",
-    instant: "Changes take effect straight away.",
-    toggle: "Summarise on open (uses API credit)",
+    hint: "The queue includes videos already open when you turn this on and videos in background tabs.",
+    cost: "Subtitles and video details may be sent and charges may apply before you watch.",
+    more: "Limits and translation",
+    details: "Up to 2 videos at a time and 40 in 10 minutes. Subtitles are not translated automatically.",
+    toggle: "Generate overviews and key takeaways automatically (both settings take effect immediately)",
     askLabel: "Agree to the data notice before turning this on",
     askUpdated: "The data notice has changed. Agree to what's new before turning this on:",
     ask: "Agree to the data notice before turning this on:",
     agreeAndOn: "Agree and turn on",
-    minutes: "Only for videos longer than (minutes)",
-    minutesHint: (min, max) => `Enter a whole number from ${min} to ${max}. Enter 0 to remove the minimum length.`,
+    minutes: "Only for videos longer than",
+    minutesUnit: "minutes",
+    minutesHint: (min, max) => `Enter a whole number from ${min} to ${max}. Use 0 for any length.`,
     aboveMax: (max, minutes) => `The maximum is ${max} minutes, so it's been set to ${minutes}.`,
     belowMin: (min, minutes) => `The minimum is ${min} minutes, so it's been set to ${minutes}.`,
     notWhole: (minutes) => `Only whole minutes are allowed. The value has been rounded to ${minutes}.`,
@@ -252,7 +262,7 @@ export const OPTIONS_EN: OptionsText = {
         ? `${feature} (${model}) is connected.`
         : `${feature} (${model}) returned “${reply}”${truncated ? " (response cut short)" : ""}.`,
     testFailed: (feature, reason) => `${feature}: ${reason}`,
-    rememberAfterSave: "Select “Save” to encrypt the API key and save it on this device.",
+    rememberAfterSave: "Select “Save” to apply this change.",
     rememberOff: "The encrypted copy has been removed from this device. Your API key is available for this session only.",
     rememberOffFailed: (reason) => `Couldn’t switch to session-only storage. ${reason}`,
     keyCleared: "The saved API key has been deleted.",

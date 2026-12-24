@@ -5,6 +5,7 @@ import type { OptionsText } from "./text-zh.ts";
 export const OPTIONS_HANT: OptionsText = {
   title: "簡幕設定",
   jump: "跳到設定項目",
+  collapse: "收起",
   retry: "重試",
   cancel: "取消",
   activationLoading: "正在確認是否已啟用簡幕…",
@@ -32,28 +33,29 @@ export const OPTIONS_HANT: OptionsText = {
 
   card: {
     title: "播放頁",
-    hint: "關閉卡片後，點選瀏覽器工具列裡的簡幕圖示即可打開側邊欄。",
+    hint: "關閉卡片後，點選工具列的簡幕圖示即可開啟側邊欄。",
     toggle: "在影片右側顯示總結卡片",
   },
 
   triage: {
     title: "稍後再看速覽",
-    hint: "先看每部影片的重點，再篩選和匯出。讀取 B 站的清單和官方總結不會消耗 API 額度。",
+    hint: "讀取 B 站清單和官方總結不消耗 API 額度。",
     open: "打開稍後再看速覽",
   },
 
   data: {
     addressFailure:"暫時無法讀取服務網址，已停用模型請求。你仍可鎖定或刪除金鑰。",
     checking:"正在核對本機資料…",recovery:"如仍可讀取，請先匯出並核對資料。請勿關閉瀏覽器、解除安裝擴充功能或清除資料。需要還原時，請在新的 Chrome 設定檔中核對獨立備份。",legacyTitle:"匯出舊副本",legacy:"僅含升級前留下的可讀記錄，可能不含最近的修改。請與最新資料分開保管。",unknownCount:"只匯出了可讀資料，無法確定遺漏數量。",noReadable:"沒有可讀取的資料，未產生匯出檔案。",
-    protection:"簡幕會自動在本機加密學習資料，不必另設密碼。能使用這個 Chrome 設定檔的人仍可讀取這些資料。鎖定 API 金鑰只會限制模型服務的使用。", warning:"JSON 和 Markdown 匯出檔案未加密，請妥善保管。匯入的字幕請自行保留原始檔案。", partial:"僅匯出可讀資料",partialCount:(n:number,m:number)=>`已匯出 ${n} 筆，未匯出 ${m} 筆。`, phases:{rescue:"部分資料尚未清除。請先匯出其他仍可讀取的資料，再重試。",unconfirmed:"無法驗證先前的清除要求，舊資料的加密已暫停。請先匯出資料，再決定是否重新清除。","ready": "學習資料已啟用本機加密。", "copy": "正在加密舊資料。", "waiting": "目前仍保留舊副本，簡幕會在下次啟動瀏覽器時再次核對。", "verify": "正在複核加密資料。", "clean": "正在清理已核對的舊副本。", "damaged": "部分資料暫時無法開啟，請重試或匯出可讀資料。", "protected": "無法驗證資料或金鑰。請保留目前的 Chrome 設定檔，不要解除安裝擴充功能或清除資料。", "quota": "儲存空間不足，請釋放空間後重試。", "blocked": "請關閉其他正在使用簡幕資料庫的視窗，再重試。", "clearing": "清除尚未完成，請重試。"},
+    protection:"簡幕會自動在本機加密學習資料，不必另設密碼。能使用這個 Chrome 設定檔的人仍可讀取這些資料。鎖定 API 金鑰只會限制模型服務的使用。", warning: "匯出檔案未加密，請妥善保管。", partial:"僅匯出可讀資料",partialCount:(n:number,m:number)=>`已匯出 ${n} 筆，未匯出 ${m} 筆。`, phases:{rescue:"部分資料尚未清除。請先匯出其他仍可讀取的資料，再重試。",unconfirmed:"無法驗證先前的清除要求，舊資料的加密已暫停。請先匯出資料，再決定是否重新清除。","ready": "學習資料已啟用本機加密。", "copy": "正在加密舊資料。", "waiting": "目前仍保留舊副本，簡幕會在下次啟動瀏覽器時再次核對。", "verify": "正在複核加密資料。", "clean": "正在清理已核對的舊副本。", "damaged": "部分資料暫時無法開啟，請重試或匯出可讀資料。", "protected": "無法驗證資料或金鑰。請保留目前的 Chrome 設定檔，不要解除安裝擴充功能或清除資料。", "quota": "儲存空間不足，請釋放空間後重試。", "blocked": "請關閉其他正在使用簡幕資料庫的視窗，再重試。", "clearing": "清除尚未完成，請重試。"},
     title: "學習資料",
-    hint: "備份不含個人評分、API 金鑰、設定和匯入的字幕檔案。還原時只合併資料，不會刪除本機獨有的內容。",
+    hint: "備份不含評分、API 金鑰、設定和匯入的字幕，請保留字幕原始檔。",
+    restoreHint: "還原時只合併資料，不會刪除本機獨有的內容。",
     exporting: "正在匯出",
     export: "匯出備份",
     importing: "正在還原",
     import: "還原備份",
     clearTitle: "清除本機資料",
-    clearHint: "清除快取會保留學習資料、個人評分和設定。刪除前可以先備份學習資料。個人評分無法從備份還原。",
+    clearHint: "清除快取會保留學習資料、評分和設定。刪除前建議先備份，評分無法從備份還原。",
     clearCache: "清除快取",
     clearCacheQuestion: "要清除字幕和影片資訊的快取，以及速覽讀到的清單嗎？筆記、概覽、問答和設定都會保留。",
     clearCacheConfirm: "清除快取",
@@ -80,7 +82,7 @@ export const OPTIONS_HANT: OptionsText = {
   preferences: {
     heading: "我的評分",
     notice: "僅在這台裝置保留最近 500 部影片的評分，不會上傳或備份。",
-    empty: "在播放頁或側邊欄點選星星評分，簡幕會在這台裝置調整推薦分數。",
+    empty: "在卡片或側邊欄點選星星評分，簡幕會在本機調整推薦分數。",
     title: "評分如何影響推薦",
     explain: "下圖依類型估算新影片的推薦分數變化，單位是星。頻道和模型原始分數也會影響結果。",
     unknown: "未辨識出影片類型。",
@@ -92,7 +94,9 @@ export const OPTIONS_HANT: OptionsText = {
 
   modes: {
     title: "速讀和精讀",
-    hint: "不到 5 分鐘的影片預設使用精讀，其餘使用速讀。手動切換後，簡幕會記住你為這個頻道選擇的模式。速讀時播放滿 1 分鐘，若未偵測到側邊欄已開啟，簡幕可能自動切換到精讀。點選「回到速讀」即可復原。",
+    hint: "不足 5 分鐘的影片預設使用精讀，其餘使用速讀。手動切換後，簡幕會記住你為這個頻道選的模式。",
+    more: "何時自動切換？",
+    details: "速讀時播放滿 1 分鐘，若未偵測到側邊欄已開啟，簡幕可能自動切換到精讀。點選「回到速讀」可復原。",
     clear: "清除頻道閱讀偏好",
     clearQuestion: "要清除所有頻道的閱讀偏好嗎？清除後，簡幕會依影片長度選擇速讀或精讀。",
     clearConfirm: "清除",
@@ -103,7 +107,7 @@ export const OPTIONS_HANT: OptionsText = {
 
   ai: {
     title: "AI 服務",
-    hint: "選擇服務商，填入模型名稱和 API 金鑰。若清單中沒有你的服務商，請選「自訂」。金鑰只會傳送到你選擇的服務網址。",
+    hint: "找不到服務商？選「自訂」。金鑰只會傳送到所選服務網址。",
     regionTitle: "先選一類服務",
     regions: { domestic: "中國大陸服務", overseas: "國際服務" },
     regionHint: "這個選項只會預先填入下方的服務商。資料儲存位置由各服務商決定。",
@@ -137,18 +141,20 @@ export const OPTIONS_HANT: OptionsText = {
     clearKey: "清除金鑰",
     clearKeyQuestion: "要刪除本次工作階段的 API 金鑰及本機加密儲存的副本嗎？下次使用這個服務時，需要重新輸入金鑰。",
     clearKeyConfirm: "刪除金鑰",
-    keyHint: "預設會在結束瀏覽器或重新載入簡幕時清除 API 金鑰，下次使用時需要重新輸入。",
+    keyHint: "預設僅限本次工作階段使用。結束瀏覽器或重新載入簡幕後需重新填寫。",
+    keyDestination: "金鑰只會傳送到所選服務網址。",
+    session: "僅限本次工作階段使用，重新啟動瀏覽器或重新載入簡幕後需重新填寫。",
     localKeyHint: "本機的服務不需要金鑰時可以留空。",
     remember: "使用通行密鑰加密儲存",
-    rememberHint: "重新啟動瀏覽器後需要驗證身分。加密後的 API 金鑰只儲存在本機，不會納入備份。通行密鑰可能由憑證提供者同步。刪除加密的金鑰不會刪除通行密鑰。",
+    rememberHint: "勾選並儲存後，API 金鑰只存在本機，不會納入備份。重新啟動瀏覽器後需驗證身分。",
+    rememberDetails: "憑證提供者可能會同步通行密鑰。刪除 API 金鑰不會刪除通行密鑰。",
     model: "模型",
     modelPlaceholder: "輸入模型名稱，或從清單中選擇",
     modelPick: "從清單裡選",
     fetching: "正在取得",
-    fetch: "取得模型清單",
-    modelHint: "取得前會先儲存上面填的內容。",
+    fetch: "儲存並取得模型清單",
     featureModels: "按功能選模型（選填）",
-    featureHint: "留空時使用上方的預設模型。核心結論、翻譯和選字解釋可改用速度較快、費用較低的模型。切換服務商時，這些欄位會清空。",
+    featureHint: "留空會使用預設模型。切換服務商會清空這些選擇。",
     featurePick: (feature) => `${feature}：從清單裡選`,
     slots: {
       analysis: "概覽",
@@ -163,9 +169,10 @@ export const OPTIONS_HANT: OptionsText = {
     saving: "正在儲存",
     save: "儲存",
     testing: "正在測試",
-    test: "測試連線",
-    testAll: "測試全部模型",
-    hostHint: "儲存時，簡幕只會要求存取所選服務商的網域。測試連線會先儲存設定，再向每個受測模型傳送簡短請求，可能產生費用。",
+    test: "儲存並測試連線",
+    testAll: "儲存並測試所有模型",
+    hostHint: "儲存時只會要求存取所選服務商的網域。",
+    testHint: "測試會向每個受測模型傳送請求，可能產生費用。",
     advanced: "進階（推理強度、概覽分塊）",
     chunk: "概覽分塊",
     chunks: {
@@ -174,7 +181,7 @@ export const OPTIONS_HANT: OptionsText = {
       long: "較長（請求較少，通常較快）",
       whole: "盡量整份（請求較少，需要支援長上下文的模型，較容易逾時）",
     },
-    chunkHint: "多數模型用自動就好。內容有遺漏或請求逾時，就選「較短」。模型的上下文夠長時，可以試試「盡量整份」，逾時再換回其他選項。改了馬上生效。",
+    chunkHint: "建議用「自動」。若有遺漏或逾時，試試「較短」。變更立即生效。",
   },
 
   consent: {
@@ -193,7 +200,7 @@ export const OPTIONS_HANT: OptionsText = {
 
   efforts: {
     title: "推理強度",
-    hint: "推理強度越高，模型可能需要更多時間，費用也可能增加。若不支援所選等級，簡幕會標示實際使用的最接近等級。變更會立即生效。",
+    hint: "推理強度越高，耗時和費用可能越高。若不支援所選等級，會標出實際等級。變更立即生效。",
     pending: "服務商或模型已變更，儲存後才會標出實際等級。",
     labels: { off: "關", low: "低", medium: "中", high: "高" },
     cannotDisable: (lowest) => `這個模型無法關閉推理，會使用最低的「${lowest}」等級`,
@@ -214,15 +221,18 @@ export const OPTIONS_HANT: OptionsText = {
 
   auto: {
     title: "開啟時產生概覽",
-    hint: "啟用後，超過設定長度的影片會自動產生概覽和核心結論。背景分頁和啟用時已開啟的影片也會排入佇列。即使還沒觀看，也可能傳送字幕和影片資訊並產生費用。同時最多處理 2 部影片，10 分鐘內最多 40 部。外語字幕不會自動翻譯。",
-    instant: "變更會立即生效。",
-    toggle: "開啟時產生概覽（消耗 API 額度）",
+    hint: "啟用時已開啟的影片和背景分頁中的影片也會排入佇列。",
+    cost: "觀看前就可能傳送字幕和影片資訊並產生費用。",
+    more: "數量上限和翻譯",
+    details: "同時最多處理 2 部影片，10 分鐘內最多 40 部。外語字幕不會自動翻譯。",
+    toggle: "自動產生概覽和核心結論（開關和時長設定立即生效）",
     askLabel: "啟用前先同意資料說明",
     askUpdated: "資料說明有更新，啟用前要先同意新增的內容：",
     ask: "啟用前要先同意資料說明：",
     agreeAndOn: "同意並啟用",
-    minutes: "超過幾分鐘的影片才產生概覽",
-    minutesHint: (min, max) => `請輸入 ${min} 至 ${max} 的整數。輸入 0 表示不限制影片長度。`,
+    minutes: "影片長度超過",
+    minutesUnit: "分鐘時產生",
+    minutesHint: (min, max) => `填 ${min} 到 ${max} 的整數，0 表示不限長度。`,
     aboveMax: (max, minutes) => `最多 ${max} 分鐘，已改成 ${minutes}。`,
     belowMin: (min, minutes) => `最少 ${min} 分鐘，已改成 ${minutes}。`,
     notWhole: (minutes) => `只能填整數，已改成 ${minutes}。`,
@@ -251,7 +261,7 @@ export const OPTIONS_HANT: OptionsText = {
         ? `${feature}（${model}）連線正常。`
         : `${feature}（${model}）回傳了「${reply}」${truncated ? "（回覆已截斷）" : ""}。`,
     testFailed: (feature, reason) => `${feature}：${reason}`,
-    rememberAfterSave: "點選「儲存」後，簡幕才會在本機加密儲存 API 金鑰。",
+    rememberAfterSave: "點選「儲存」後生效。",
     rememberOff: "已移除本機加密儲存的副本。API 金鑰只保留到這次工作階段結束。",
     rememberOffFailed: (reason) => `無法改為僅在本次工作階段使用。${reason}`,
     keyCleared: "已刪除儲存的 API 金鑰。",

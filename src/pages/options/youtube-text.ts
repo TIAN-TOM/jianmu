@@ -4,7 +4,7 @@ import { YOUTUBE_HANT } from "./youtube-text-hant.ts";
 
 const YOUTUBE_ZH = {
   title: "YouTube",
-  hint: "启用后，简幕会读取 YouTube 播放页上的视频信息和字幕。",
+  hint: "启用后会读取视频信息和字幕。",
   disable: "停用",
   disableQuestion: "停用后，简幕会从已打开的 YouTube 页面上移除，本机的笔记和概览不会删除。",
   disableConfirm: "停用",
@@ -20,7 +20,7 @@ export type YoutubeText = typeof YOUTUBE_ZH;
 
 const YOUTUBE_EN: YoutubeText = {
   title: "YouTube",
-  hint: "Once enabled, Jianmu reads video details and subtitles on YouTube watch pages.",
+  hint: "Jianmu will read video details and subtitles.",
   disable: "Turn off",
   disableQuestion: "Jianmu will be removed from any open YouTube pages. Notes and overviews on this computer are kept.",
   disableConfirm: "Turn off",

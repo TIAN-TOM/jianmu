@@ -50,11 +50,11 @@ export const AI_ERROR_TEXT: Readonly<Record<AiErrorCode, ErrorCopy>> = {
   MODEL_OR_ENDPOINT_NOT_FOUND: {
     cause: "AI 服务找不到这个模型或接口。",
     impact: NO_RESULT,
-    next: "请在设置页核对模型名称和 API 地址，也可以点击「获取模型列表」后从列表中选择。",
+    next: "请在设置页核对模型名称和 API 地址，也可以点击「保存并获取模型列表」后从列表中选择。",
   },
   AI_RATE_LIMITED: { cause: "AI 服务暂时限制了请求频率，也可能是账户额度已用完。", impact: NO_RESULT, next: "请过几分钟再试。如果仍有问题，请到服务商后台查看剩余额度。" },
   AI_SERVICE_BUSY: { cause: "AI 服务暂时繁忙或出错。", impact: NO_RESULT, next: "稍后再试。" },
-  AI_SERVICE_ERROR: { cause: "AI 服务出错。", impact: NO_RESULT, next: "请稍后再试。如果仍有问题，请在设置页点击「测试连接」查看原因。" },
+  AI_SERVICE_ERROR: { cause: "AI 服务出错。", impact: NO_RESULT, next: "请稍后再试。如果仍有问题，请在设置页点击「保存并测试连接」查看原因。" },
   // 扩展分不出断网和被防火墙拦下，所以两种都提一句，不替用户猜是哪种。
   AI_NETWORK_ERROR: {
     cause: "无法连接 AI 服务。",
@@ -116,11 +116,11 @@ export const AI_ERROR_TEXT_EN: Readonly<Record<AiErrorCode, ErrorCopy>> = {
   MODEL_OR_ENDPOINT_NOT_FOUND: {
     cause: "The AI service couldn't find this model or endpoint.",
     impact: NO_RESULT_EN,
-    next: "Check the model name and API address in settings. You can also select “Fetch model list” and choose a model.",
+    next: "Check the model name and API address in settings. You can also select “Save and load models” and choose a model.",
   },
   AI_RATE_LIMITED: { cause: "The AI service is limiting requests, or your account has run out of credit.", impact: NO_RESULT_EN, next: "Wait a few minutes and try again. If it keeps happening, check your credit in the provider's console." },
   AI_SERVICE_BUSY: { cause: "The AI service is busy or having problems right now.", impact: NO_RESULT_EN, next: "Try again later." },
-  AI_SERVICE_ERROR: { cause: "The AI service ran into an error.", impact: NO_RESULT_EN, next: "Try again later. If it keeps happening, click “Test connection” in settings to see why." },
+  AI_SERVICE_ERROR: { cause: "The AI service ran into an error.", impact: NO_RESULT_EN, next: "Try again later. If it keeps happening, click “Save and test connection” in settings to see why." },
   AI_NETWORK_ERROR: {
     cause: "Jianmu couldn't reach the AI service.",
     impact: NO_RESULT_EN,
