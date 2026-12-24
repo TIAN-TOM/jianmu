@@ -27,7 +27,10 @@ export async function runSuite(samples?: Sample[]) {
     }
   }
   // 外部对照允许换摘要和费用，但必须保持任务、答案标注、标题和时长不变。
-  const basis = samples ? samples.map(({ id, lang, title, profile, facts, duration }) => ({ id, lang, title, profile, facts, duration })) : inputs;
+  const basis = samples ? samples.map(({ id, lang, title, profile, facts, duration, chapters }) => {
+    const labels = chapters.filter(c => c.expectedKey !== undefined).map(c => [c.at, c.expectedKey]);
+    return { id, lang, title, profile, facts, duration, ...(labels.length ? { labels } : {}) };
+  }) : inputs;
   return { schema: 1, dataset: hash(basis), run: hash(inputs), rows };
 }
 
@@ -68,6 +71,8 @@ export function compare(previous: Report, current: Report) {
     }));
     const regressions: string[] = [];
     if (lost.length) regressions.push("摘要漏项");
+    if (r.highlights?.missed.some(t => !old.highlights?.missed.includes(t))) regressions.push("重点漏选");
+    if (r.highlights?.extra.some(t => !old.highlights?.extra.includes(t))) regressions.push("重点误选");
     if (errors.length) regressions.push("新增错误");
     if (old.matched && !r.matched) regressions.push("分类退步");
     if (r.track === "fault" && old.quantityWarning && !r.quantityWarning) regressions.push("数值提醒丢失");

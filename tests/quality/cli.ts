@@ -34,6 +34,11 @@ for (const g of groups) {
 }
 if (input) for (const r of report.rows) {
   const u = r.usage;
+  if (r.highlights) {
+    const { missed, extra, required, excluded } = r.highlights;
+    if (required) console.log(r.id, `重点漏选 ${missed.length}/${required}`, "漏选起点（秒）", missed);
+    if (excluded) console.log(r.id, `重点误选 ${extra.length}/${excluded}`, "误选起点（秒）", extra);
+  }
   console.log(r.id, "未覆盖", r.hits.missed, "已知错误", r.hits.wrong, "逐条核实准确率", r.review?.accuracy ?? "未测",
     "已标注说法精确率", r.knownPrecision ?? "未测", "每分钟答对", r.review?.correctPerMinute ?? "未测", "费用", u ? u.cost + " " + u.currency : "未测");
 }

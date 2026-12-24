@@ -53,6 +53,10 @@ test("有无评论、三种输出语言都先选阅读重点，独立于回看�
       assert.match(rule, /官方提纲时给空数组/);
       assert.ok(system.indexOf(rule) < system.indexOf("summary："));
       assert.match(system, /逐项核对【主线】/);
+      assert.match(rule, /略过【复述】/);
+      assert.match(system, /【口径】/);
+      assert.match(system, /估计和假设/);
+      assert.match(system, /当时/);
       assert.ok(system.indexOf(rule) < system.indexOf("criteria "));
     }
   }

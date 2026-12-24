@@ -1,10 +1,11 @@
 // 模型输出的校验：概览的章节和金句，翻译和整理字幕批次的对齐。都当不可信数据重建一遍。
 import { formatTimestamp, startSecondsOf } from "../transcript/segment.ts";
 import { acrossTimeline, OVERVIEW_LIMITS, REQUEST_LIMITS } from "./coverage.ts";
-import { isCoreRole, selectEvidence, type CoreRole } from "./evidence.ts";
+import { chapterMetadata, selectEvidence, type ChapterRole } from "./evidence.ts";
 
 export interface Chapter {
-  role?: CoreRole;
+  role?: ChapterRole;
+  scope?: string;
   title: string;
   summary: string;
   timestampSeconds: number;
@@ -26,6 +27,7 @@ export interface Analysis {
 
 interface RawItem {
   readonly role?: unknown;
+  readonly scope?: unknown;
   readonly start?: unknown;
   readonly timestamp?: unknown;
   readonly title?: unknown;
@@ -48,7 +50,7 @@ export function chunkFromModel(parsed: unknown, starts?: ReadonlySet<number>): u
   const withSeconds = (items: unknown, field: "title" | "quote", limit: number): unknown => {
     if (!Array.isArray(items)) return items;
     // 先核对这块字幕实际给出的行首。坏时间和空条目不应占用有限的名额。
-    const valid: { role?: CoreRole; timestampSeconds: number; title?: string; summary?: string; quote?: string }[] = [];
+    const valid: { role?: ChapterRole; scope?: string; timestampSeconds: number; title?: string; summary?: string; quote?: string }[] = [];
     for (const item of rawItems(items)) {
       if (!item || typeof item !== "object") continue;
       const text = item[field];
@@ -58,7 +60,7 @@ export function chunkFromModel(parsed: unknown, starts?: ReadonlySet<number>): u
       if (field === "title") {
         valid.push({
           timestampSeconds: seconds, title: text, summary: typeof item.summary === "string" ? item.summary : "",
-          ...(isCoreRole(item.role) ? { role: item.role } : {}),
+          ...chapterMetadata(item),
         });
       } else {
         valid.push({ timestampSeconds: seconds, quote: text });
@@ -124,7 +126,7 @@ export function validateAnalysis(analysis: unknown, maxSeconds: unknown, minSeco
       if (seconds === null || !title) return null;
       return {
         title,
-        ...(isCoreRole(chapter?.role) ? { role: chapter.role } : {}),
+        ...chapterMetadata(chapter ?? {}),
         summary: safeString(chapter?.summary, 1500),
         timestampSeconds: seconds,
         timestamp: formatTimestamp(seconds),

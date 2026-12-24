@@ -3,7 +3,7 @@
 import { readingFocus, readingProfile } from "../../../core/ai/video-reading.ts";
 import type { CommentMaterial } from "../../../core/ai/comments.ts";
 import { exceedsLimits, REQUEST_LIMITS } from "../../../core/ai/coverage.ts";
-import { isCoreRole, selectEvidence } from "../../../core/ai/evidence.ts";
+import { isCoreRole, repeatOnly, selectEvidence } from "../../../core/ai/evidence.ts";
 import { parseLooseJson } from "../../../core/ai/parse.ts";
 import { localizePrompt, type PromptVariables } from "../../../core/ai/prompt.ts";
 import { VERDICT } from "../../../core/ai/schemas.ts";
@@ -122,6 +122,7 @@ export function verdictMaterial(analysis: LearningAnalysis): VerdictAnalysis {
   return {
     chapters: (analysis.chapters ?? []).map(chapter => ({
       role: chapter.role,
+      scope: chapter.scope,
       timestamp: stringOrEmpty(chapter.timestamp),
       title: stringOrEmpty(chapter.title),
       summary: stringOrEmpty(chapter.summary),
@@ -157,9 +158,11 @@ export async function concludeOverview(
     if (!verdict) return { failed: true };
     // 只补齐实际送入汇总的主线章节。不靠标题编号猜测，也不改官方提纲或旧概览。
     const core = chapters.filter(chapter => isCoreRole(chapter.role)).map(chapter => chapter.timestampSeconds);
-    if (!core.length) return { verdict };
-    const keyStarts = validKeyStarts([...core, ...(verdict.keyStarts ?? [])], chapterStarts);
-    return { verdict: { ...verdict, keyStarts } };
+    // 评论标记仍可指向任何章节，只有阅读重点排除纯复述。
+    const eligible = chapters.filter(chapter => !repeatOnly(chapter)).map(chapter => chapter.timestampSeconds);
+    const { keyStarts: extra = [], ...rest } = verdict;
+    const keyStarts = validKeyStarts([...core, ...extra], eligible);
+    return { verdict: keyStarts.length ? { ...rest, keyStarts } : rest };
   } catch (error) {
     if ((error as { readonly code?: unknown } | null)?.code === "TASK_CANCELED" || stage.signal.aborted) return { canceled: true };
     deps.log.error("核心结论生成失败", errorLabel(error));

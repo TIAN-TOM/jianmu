@@ -155,3 +155,12 @@ test("长目录取材为成套操作留位置，仍保留首尾、更正和限�
   assert.equal(sample.length, 20);
   for (const i of [0, 55, 56, 57, 58, 59, 60, 61, 81, 83, 199]) assert.ok(sample.includes(chapters[i]!));
 });
+
+test("只在比较口径中出现的限制也优先进入长片汇总", () => {
+  const chapters = Array.from({ length: 150 }, (_, i) => ({
+    title: "段落" + i, summary: "样本" + i, scope: i === 1 ? "仅限工作日" : "",
+  }));
+  const selected = selectEvidence(chapters, 10);
+  assert.ok(selected.includes(chapters[1]!));
+  assert.equal(selected.length, 10);
+});

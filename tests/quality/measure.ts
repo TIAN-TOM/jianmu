@@ -46,6 +46,7 @@ export function checkSample(s: Sample) {
   }
   assert.ok(Array.isArray(s.chapters));
   s.chapters.forEach((c,i) => {
+    assert.ok(c.expectedKey === undefined || typeof c.expectedKey === "boolean", "Invalid key annotation");
     assert.ok(Number.isFinite(c.at) && c.at >= 0 && c.at < s.duration && (!i || s.chapters[i-1]!.at < c.at), "Invalid chapter time");
     assert.ok(valid(c.title) && typeof c.summary === "string" && (c.quote === undefined || typeof c.quote === "string") && (c.key === undefined || typeof c.key === "boolean"));
   });
@@ -85,8 +86,16 @@ export function measure(sample: Sample, material?: string) {
     keyQuotes: chapters.flatMap(c=>c.quote ? [{quote:c.quote,timestampSeconds:c.at}]:[]) };
   const hits = matchFacts(facts, lead);
   const known = hits.covered.length + hits.wrong.length;
+  // 漏选和误选分别计数。未标注的章允许选或不选，不能当作反例。
+  const required = chapters.filter(c => c.expectedKey === true);
+  const excluded = chapters.filter(c => c.expectedKey === false);
+  const highlights = required.length || excluded.length ? {
+    required: required.length, excluded: excluded.length,
+    missed: required.filter(c => !c.key).map(c => c.at),
+    extra: excluded.filter(c => c.key).map(c => c.at),
+  } : null;
   return {
-    id: sample.id, lang: sample.lang, total: facts.length, hits, completeness: hits.covered.length / facts.length,
+    id: sample.id, lang: sample.lang, total: facts.length, hits, highlights, completeness: hits.covered.length / facts.length,
     knownPrecision: known ? hits.covered.length / known : null,
     quantityWarning: Boolean(unmatchedQuantity(model)),
     material: material === undefined ? null : matchFacts(facts, material), views,

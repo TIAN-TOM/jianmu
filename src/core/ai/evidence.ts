@@ -12,12 +12,14 @@ export function evidenceKind(text: string): "correction" | "condition" | null {
   return null;
 }
 
-/** 分章时直接从字幕识别。只保留核心方法中的必要步骤和并列原则。 */
-export const CHAPTER_ROLES = ["step", "principle", "other"] as const;
-export type CoreRole = Exclude<typeof CHAPTER_ROLES[number], "other">;
+/** 角色只由分章给出，不能靠编号、所在位置或标题猜测。 */
+export const CHAPTER_ROLES = ["step", "principle", "repeat", "other"] as const;
+export type ChapterRole = Exclude<typeof CHAPTER_ROLES[number], "other">;
+type CoreRole = Exclude<ChapterRole, "repeat">;
 export const isCoreRole = (role: unknown): role is CoreRole => role === "step" || role === "principle";
 
 interface Entry {
+  readonly scope?: unknown;
   readonly role?: unknown;
   readonly title?: unknown;
   readonly summary?: unknown;
@@ -25,6 +27,21 @@ interface Entry {
 }
 
 const words = (value: unknown) => typeof value === "string" ? value.trim() : "";
+
+/** 比较口径是摘要的一部分。太长时整条丢弃，不在条件或否定词中间截断。 */
+export function chapterMetadata(raw: { readonly role?: unknown; readonly scope?: unknown }) {
+  const role: ChapterRole | undefined = isCoreRole(raw.role) || raw.role === "repeat" ? raw.role : undefined;
+  const scope = words(raw.scope).replace(/\s+/g, " ");
+  return {
+    ...(role ? { role } : {}),
+    ...(scope && scope.length <= 180 ? { scope } : {}),
+  };
+}
+
+/** 结尾或例子也可能带更正和适用条件。即便分章误标为复述，仍允许汇总选中。 */
+export function repeatOnly(chapter: Entry): boolean {
+  return chapter.role === "repeat" && !evidenceKind([chapter.title, chapter.summary, chapter.scope].map(words).join(" "));
+}
 
 /** 保留首尾，先为更正和限制预留至多三分之一，再保住成套步骤，其余按时间分布。 */
 export function selectEvidence<T extends Entry>(items: readonly T[], limit: number): readonly T[] {
@@ -36,7 +53,7 @@ export function selectEvidence<T extends Entry>(items: readonly T[], limit: numb
   const details = items.map((item, index) => {
     const title = words(item.title);
     const detail = words(item.summary) || words(item.quote);
-    const text = (title + " " + detail).trim();
+    const text = [title, detail, words(item.scope)].join(" ").trim();
     if (index > 0 && index < items.length - 1 && isCoreRole(item.role)) core.push(index);
     if (index > 0 && index < items.length - 1 && !seen.has(text)) {
       const kind = evidenceKind(text);
