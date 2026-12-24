@@ -50,7 +50,7 @@ Once you have an overview, open **More actions** (…) at the top right of the c
 - **3 min** groups the main points by topic. For a tutorial, you can quickly find the setup, steps and troubleshooting advice.
 - **10 min** follows the video in order. Select the time beside an excerpt to check the corresponding subtitles.
 
-Select **Full outline** or **Full** to return to the chapter list. Choose **Key** to read the highlights. In this example, **Key (3) · 18m 13s of video** shows the combined length of the three key chapters. With seven or more chapters, use the magnifying glass to search titles and summaries. Press Esc to leave search.
+Select **Full outline** or **Full** to return to the chapter list. Choose **Key** to read the highlights. In this example, **Key (3) · 18m 13s total** shows the combined length of the three key chapters. With seven or more chapters, use the magnifying glass to search titles and summaries. Press Esc to leave search.
 
 ### Translate subtitles or explain a frame
 

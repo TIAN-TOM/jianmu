@@ -83,6 +83,7 @@ export function planAnalysisChunks<T extends AnalysisSegment>(
     singleChars = ANALYSIS_SINGLE_CHARS,
     overlapChars = ANALYSIS_OVERLAP_CHARS,
   }: ChunkPlanOptions = {},
+  lines?: (segment: T) => readonly T[],
 ): AnalysisChunk<T>[] {
   const source: readonly (T | null | undefined)[] = Array.isArray(segments) ? segments : [];
   const list = source.filter(
@@ -113,7 +114,9 @@ export function planAnalysisChunks<T extends AnalysisSegment>(
   const withTimestamps = (list: readonly T[]): string =>
     list.map((segment) => `[${formatTimestamp(segment.start)}] ${segment.text}`).join("\n");
 
-  return groups.map((group, index) => {
+  // 先按阅读段落划定请求范围，再展开行内时间。补块沿用相同切点，问答仍按原段落。
+  return groups.map((source, index) => {
+    const group = lines ? source.flatMap(lines) : source;
     const last = group[group.length - 1];
     return {
       index,

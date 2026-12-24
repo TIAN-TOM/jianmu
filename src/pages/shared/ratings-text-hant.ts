@@ -1,7 +1,7 @@
 import type { RatingsText } from "./ratings-text.ts";
 
 export const RATINGS_HANT: RatingsText = {
-  rate: "評分",
+  rate: "我來評",
   mine: "我的評分",
   count: (n) => `已為 ${n} 部影片評分。`,
   clear: "清空個人評分",

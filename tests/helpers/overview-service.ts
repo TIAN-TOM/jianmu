@@ -154,6 +154,7 @@ export interface OverviewHarnessOptions {
   readonly title?: string;
   readonly template?: (file: string) => string;
   readonly segments?: TranscriptSegment[];
+  readonly cues?: TranscriptView["transcript"]["cues"];
   readonly durationSec?: number;
   readonly respond?: Respond;
   readonly concurrency?: number;
@@ -290,7 +291,7 @@ export function overviewHarness(options: OverviewHarnessOptions = {}): OverviewH
       ref: { video: videoKey(ref), kind: "human", lang: "zh-CN", fingerprint: "fingerprint-zh" },
       trackId: "zh-CN",
       label: "中文",
-      cues: [],
+      cues: options.cues ?? [],
       segments,
     },
     tracks: [],

@@ -1,5 +1,5 @@
-// 显示用的断行：一段字幕是好几行原始字幕并起来的，语音识别的字幕没有标点，并起来就是一大片连着的字。
-// 这里按原始字幕的行把每一段在哪几处断开找回来，只给界面分开显示，不改段落、不加标点，导出、检索、分块都不受影响。
+// 字幕原始行和阅读段落的对应关系：一段字幕是好几行原始字幕并起来的，语音识别的字幕没有标点，并起来就是一大片连着的字。
+// 逐字对齐后用于界面断行和章节定位，保留原始段落和标点。
 // 原文本来就有标点的段落不断开，照原样显示。
 import type { TranscriptSegment } from "./segment.ts";
 
@@ -77,6 +77,62 @@ export function timedLines(segments: readonly LineSegment[], cues: readonly Cue[
     return start !== undefined && Number.isFinite(start) && start >= segment.start ? start : segment.start;
   };
   return { breaks, startAt };
+}
+
+/**
+ * 不改保存的阅读段落。生成章节时按原字幕的秒数拆行；回读时只在新章起点拆开，
+ * 让上章的尾句留在上章。只有同一份原文能逐字对上时才采用行内时间。
+ */
+export function chapterLines(
+  segments: readonly TranscriptSegment[],
+  cues: readonly Cue[],
+  starts?: ReadonlySet<number>,
+  duration?: number,
+): (segment: TranscriptSegment) => TranscriptSegment[] {
+  const unchanged = (segment: TranscriptSegment) => [segment];
+  if (!cues.length || !segments.length || starts?.size === 0) return unchanged;
+  if (cues.some(({ start }, i) => !Number.isFinite(start) || start < 0 || (i > 0 && start < cues[i - 1]!.start))) return unchanged;
+  const { breaks, startAt } = timedLines(segments, cues);
+  if (!breaks.size) return unchanged;
+  const split = new Map<TranscriptSegment, TranscriptSegment[]>();
+  for (const [index, segment] of segments.entries()) {
+    const offsets = breaks.get(segment.id);
+    if (!offsets) continue;
+    const next = Math.floor(segments[index + 1]?.start ?? Infinity);
+    const rows: TranscriptSegment[] = [];
+    let from = 0;
+    let start = segment.start;
+    const append = (to: number) => {
+      const text = segment.text.slice(from, to).trim();
+      rows.push({ id: from ? `${segment.id}:${from}` : segment.id, start, text, texts: [text] });
+    };
+    for (const offset of offsets) {
+      const at = startAt(segment, offset);
+      const second = Math.floor(at);
+      // 同一秒只给一个定位点，也不借用下一段的起点。
+      if (second <= Math.floor(start) || second >= next || (duration && duration > 0 && at >= duration)) continue;
+      if (starts && !starts.has(second)) continue;
+      append(offset);
+      from = offset;
+      start = at;
+    }
+    if (from) {
+      append(segment.text.length);
+      split.set(segment, rows);
+    }
+  }
+  return segment => split.get(segment) ?? [segment];
+}
+
+/** 旧概览的章节如果都在段首，直接沿用原段落，不重排字幕。 */
+export function chapterTranscript(
+  segments: readonly TranscriptSegment[],
+  cues: readonly Cue[],
+  chapters: readonly { readonly timestampSeconds: number }[] | null | undefined,
+): readonly TranscriptSegment[] {
+  const starts = new Set(chapters?.map(chapter => chapter.timestampSeconds));
+  for (const segment of segments) starts.delete(Math.floor(segment.start));
+  return starts.size ? segments.flatMap(chapterLines(segments, cues, starts)) : segments;
 }
 
 /** 这一段要不要按原始字幕的行分开显示：找得到断处，而且原文没有标点。 */

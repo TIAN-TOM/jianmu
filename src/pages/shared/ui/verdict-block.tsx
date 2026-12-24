@@ -76,7 +76,7 @@ export function StaleTranscriptLine() {
 }
 
 /** 星级和短词只有一个读屏名称；信息不足直接读出短词。 */
-export function VerdictLabel({ rating, class: className = "verdict-label", compact = false }: { readonly rating: VerdictRating; readonly class?: string; readonly compact?: boolean }) {
+export function VerdictLabel({ rating, class: className = "verdict-label", compact = false, explain = false }: { readonly rating: VerdictRating; readonly class?: string; readonly compact?: boolean; readonly explain?: boolean }) {
   const name = verdictName(rating, uiLang.value);
   if (compact) {
     if (typeof rating !== "number") return <span class="sr-only">{name}</span>;
@@ -86,7 +86,12 @@ export function VerdictLabel({ rating, class: className = "verdict-label", compa
   if (typeof rating !== "number") return <span class={className}><span class="verdict-name">{name}</span></span>;
   return (
     <span class={className} role="img" aria-label={sharedText().verdict.stars(rating, name)}>
-      <VerdictStars stars={rating} />
+      {explain ? (
+        <span class="verdict-score" aria-hidden="true">
+          {sharedText().verdict.rewatch}
+          <VerdictStars stars={rating} />
+        </span>
+      ) : <VerdictStars stars={rating} />}
       <span class="verdict-name" aria-hidden="true">{name}</span>
     </span>
   );
@@ -99,7 +104,7 @@ export function VerdictBlock({ label, text, card, takeaway, reason, criteria, ba
   const extra = takeaway && takeaway !== text ? takeaway : "";
   const why = reason && reason !== text && reason !== extra ? reason : "";
   const breakdown = typeof rating === "number" ? watchCriteria(criteria) : null;
-  const stars = rating ? <VerdictLabel rating={rating} /> : null;
+  const stars = rating ? <VerdictLabel rating={rating} explain /> : null;
   return (
     <section class="verdict" aria-label={t.label} data-band={bandOf(rating)} data-fresh={fresh ? "true" : undefined}>
       <p class={card ? "card-summary" : "verdict-text"}>{text}</p>

@@ -18,8 +18,8 @@ export const SHARED_ZH = {
     found: (count: number, total: number) => `共 ${total} 章，找到 ${count} 章`,
     empty: "没有匹配的章节",
     all: (count: number) => `全部 ${count}`,
-    highlights: (count: number) => `重点 ${count}`,
-    watchTime: (minutes: number, seconds: number) => minutes === 0 ? `原片 ${seconds} 秒` : seconds === 0 ? `原片 ${minutes} 分钟` : `原片 ${minutes}分${seconds}秒`,
+    highlights: (count: number) => `重点 ${count} 章`,
+    watchTime: (minutes: number, seconds: number) => minutes === 0 ? `共 ${seconds} 秒` : seconds === 0 ? `共 ${minutes} 分钟` : `共 ${minutes}分${seconds}秒`,
     footage: (time: string) => `重点章节在原片中共 ${time}`,
     digest: "展开摘要",
     titles: "收起摘要",
@@ -30,6 +30,7 @@ export const SHARED_ZH = {
   },
 
   verdict: {
+    rewatch: "回看价值",
     why: "评分依据",
     criteria: {
       detail: ["原片补充", "很少", "有例子", "有完整过程"],
@@ -38,7 +39,7 @@ export const SHARED_ZH = {
       spread: ["回看范围", "集中在一两处", "分布在几段", "贯穿全片"],
     },
     evidenceNote: "评分只依据现有材料，相关说法未经独立核实。",
-    stars: (stars: number, name: string) => `${stars} 星，满分 5 星，${name}`,
+    stars: (stars: number, name: string) => `回看价值 ${stars} 星，满分 5 星，${name}`,
     label: "核心结论",
     stale: "基于旧字幕",
     incomplete: "不完整",

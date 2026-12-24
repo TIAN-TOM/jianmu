@@ -353,7 +353,7 @@ body {
   color: var(--text);
 }
 
-/* 口碑和那句话接着排，长句可以从行中换行；只有能点开的行才在右边留出箭头的位置。 */
+/* 只有可以展开短评或要点时才显示箭头。 */
 .card-comment-line {
   display: block;
   min-width: 0;
@@ -365,8 +365,7 @@ body {
   overflow-wrap: anywhere;
 }
 
-.card-comment-line .comment-tag,
-.card-comment-start {
+.card-comment-line .comment-tag {
   white-space: nowrap;
 }
 

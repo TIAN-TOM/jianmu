@@ -19,17 +19,17 @@ export function CommentLine({ view }: { readonly view: CommentView }) {
   const text = commentText();
   return (
     <p class="comment-line" aria-label={text.title}>
-      <Badge tone="line">{tagName(view.tag, text)}</Badge>
+      {view.tag !== FEW_COMMENTS ? <Badge tone="line">{tagName(view.tag, text)}</Badge> : null}
       {view.line ? <span class="comment-line-text">{view.line}</span> : null}
     </p>
   );
 }
 
 /** 要点列表：最多四条，每条点开露出它依据的原评论。 */
-function CommentPoints({ view, id, showSingleCount = true }: { readonly view: CommentView; readonly id?: string; readonly showSingleCount?: boolean }) {
+function CommentPoints({ view, showSingleCount = true }: { readonly view: CommentView; readonly showSingleCount?: boolean }) {
   const text = commentText();
   return (
-    <ul class="comment-points" id={id}>
+    <ul class="comment-points">
       {view.points.map((point, index) => (
         <li key={index}>
           <details class="comment-point">
@@ -58,7 +58,7 @@ export function CommentBlock({ view }: { readonly view: CommentView }) {
   return (
     <section class="comment-block" aria-label={text.title}>
       <h2 class="section-title">{view.readCount === undefined ? text.title : text.read(view.readCount)}</h2>
-      {showTag(view) ? <CommentLine view={view} /> : null}
+      {showTag(view) && (view.tag !== FEW_COMMENTS || view.line) ? <CommentLine view={view} /> : null}
       {view.points.length ? <CommentPoints view={view} /> : null}
     </section>
   );
@@ -71,28 +71,31 @@ function showTag(view: CommentView): boolean {
   return view.readCount >= COMMENT_MIN && Boolean(view.line);
 }
 
-/** 卡片上的那一行：有要点时整行是个开关，点开露出要点，每条再点开露出原评论；没有要点时只是一行。 */
+/** 卡片收起时只留条数和有信息量的标签。短评、要点和原文在同一个入口展开。 */
 export function CommentFold({ view, open, onToggle }: { readonly view: CommentView; readonly open: boolean; readonly onToggle: () => void }) {
   if (view.readCount === undefined && view.tag === FEW_COMMENTS && !view.points.length) return null;
   const text = commentText();
   const show = showTag(view);
-  // 标签后面只够排一个汉字时，让短评的开头一起换到下一行。长句其余部分照常折行。
-  const opening = view.line.match(/^\p{Script=Han}{2,3}/u)?.[0];
+  const detail = show ? view.line : "";
   const line = (
     <span class="comment-line card-comment-line">
       {view.readCount === undefined ? text.cardLabel : text.read(view.readCount)}
-      {show ? <> <span class="comment-tag" data-tone={TAG_TONES[view.tag]}>{tagName(view.tag, text)}</span></> : null}
-      {show && view.line ? <> {opening ? <span class="card-comment-start">{opening}</span> : null}{view.line.slice(opening?.length ?? 0)}</> : null}
+      {show && view.tag !== FEW_COMMENTS ? <> <span class="comment-tag" data-tone={TAG_TONES[view.tag]}>{tagName(view.tag, text)}</span></> : null}
     </span>
   );
-  if (!view.points.length) return <p>{line}</p>;
+  if (!view.points.length && !detail) return <p>{line}</p>;
   return (
     <div class="comment-fold" aria-label={text.title} role="group">
       <button type="button" class="card-fold-head comment-fold-head" aria-expanded={open} aria-controls={open ? "card-comment-points" : undefined} onClick={onToggle}>
         {line}
         <span class="card-chevron" aria-hidden="true" />
       </button>
-      <Collapse open={open}>{() => <CommentPoints view={view} id="card-comment-points" showSingleCount={false} />}</Collapse>
+      <Collapse open={open}>{() => (
+        <div id="card-comment-points">
+          {detail ? <p class="comment-line-text">{detail}</p> : null}
+          {view.points.length ? <CommentPoints view={view} showSingleCount={false} /> : null}
+        </div>
+      )}</Collapse>
     </div>
   );
 }

@@ -490,6 +490,23 @@ test("四小时课程中段的更正和限制进入结论材料，仍用原来�
   assert.equal(analysis.verdict?.incomplete, undefined);
 });
 
+test("同一个阅读段落内换题时可以按原字幕开章，结论也能保留四个步骤", async () => {
+  const cues = ["准备布料", "画出轮廓", "沿线裁剪", "缝合两侧", "重复示范"].map((text, i) => ({ start: 3.4 * i, duration: 3, text }));
+  const text = cues.map(cue => cue.text).join(" ");
+  const h = overviewHarness({
+    cues, segments: [{ id: "s1", start: 0, text, texts: [text] }],
+    respond: ({ isVerdict }) => isVerdict
+      ? { text: JSON.stringify({ summary: "按版型裁好布料再缝合。", verdict: 2, keyChapters: ["0:00", "0:03", "0:06", "0:10"] }) }
+      : { text: JSON.stringify({ chapters: cues.map(({ start, text }) => ({ start: formatTimestamp(start), title: text })), keyQuotes: [] }) },
+  });
+  const result = value(await h.generate().result);
+  assert.equal(h.chunkAsks().length, 1);
+  assert.match(h.chunkAsks()[0]!.user, /\[0:03\] 画出轮廓/);
+  assert.deepEqual(titles(result), cues.map(cue => cue.text));
+  assert.deepEqual(result.analysis.verdict?.keyStarts, [0, 3, 6, 10]);
+  assert.deepEqual(checkOverview(await h.record())?.analysis.verdict?.keyStarts, [0, 3, 6, 10]);
+});
+
 test("块内凭空出现的时间不能用作章节或金句，过滤后仍保留有依据的内容并注明范围", async () => {
   const h = overviewHarness({
     segments: [0.7, 44.4, 90].map((start, i) => ({ id: "s" + i, start, text: "原文", texts: ["原文"] })),

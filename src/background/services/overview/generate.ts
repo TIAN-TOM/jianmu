@@ -9,6 +9,7 @@ import type { ClearEpoch, ClearGuard } from "../../../core/clear-guard.ts";
 import type { Limiter } from "../../../core/concurrency.ts";
 import { fail, isErrorCode, ok, trimFailure, type Failure, type Result } from "../../../core/errors.ts";
 import { normalizeAnalysisFailures, type Basis, type LearningAnalysis, type OverviewPart } from "../../../core/notes/records.ts";
+import { chapterLines } from "../../../core/transcript/lines.ts";
 import { genInfo } from "../../../core/tasks.ts";
 import { localizePrompt } from "../../../core/ai/prompt.ts";
 import { outputLangOf, type OutputLang } from "../../../core/output-lang.ts";
@@ -199,6 +200,10 @@ export function createGenerator(deps: GenerateDeps) {
     throw reasons.find((reason) => code(reason) !== "EMPTY_CHUNK") ?? reasons[0] ?? new Error("概览生成失败。");
   }
 
+  const plan = (view: TranscriptView, options: ChunkPlanOptions) => {
+    const { segments, cues } = view.transcript;
+    return planAnalysisChunks(segments, options, chapterLines(segments, cues, undefined, view.info.durationSec));
+  };
   const totalOf = (view: TranscriptView, chunks: readonly Chunk[]): number => Math.max(Math.floor(Number(view.info.durationSec) || 0), chunks.at(-1)?.endSeconds ?? 0);
   const basisOf = (view: TranscriptView): TranscriptBasis => ({ source: "transcript", transcript: view.transcript.ref });
   const fieldsOf = (job: Job, view: TranscriptView): SnapshotFields => ({ video: job.video, title: view.info.title, author: view.info.author });
@@ -217,7 +222,7 @@ export function createGenerator(deps: GenerateDeps) {
         throwIfTaskCanceled(run.signal);
         const options = await deps.chunkOptions();
         whole = options.whole === true;
-        const chunks = planAnalysisChunks(view.transcript.segments, options);
+        const chunks = plan(view, options);
         if (!chunks.length) return fail("NO_TRANSCRIPT");
         // 评论和分块请求同时读，写结论之前才等它；不读的任务这里是 undefined。
         const commentsRead = comments?.start({ video: job.video, signal: run.signal, comments: job.comments });
@@ -277,7 +282,7 @@ export function createGenerator(deps: GenerateDeps) {
         throwIfTaskCanceled(run.signal);
         const options = await deps.chunkOptions();
         whole = options.whole === true;
-        const chunks = planAnalysisChunks(view.transcript.segments, options);
+        const chunks = plan(view, options);
         const selected = chunksForFailureRanges(chunks, stored);
         if (!selected.length) return fail("FAILED_CHUNKS_MISMATCH");
         const common = commonOf(view);

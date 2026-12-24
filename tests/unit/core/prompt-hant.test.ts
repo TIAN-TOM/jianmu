@@ -36,6 +36,9 @@ test("有无评论、三种输出语言都先选阅读重点，独立于回看�
       assert.match(system, /分母、比较基准和范围/);
       if (file.endsWith("-comments.md")) assert.match(system, /只在评论里出现的数字/);
       assert.match(rule, /高星不必凑数/);
+      assert.match(rule, /核心步骤或并列原则要选全/);
+      assert.match(system, /怎么做、如何检验/);
+      assert.match(system, /能照着做的实例/);
       assert.match(rule, /官方提纲时给空数组/);
       assert.ok(system.indexOf(rule) < system.indexOf("criteria "));
     }

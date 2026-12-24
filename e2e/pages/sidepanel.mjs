@@ -1859,7 +1859,7 @@ test("侧边栏：目录缺段、截断或取样时不把缺口算进重点时�
       await withVideo(ctx, async (panel) => {
         const key = 'document.querySelector(".chapter-key-filter")';
         await waitIn(panel, "重点入口", `Boolean(${key})`);
-        assert.equal(await panel.evaluate(`${key}.innerText.trim()`), "重点 1");
+        assert.equal(await panel.evaluate(`${key}.innerText.trim()`), "重点 1 章");
         assert.equal(await panel.evaluate(`${key}.title`), "");
         assert.equal(await panel.evaluate(`${key}.getAttribute("aria-label")`), null);
         assert.equal(await panel.evaluate('[...document.querySelectorAll(".ai-overview .chapter-span")].every((node) => Number(node.style.getPropertyValue("--share")) === 0)'), true);
@@ -1893,7 +1893,7 @@ test("侧边栏：只看重点先读这些章的摘要，合计按原章节算�
     const list = '[...document.querySelectorAll(".ai-overview .chapter-list .chapter")].map((el) => Number(el.dataset.index))';
     await waitIn(panel, "概览已读到", 'document.querySelectorAll(".ai-overview .chapter-list .chapter").length === 5');
     assert.ok(await panel.evaluate(`Boolean(${focus})`));
-    assert.match(await panel.evaluate(`${focus}.textContent`), /重点 2.*原片 55 秒/);
+    assert.match(await panel.evaluate(`${focus}.textContent`), /重点 2 章.*共 55 秒/);
     assert.match(await panel.evaluate(`${focus}.getAttribute("aria-label")`), /重点 2.*原片.*0:55/);
     await panel.evaluate('document.querySelector(".chapter-toggle").click(), true');
     await waitIn(panel, "开场原文", 'Boolean(document.querySelector(".chapter-cue"))');

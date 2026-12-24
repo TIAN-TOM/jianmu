@@ -8,13 +8,13 @@ test("重点时长带原片单位，区别于时间点和阅读时间，不把�
   const zh = sharedTextOf("zh").chapters;
   const hant = sharedTextOf("zh-Hant").chapters;
   const en = sharedTextOf("en").chapters;
-  assert.equal(zh.watchTime(0, 55), "原片 55 秒");
-  assert.equal(zh.watchTime(18, 13), "原片 18分13秒");
-  assert.equal(zh.watchTime(60, 0), "原片 60 分钟");
-  assert.equal(hant.watchTime(2, 0), "原片 2 分鐘");
-  assert.equal(en.watchTime(0, 1), "1s of video");
-  assert.equal(en.watchTime(1, 0), "1m of video");
-  assert.equal(en.watchTime(18, 13), "18m 13s of video");
+  assert.equal(zh.watchTime(0, 55), "共 55 秒");
+  assert.equal(zh.watchTime(18, 13), "共 18分13秒");
+  assert.equal(zh.watchTime(60, 0), "共 60 分钟");
+  assert.equal(hant.watchTime(2, 0), "共 2 分鐘");
+  assert.equal(en.watchTime(0, 1), "1s total");
+  assert.equal(en.watchTime(1, 0), "1m total");
+  assert.equal(en.watchTime(18, 13), "18m 13s total");
 });
 
 test("标题和摘要都能命中，保留原下标和原文字，搜索不改变目录", () => {
