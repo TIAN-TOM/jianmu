@@ -96,3 +96,19 @@ test("核对完整对象，不把相同的动作开头当成同一件事", () =>
   assert.equal(compare("本地缓存可以减少网络延迟", "本地缓存无法减少网络延迟峰值",
     "需要同时调整连接池才能减少网络延迟。")?.kind, "condition");
 });
+
+test("摘要分写两个百分数时，字幕里共享百分号的区间也能对上", () => {
+  const analysis = { verdict: { summary: "效率为 12% 到 24%" } };
+  for (const text of ["12-24%", "12%-24%", "12 – 24 percent", "12 to 24%", "１２～２４％", "12至24%", "12到24%"]) {
+    assert.equal(missingPercent(analysis, [{ start: 1, text }], true), "", text);
+  }
+  const claim = (summary: string, text: string) => missingPercent({ verdict: { summary } }, [{ start: 1, text }], true);
+  assert.equal(claim("12.5% 到 24.2%", "12.5—24.2%"), "");
+  assert.equal(claim("12% 到 25%", "12-24%"), "25%");
+  assert.equal(claim("18%", "12-24%"), "18%");
+  assert.equal(claim("24%", "12-24 percentage points"), "24%");
+  assert.equal(claim("12%", "12 至 24 秒"), "12%");
+  assert.equal(claim("-24%", "12%-24%"), "-24%");
+  assert.equal(claim("-24%", "-36% to -24%"), "");
+  assert.equal(claim("12%", "v2.12-24%"), "12%");
+});
