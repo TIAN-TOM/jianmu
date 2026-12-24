@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { videoKey } from "../../src/core/video-ref.ts";
 import { BUILD_ID_FILE } from "../../src/shared/build-id.ts";
 import { API_KEY_LOCAL_KEY, API_KEY_SESSION_KEY, AUTO_LEDGER_KEY, ISSUES_URL, PAGE_PATHS, PRIVACY_POLICY_URL, RELEASES_URL, SETTINGS_STORAGE_KEY, SOURCE_URL } from "../../src/shared/names.ts";
-import { DATA_CONSENT_TABLE, dataConsentErrorText, noticeStatus, noticeText } from "../../src/core/consent.ts";
+import { DATA_CONSENT_TABLE, dataConsentErrorText, noticeStatus, noticeText, versionStamps } from "../../src/core/consent.ts";
 import { OPTIONS_EN } from "../../src/pages/options/text-en.ts";
 import { OPTIONS_HANT } from "../../src/pages/options/text-hant.ts";
 import { OPTIONS_ZH } from "../../src/pages/options/text-zh.ts";
@@ -209,6 +209,59 @@ test("设置页：「关于」一节显示清单里的版本号和这次构建�
   })`));
   assert.equal(await page.overflowsX(), false);
   assert.equal(await page.overflowsX(), false);
+});
+
+test("设置页：勾选同意后保留全文，重新打开才收起，查看不改同意，撤回立即生效", async ({ open }) => {
+  const page = await freshOptions(open);
+  await enable(page);
+  const t = OPTIONS_ZH.consent;
+  const box = "#dataConsentBox";
+  const text = () => page.evaluate('document.getElementById("dataConsentBox").innerText');
+  const stored = `chrome.storage.local.get(${JSON.stringify(SETTINGS_STORAGE_KEY)}).then((items) => items[${JSON.stringify(SETTINGS_STORAGE_KEY)}].dataConsentVersion)`;
+  const before = await text();
+  assert.ok(before.includes(t.title) && before.includes(t.agree));
+  assert.equal(await page.evaluate('document.getElementById("dataConsent").checked'), false);
+  await page.click("#dataConsent");
+  await page.waitFor("同意已存", `${stored}.then(v => v > 0)`);
+  assert.equal(await text(), before);
+
+  await page.reload();
+  await page.waitFor("已同意时有查看按钮", 'document.querySelector("#dataConsentBox [aria-expanded=false]") !== null');
+  const short = await text();
+  assert.ok(short.includes(t.current) && short.includes(t.full) && short.includes(t.withdraw));
+  assert.ok(!short.includes(t.title));
+  await clickButton(page, t.full, box);
+  const details = await text();
+  for (const heading of Object.values(t.headings)) assert.ok(details.includes(heading));
+  assert.ok(details.includes(t.agreeHint));
+  await clickButton(page, t.collapse, box);
+  assert.equal(await text(), short);
+  assert.ok((await page.evaluate(stored)) > 0);
+  await page.setWidth(320);
+  assert.equal(await page.overflowsX(), false);
+
+  await clickButton(page, t.withdraw, box);
+  await page.waitFor("撤回后恢复全文和未勾选的同意框", 'document.getElementById("dataConsent")?.checked === false');
+  assert.equal(await page.evaluate(stored), 0);
+  assert.ok((await text()).includes(t.withdrawn));
+  await page.click("#dataConsent");
+  await page.waitFor("重新同意后仍展开", `document.getElementById("dataConsent")?.checked && !document.querySelector("#dataConsentBox [role=status]")`);
+  assert.equal(await text(), before);
+});
+
+test("设置页：旧版同意不能收起新增条目或代替再次勾选", async ({ open }) => {
+  const page = await freshOptions(open);
+  await enable(page);
+  const [first] = versionStamps(DATA_CONSENT_TABLE);
+  await page.call(`async (key, stamp) => {
+    const settings = (await chrome.storage.local.get(key))[key];
+    await chrome.storage.local.set({ [key]: { ...settings, dataConsentVersion: stamp.version, dataConsentFingerprint: stamp.fingerprint } });
+  }`, SETTINGS_STORAGE_KEY, first);
+  await page.reload();
+  await page.waitFor("列出新增内容", 'document.querySelector("#dataConsentBox details") !== null');
+  const notice = await page.evaluate('document.getElementById("dataConsentBox").innerText');
+  assert.ok(notice.includes(OPTIONS_ZH.consent.updated) && notice.includes("热评"));
+  assert.equal(await page.evaluate('document.getElementById("dataConsent").checked'), false);
 });
 
 test("设置页：画面解释的检测按钮和模型框留有间距，窄屏时按钮整体换行", async ({ open }) => {

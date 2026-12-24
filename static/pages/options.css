@@ -696,6 +696,68 @@ details.field[open] {
   background: var(--bg-subtle);
 }
 
+.consent-compact {
+  padding: var(--space-2) 0.875rem;
+}
+
+.consent-summary,
+.consent-current,
+.consent-actions,
+.consent-actions button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--fw-medium);
+}
+
+.consent-summary {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.consent-current .icon {
+  box-sizing: border-box;
+  padding: 1px;
+  color: var(--accent-text);
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.consent-actions {
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  font-size: var(--fs-meta);
+}
+
+.consent-actions button {
+  padding: var(--space-1) 0;
+  min-height: 1.875rem;
+  gap: var(--space-1);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.consent-actions button[aria-expanded] {
+  color: var(--accent-text);
+}
+
+.consent-actions button[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+.consent-actions button:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+#consentDetails:not([hidden]) {
+  display: grid;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+
 .consent-title {
   font-weight: var(--fw-semibold);
   font-size: var(--fs-body);

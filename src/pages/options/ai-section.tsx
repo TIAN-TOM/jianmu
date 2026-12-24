@@ -3,7 +3,7 @@
 // 状态行跟着控件走：清除密钥、记住密钥、拉取模型、推理强度、概览分块的结果写在各自下面，保存和测试连接的写在按钮下面。
 // 保存了密钥、还没记住也没问过时，按钮下面就地问一句要不要记在这台电脑上。
 import {keyText} from "../shared/key-text.ts";
-import { useState, useEffect, useId, useRef } from "preact/hooks";
+import { useState, useEffect, useId, useLayoutEffect, useRef } from "preact/hooks";
 import {originOf} from "../../shared/settings-schema.ts";
 import { DATA_CONSENT_TABLE, noticeLines, noticeStatus, type DataConsentKind, type NoticeItem } from "../../core/consent.ts";
 import { EFFORTS } from "../../core/ai/effort-level.ts";
@@ -54,14 +54,48 @@ export function ConsentLines({ items }: { readonly items: readonly NoticeItem<Da
   );
 }
 
-function ConsentBox({ state }: { readonly state: OptionsState }) {
+function ConsentBox({ state, saved }: { readonly state: OptionsState; readonly saved: NonNullable<OptionsState["saved"]["value"]> }) {
   const t = optionsText().consent;
-  const saved = state.saved.value;
-  if (!saved) return null;
   const status = dataConsentStatus(saved);
   const given = status.state === "current";
+  // 只在打开设置时就已同意的情况下收起。勾选和重新勾选都不挪动下面的保存按钮。
+  const [compact, setCompact] = useState(given);
+  const [expanded, setExpanded] = useState(false);
+  const agreedBefore = useRef(given);
+  const withdrawn = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (given) agreedBefore.current = true;
+    else if (compact) {
+      setCompact(false);
+      withdrawn.current?.focus({ preventScroll: true });
+    }
+  }, [given, compact]);
+
+  if (given && compact) {
+    return (
+      <div class="consent consent-compact" id="dataConsentBox">
+        <div class="consent-summary">
+          <span class="consent-current"><Icon name="check" />{t.current}</span>
+          <div class="consent-actions">
+            <button type="button" aria-expanded={expanded} aria-controls="consentDetails" onClick={() => setExpanded(!expanded)}>
+              {expanded ? t.collapse : t.full}<Icon name="chevron" size={13} />
+            </button>
+            <button type="button" onClick={() => void state.setConsent(false)}>{t.withdraw}</button>
+          </div>
+        </div>
+        <div id="consentDetails" hidden={!expanded}>
+          <p class="consent-title">{t.title}</p>
+          <ConsentLines items={FULL_CONSENT_ITEMS} />
+          <p class="field-hint">{t.agreeHint}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const revoked = agreedBefore.current && status.state === "needed" && !status.updated;
   return (
     <div class="consent" id="dataConsentBox">
+      {revoked ? <p class="field-hint" ref={withdrawn} role="status" tabIndex={-1}>{t.withdrawn}</p> : null}
       <p class="consent-title">{t.title}</p>
       {status.state === "needed" && status.updated ? (
         <>
@@ -79,7 +113,7 @@ function ConsentBox({ state }: { readonly state: OptionsState }) {
         <input id="dataConsent" type="checkbox" checked={given} onChange={(event) => void state.setConsent(event.currentTarget.checked)} />
         <span>{t.agree}</span>
       </label>
-      <span class="field-hint">{t.agreeHint}</span>
+      {!revoked ? <span class="field-hint">{t.agreeHint}</span> : null}
     </div>
   );
 }
@@ -345,7 +379,7 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
         {FEATURE_FRAME_EXPLAIN ? <ImageProbeButton state={state} /> : null}
       </details>
 
-      <ConsentBox state={state} />
+      <ConsentBox state={state} saved={saved} />
 
       <div class="actions">
         <Button variant="primary" disabled={working} onClick={() => void state.save()}>
