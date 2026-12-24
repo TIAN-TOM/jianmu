@@ -5,8 +5,8 @@ import type { VideoRef } from "../../../core/video-ref.ts";
 import { askPlayerCaption } from "./caption-ask.ts";
 import type { CaptionOutcome, CaptionReply, CaptionRequest, PlayerCaption } from "./caption-types.ts";
 import type { CommentRequest, LoadOutcome, LoadReply } from "./comment-types.ts";
-import { advertising, captionButton, ENTRY, expanded, openPanelOf, PANEL_CLOSE, PANELS, searching, SEGMENTS, shellVideoId, TABS, usableCaptionButton, videoOnPage } from "./panel-dom.ts";
-import type { CloseTranscriptOutcome, OpenTranscriptOutcome, PlayerTracks } from "./panel-types.ts";
+import { advertising, captionButton, closedPanelState, ENTRY, expanded, openPanelOf, PANEL_CLOSE, PANELS, searching, SEGMENTS, shellVideoId, TABS, usableCaptionButton, videoOnPage } from "./panel-dom.ts";
+import { playerHasNoCaptions, type CloseTranscriptOutcome, type OpenTranscriptOutcome, type PlayerTracks } from "./panel-types.ts";
 import { askPlayerTracks } from "./player-tracks.ts";
 import { COMMENT_SECTION, commentsMatch, loadedComments } from "./read-comments.ts";
 
@@ -17,6 +17,8 @@ const OPEN_POLL_MS = 200;
 export const ENTRY_WAIT_MS = 5000;
 
 export interface PanelOpenerDeps {
+  readonly tracks?: () => PlayerTracks | null;
+  readonly waitedForEntry?: (videoId: string, button: HTMLElement) => number;
   readonly document: Document;
   readonly currentRef: () => VideoRef | null;
   readonly now?: () => number;
@@ -40,7 +42,14 @@ function transcriptTab(panel: Element): HTMLElement | null {
   return idle.at(-1) ?? null;
 }
 
-export function createPanelOpener({ document, currentRef, now = Date.now, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }: PanelOpenerDeps): PanelOpener {
+export function createPanelOpener({
+  document,
+  currentRef,
+  tracks = () => askPlayerTracks(document),
+  waitedForEntry = () => 0,
+  now = Date.now,
+  sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+}: PanelOpenerDeps): PanelOpener {
   const panelsNow = (): Element[] => Array.from(document.querySelectorAll(PANELS));
   /** 打开着的面板里已经有段落了。 */
   const showing = (): boolean => {
@@ -58,10 +67,16 @@ export function createPanelOpener({ document, currentRef, now = Date.now, sleep 
     if (shellId === null) return null;
     if (shellId !== videoId) return "video-changed";
     if (advertising(document)) return "ad";
-    const { panel, chapters } = openPanelOf(panelsNow());
+    const panels = panelsNow();
+    const { panel, chapters } = openPanelOf(panels);
     if (panel && !chapters) return searching(panel) ? "searching" : "already-open";
     const target = chapters && panel ? transcriptTab(panel) : entryButton(document);
-    return target ? { target, fromEntry: !(chapters && panel) } : null;
+    if (target) return { target, fromEntry: !(chapters && panel) };
+    if (panel || closedPanelState(document, panels) !== "no-entry") return null;
+    // 只结束等入口这一步。后台仍会重读页面，优先用播放器已经取回的字幕。
+    const button = FEATURE_YOUTUBE_CAPTION_CATCH ? captionButton(document) : null;
+    if (button) return waitedForEntry(videoId, button) >= ENTRY_WAIT_MS ? "no-entry" : null;
+    return playerHasNoCaptions(tracks(), videoId) ? "no-entry" : null;
   }
 
   async function open(videoId: string): Promise<OpenTranscriptOutcome> {
@@ -170,7 +185,11 @@ export function createCaptionToggle({
     if (ready) return reply("caught", ready);
     if (advertising(document)) return reply("ad");
     const button = captionButton(document);
-    if (!button) return reply("no-button");
+    if (!button) {
+      const panels = Array.from(document.querySelectorAll(PANELS));
+      const none = !openPanelOf(panels).panel && closedPanelState(document, panels) === "no-entry" && playerHasNoCaptions(tracks(), videoId);
+      return reply(none ? "no-captions" : "no-button");
+    }
     if (pressed(button) === "true") return reply("on-missed");
     button.click();
     const begun = now();

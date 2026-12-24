@@ -3,13 +3,13 @@
 // 手动生成或补失败块成功一次，打开就出结论就从额度用完、密钥不对的暂停里恢复。卡片在要经页面读字幕的站（YouTube）上点生成时，
 // 任务认领以后先经卡片所在的标签页读到字幕（本机有就不碰页面），读不成就按页面报的原因收尾；侧边栏在那里还没读到字幕时
 // 带上视频所在的标签页，走同一条路。
-import { fail, type Failure } from "../../core/errors.ts";
+import { fail } from "../../core/errors.ts";
 import { parseVideoKey, type VideoKey } from "../../core/video-ref.ts";
 import type { OverviewGetRequest, OverviewResultView, OverviewRetryRequest, OverviewStartRequest } from "../../shared/messages/overview.ts";
 import type { CardLimits } from "../limits.ts";
 import type { Routes } from "../router.ts";
 import type { AutoGenerate } from "../services/auto-generate.ts";
-import type { OverviewService } from "../services/overview/index.ts";
+import type { OverviewService, PrepareOverview } from "../services/overview/index.ts";
 import type { PageTranscript } from "../services/page-transcript.ts";
 import { captionsInPage } from "../../sites/rules.ts";
 import { claimTaskId, hasTaskIdOrToken } from "./task-claim.ts";
@@ -59,12 +59,12 @@ export function overviewRoutes({ overview, cardLimits, auto, pageTranscript }: O
    * 卡片要生成的视频在要经页面读的站上：交给生成的准备步骤，认领任务以后经卡片所在的标签页读到字幕。
    * 读不成时交回页面报的原因：生成时的读取连不上页面，只会报连不上。
    */
-  function readInPage(video: VideoKey, tabId: number | undefined): (() => Promise<Failure | null>) | null {
+  function readInPage(video: VideoKey, tabId: number | undefined): PrepareOverview | null {
     const ref = parseVideoKey(video);
     const page = pageTranscript;
     if (!ref || !captionsInPage(ref.platform) || !page || tabId === undefined) return null;
-    return async () => {
-      const read = await page.read(ref, tabId);
+    return async (progress) => {
+      const read = await page.read(ref, tabId, progress);
       if ("later" in read) return read.later === "ad" ? fail("PAGE_ACTION_NEEDED", "ad") : read.later === "video-changed" ? fail("VIDEO_CHANGED") : fail("UNAVAILABLE", "no-page");
       return read.ok ? null : fail(read.code, read.detail);
     };

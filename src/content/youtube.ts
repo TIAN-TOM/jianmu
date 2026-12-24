@@ -6,7 +6,7 @@ import { switchCaptionCatch } from "../sites/youtube/page/caption-ask.ts";
 import { createCaptionToggle, createCommentLoader, createPanelOpener } from "../sites/youtube/page/commands.ts";
 import { askPlayerTracks } from "../sites/youtube/page/player-tracks.ts";
 import { createCommentReader } from "../sites/youtube/page/read-comments.ts";
-import { createPanelReader } from "../sites/youtube/page/read-panel.ts";
+import { createPanelReader, type PanelReader } from "../sites/youtube/page/read-panel.ts";
 import { createYoutubePage } from "../sites/youtube/page.ts";
 import type { SiteReader } from "./app.ts";
 import { bootContent } from "./boot.ts";
@@ -20,8 +20,8 @@ const captionSwitch = FEATURE_YOUTUBE_CAPTION_CATCH ? switchCaptionCatch : null;
 // 读评论区和替用户滚到评论区（PRD F23）：关掉开关的构建里这两支一起裁掉。
 const commentReader = FEATURE_COMMENTS ? createCommentReader : null;
 const commentLoader = FEATURE_COMMENTS ? createCommentLoader : null;
-function withOpener(page: YoutubePage, reader: SiteReader): SiteReader {
-  const open = opener?.({ document, currentRef: () => page.currentRef() });
+function withOpener(page: YoutubePage, reader: PanelReader): SiteReader {
+  const open = opener?.({ document, currentRef: () => page.currentRef(), waitedForEntry: reader.waitedForEntry });
   const captions = captionToggle?.({ document, currentRef: () => page.currentRef() });
   const comments = commentReader?.({ document, currentRef: () => page.currentRef() });
   const load = commentLoader?.({ document, currentRef: () => page.currentRef() });
@@ -36,6 +36,7 @@ function withOpener(page: YoutubePage, reader: SiteReader): SiteReader {
     reader.stop();
   };
   const videoChanged = (): void => {
+    reader.videoChanged();
     load?.stop();
     comments?.videoChanged();
   };

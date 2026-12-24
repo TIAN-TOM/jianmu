@@ -2,13 +2,16 @@
 // 整个任务期间保活，每次模型请求经任务的入口另有一份保活，发起页面关掉也照常跑完。
 import type { Limiter } from "../../../core/concurrency.ts";
 import { ok, type Failure, type Result } from "../../../core/errors.ts";
+import { outputLangOf } from "../../../core/output-lang.ts";
 import type { VideoKey } from "../../../core/video-ref.ts";
 import type { OverviewGetView, OverviewResultView } from "../../../shared/messages/overview.ts";
 import { AI_CONCURRENCY } from "../../../shared/settings-schema.ts";
 import { errorLabel } from "../../log.ts";
+import { progressText } from "../../progress-text.ts";
 import type { TaskRun, TaskRunner } from "../../tasks.ts";
 import { createClaim } from "../claim.ts";
 import { createCommentRead } from "../comments.ts";
+import type { PageReadProgress } from "../page-transcript.ts";
 import type { SiteAccess } from "../transcript/index.ts";
 import { createGenerator, type GenerateDeps, type Job, type OverviewDeps } from "./generate.ts";
 import { overviewView } from "./view.ts";
@@ -27,11 +30,17 @@ export interface CommentOption {
   readonly tabId?: number | undefined;
 }
 
+export type PrepareOverview = (progress: PageReadProgress) => Promise<Failure | null>;
+
+function preparationProgress(run: TaskRun): PageReadProgress {
+  return (stage) => run.progress({ message: progressText(outputLangOf(run.gen))[stage] });
+}
+
 export interface OverviewService {
   /** 认领登记好的概览任务：已有概览时直接交回，fresh 时重新生成。prepare 在认领以后、生成之前做，回失败就按它收尾。 */
-  generate(taskId: string, video: VideoKey, options: { readonly fresh: boolean; readonly prepare?: () => Promise<Failure | null>; readonly comments?: CommentOption }): Promise<Result<OverviewResultView>>;
+  generate(taskId: string, video: VideoKey, options: { readonly fresh: boolean; readonly prepare?: PrepareOverview; readonly comments?: CommentOption }): Promise<Result<OverviewResultView>>;
   /** 认领登记好的概览任务，只补失败区间。prepare 和生成的一样，在认领以后、补之前做。 */
-  retryFailed(taskId: string, video: VideoKey, options?: { readonly prepare?: () => Promise<Failure | null> }): Promise<Result<OverviewResultView>>;
+  retryFailed(taskId: string, video: VideoKey, options?: { readonly prepare?: PrepareOverview }): Promise<Result<OverviewResultView>>;
   /** 本机已有的概览，只交生效中的那份。 */
   get(video: VideoKey): Promise<Result<OverviewGetView>>;
 }
@@ -56,14 +65,14 @@ export function createOverviewService(deps: OverviewServiceDeps): OverviewServic
         taskId,
         video,
         async (job) => {
-          const notReady = prepare ? await prepare() : null;
+          const notReady = prepare ? await prepare(preparationProgress(job.run)) : null;
           return notReady ?? generator.generate(job, fresh);
         },
         comments,
       ),
     retryFailed: (taskId, video, { prepare } = {}) =>
       claim(taskId, video, async (job) => {
-        const notReady = prepare ? await prepare() : null;
+        const notReady = prepare ? await prepare(preparationProgress(job.run)) : null;
         return notReady ?? generator.retryFailed(job);
       }),
     async get(video) {

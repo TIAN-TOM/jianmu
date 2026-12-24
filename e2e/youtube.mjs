@@ -657,6 +657,26 @@ async function noCaptionsFlow(launcher, panel, worker, windowId) {
   const toggle = () => evaluate(card, `(document.getElementById("card-toggle").click(), true)`);
   await toggle();
   await until("卡片收起", async () => (await cardCollapsed(card)) === "true");
+  // 首次检查时播放器没准备好，点生成后才确认没有字幕。应在等入口期间结束，不能发模型请求。
+  await evaluate(page, "e2eSetPlayerReady(false)");
+  await toggle();
+  await until("暂时不能确定时允许生成", () => evaluate(card, 'Boolean(document.getElementById("card-generate"))'));
+  await cdp.send("Page.bringToFront", {}, page);
+  const { windowId: browserWindow, bounds } = await cdp.send("Browser.getWindowForTarget", {}, page);
+  await cdp.send("Browser.setWindowBounds", { windowId: browserWindow, bounds: { width: 1700, height: 1000 } });
+  const start = mock.requests.length;
+  await clickCard(page, card, "card-generate");
+  await until("提示正在查找文字稿", async () => (await cardText(card)).includes("正在查找文字稿"));
+  const readyAt = Date.now();
+  await evaluate(page, "e2eSetPlayerReady(true)");
+  await until("确认没有字幕后直接提示", async () => (await cardText(card)).includes("这个视频没有可用的字幕"));
+  const elapsed = Date.now() - readyAt;
+  if (elapsed >= 3000 || await evaluate(card, 'Boolean(document.getElementById("card-generate"))')) throw new Error(`确认无字幕后仍在等入口或允许生成：${elapsed} ms`);
+  if (mock.requests.slice(start).some((entry) => entry.host === new URL(ANTHROPIC.origin).hostname || entry.path === TUBE_CAPTION_PATH)) throw new Error("确认无字幕后仍发出了请求");
+  console.log(`✓ 点生成后才确认没有字幕，${elapsed} ms 后提示，未请求字幕或模型`);
+  await cdp.send("Browser.setWindowBounds", { windowId: browserWindow, bounds: { width: bounds.width, height: bounds.height } });
+  await toggle();
+  await until("卡片重新收起", async () => (await cardCollapsed(card)) === "true");
   await evaluate(page, "e2eShowEntryLater(0)");
   await until("文字稿入口出现", () => evaluate(page, `Boolean(document.getElementById("e2e-open-transcript"))`));
   await toggle();

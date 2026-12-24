@@ -18,11 +18,13 @@ export interface PageTranscriptDeps {
   readonly sites: SiteAccess;
 }
 
+export type PageReadProgress = (stage: "findingTranscript" | "readingPlayer") => void;
+
 export interface PageTranscript {
   /** 页面上视频的时长；不知道是 null。 */
   duration(ref: VideoRef, tabId: number): Promise<number | null | "later">;
   /** 读字幕：本机有就用本机的，没有就经页面读。 */
-  read(ref: VideoRef, tabId: number): Promise<TranscriptReply | PageLater>;
+  read(ref: VideoRef, tabId: number, progress?: PageReadProgress): Promise<TranscriptReply | PageLater>;
 }
 
 
@@ -51,14 +53,16 @@ export function createPageTranscript(deps: PageTranscriptDeps): PageTranscript {
       return read.code === "TIMEOUT" || read.code === "VIDEO_CHANGED" || (read.code === "UNAVAILABLE" && read.detail === "no-page") ? "later" : null;
     },
 
-    async read(ref, tabId) {
+    async read(ref, tabId, progress) {
       const local = await deps.transcript.get(ref, { mode: "local" });
       if (local.ok) return local;
+      progress?.("findingTranscript");
       const answer = await ask(tabId, { type: "youtube.openTranscript", req: { videoId: ref.videoId } });
       const outcome = outcomeOf(answer);
       // 页面这会儿还不能点：过一会儿再来。
       if (outcome === undefined) return { later: "no-page" };
       if (outcome === "ad" || outcome === "video-changed") return { later: outcome };
+      if (FEATURE_YOUTUBE_CAPTION_CATCH && outcome === "no-entry") progress?.("readingPlayer");
       // 点不开、没有入口、搜索框里有字：照常去读，按页面上的实际样子报。
       const reply = await deps.transcript.get(ref, { mode: "full", tabId });
       if (outcome === "opened") await ask(tabId, { type: "youtube.closeTranscript", req: { videoId: ref.videoId } });

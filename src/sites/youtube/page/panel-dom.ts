@@ -61,6 +61,12 @@ export const expanded = (panel: Element): boolean => panel.getAttribute(EXPANDED
 export const transcriptShell = (panel: Element): boolean => TRANSCRIPT_PANEL_IDS.includes(panel.getAttribute(PANEL_ID_ATTRIBUTE) ?? "");
 export const holdsTranscript = (panel: Element): boolean => panel.querySelector(SEGMENTS) !== null || panel.querySelector(MODERN_TRANSCRIPT) !== null;
 
+/** 标题区没加载、入口还没放上按钮或有文字稿面板的空壳时，不能断言没有入口。 */
+export function closedPanelState(document: Document, panels: readonly Element[]): "loading" | "closed" | "no-entry" {
+  if (document.readyState === "loading" || !document.querySelector("ytd-watch-metadata")) return "loading";
+  return document.querySelector(ENTRY) || panels.some(transcriptShell) ? "closed" : "no-entry";
+}
+
 /** 现在打开着的文字稿面板。chapters：打开的是带页签的面板，选的不是文字稿那一页（里面没有文字稿内容）。 */
 export interface OpenPanel {
   readonly panel: Element | null;

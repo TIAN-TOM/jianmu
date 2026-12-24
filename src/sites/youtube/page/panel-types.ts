@@ -81,6 +81,11 @@ export interface PlayerTracks {
   readonly playable?: boolean;
 }
 
+/** 空列表本身不够。播放器必须能正常播当前视频，也不能同时声称有默认字幕。 */
+export function playerHasNoCaptions(player: PlayerTracks | null, videoId: string): boolean {
+  return videoId !== "" && player?.videoId === videoId && player.playable === true && player.tracks.length === 0 && player.hasDefault !== true;
+}
+
 /** 页面回的「现在是哪个视频、播放器上有哪些字幕轨」：视频编号的规矩同快照；问不到字幕轨是 null。 */
 export interface PanelTracks {
   readonly videoId: string;

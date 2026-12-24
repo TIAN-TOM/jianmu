@@ -6,13 +6,14 @@ import type { TaskView } from "../../core/tasks.ts";
 import type { VideoKey } from "../../core/video-ref.ts";
 import type { StartableTaskKind, TaskApi, TaskCancelRequest, TaskStartRequest } from "../../shared/messages/tasks.ts";
 import type { FeatureSlotId } from "../../shared/settings-schema.ts";
+import { captionsInPage } from "../../sites/rules.ts";
 import type { AiWiring } from "../ai.ts";
 import type { CardLimits } from "../limits.ts";
 import type { Routes } from "../router.ts";
 import { selectionInput } from "../services/explain.ts";
 import { questionInput } from "../services/qa.ts";
 import type { TaskRunner } from "../tasks.ts";
-import { hasOnly, isEmptyRequest, isId, isPlainObject, isText, isVideoKey } from "./validate.ts";
+import { hasOnly, isEmptyRequest, isId, isPlainObject, isText, isVideoKey, refOf } from "./validate.ts";
 
 export interface TaskRouteDeps {
   readonly tasks: Pick<TaskRunner, "register" | "cancel" | "list">;
@@ -86,8 +87,11 @@ export function taskRoutes({ tasks, cardLimits, ai }: TaskRouteDeps): Pick<Route
         if (card && !rule.cardMayStart) return fail("FORBIDDEN");
         const input = inputOf(req);
         if (!input.ok) return input;
-        const gen = await ai.freeze(rule.feature);
-        const stages = await Promise.all((rule.stages ?? []).map((feature) => ai.freeze(feature)));
+        // 经页面读字幕时先按本机能力登记，避免把查询模型列表的网络等待加在「没有字幕」前。实际请求前照常核对。
+        const localOnly = req.kind === "overview" && captionsInPage(refOf(req.video).platform);
+        const freeze = (feature: FeatureSlotId) => ai.freeze(feature, { localOnly });
+        const gen = await freeze(rule.feature);
+        const stages = await Promise.all((rule.stages ?? []).map(freeze));
         const spec = { kind: req.kind, origin: card ? "card" : "user", video: req.video, input: input.value, gen, stages, followsPage: false } as const;
         // 发消息登记的页面不跟着任务走：关掉页面，任务照常跑完。
         const registered = await tasks.register(spec, {}, card ? { admit: cardLimits.admitGenerate } : {});

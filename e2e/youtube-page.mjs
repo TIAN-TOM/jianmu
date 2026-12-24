@@ -275,8 +275,10 @@ function modernPageHtml(id, video) {
   const player = ${JSON.stringify(TUBE_PLAYER_TRACKS[/** @type {keyof typeof TUBE_PLAYER_TRACKS} */ (id)] ?? { tracks: [], audioTracks: [] })};
   // 播放器同样说能正常播、没有字幕轨。一条样例有文字稿，另一条没有。
   const emptyPlayerTracks = ${video.noCaptions || video.emptyPlayerTracks ? "true" : "false"};
+  let playerReady = true;
+  window.e2eSetPlayerReady = (ready) => { playerReady = ready; };
   document.getElementById("movie_player").getPlayerResponse = () =>
-    emptyPlayerTracks
+    !playerReady ? null : emptyPlayerTracks
       ? { playabilityStatus: { status: "OK" }, videoDetails: { videoId: ${JSON.stringify(id)} } }
       : {
           videoDetails: { videoId: ${JSON.stringify(id)} },

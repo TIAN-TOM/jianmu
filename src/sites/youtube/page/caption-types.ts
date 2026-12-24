@@ -32,9 +32,9 @@ export interface CaptionRequest {
 
 /**
  * 内容脚本读播放器字幕的结果：caught 接住了；video-changed 页面上已经不是这个视频；ad 正在播广告，没点；
- * no-button 播放器上没有字幕按钮或者标着不可用，没点；on-missed 字幕本来就开着，可没接住；not-caught 点开以后等了一会儿也没接住。
+ * no-captions 页面和播放器都确认没有字幕；no-button 没有可用的字幕按钮，没点；on-missed 字幕本来就开着，可没接住；not-caught 点开以后等了一会儿也没接住。
  */
-export type CaptionOutcome = "caught" | "video-changed" | "ad" | "no-button" | "on-missed" | "not-caught";
+export type CaptionOutcome = "caught" | "video-changed" | "ad" | "no-captions" | "no-button" | "on-missed" | "not-caught";
 
 export interface CaptionReply {
   readonly outcome: CaptionOutcome;
@@ -44,7 +44,7 @@ export interface CaptionReply {
   readonly player: PlayerTracks | null;
 }
 
-const OUTCOMES: readonly string[] = ["caught", "video-changed", "ad", "no-button", "on-missed", "not-caught"];
+const OUTCOMES: readonly string[] = ["caught", "video-changed", "ad", "no-captions", "no-button", "on-missed", "not-caught"];
 const isLang = (value: unknown): value is string => typeof value === "string" && value.length <= 35 && LANG_CODE.test(value);
 
 /** 核对一份字幕：形状、大小、编号和语言的写法；机器翻译的要带译成的语言，不是的不许带。 */
