@@ -1,7 +1,5 @@
 // 解释当前画面的路由：只在构建开关 FEATURE_FRAME_EXPLAIN 打开时进路由表，只从 routes/index.ts 的开关分支引用。
-// 侧边栏点「解释当前画面」要带上它跟着的标签页；播放页图标只认真实点击发来的请求，视频以标签页地址上的为准，
-// 分发时先打开侧边栏（要在用户手势还有效时），再截帧、调模型。卡片不打开侧边栏，只认分发时核对过的标签页和视频。
-// 三个入口共用每标签页每分钟 6 次的额度。
+// 播放器图标只通知本标签页的卡片显示确认。真正发送时，卡片和侧边栏共用每标签页每分钟 6 次的额度。
 // 设置页选好画面分析的模型后可以探一次能不能看图。
 import type { ClearGuard } from "../../core/clear-guard.ts";
 import { fail, isErrorCode, ok } from "../../core/errors.ts";
@@ -56,18 +54,14 @@ export function frameRoutes({ frame, ai, messenger, clearGuard }: FrameRouteDeps
     "frame.explainHere": {
       senders: CONTENT_SENDERS,
       video: "from-sender",
-      gesture: "open-panel",
       validate: isHereRequest,
-      async handler(req, { sender, panelOpened }) {
-        // 视频以标签页地址上的为准：页面脚本能伪造消息，改不了标签页正在放的视频。
-        const playing = "site" in sender ? videoKeyOrNull(sender.video) : null;
-        if (!playing || playing !== req.video || sender.tabId === undefined) return fail("FORBIDDEN");
-        if (!service.admit(sender.tabId)) return fail("FRAME_RATE_LIMITED");
-        await service.start(sender.tabId, playing);
-        const opened = (await panelOpened) === true;
-        // 侧边栏可能本来就开着、停在别的标签页上，让它跟到这个标签页。
-        if (opened) await messenger.toPages({ type: "panel.follow", tabId: sender.tabId });
-        return ok({ opened });
+      async handler(req, { sender }) {
+        const video = "site" in sender ? videoKeyOrNull(sender.video) : null;
+        if (!video || video !== req.video || sender.tabId === undefined) return fail("FORBIDDEN");
+        const denied = await checkCard(sender.tabId, video, "read");
+        if (denied) return fail(denied);
+        await messenger.toPages({ type: "frame.requested", tabId: sender.tabId, video });
+        return ok({});
       },
     },
     "frame.recent": {

@@ -165,6 +165,7 @@ const askRuntime: PageRuntime = {
         },
       } };
     }
+    if (type === "frame.cardRecent") return { ok: true, value: { video: videoKey(SAMPLE_REF), entries: [] } };
     if (type === "ratings.get") return { ok: true, value: { stars: 4, adjustment: 0.3, channelMatch: true, kindMatch: true } };
     if (type === "task.start") return { ok: true, value: { task: { id: "ask-1", kind: "qa", origin: "card", video: videoKey(SAMPLE_REF), state: "running", done: 0, total: 0, phase: "", message: "", createdAt: 1, updatedAt: 1 }, joined: false, token: "ask-token" } };
     if (type === "qa.ask") return { ok: true, value: { entry: { id: "qa-1", video: videoKey(SAMPLE_REF), question: "样例问题", answer: "样例回答见[1:30]。", citations: [], clickable: [90], derived: {}, createdAt: 1 }, retrievalMode: "full" } };

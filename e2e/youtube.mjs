@@ -199,7 +199,7 @@ const UNFEED_FRAMES = `(() => { document.querySelector("video").srcObject = null
  * 点播放器上解释当前画面的图标：给视频喂上画面，真实点击图标，等侧边栏里多出一条解释，回这一次发给模型的解释画面请求。
  * 途中不读文字稿面板，也不替用户打开，不向 YouTube 发请求。
  */
-async function explainFrame(video, panel, tubeCalls) {
+async function explainFrame(video, panel, card, tubeCalls) {
   const tubeBefore = tubeCalls();
   const panelBefore = await evaluate(video, `document.querySelector("ytd-engagement-panel-section-list-renderer")?.getAttribute("visibility")`);
   await evaluate(video, FEED_FRAMES, true);
@@ -220,14 +220,18 @@ async function explainFrame(video, panel, tubeCalls) {
   const framesBefore = mock.requests.filter((entry) => entry.kind === "frame").length;
   const cardsBefore = await evaluate(panel, `document.querySelectorAll(".frame-card-text").length`);
   await mouseClick(video, spot.x, spot.y);
-  let shown = "";
-  const hint = await until("图标说结果去哪儿看", async () => {
-    shown = await evaluate(video, `JSON.stringify([document.querySelector(".${INJECTED.frameLabel}")?.textContent ?? "", document.getElementById("${INJECTED.frameButton}")?.title ?? ""])`);
-    const [text = ""] = JSON.parse(shown);
-    return /结果在侧边栏|点简幕图标看结果/.test(text) ? text : null;
-  }).catch((error) => {
-    throw new Error(`${error.message}；图标上是 ${shown}`);
-  });
+  await until("卡片出现发送确认", () => evaluate(card, '!!document.querySelector(".card-frame-send:enabled")'));
+  if (mock.requests.filter((entry) => entry.kind === "frame").length !== framesBefore) throw new Error("确认前发出了画面");
+  if (!await evaluate(video, 'document.querySelector("video").paused')) throw new Error("确认时画面没有暂停");
+  const { windowId, bounds } = await cdp.send("Browser.getWindowForTarget", {}, video);
+  try {
+    await cdp.send("Browser.setWindowBounds", { windowId, bounds: { width: 1800, height: 950 } });
+    await clickCard(video, card, "card-frame-send");
+    await until("本次解释回到卡片", () => evaluate(card, '!!document.querySelector(".card-frame-explanation") && !document.querySelector(".card-frame-confirm")'));
+    await clickIn(card, "#tab-overview");
+  } finally {
+    await cdp.send("Browser.setWindowBounds", { windowId, bounds: { width: bounds.width, height: bounds.height } });
+  }
   const explained = await until("侧边栏里多出这一帧的解释", async () => {
     const texts = await evaluate(panel, `[...document.querySelectorAll(".frame-card-text")].map((node) => node.textContent)`);
     return texts.length > cardsBefore && texts[0]?.includes("模拟服务的画面解释") ? texts[0] : null;
@@ -241,7 +245,7 @@ async function explainFrame(video, panel, tubeCalls) {
   await cdp.send("Emulation.clearDeviceMetricsOverride", {}, video);
   await evaluate(video, UNFEED_FRAMES);
   await until("视频元素回到原来的媒体", () => evaluate(video, `(() => { const node = document.querySelector("video"); return node.srcObject === null && node.duration > 300; })()`));
-  return { hint, explained, sent: frames[0] };
+  return { explained, sent: frames[0] };
 }
 
 /** 后台动态注册了哪些脚本，按编号排好、逗号连起来。 */
@@ -288,9 +292,9 @@ async function flow(launcher, panelUrl, worker) {
   if (await evaluate(video, `document.querySelector("ytd-engagement-panel-section-list-renderer")?.getAttribute("visibility")`) !== "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN") throw new Error("打开视频时就替用户打开了文字稿");
   console.log("✓ 打开视频不读页面，也不替用户打开文字稿");
   // 还没读字幕：只发画面，前后字幕写「无」，标题取标签页的；文字稿面板照旧关着。
-  const blind = await explainFrame(video, panel, tubeCalls);
+  const blind = await explainFrame(video, panel, card, tubeCalls);
   if (blind.sent.frame?.context !== "无" || blind.sent.frame?.title !== TAB_TITLE) throw new Error(`没读字幕时解释画面发的不对：${JSON.stringify(blind.sent.frame)}`);
-  console.log(`✓ 还没读字幕时点播放器上解释当前画面的图标（「${blind.hint}」）：截到一帧、只发画面，侧边栏显示「${blind.explained.slice(0, 12)}…」；没读文字稿，也没替用户打开`);
+  console.log(`✓ 还没读字幕时点播放器上解释当前画面的图标并确认后，只发了一帧画面，侧边栏显示「${blind.explained.slice(0, 12)}…」；没读文字稿，也没替用户打开`);
   const before = modelCalls();
   const tubeBefore = tubeCalls();
 
@@ -311,7 +315,7 @@ async function flow(launcher, panelUrl, worker) {
   console.log("✓ 文字稿面板开着时卡片排在面板下面，「生成概览」照旧在");
 
   // 读过字幕以后再解释画面：带上本机字幕里这一刻前后的几句，标题用本机记着的。
-  const seen = await explainFrame(video, panel, tubeCalls);
+  const seen = await explainFrame(video, panel, card, tubeCalls);
   if (!seen.sent.frame?.context.includes(lineOne) || seen.sent.frame?.title !== TUBE_VIDEOS[FIRST_ID]?.title) throw new Error(`读过字幕以后解释画面发的不对：${JSON.stringify(seen.sent.frame)}`);
   console.log("✓ 读过字幕以后再点：带上本机字幕里这一刻前后的几句，标题用本机记着的");
 

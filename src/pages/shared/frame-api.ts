@@ -5,5 +5,6 @@ export const FRAME_IDEMPOTENT_ROUTES = ["frame.recent", "frame.cardRecent"] as c
 
 /** 解释有了变化的广播：只核对标签页编号。 */
 export const FRAME_BROADCAST_SHAPES = {
+  "frame.requested": ({ tabId, video }: Readonly<Record<string, unknown>>): boolean => Number.isInteger(tabId) && Number(tabId) >= 0 && typeof video === "string" && !!video,
   "frame.changed": ({ tabId }: Readonly<Record<string, unknown>>): boolean => Number.isInteger(tabId) && Number(tabId) >= 0,
 };

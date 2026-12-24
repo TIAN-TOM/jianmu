@@ -4,6 +4,7 @@ import { describe, type ErrorCode } from "../core/errors.ts";
 import type { AppearanceView } from "../shared/messages/core.ts";
 import type { SitePage } from "../sites/page-types.ts";
 import type { Surface, SurfaceEnv } from "./app.ts";
+import { INJECTED } from "../shared/names.ts";
 import { createCardFrame, type CardFrame } from "./card-frame.ts";
 import { createFramePress, frameIconEntries, retitleFrameIcon } from "./frame-icon.ts";
 import { createHoverIcons, NOTE_ICON, noteIcon, type HoverIconEntry } from "./hover-icons.ts";
@@ -49,6 +50,24 @@ export function createSurface({ document, page, runtime, player, frame, retire, 
     ? frame
       ? createFramePress({
           icons,
+          async revealCard() {
+            if (!cardEnabled) return true; // 后台会明确提示改用侧边栏。
+            const full = document.fullscreenElement;
+            const target = document.getElementById(INJECTED.cardFrame);
+            if (full && (!target || !full.contains(target))) {
+              try {
+                await document.exitFullscreen();
+              } catch {
+                return false;
+              }
+              if (document.fullscreenElement) return false;
+            } else if (!full && page.fillsScreen?.()) {
+              // 站点自己的网页全屏没有通用退出接口，不代点宿主页面按钮。
+              return false;
+            }
+            document.getElementById(INJECTED.cardFrame)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            return true;
+          },
           runtime,
           currentKey: player.currentKey,
           findMainVideo: () => page.findMainVideo(),

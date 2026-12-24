@@ -40,10 +40,11 @@ export function noteTimestamp(video: PlaybackState & Pick<HTMLVideoElement, "cur
   return Math.max(0, isPlaying(video) ? second - 3 : second);
 }
 
-/** 只收这一轮接的两条指令，形状不对的当作认不出。 */
+/** 只收支持的播放器指令，形状不对的当作认不出。 */
 function commandOf(message: unknown): ContentCommand | null {
   if (!isRecord(message) || !isRecord(message.req) || typeof message.req.video !== "string") return null;
   if (message.type === "player.getState") return message as ContentCommand;
+  if (FEATURE_FRAME_EXPLAIN && message.type === "player.pauseForFrame") return message as ContentCommand;
   if (message.type === "player.seek" && isSeconds(message.req.atSec)) return message as ContentCommand;
   return null;
 }
@@ -72,6 +73,10 @@ export function createPlayer({ currentRef, findMainVideo, now = Date.now }: Play
     if (main.status === "none") return { ok: false, code: "NO_VIDEO" };
     if (command.type === "player.getState") return main.status === "ad" ? { ok: true, value: { status: "ad" } } : { ok: true, value: stateOf(main.video) };
     if (main.status === "ad") return { ok: false, code: "AD_PLAYING" };
+    if (FEATURE_FRAME_EXPLAIN && command.type === "player.pauseForFrame") {
+      main.video.pause();
+      return { ok: true, value: { atSec: main.video.currentTime } };
+    }
     if (command.type !== "player.seek") return null;
     const video = main.video;
     video.currentTime = Math.max(0, command.req.atSec);

@@ -7,7 +7,6 @@ import { CardAnswer, CardAskBox } from "./ask-view.tsx";
 import type { AskState } from "./ask.ts";
 import { CaptionActions } from "./caption-actions.tsx";
 import { LanguageProgress } from "./language-bar.tsx";
-import { CardFrames } from "./card-frames.tsx";
 import type { CardActions } from "./card.tsx";
 import type { Reader, ReaderSource, Section } from "./reader.ts";
 import { quoteQuestion } from "./quote-question.ts";
@@ -18,8 +17,6 @@ import { ScrollBody } from "./scroll-body.tsx";
 import { TranscriptPane } from "./transcript-pane.tsx";
 import type { CardView } from "./view.ts";
 
-const FrameBox = FEATURE_FRAME_EXPLAIN ? CardFrames : null;
-
 interface Props {
   reader: Reader;
   source: ReaderSource;
@@ -29,6 +26,7 @@ interface Props {
   setup: string;
   ask: AskState;
   children: ComponentChildren;
+  frames?: ComponentChildren;
 }
 
 function Questions({ reader, view, ask, actions, ready, setup, onNote }: Omit<Props, "children" | "source"> & {
@@ -99,7 +97,7 @@ function Pane({ name, active, children, footer }: { name: Section; active: Secti
   );
 }
 
-export function ReaderPanes({ reader, source, actions, view, ready, setup, ask, children }: Props) {
+export function ReaderPanes({ reader, source, actions, view, ready, setup, ask, children, frames }: Props) {
   const active = reader.section.value;
   const t = readerText();
   const target = useRef<Section | null>(null);
@@ -137,9 +135,7 @@ export function ReaderPanes({ reader, source, actions, view, ready, setup, ask, 
           onSeek={actions.seek} onAsk={onAsk} onNote={onNote} />
       </Pane>
       <Pane name="questions" active={active}>
-        {FrameBox ? (
-          <FrameBox api={source.api} video={source.video} active={active === "questions"} ready={ready} onSeek={actions.seek} />
-        ) : null}
+        {active === "questions" ? frames : null}
         <Questions reader={reader} view={view} ask={ask} actions={actions} ready={ready} setup={setup} onNote={onNote} />
       </Pane>
       <Pane name="notes" active={active}>

@@ -18,6 +18,7 @@ function fakeVideo({ paused = true, currentTime = 12, duration = 600 } = {}) {
     currentTime,
     duration,
     plays,
+    pause() { this.paused = true; },
     play() {
       plays.push(this.currentTime);
       this.paused = false;
@@ -51,6 +52,19 @@ test("读状态和跳转：视频对得上时照做，暂停着跳过去就播�
   assert.deepEqual(video.plays, [90]);
   assert.equal(player.handle({ type: "player.captureFrame", req: { video: key, maxEdge: 100 } }), null, "这一轮不接截帧");
   assert.equal(player.handle({ type: "player.seek", req: { video: key, atSec: -1 } }), null);
+});
+
+test("画面确认只暂停仍在播放的本片，不动广告和刚切换的视频", () => {
+  const video = fakeVideo({ paused: false });
+  let main: MainVideo = { status: "found", video: video as unknown as HTMLVideoElement };
+  const { player } = setup(() => main);
+  const pause = (ref: VideoRef) => player.handle({ type: "player.pauseForFrame", req: { video: videoKey(ref) } });
+  assert.deepEqual(pause(SECOND), { ok: false, code: "VIDEO_CHANGED" });
+  assert.equal(video.paused, false);
+  assert.deepEqual(pause(FIRST), { ok: true, value: { atSec: 12 } });
+  assert.equal(video.paused, true);
+  main = { status: "ad" };
+  assert.deepEqual(pause(FIRST), { ok: false, code: "AD_PLAYING" });
 });
 
 test("视频对不上、找不到视频、正在播广告，各按各的拒绝", () => {

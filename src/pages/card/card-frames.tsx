@@ -1,11 +1,11 @@
 // 在扩展自己的卡片里解释画面。只有展开后第二次真实点击才发送，不经宿主页面传递数据。
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
+import type { Reader, ReaderSource, Section } from "./reader.ts";
+import { useId, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RefObject } from "preact";
 import { describe } from "../../core/errors.ts";
 import { fixedInSettings } from "../../core/errors/settings-codes.ts";
-import type { VideoKey } from "../../core/video-ref.ts";
 import type { CardFrameEntry } from "../../shared/messages/frame.ts";
-import type { PageApi } from "../shared/api.ts";
 import { uiLang } from "../shared/ui-lang.ts";
 import { Icon } from "../shared/ui/icon.tsx";
 import { Stamp } from "../shared/ui/time-links.tsx";
@@ -18,34 +18,95 @@ type Seek = (atSec: number) => void;
 type FrameHistory = ReturnType<typeof createCardFrameHistory>;
 type Toggle = RefObject<HTMLButtonElement>;
 
-interface FrameProps {
-  readonly api: Pick<PageApi, "send" | "on">;
-  readonly video: VideoKey;
-  readonly ready: boolean | null;
-  readonly onSeek: Seek;
+export function createFramePanel(source: ReaderSource) {
+  const history = createCardFrameHistory({ ...source, visible: () => document.visibilityState === "visible" });
+  const pending = signal<{ section: Section; collapsed: boolean } | null>(null);
+  const toggle: Toggle = { current: null };
+  return { history, pending, toggle };
 }
 
-// 只滚卡片内部。展开时露出完整说明；本次结果回来时让用户看到开头，不追着别处发起的请求滚。
-function reveal(toggle: Toggle, part: "confirm" | "answer"): () => void {
-  const frame = requestAnimationFrame(() => {
-    const button = toggle.current;
-    const body = button?.closest<HTMLElement>(".card-body");
-    const confirm = button?.parentElement?.querySelector(".card-frame-confirm");
-    if (!button || !body || !confirm) return;
-    const bounds = body.getBoundingClientRect();
-    const anchor = button.getBoundingClientRect();
-    let bottom = confirm.getBoundingClientRect().bottom;
-    if (part === "answer") {
-      const first = button.parentElement?.querySelector(".card-frame-result p");
-      // 等待中用户已经滚去别处，不拉回来。
-      if (!first || bottom < bounds.top || bottom > bounds.bottom + anchor.height) return;
-      const text = first.getBoundingClientRect();
-      bottom = Math.min(text.bottom, text.top + parseFloat(getComputedStyle(first).lineHeight) * 3);
+type FramePanel = ReturnType<typeof createFramePanel>;
+
+interface FrameProps {
+  readonly panel: FramePanel;
+  readonly reader: Reader;
+  readonly source: ReaderSource;
+  readonly collapsed: boolean;
+  readonly fold: () => void;
+}
+
+function dismiss({ panel, reader, fold, collapsed }: FrameProps) {
+  const previous = panel.pending.peek();
+  if (!previous) return;
+  panel.pending.value = null;
+  reader.show(previous.section);
+  if (previous.collapsed && !collapsed) fold();
+  panel.toggle.current?.focus({ preventScroll: true });
+}
+
+export function FrameHeader(props: FrameProps) {
+  const { panel, source, reader, collapsed, fold } = props;
+  const { pending, toggle, history } = panel;
+  const active = !collapsed && reader.section.value === "questions";
+  const t = cardFrameText();
+  const request = () => {
+    if (document.visibilityState !== "visible") return;
+    if (!pending.peek()) {
+      pending.value = { section: reader.section.peek(), collapsed };
+      if (collapsed) fold();
+      reader.show("questions");
     }
-    const move = Math.min(bottom - bounds.bottom + 6, anchor.top - bounds.top - 4);
-    if (move > 0) body.scrollTop += move;
-  });
-  return () => cancelAnimationFrame(frame);
+    source.pauseForFrame?.();
+    history.prepare();
+    toggle.current?.focus({ preventScroll: true });
+    const body = document.getElementById("body-questions");
+    if (body) body.scrollTop = 0;
+  };
+  useLayoutEffect(() => {
+    if (!active) {
+      pending.value = null;
+      history.close();
+    } else history.watch();
+  }, [active, panel]);
+  useLayoutEffect(() => () => history.close(), [history]);
+  useLayoutEffect(() => {
+    if (source.tabId === undefined) return;
+    return source.api.on("frame.requested", ({ video }) => {
+      if (video === source.video) request();
+    }, { tabId: source.tabId });
+  }, [panel, collapsed]);
+  useLayoutEffect(() => {
+    if (!pending.value) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      dismiss(props);
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [pending.value, collapsed]);
+  return (
+    <>
+      <link rel="stylesheet" href="./card-frames.css" />
+      <button type="button" class="card-frame-toggle" ref={toggle} aria-label={t.button} title={t.button}
+        aria-expanded={!!pending.value} aria-controls={active ? "body-questions" : undefined}
+        onKeyDown={(event) => {
+          if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
+        }}
+        onClick={(event) => {
+          if (!event.isTrusted) return;
+          if (pending.peek()) dismiss(props);
+          else request();
+        }}>
+        <svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 5V3a1 1 0 0 1 1-1h2m6 0h2a1 1 0 0 1 1 1v2m0 6v2a1 1 0 0 1-1 1h-2m-6 0H3a1 1 0 0 1-1-1v-2" />
+          <circle cx="8" cy="8" r="1.75" />
+        </svg>
+        {collapsed ? null : t.button}
+      </button>
+    </>
+  );
 }
 
 function Explanation({ entry, onSeek }: { readonly entry: CardFrameEntry; readonly onSeek: Seek }) {
@@ -116,7 +177,9 @@ function Progress({ history, entry, toggle }: { readonly history: FrameHistory; 
   );
 }
 
-function FrameBody({ api, history, ready, onSeek, toggle }: Omit<FrameProps, "video"> & { readonly history: FrameHistory; readonly toggle: Toggle }) {
+export function CardFrames(props: FrameProps & { ready: boolean | null; onSeek: Seek }) {
+  const { panel, ready, onSeek, source: { api } } = props;
+  const { history, toggle, pending } = panel;
   const state = history.state.value;
   const t = cardFrameText();
   const card = cardText();
@@ -127,10 +190,18 @@ function FrameBody({ api, history, ready, onSeek, toggle }: Omit<FrameProps, "vi
   const latestError = results[0]?.error;
   const settings = ready === false || fixedInSettings(latestError) || latestError === "AI_IMAGE_UNSUPPORTED";
   const failure = state.readError ?? state.actionError;
-  const ownResult = results[0]?.id === state.sentId ? state.sentId : null;
   const body = useRef<HTMLDivElement>(null);
   const focusStop = useRef(false);
-  useLayoutEffect(() => ownResult ? reveal(toggle, "answer") : undefined, [ownResult, toggle]);
+  // 页签会保留滚动位置。只有主动解释时回到顶部，异步结果不打断用户阅读。
+  useLayoutEffect(() => {
+    if (!pending.value) return;
+    const scroller = body.current?.closest<HTMLElement>(".card-body");
+    if (scroller) scroller.scrollTop = 0;
+    body.current?.querySelector<HTMLButtonElement>(".card-frame-dismiss")?.focus({ preventScroll: true });
+  }, [pending.value]);
+  useLayoutEffect(() => {
+    if (!state.open || state.sentId) pending.value = null;
+  }, [state.open, state.sentId]);
   // 键盘发送时，原按钮暂时撤下。只在焦点还在展开按钮上时接到「停止」，不打断用户后续的导航。
   useLayoutEffect(() => {
     if (!focusStop.current) return;
@@ -144,84 +215,54 @@ function FrameBody({ api, history, ready, onSeek, toggle }: Omit<FrameProps, "vi
     const reply = await api.send("options.open", { section: "ai-service" });
     setOpeningFailed(!reply.ok);
   }
+  const asking = !!pending.value && !running.length && !state.sending;
+  if (!state.open || (!asking && !running.length && !state.sending && !results.length && !failure)) return null;
   return (
-    <div class="card-frame-body" ref={body}>
-      <div class="card-frame-confirm">
-        <p class="card-note" id={noticeId}>{ready === false ? t.unavailable : t.notice}</p>
-        {running.map((entry) => <Progress key={entry.id} entry={entry} history={history} toggle={toggle} />)}
-        {state.sending && !running.length ? <div role="status"><Writing text={card.preparing} /></div> : null}
-        {failure ? (
-          <p class="card-status" data-tone="error" role="alert">{failure === "NEED_LOGIN" ? t.login : describe(failure, undefined, uiLang.value)}</p>
-        ) : null}
-        {openingFailed ? <p class="card-status" data-tone="error" role="alert">{card.openSettingsFailed}</p> : null}
-        <div class="card-frame-actions">
-          {settings ? (
-            <button type="button" class="button" data-variant="text" onClick={(event) => void openSettings(event.isTrusted)}>
-              <Icon name="settings" size={14} />{card.settings}
-            </button>
-          ) : null}
-          {state.readError ? (
-            <button type="button" key="read" class="button card-frame-retry" data-variant="text" onClick={(event) => {
-              if (event.isTrusted && event.detail === 0) toggle.current?.focus({ preventScroll: true });
-              void history.reload();
-            }}>
-              {card.retry}
-            </button>
-          ) : ready !== false && !running.length && !state.sending ? (
-            <button type="button" key="send" class="button card-frame-send" data-variant="primary" aria-describedby={noticeId}
-              disabled={!canSendFrame(state, ready)}
-              onClick={(event) => {
-                if (event.isTrusted && event.detail === 0) {
-                  focusStop.current = true;
-                  toggle.current?.focus({ preventScroll: true });
-                }
-                void history.send(event.isTrusted, ready);
-              }}>
-              {ready === null ? card.preparing : t.send}
-            </button>
-          ) : null}
-        </div>
-      </div>
-      <Results entries={results} onSeek={onSeek} />
-    </div>
-  );
-}
-
-function FrameControls({ api, video, ready, onSeek }: FrameProps) {
-  const history = useMemo(() => createCardFrameHistory({ api, video, visible: () => document.visibilityState === "visible" }), [api, video]);
-  const open = history.state.value.open;
-  const id = useId();
-  const toggle = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => () => history.close(), [history]);
-  useLayoutEffect(() => open ? reveal(toggle, "confirm") : undefined, [open, toggle]);
-  return (
-    <section class="card-frames" aria-labelledby={id} onKeyDown={(event) => {
+    <section class="card-frames" aria-label={t.recent} onKeyDown={(event) => {
       if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
-      if (event.key !== "Escape" || !open) return;
-      event.stopPropagation();
-      event.preventDefault();
-      history.close();
-      toggle.current?.focus({ preventScroll: true });
     }}>
-      <link rel="stylesheet" href="./card-frames.css" />
-      <button type="button" class="card-frame-toggle" id={id} ref={toggle} aria-expanded={open} aria-controls={id + "-body"}
-        onClick={(event) => open ? history.close() : history.open(event.isTrusted)}>
-        <svg class="icon" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"
-          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M2 5V3a1 1 0 0 1 1-1h2m6 0h2a1 1 0 0 1 1 1v2m0 6v2a1 1 0 0 1-1 1h-2m-6 0H3a1 1 0 0 1-1-1v-2" />
-          <circle cx="8" cy="8" r="1.75" />
-        </svg>
-        {cardFrameText().button}
-        <Icon name="chevron" size={14} />
-      </button>
-      <div id={id + "-body"} hidden={!open}>
-        {open ? <FrameBody api={api} history={history} ready={ready} onSeek={onSeek} toggle={toggle} /> : null}
+      <div class="card-frame-body" ref={body}>
+        {asking || running.length || state.sending || failure ? <div class="card-frame-confirm">
+          {asking ? <p class="card-note" id={noticeId}>{ready === false ? t.unavailable : t.notice}</p> : null}
+          {running.map((entry) => <Progress key={entry.id} entry={entry} history={history} toggle={toggle} />)}
+          {state.sending && !running.length ? <div role="status"><Writing text={card.preparing} /></div> : null}
+          {failure ? (
+            <p class="card-status" data-tone="error" role="alert">{failure === "NEED_LOGIN" ? t.login : describe(failure, undefined, uiLang.value)}</p>
+          ) : null}
+          {openingFailed ? <p class="card-status" data-tone="error" role="alert">{card.openSettingsFailed}</p> : null}
+          <div class="card-frame-actions">
+            {asking ? (
+              <button type="button" class="button card-frame-dismiss" data-variant="text" onClick={() => dismiss(props)}>{card.cancel}</button>
+            ) : null}
+            {settings && asking ? (
+              <button type="button" class="button" data-variant="text" onClick={(event) => void openSettings(event.isTrusted)}>
+                <Icon name="settings" size={14} />{card.settings}
+              </button>
+            ) : null}
+            {state.readError ? (
+              <button type="button" key="read" class="button card-frame-retry" data-variant="text" onClick={(event) => {
+                if (event.isTrusted && event.detail === 0) toggle.current?.focus({ preventScroll: true });
+                void history.reload();
+              }}>
+                {card.retry}
+              </button>
+            ) : asking && ready !== false ? (
+              <button type="button" key="send" id="card-frame-send" class="button card-frame-send" data-variant="primary" aria-describedby={noticeId}
+                disabled={!canSendFrame(state, ready)}
+                onClick={(event) => {
+                  if (event.isTrusted && event.detail === 0) {
+                    focusStop.current = true;
+                    toggle.current?.focus({ preventScroll: true });
+                  }
+                  void history.send(event.isTrusted, ready);
+                }}>
+                {ready === null ? card.preparing : t.send}
+              </button>
+            ) : null}
+          </div>
+        </div> : null}
+        <Results entries={results} onSeek={onSeek} />
       </div>
     </section>
   );
-}
-
-/** 调用方用 FEATURE_FRAME_EXPLAIN 选择这个组件。换片或离开问答时卸下，先前的回复不带进新卡片。 */
-export function CardFrames({ active, video, ...props }: Omit<FrameProps, "video"> & { readonly active: boolean; readonly video: VideoKey | null }) {
-  return active && video ? <FrameControls key={video} {...props} video={video} /> : null;
 }

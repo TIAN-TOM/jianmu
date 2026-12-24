@@ -79,7 +79,7 @@ export type BroadcastFilter<T extends BroadcastType> = T extends "task.changed" 
   ? { readonly taskId?: string; readonly video?: VideoKey }
   : T extends "overview.updated" | "notes.changed" | "transcript.changed"
     ? { readonly video?: VideoKey }
-    : T extends "session.changed" | "panel.follow" | "frame.changed"
+    : T extends "session.changed" | "panel.follow" | "frame.changed" | "frame.requested"
       ? { readonly tabId?: number }
       : Readonly<Record<string, never>>;
 
@@ -93,7 +93,7 @@ interface BroadcastKeys {
 const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
 
 // 只核对过滤和收件方要用的字段：缺了它们的广播一律不收，免得被当成发给所有视频的。
-// 解释当前画面那一种只在构建开关打开时认。
+// 解释当前画面的广播只在构建开关打开时认。
 type CheckBroadcast = (message: Readonly<Record<string, unknown>>) => boolean;
 type FrameEvent = keyof typeof FRAME_BROADCAST_SHAPES;
 type BroadcastChecks = Record<Exclude<BroadcastType, FrameEvent>, CheckBroadcast> & Partial<Record<FrameEvent, CheckBroadcast>>;

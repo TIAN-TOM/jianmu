@@ -299,6 +299,9 @@ test("卡片：收起的一行优先写当前章，位置不明时写摘要，�
         cut: glance ? glance.querySelector(".card-glance-text").scrollWidth > glance.querySelector(".card-glance-text").clientWidth : false,
         card: box("#card"),
         chevron: box("#card-toggle .card-collapse"),
+        frame: box(".card-head-row .card-frame-toggle"),
+        frameName: document.querySelector(".card-frame-toggle")?.getAttribute("aria-label"),
+        frameText: document.querySelector(".card-frame-toggle")?.textContent,
         panel: box("#card-panel"),
         panelText: document.getElementById("card-panel")?.textContent ?? null,
         more: Boolean(document.getElementById("card-more-actions")),
@@ -306,7 +309,7 @@ test("卡片：收起的一行优先写当前章，位置不明时写摘要，�
     })()`);
   };
 
-  // 还没读过时收起只显示名字。
+  // 还没读过时，收起后的左侧只显示名字。
   const plain = await read("#collapsed");
   assert.deepEqual([plain.name, plain.verdict, plain.glance, plain.panelText, plain.height], ["简幕", null, null, null, CARD_HEIGHT.initial]);
 
@@ -335,13 +338,16 @@ test("卡片：收起的一行优先写当前章，位置不明时写摘要，�
   const note = await read("#collapsed-note");
   assert.deepEqual([note.glance, note.height], [PANEL_REFUSED_NOTE, CARD_HEIGHT.initial]);
 
-  // 侧边栏开着、让位收起：不摆打开侧边栏的入口，箭头靠到最右边。
+  // 侧边栏开着、让位收起：不摆侧边栏入口，箭头右边只留取景框。
   const yielded = await read("#collapsed-yield");
   assert.equal(yielded.panel, null);
-  assert.ok(yielded.card.right - yielded.chevron.right < 24, JSON.stringify(yielded));
+  assert.deepEqual([yielded.frameName, yielded.frameText], ["解释画面", ""]);
+  assert.ok(yielded.chevron.right <= yielded.frame.left && yielded.frame.right <= yielded.card.right, JSON.stringify(yielded));
+  assert.ok(yielded.card.right - yielded.frame.right < 24 && yielded.frame.right - yielded.frame.left >= 24, JSON.stringify(yielded));
 
-  // 侧边栏开着时手动点开，头部只多出更多操作。
+  // 侧边栏开着时手动点开，取景框带上文字，更多操作也重新出现。
   const opened = await read("#open-yield");
+  assert.equal(opened.frameText, "解释画面");
   assert.deepEqual([opened.panel, opened.more, yielded.more], [null, true, false]);
 });
 
@@ -1096,7 +1102,7 @@ test("卡片：英文窄栏保留完整章序和可辨认的标题，展开后�
             const pos = document.querySelector(".card-position");
             const name = document.querySelector(".card-glance-text");
             const row = document.querySelector(".card-head-row").getBoundingClientRect();
-            const controls = [".card-logo", ".card-position", ".card-glance-text", ".card-score", ".card-collapse"].map(s => document.querySelector(s));
+            const controls = [".card-logo", ".card-position", ".card-glance-text", ".card-score", ".card-collapse", ".card-frame-toggle"].map(s => document.querySelector(s));
             const boxes = controls.map(e => e.getBoundingClientRect());
             return {
               position: pos.textContent.trim(), clipped: pos.scrollWidth > pos.clientWidth + 1,
@@ -1121,7 +1127,7 @@ test("卡片：英文窄栏保留完整章序和可辨认的标题，展开后�
           const q = s => document.querySelector(s);
           const word = q(".verdict-label .verdict-name"), stars = q(".verdict-label .verdict-stars").getBoundingClientRect();
           const rect = word.getBoundingClientRect(), size = parseFloat(getComputedStyle(word).fontSize);
-          const buttons = [q(".card-collapse"), q("#tab-overview"), q("#card-more-actions")];
+          const buttons = [q(".card-collapse"), q(".card-frame-toggle"), q("#tab-overview"), q("#card-more-actions")];
           return {
             label: word.textContent, whole: word.scrollWidth <= word.clientWidth + 1 && getComputedStyle(word).textOverflow !== "ellipsis",
             scaled: Math.abs(stars.height-size)<0.1 && Math.abs(stars.width-5*size)<0.1,

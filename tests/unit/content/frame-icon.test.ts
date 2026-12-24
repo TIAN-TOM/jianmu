@@ -1,4 +1,4 @@
-// 播放页「解释当前画面」的图标：页面上看得出的拒绝就地提示、不发；能截就交给后台，按侧边栏开没开提示去哪儿看；
+// 播放页「解释当前画面」的图标：页面上看得出的拒绝就地提示、不发；能截就交给后台，只请本片卡片显示确认；
 // 后台拒了说一句短的、悬停写完整原因；在途时连点不重发；扩展断了联系交给界面收场。
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -6,12 +6,12 @@ import { createFramePress, frameIconEntries } from "../../../src/content/frame-i
 import type { FrameTool } from "../../../src/content/frame.ts";
 import type { HoverIcons } from "../../../src/content/hover-icons.ts";
 import { fail, ok, type Result } from "../../../src/core/errors.ts";
-import type { FrameHereView } from "../../../src/shared/messages/frame.ts";
+import type { EmptyRequest } from "../../../src/shared/messages/core.ts";
 import type { MainVideo } from "../../../src/sites/page-types.ts";
 import { SAMPLE_VIDEO_KEY as VIDEO } from "../../helpers/sample-videos.ts";
 
 
-function setup(options: { readonly main?: MainVideo; readonly confirmed?: boolean; readonly key?: typeof VIDEO | null; readonly reply?: Result<FrameHereView> } = {}) {
+function setup(options: { readonly main?: MainVideo; readonly confirmed?: boolean; readonly key?: typeof VIDEO | null; readonly reply?: Result<EmptyRequest> } = {}) {
   const flashes: string[] = [];
   const titles: string[] = [];
   const sent: string[] = [];
@@ -28,7 +28,7 @@ function setup(options: { readonly main?: MainVideo; readonly confirmed?: boolea
         assert.equal(type, "frame.explainHere");
         sent.push(req.video);
         await new Promise<void>((resolve) => (release = resolve));
-        return options.reply ?? ok({ opened: true });
+        return options.reply ?? ok({});
       }) as never,
     },
     currentKey: () => (options.key === undefined ? VIDEO : options.key),
@@ -46,16 +46,14 @@ function setup(options: { readonly main?: MainVideo; readonly confirmed?: boolea
   return { press, pressAndFinish, flashes, titles, sent, release: () => release?.(), setGone: () => (gone = true), goneCalls: () => goneCalls };
 }
 
-test("能截：交给后台，侧边栏开了说结果在侧边栏，没开说点简幕图标", async () => {
+test("播放页只提示在卡片确认，卡片关闭时提示从侧边栏操作", async () => {
   const opened = setup();
   await opened.pressAndFinish();
   assert.deepEqual(opened.sent, [VIDEO]);
-  assert.deepEqual(opened.flashes, ["发送中…", "结果在侧边栏"]);
-
-  const closed = setup({ reply: ok({ opened: false }) });
+  assert.deepEqual(opened.flashes, ["请在卡片中确认"]);
+  const closed = setup({ reply: fail("CARD_DISABLED") });
   await closed.pressAndFinish();
-  assert.equal(closed.flashes.at(-1), "点简幕图标看结果");
-  assert.match(closed.titles.at(-1) ?? "", /工具栏上的简幕图标/);
+  assert.equal(closed.flashes.at(-1), "请在侧边栏解释画面");
 });
 
 test("页面上看得出的拒绝就地提示，不发", async () => {
@@ -72,12 +70,7 @@ test("页面上看得出的拒绝就地提示，不发", async () => {
   }
 });
 
-test("后台拒绝请求时区分点击频繁和未发送，悬停显示完整原因", async () => {
-  const limited = setup({ reply: fail("FRAME_RATE_LIMITED") });
-  await limited.pressAndFinish();
-  assert.equal(limited.flashes.at(-1), "点击太频繁");
-  assert.match(limited.titles.at(-1) ?? "", /这个标签页.*每分钟 6 次/);
-
+test("后台拒绝请求时提示未发送", async () => {
   const forbidden = setup({ reply: fail("FORBIDDEN") });
   await forbidden.pressAndFinish();
   assert.equal(forbidden.flashes.at(-1), "未发送");
