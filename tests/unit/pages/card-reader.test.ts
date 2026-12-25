@@ -27,7 +27,7 @@ test("卡片选读：英语章节数按视频总章数区分单复数", () => {
   }
 });
 
-test("选读说明讲清总章数和选中章数，字幕提示按当前语言引用实际按钮", () => {
+test("选读说明讲清章数，字幕提示区分尚未读取和没有字幕", () => {
   const previous = uiLang.peek();
   try {
     for (const [lang, selection] of [
@@ -38,7 +38,11 @@ test("选读说明讲清总章数和选中章数，字幕提示按当前语言�
       setUiLanguage(lang, lang);
       assert.equal(readingText().selection(2, 16), selection);
       assert.ok(cardText().notRead.includes(readerText().load));
-      assert.ok(evidenceText().missing.includes(evidenceText().creator));
+      assert.equal(evidenceText().missing, {
+        zh: "这个视频没有可用的字幕。",
+        "zh-Hant": "這部影片沒有可用的字幕。",
+        en: "No subtitles are available for this video.",
+      }[lang]);
     }
   } finally {
     setUiLanguage(previous, previous);

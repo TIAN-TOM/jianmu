@@ -305,7 +305,6 @@ function Lines({ reader, card, view, source, active, onSeek, onAsk, onNote, read
       </div>
       {view.subtitleMismatch ? <p class="card-note" role="alert">{t.timeline}</p> : null}
       {view.refreshMismatched ? <p class="card-note" role="status">{t.originalKept}</p> : null}
-      {needle && found.length === 0 ? <p class="card-note">{t.noMatches}</p> : null}
       <ol class="reader-lines" ref={list}>
         {rows.map(({ segment, index, main, sub, extra }) => {
           const text = [main, sub, ...extra].filter(Boolean).join("\n");

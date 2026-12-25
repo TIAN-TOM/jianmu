@@ -217,7 +217,7 @@ export function CardNotes({ api, video, title, position, onSeek, active, seed, e
           </>
         ) : rows.after ? (
           <button type="button" class="button" data-variant="text" onClick={() => void model.reload(true)}>{t.more}</button>
-        ) : !rows.notes.length ? query ? t.noResults : hasDraft || notice ? null : t.none : null}
+        ) : !rows.notes.length && query ? t.noResults : null}
       </div>
     </section>
   );

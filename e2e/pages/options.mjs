@@ -330,7 +330,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   await clickButton(page, "保存并获取模型列表");
   assert.equal(
     await statusStarts(page, "ai-service", "已保存，找到"),
-    `已保存，找到 1 个模型。可以直接在模型框中选择。列表中没有「${prefilled}」。请核对模型名称。有些服务也接受列表外的别名。`,
+    `已保存，找到 1 个模型。列表中没有「${prefilled}」。请核对模型名称。有些服务也接受列表外的别名。`,
   );
   const fetched = await placedStatus(page, "#aiModel");
   assert.deepEqual({ at: fetched.at, inView: fetched.inView, shown: fetched.shown }, { at: "model", inView: true, shown: 1 });
@@ -411,7 +411,7 @@ test("设置页：选服务商、填密钥、勾同意后保存，拉模型列�
   assert.deepEqual((({ at, shown }) => ({ at, shown }))(await placedStatus(page, "#aiModel")), { at: "actions", shown: 1 });
   // 框里换成列表里有的型号以后再拉，不再提醒。
   await clickButton(page, "保存并获取模型列表");
-  await page.waitFor("再拉一次只说已保存和拉到几个", `${statusText("ai-service")} === "已保存，找到 1 个模型。可以直接在模型框中选择。"`);
+  await page.waitFor("再拉一次只说已保存和拉到几个", `${statusText("ai-service")} === "已保存，找到 1 个模型。"`);
 
   const stored = await page.evaluate(`Promise.all([chrome.storage.local.get(null), chrome.storage.session.get(${JSON.stringify(API_KEY_SESSION_KEY)})])`);
   const [local, session] = stored;
@@ -453,6 +453,9 @@ test("设置页：只在保存前选择加密，默认不打扰，保存后不�
   assert.doesNotMatch(await keyCopy(), /凭据提供方/);
   await page.click("#rememberApiKey");
   assert.match(await keyCopy(), /凭据提供方.*不会删除通行密钥/);
+  assert.match(await keyCopy(), /勾选并保存后/);
+  assert.doesNotMatch(await keyCopy(), /点击「保存」后生效/);
+  assert.equal(await page.evaluate('document.querySelector("#triage-entry .hint") === null && !!document.querySelector("#openTriage")'), true);
   await page.click("#rememberApiKey");
   assert.doesNotMatch(await keyCopy(), /凭据提供方/);
   await page.click("#dataConsent");

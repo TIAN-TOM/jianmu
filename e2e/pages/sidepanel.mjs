@@ -971,7 +971,7 @@ test("侧边栏：设置好 AI 服务以后，底下的提问框空着回车和�
         throw new Error(`${error.message}\n抽屉里显示：${await panel.evaluate(`(${qaSheet})?.innerText ?? ""`)}`);
       });
       await waitIn(panel, "答案在抽屉里", `${textOf(".qa-entry .qa-answer")}.includes("模拟服务的回答")`, 20_000);
-      assert.equal(await panel.evaluate(textOf(".qa-hint")), "回答不参考之前的问答。追问请补充背景。");
+      assert.equal(await panel.evaluate(textOf(".qa-hint")), "追问请补充背景，模型不参考历史问答。");
       assert.ok((await panel.evaluate(textOf(".qa-entry .qa-question"))).includes("页面测试从底下问的"));
       assert.equal(await panel.evaluate(`document.querySelector(${JSON.stringify(ASK_INPUT)}).value`), "", "发出去以后清空");
       await closeQaSheet(panel);

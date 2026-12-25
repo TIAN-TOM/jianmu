@@ -15,7 +15,7 @@ const CARD_PANEL_ZH = {
   ask: {
     label: "针对这个视频提问",
     placeholder: "输入问题",
-    context: "回答不参考之前的问答。追问请补充背景。",
+    context: "追问请补充背景，模型不参考历史问答。",
     send: "发送",
     answering: "正在查找相关字幕并整理回答…",
     truncated: "回答被截断了，可能不完整。",
@@ -37,7 +37,7 @@ const CARD_PANEL_EN: CardPanelText = {
   ask: {
     label: "Ask about this video",
     placeholder: "Ask a question",
-    context: "Answers don’t use earlier Q&A. Include context when following up.",
+    context: "Include context when following up. The model doesn’t use earlier Q&A.",
     send: "Send",
     answering: "Checking the subtitles for an answer…",
     truncated: "The answer was cut off and may be incomplete.",

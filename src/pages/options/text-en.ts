@@ -40,7 +40,6 @@ export const OPTIONS_EN: OptionsText = {
 
   triage: {
     title: "Watch Later overview",
-    hint: "Loading your Bilibili list and official summaries uses no API credit.",
     open: "Open Watch Later overview",
   },
 
@@ -253,7 +252,7 @@ export const OPTIONS_EN: OptionsText = {
     fetchedNone: "Saved. The service didn’t return any models. Enter a model name manually.",
     fetchedHead: (count) => `Saved. Found ${plural(count, "model", "models")}`,
     fetchedPick: (head) => `${head}. Choose one in the model field, then click “Save”.`,
-    fetchedReady: (head, notes) => [`${head}. You can choose one in the model field.`, ...notes].join(" "),
+    fetchedReady: (head, notes) => [`${head}.`, ...notes].join(" "),
     notListed: (model) => `“${model}” isn't in the list. Check the name, as it may be outdated or mistyped. Some services also accept aliases that aren't listed.`,
     notReady: (errors) => `AI features can't be used yet: ${errors}`,
     keyMissing: "Enter your API key. Keys kept for this session only are cleared when you restart the browser or reload Jianmu.",
@@ -262,7 +261,6 @@ export const OPTIONS_EN: OptionsText = {
         ? `${feature} (${model}) is connected.`
         : `${feature} (${model}) returned “${reply}”${truncated ? " (response cut short)" : ""}.`,
     testFailed: (feature, reason) => `${feature}: ${reason}`,
-    rememberAfterSave: "Select “Save” to apply this change.",
     rememberOff: "The encrypted copy has been removed from this device. Your API key is available for this session only.",
     rememberOffFailed: (reason) => `Couldn’t switch to session-only storage. ${reason}`,
     keyCleared: "The saved API key has been deleted.",

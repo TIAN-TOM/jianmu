@@ -39,6 +39,8 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
   assert.equal(await card.evaluate('document.getElementById("card-panel") === null'), true);
   const count = () => requests.filter((request) => ["qa", "analysis", "verdict"].includes(request.kind)).length;
   const initial = count();
+  await tab("notes");
+  await card.waitFor("没有笔记时直接给编辑框", '!!document.querySelector(".card-notes-input") && document.querySelector(".card-notes-result")?.textContent === ""');
   await tab("transcript");
   await card.waitFor("先查本机", '!!document.querySelector("#read-subtitles")');
   assert.match(await card.evaluate('document.getElementById("pane-transcript").innerText'), /尚未读取字幕.*SRT.*VTT/);
@@ -46,6 +48,21 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
   await card.waitFor("字幕已加载", '!!document.querySelector(".reader-line")');
   const line = await card.evaluate('document.querySelector(".reader-line").innerText');
   assert.ok(line.includes("样例台词"));
+  await tab("questions");
+  await card.waitFor("首次提问提示可从字幕选文", 'document.querySelector("#pane-questions .reader-hint")?.innerText === "也可以到「字幕」里选一段文字提问。"');
+  await tab("transcript");
+  await card.evaluate(`(() => {
+    const field = document.querySelector(".reader-search input");
+    field.value = "不在这段字幕里的词";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await card.waitFor("搜索没命中时只显示数量", 'document.querySelector(".reader-matches[role=status]")?.innerText === "找到 0 段"');
+  assert.doesNotMatch(await card.evaluate('document.getElementById("pane-transcript").innerText'), /换个词试试/);
+  await card.evaluate(`(() => {
+    const field = document.querySelector(".reader-search input");
+    field.value = "";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
   await card.click(".reader-search input");
   await host.insertText("台词");
   await card.waitFor("搜索高亮", '!!document.querySelector(".reader-line mark")');
@@ -77,7 +94,7 @@ test("卡片：不打开侧边栏就能读取、搜索、复制、保存、提�
   assert.equal(await card.evaluate('document.getElementById("card-ask-input").hasAttribute("aria-describedby")'), false);
   await card.click(".card-ask-send");
   await card.waitFor("回答和引用", '!!document.querySelector("#card-answer .stamp")');
-  assert.equal(await card.evaluate('document.querySelector(".card-ask > .card-note")?.innerText'), "回答不参考之前的问答。追问请补充背景。");
+  assert.equal(await card.evaluate('document.querySelector(".card-ask > .card-note")?.innerText'), "追问请补充背景，模型不参考历史问答。");
   assert.equal(count(), initial + 1);
   await tab("overview");
   await card.click("#card-generate");

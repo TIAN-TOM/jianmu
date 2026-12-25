@@ -393,7 +393,7 @@ export function Card({
                 {canRedo && !view.holdActions ? (
                   <button type="button" id="card-regenerate" ref={regenerateButton} onClick={actions.askRegenerate}>
                     <Icon name="refresh" />
-                    {shared.overview.regenerate}<small>{t.regenerateNote}</small>
+                    {shared.overview.regenerate}
                   </button>
                 ) : null}
                 {withOverview && official ? (

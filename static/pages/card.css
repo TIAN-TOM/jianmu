@@ -638,11 +638,6 @@ body {
   color: var(--text-muted);
 }
 
-.card-tools small {
-  color: var(--text-muted);
-  font-size: var(--fs-meta);
-}
-
 /* Chrome 在框架里按实际滚动容器传递滚动。正文之外的标题、按钮和留白也不能带动外页。 */
 html:has(.card[data-collapsed="false"] .reader-pane:not([hidden]) .card-body[data-scrollable]),
 body:has(.card[data-collapsed="false"] .reader-pane:not([hidden]) .card-body[data-scrollable]),
