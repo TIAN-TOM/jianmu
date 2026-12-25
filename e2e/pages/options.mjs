@@ -625,8 +625,8 @@ test("设置页：拉到很多模型时，候选列表自己滚、长名字折�
     await page.waitFor("列表开在上面", `document.getElementById("aiModel").parentElement.dataset.side === "top" && ${expanded(true)}`);
     const above = await list();
     assert.deepEqual({ side: above.side, inView: above.inView, active: above.active, activeInView: above.activeInView }, { side: "top", inView: true, active: MANY_MODELS[1], activeInView: true });
-    // 点到别的控件上，列表收起。
-    await page.click("#aiBaseUrl");
+    // 点到别的控件上，列表收起。列表这时开在上面，会盖住模型框上方的控件，所以点下方的。
+    await page.click("#featureModels > summary");
     await page.waitFor("焦点离开后收起", expanded(false));
 
     // 按功能选模型的每个框也一样带候选；标签点得到框。
