@@ -15,7 +15,7 @@ const EVIDENCE_ZH = {
   creator: "UP 主分段",
   back: "返回字幕",
   hide: "收起分段",
-  missing: "这个视频没有可用的字幕。可以用「UP 主分段」跳到对应时间，也可以导入字幕。这次没有使用 API 额度。",
+  missing: "这个视频没有可用的字幕。",
 };
 
 export type EvidenceText = typeof EVIDENCE_ZH;
@@ -33,7 +33,7 @@ const EVIDENCE_EN: EvidenceText = {
   creator: "Creator's chapters",
   back: "Back to subtitles",
   hide: "Hide chapters",
-  missing: "No subtitles are available for this video. Use “Creator's chapters” to jump to a section, or import subtitles. No API credit was used.",
+  missing: "No subtitles are available for this video.",
 };
 
 export const evidenceText = (): EvidenceText => byLang(EVIDENCE_ZH, EVIDENCE_EN, EVIDENCE_HANT);

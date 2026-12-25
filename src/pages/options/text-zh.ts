@@ -54,7 +54,6 @@ export const OPTIONS_ZH = {
 
   triage: {
     title: "稍后再看速览",
-    hint: "读取 B 站列表和官方总结不消耗 API 额度。",
     open: "打开稍后再看速览",
   },
 
@@ -269,7 +268,7 @@ export const OPTIONS_ZH = {
     fetchedNone: "设置已保存，但服务没有返回任何模型。请手动填写模型名称。",
     fetchedHead: (count: number) => `已保存，找到 ${count} 个模型`,
     fetchedPick: (head: string) => `${head}。请在模型框中选择一个，再点击「保存」。`,
-    fetchedReady: (head: string, notes: readonly string[]) => `${head}。可以直接在模型框中选择。${notes.join("")}`,
+    fetchedReady: (head: string, notes: readonly string[]) => `${head}。${notes.join("")}`,
     notListed: (model: string) => `列表中没有「${model}」。请核对模型名称。有些服务也接受列表外的别名。`,
     notReady: (errors: string) => `AI 功能暂时无法使用：${errors}`,
     keyMissing: "请填写 API 密钥。仅在本次会话使用的密钥会在重启浏览器或重新加载简幕后清空。",
@@ -278,7 +277,6 @@ export const OPTIONS_ZH = {
         ? `${feature}（${model}）连接正常。`
         : `${feature}（${model}）返回了「${reply}」${truncated ? "（回复已截断）" : ""}。`,
     testFailed: (feature: string, reason: string) => `${feature}：${reason}`,
-    rememberAfterSave: "点击「保存」后生效。",
     rememberOff: "已移除本机加密保存的副本。API 密钥只保留到本次会话结束。",
     rememberOffFailed: (reason: string) => `未能改为仅在本次会话使用。${reason}`,
     keyCleared: "已删除保存的 API 密钥。",

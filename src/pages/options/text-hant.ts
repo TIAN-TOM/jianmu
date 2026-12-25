@@ -39,7 +39,6 @@ export const OPTIONS_HANT: OptionsText = {
 
   triage: {
     title: "稍後再看速覽",
-    hint: "讀取 B 站清單和官方總結不消耗 API 額度。",
     open: "打開稍後再看速覽",
   },
 
@@ -252,7 +251,7 @@ export const OPTIONS_HANT: OptionsText = {
     fetchedNone: "已儲存，但服務沒有回傳模型，請手動輸入模型名稱。",
     fetchedHead: (count) => `已儲存，找到 ${count} 個模型`,
     fetchedPick: (head) => `${head}，請在模型欄位選一個，再點選「儲存」。`,
-    fetchedReady: (head, notes) => `${head}，可以直接在模型欄位選擇。${notes.join("")}`,
+    fetchedReady: (head, notes) => `${head}。${notes.join("")}`,
     notListed: (model) => `在清單中找不到「${model}」。請確認模型名稱是否正確。有些服務也接受清單以外的別名。`,
     notReady: (errors) => `AI 功能暫時無法使用：${errors}`,
     keyMissing: "請輸入 API 金鑰。若只在本次工作階段使用，重新啟動瀏覽器或重新載入簡幕後就會清除。",
@@ -261,7 +260,6 @@ export const OPTIONS_HANT: OptionsText = {
         ? `${feature}（${model}）連線正常。`
         : `${feature}（${model}）回傳了「${reply}」${truncated ? "（回覆已截斷）" : ""}。`,
     testFailed: (feature, reason) => `${feature}：${reason}`,
-    rememberAfterSave: "點選「儲存」後生效。",
     rememberOff: "已移除本機加密儲存的副本。API 金鑰只保留到這次工作階段結束。",
     rememberOffFailed: (reason) => `無法改為僅在本次工作階段使用。${reason}`,
     keyCleared: "已刪除儲存的 API 金鑰。",

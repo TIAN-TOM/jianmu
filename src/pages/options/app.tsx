@@ -164,7 +164,6 @@ function TriageSection() {
   return (
     <section class="card" id="triage-entry">
       <h2>{t.title}</h2>
-      <p class="hint">{t.hint}</p>
       <div class="actions">
         <a class="button" data-variant="secondary" id="openTriage" href="./triage.html" target="_blank" rel="noopener">
           {t.open}

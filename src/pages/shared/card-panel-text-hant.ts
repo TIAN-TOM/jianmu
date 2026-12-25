@@ -13,7 +13,7 @@ export const CARD_PANEL_HANT: CardPanelText = {
   ask: {
     label: "針對這部影片提問",
     placeholder: "輸入問題",
-    context: "回答不參考先前的問答。追問時請補充背景。",
+    context: "追問時請補充背景，模型不會參考先前的問答。",
     send: "傳送",
     answering: "正在查閱字幕並整理回答…",
     truncated: "回答被截斷了，可能不完整。",

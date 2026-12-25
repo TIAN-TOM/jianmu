@@ -331,14 +331,13 @@ export function AiSection({ state }: { readonly state: OptionsState }) {
         <div class="key-management">
           {capable && <label class="check">
             <input id="rememberApiKey" type="checkbox" checked={form.rememberApiKey} disabled={working}
-              onChange={(event)=>void state.setRemember(event.currentTarget.checked)} />
+              onChange={(event) => state.edit({ rememberApiKey: event.currentTarget.checked })} />
             <span>{t.remember}</span>
           </label>}
           <span class="field-hint">
             {capable ? t.rememberHint : k.unavailable}
             {capable && form.rememberApiKey && <> {t.rememberDetails}</>}
           </span>
-          <AiStatusLine state={state} at="remember" />
         </div>}
 
       <div class="field">

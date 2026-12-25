@@ -291,9 +291,9 @@ test("AI 服务一节的状态行落在点的那个控件下面：记住密钥�
   const at = () => w.state.aiStatus.value?.at;
   const text = () => w.state.aiStatus.value?.text ?? "";
 
-  await w.state.setRemember(true);
+  w.state.edit({ rememberApiKey: true });
   assert.equal(w.state.form.value?.rememberApiKey,true);
-  await w.state.setRemember(false);
+  w.state.edit({ rememberApiKey: false });
   assert.equal(w.state.form.value?.rememberApiKey,false);
 
   await w.state.fetchModels();
@@ -340,12 +340,12 @@ test("拉取模型列表先保存过，状态行照实说已保存；模型框�
     return w.state.aiStatus.value;
   };
 
-  assert.deepEqual(await fetched({}), { at: "model", tone: "ok", text: "已保存，找到 2 个模型。可以直接在模型框中选择。" });
+  assert.deepEqual(await fetched({}), { at: "model", tone: "ok", text: "已保存，找到 2 个模型。" });
   assert.equal((await fetched({ aiModel: "models/M2" }))?.tone, "ok");
 
   const stale = await fetched({ aiModel: "m-old" });
   assert.equal(stale?.tone, "warn");
-  assert.match(stale?.text ?? "", /^已保存，找到 2 个模型。可以直接在模型框中选择。列表中没有「m-old」/);
+  assert.match(stale?.text ?? "", /^已保存，找到 2 个模型。列表中没有「m-old」/);
   assert.match(stale?.text ?? "", /有些服务也接受列表外的别名/);
 
   const empty = await fetched({ aiModel: "" });
@@ -396,7 +396,7 @@ test("即改即存没存上：推理强度和概览分块的写在各自下面�
   assert.match(w.state.aiStatus.value?.text ?? "", /没有保存/);
 });
 
-test("没勾同意就保存，提示还差同意；勾上以后那句提示跟着变，取消勾选又变回来；别的提示在的时候不去动它", async () => {
+test("没勾同意就保存，提示还差同意；勾上以后那句提示跟着变，取消勾选又变回来；勾选加密后不留旧的保存结果", async () => {
   const w = world({ ...GATEWAY, aiApiKey: "sk-old", aiApiKeyOrigin: "https://gateway.example.com/" });
   w.permission.resolve();
   await w.state.load();
@@ -413,10 +413,9 @@ test("没勾同意就保存，提示还差同意；勾上以后那句提示跟�
   assert.match(status()?.text ?? "", /暂时无法使用/);
   assert.equal(status()?.tone, "warn");
 
-  await w.state.setRemember(true);
+  w.state.edit({ rememberApiKey: true });
   await w.state.setConsent(true);
-  assert.equal(status()?.at, "remember", "眼前是别的提示，勾同意不把它换掉");
-  assert.match(status()?.text ?? "", /点击「保存」后/);
+  assert.equal(status(), null, "勾选加密后不再重复提示保存，改变同意也不恢复旧的保存结果");
 });
 
 test("同意过数据说明、密钥却是空的（多半是重启以后清空了）：打开设置页就在密钥框下面说要重新填，开始填了这句话就收起", async () => {
@@ -527,10 +526,10 @@ test("只在保存前选择是否加密，取消勾选不提前修改原记录",
   w.permission.resolve();
   await w.state.load();
   w.state.editKey("sk-first");
-  await w.state.setRemember(true);
+  w.state.edit({ rememberApiKey: true });
   assert.equal(w.state.form.value?.rememberApiKey, true);
   assert.equal(w.current().rememberApiKey, false);
-  await w.state.setRemember(false);
+  w.state.edit({ rememberApiKey: false });
   assert.equal(await w.state.save(),true);
   assert.equal(w.state.form.value?.aiApiKey,"");
   assert.equal(w.state.saved.value?.aiApiKey,"");

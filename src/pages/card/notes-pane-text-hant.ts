@@ -19,7 +19,6 @@ export const NOTES_PANE_HANT: NotesPaneText = {
   exportAll: "匯出這部影片的所有筆記（Markdown）",
   exporting: "匯出中…",
   reading: "正在載入筆記…",
-  none: "還沒有筆記。",
   noResults: "找不到符合的筆記。",
   more: "顯示更多筆記",
   partial: "部分筆記無法載入，請稍後再試。",

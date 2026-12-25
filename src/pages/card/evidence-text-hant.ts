@@ -13,5 +13,5 @@ export const EVIDENCE_HANT: EvidenceText = {
   creator: "UP 主分段",
   back: "返回字幕",
   hide: "收合分段",
-  missing: "這部影片沒有可用的字幕。可以用「UP 主分段」跳到對應時間，也可以匯入字幕。這次沒有使用 API 額度。",
+  missing: "這部影片沒有可用的字幕。",
 };

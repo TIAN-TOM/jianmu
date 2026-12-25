@@ -64,7 +64,6 @@ export interface OptionsState {
   setConsent(given: boolean): Promise<void>;
   /** 打开就出结论：先同意当前的数据说明，同意存上了才打开开关。 */
   enableAuto(): Promise<void>;
-  setRemember(remember: boolean): Promise<void>;
   clearKey(): Promise<void>;
   fetchModels(): Promise<void>;
   testConnection(all: boolean): Promise<void>;
@@ -322,6 +321,7 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
     edit(patch) {
       const current = form.peek();
       if (current) setForm({ ...current, ...patch });
+      if (patch.rememberApiKey !== undefined) ai.clear();
     },
     resetInput() {
       const current = form.peek();
@@ -370,12 +370,6 @@ export function createOptionsState(deps: OptionsDeps): OptionsState {
       } catch (error) {
         autoStatus.value = { text: copy().auto.notOn(errorText(error)), tone: "error" };
       }
-    },
-    async setRemember(remember) {
-      const current = form.peek();
-      if (current) setForm({...current,rememberApiKey:remember});
-      if (remember) say("remember",status().rememberAfterSave,"warn");
-      else ai.clear();
     },
     async manageKey(action) {
       if (busy.peek() && action !== "lock") return;

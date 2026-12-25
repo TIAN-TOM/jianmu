@@ -665,7 +665,7 @@ test("卡片：有官方总结时文字链接在生成旁边，确定没有字�
       official: Boolean(document.querySelector("#card-official .card-reading")),
     };
   })()`);
-  const text = "提炼官方总结（省额度）";
+  const text = "提炼官方总结";
   assert.deepEqual(await read(await open(`${SAMPLE}#official`)), { link: text, generateBefore: true, first: true, official: true });
   const empty = await open(`${SAMPLE}#official-no-captions`);
   assert.deepEqual(await read(empty), { link: text, generateBefore: false, first: true, official: true });
@@ -722,7 +722,7 @@ test("卡片：长内容的更多菜单不挤动页签，Esc 和再点入口都�
   const opened = await read();
   assert.equal(opened[1], "true");
   assert.equal(opened[2], closed[2], "菜单能放得下时保持原高度");
-  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["重新生成概览会再次使用 API 额度", "B 站官方总结", "导出学习笔记", "打开侧边栏", "设置"]);
+  assert.deepEqual(await page.evaluate(`[...document.querySelectorAll("#card-tools > button")].map(b => b.textContent)`), ["重新生成概览", "B 站官方总结", "导出学习笔记", "打开侧边栏", "设置"]);
   await page.evaluate(`(document.getElementById("card-regenerate").focus(), document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })))`);
   await page.waitFor("高度恢复", `document.getElementById("card").offsetHeight === ${closed[2]} && !document.getElementById("card-tools")`);
   assert.deepEqual(await read(), closed);
@@ -899,7 +899,7 @@ test("卡片：三套主题的深浅两色下，生成按钮、官方总结文�
     for (const themeMode of ["light", "dark"]) {
       for (const [sample, selectors] of [
         [page, ["#card-generate", "#card-official-verdict"]],
-        [overview, ["#card-panel", "#card-more-actions", "#card-regenerate", "#card-regenerate small", "#card-toggle-official", "#card-tools > button:last-child"]],
+        [overview, ["#card-panel", "#card-more-actions", "#card-regenerate", "#card-toggle-official", "#card-tools > button:last-child"]],
       ]) {
         await sample.setAppearance({ accentTheme, themeMode, uiFontScale: 100 });
         for (const [selector, contrast] of await sample.contrastAll(selectors)) {
